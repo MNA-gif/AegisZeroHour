@@ -1,0 +1,103 @@
+# GDD §14.6 testing · runs several PIE test suites one after another (StartPIE -> Tools/Tests/test_<name>.py -> results -> StopPIE)
+# Usage (editor Python, PIE not running):
+#   import builtins; builtins.aegis_suites = ["detection", "elite", "support", "glasscannon", "enemy", "weapons", "loot", "damage", "chrono", "cheats", "gore", "hud", "arena"]
+#   exec(open(r"<project>/Tools/Tests/run_suites.py", encoding="utf-8").read())
+# Progress and totals: Saved/Tests/suites_log.txt ("ALL DONE" at the end). "arena" runs on L_Test_Arena, the rest on L_Test_Movement.
+
+import unreal, builtins, os, vibeue, time
+
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+SUITES = list(builtins.aegis_suites)
+LOG = os.path.join(PROJECT, "Saved", "Tests", "suites_log.txt")
+st = {"i": 0, "phase": "start", "t": time.time(), "lines": []}
+LEVELS = {"arena": "/Game/Aegis/Levels/Test/L_Test_Arena", "ch1": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
+          "ch1play": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain"}
+# StartPIE without a start transform spawns the pawn at 0,0,0, which is inside the floor in the chapter levels.
+STARTS = {"ch1": {"location": {"x": -17600, "y": 4000, "z": 1300}, "rotation": {"pitch": 0, "yaw": -12, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}}
+STARTS["ch1play"] = STARTS["ch1"]
+TIMEOUTS = {"ch1play": 900}   # s; the play-test bot fights every arena
+DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
+
+
+def out(name):
+    return os.path.join(PROJECT, "Saved", "Tests", name + "_results.txt")
+
+
+def log(s):
+    st["lines"].append(s)
+    with open(LOG, "w", encoding="utf-8") as f:
+        f.write("\n".join(st["lines"]) + "\n")
+
+
+def tick(dt):
+    try:
+        if st["i"] >= len(SUITES):
+            log("ALL DONE")
+            unreal.unregister_slate_post_tick_callback(builtins.suite_handle)
+            return
+        name = SUITES[st["i"]]
+        now = time.time()
+        pie = unreal.EditorLevelLibrary.get_pie_worlds(False)
+        if st["phase"] == "start":
+            if pie:
+                return
+            if now - st["t"] < 1.0:
+                return
+            want = LEVELS.get(name, DEFAULT)
+            cur = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name().split(".")[0]
+            if cur != want:
+                unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(want)
+                return
+            # Wait for an async navmesh build (RebuildNavigation): PIE copies the navmesh as it is, an unfinished one has no paths.
+            ew = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+            # RebuildNavigation starts a tick later, so the build must stay idle for 2 s before PIE starts.
+            if unreal.NavigationSystemV1.is_navigation_being_built_or_locked(ew):
+                st["nav_idle"] = None
+                return
+            if st.get("nav_idle") is None:
+                st["nav_idle"] = now
+            if now - st["nav_idle"] < 2.0:
+                return
+            st["nav_idle"] = None
+            # Observed 10.12.2026: PIE got an empty static navmesh until the level was saved after the nav build.
+            unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+            if os.path.exists(out(name)):
+                os.remove(out(name))
+            unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
+            if name in STARTS:
+                vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {
+                    "bSimulate": False, "playMode": "PlayMode_InViewPort", "startTransform": STARTS[name]}})
+            else:
+                vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE")
+            st["phase"], st["t"] = "wait_pie", now
+        elif st["phase"] == "wait_pie":
+            if pie and now - st["t"] > 3.0:
+                exec(open(os.path.join(PROJECT, "Tools", "Tests", "test_%s.py" % name), encoding="utf-8").read(), {"__name__": "suite"})
+                st["phase"], st["t"] = "run", now
+            elif now - st["t"] > 30:
+                log("%s: PIE did not start" % name); st["phase"] = "stop"
+        elif st["phase"] == "run":
+            if os.path.exists(out(name)):
+                total = [l for l in open(out(name), encoding="utf-8").read().splitlines() if l.startswith("TOTAL")]
+                fails = [l for l in open(out(name), encoding="utf-8").read().splitlines() if l.startswith("FAIL")]
+                log("%s: %s %s" % (name, total[0] if total else "?", " | ".join(fails)))
+                st["phase"], st["t"] = "stop", now
+            elif now - st["t"] > TIMEOUTS.get(name, 240):
+                log("%s: timed out" % name); st["phase"], st["t"] = "stop", now
+        elif st["phase"] == "stop":
+            if now - st["t"] < 0.5:
+                return
+            vibeue.exec_tool("EditorToolset.EditorAppToolset", "StopPIE")
+            st["i"] += 1
+            st["phase"], st["t"] = "start", now
+    except Exception:
+        import traceback
+        log("crash: " + traceback.format_exc().replace("\n", " | "))
+        unreal.unregister_slate_post_tick_callback(builtins.suite_handle)
+
+
+unreal.PerformanceService.set_background_throttling(False)
+if os.path.exists(LOG):
+    os.remove(LOG)
+builtins.suite_handle = unreal.register_slate_post_tick_callback(tick)
+print("suites:", SUITES)

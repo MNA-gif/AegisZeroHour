@@ -1,0 +1,38 @@
+// GDD §4.10 Weapon system (general) · rules shared by all weapons [AYAR] (DA_WeaponRules)
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "AegisWeaponRules.generated.h"
+
+UCLASS(BlueprintType)
+class AEGISGAMEPLAY_API UAegisWeaponRules : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** Weapon switch time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0", Units = "s"))
+	float SwitchTime = 0.25f;
+
+	/** At most this many weapons are carried (slots 1-5). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "1"))
+	int32 MaxWeapons = 5;
+
+	/** Universal magazine pickup: share that goes to the held weapon's pool (the rest to the other pool). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0", ClampMax = "1"))
+	float UniversalAmmoHeldPoolShare = 0.6f;
+
+	/** GDD §4.2: spread multiplier while sliding (more accurate as a reward). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0"))
+	float SlideSpreadMultiplier = 0.85f;
+
+	/** Not in GDD: how fast the aim zoom FOV blends. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0"))
+	float AimZoomInterpSpeed = 15.f;
+
+	/** Not in GDD: first-person depth scale of the held weapon (smaller = drawn closer to the eye, so it does not sink into walls). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
+	float ViewModelDepthScale = 0.25f;
+};

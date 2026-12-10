@@ -1,0 +1,112 @@
+// GDD §12 HUD · helmet HUD drawn on the Canvas: crosshair, Chrono arc + dash notches under it, health + armor plates, GDD §4.9 detection arcs over enemies
+// (bottom left), weapon / magazine / pool (bottom right), pickup messages, Overdrive tint.
+// GDD §4.3 Armor feedback · helmet frame overlay, always on screen at 15 % opacity [ZORUNLU], "PLATE LOST".
+// The HUD only shows: it reads the player and listens to events (OnArmorPlateLost, OnLootCollected); it never drives gameplay.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "Data/AegisLootTuning.h"
+#include "AegisHUD.generated.h"
+
+class UUserWidget;
+class UAegisHUDData;
+class AAegisPlayerCharacter;
+class AAegisPickup;
+
+/** One line of the pickup list. */
+struct FAegisHUDPickupMessage
+{
+	EAegisLootType Type = EAegisLootType::BioGelSmall;
+	int32 Count = 0;
+	float StartTime = 0.f;
+};
+
+UCLASS()
+class AEGISUI_API AAegisHUD : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	// ---------- What was drawn last frame (for tests) ----------
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetAmmoText() const { return LastAmmoText; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetCrosshairGap() const { return LastCrosshairGap; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetVitalsText() const { return LastVitalsText; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetPlatesShown() const { return LastPlatesShown; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsPlateLostShown() const { return bLastPlateLostShown; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsLowHealthShown() const { return bLastLowHealth; }
+	/** Filled share of the Chrono arc (0..1). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetChronoFillShown() const { return LastChronoFill; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetDashNotchesShown() const { return LastDashShown; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsOverdriveTintShown() const { return bLastOverdriveTint; }
+	/** Pickup messages on screen, newest first, e.g. "BIO-GEL x2". */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FString> GetPickupMessages() const;
+	/** GDD §4.9 detection arcs drawn in the last frame, and the meter value / colour of each (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetDetectionArcsShown() const { return LastDetectionArcs.Num(); }
+	/** Prompt under the crosshair in the last frame (empty = none) and the E hold ring fill (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetPromptText() const { return LastPromptText; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetHoldFill() const { return LastHoldFill; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<float> GetDetectionArcFills() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FLinearColor> GetDetectionArcColors() const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void DrawHUD() override;
+
+	void BindEvents(AAegisPlayerCharacter* Player);
+	void DrawOverdrive(const AAegisPlayerCharacter* Player);
+	void DrawCrosshair(const class AAegisWeaponBase* Weapon);
+	void DrawChronoAndDash(const AAegisPlayerCharacter* Player);
+	/** Returns the top edge of the block (pickup messages stack above it). */
+	float DrawVitals(const AAegisPlayerCharacter* Player);
+	void DrawAmmo(const class AAegisWeaponBase* Weapon, const class UAegisWeaponInventoryComponent* Inventory);
+	void DrawPickups(float VitalsTop);
+	void DrawDetectionArcs();
+	void DrawPrompts(const AAegisPlayerCharacter* Player);
+	/** A thick arc around Centre; angles in degrees, 0 = straight down, positive = to the player's right. */
+	void DrawArc(const FVector2D& Centre, float Radius, float FromDeg, float ToDeg, float Thickness, const FLinearColor& Color, int32 Segments);
+	FString PickupMessageText(const FAegisHUDPickupMessage& Message) const;
+	float Now() const;
+	float UIScale() const;
+
+	UFUNCTION() void HandlePlateLost(int32 PlatesLeft);
+	UFUNCTION() void HandleLootCollected(EAegisLootType Type, AAegisPickup* Pickup);
+
+	/** DA_HUD: all sizes, colours, times and texts. */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|HUD")
+	TObjectPtr<UAegisHUDData> HUDData;
+
+	/** WBP_HelmetFrame. */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Helmet")
+	TSubclassOf<UUserWidget> HelmetFrameClass;
+
+	/** GDD §4.3: helmet frame opacity 15 %. */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Helmet", meta = (ClampMin = "0", ClampMax = "1"))
+	float HelmetFrameOpacity = 0.15f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> HelmetFrame;
+
+private:
+	TArray<FAegisHUDPickupMessage> PickupMessages;   // newest first
+
+	TWeakObjectPtr<AAegisPlayerCharacter> BoundPlayer;
+	bool bLootBound = false;
+	float PlateLostStart = -1000.f;
+	int32 PlateLostIndex = -1;
+
+	FString LastAmmoText;
+	FString LastVitalsText;
+	float LastCrosshairGap = 0.f;
+	float LastChronoFill = 0.f;
+	int32 LastPlatesShown = 0;
+	int32 LastDashShown = 0;
+	bool bLastPlateLostShown = false;
+	bool bLastLowHealth = false;
+	bool bLastOverdriveTint = false;
+	TArray<TPair<float, FLinearColor>> LastDetectionArcs;
+	FString LastPromptText;
+	float LastHoldFill = 0.f;
+};

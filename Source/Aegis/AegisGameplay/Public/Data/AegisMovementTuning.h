@@ -1,0 +1,172 @@
+// GDD §4.2 Movement system · tuning values [AYAR]
+// The real values live in DA_MovementTuning. The defaults below are only safe fallbacks (GDD §16.1.3).
+// Fields marked "Not in GDD" have no number in the GDD yet; they start from a play-test guess.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "AegisMovementTuning.generated.h"
+
+UCLASS(BlueprintType)
+class AEGISGAMEPLAY_API UAegisMovementTuning : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	// ---------- Ground ----------
+
+	/** Default run speed, cm/s. There is no walk mode; the player always runs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0", Units = "cm/s"))
+	float RunSpeed = 950.f;
+
+	/** Stealth walk (crouch) speed, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0", Units = "cm/s"))
+	float CrouchSpeed = 400.f;
+
+	/** Ground acceleration, cm/s^2. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0"))
+	float GroundAcceleration = 6000.f;
+
+	// ---------- Air / jump ----------
+
+	/** Share of direction change allowed in the air (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0", ClampMax = "1"))
+	float AirControl = 0.65f;
+
+	/** Time after leaving a ledge in which the first jump is still allowed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0", Units = "s"))
+	float CoyoteTime = 0.12f;
+
+	/** A jump press is kept this long before landing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0", Units = "s"))
+	float JumpBufferTime = 0.10f;
+
+	/** Z speed of the first jump, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0", Units = "cm/s"))
+	float FirstJumpZVelocity = 480.f;
+
+	/** Z speed of the second (air) jump, cm/s. Vertical speed is reset first. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0", Units = "cm/s"))
+	float SecondJumpZVelocity = 560.f;
+
+	/** Jumps before landing (first + double jump). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "1"))
+	int32 MaxJumpCount = 2;
+
+	// ---------- Mantle ----------
+
+	/** Ledges up to this height above the hands are climbed automatically. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mantle", meta = (ClampMin = "0", Units = "cm"))
+	float MantleReachAboveHand = 120.f;
+
+	/** Mantle animation time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mantle", meta = (ClampMin = "0.01", Units = "s"))
+	float MantleDuration = 0.35f;
+
+	/** Not in GDD: hand height above the feet, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mantle", meta = (ClampMin = "0", Units = "cm"))
+	float MantleHandHeight = 140.f;
+
+	/** Not in GDD: how far in front of the capsule a wall is looked for, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mantle", meta = (ClampMin = "0", Units = "cm"))
+	float MantleCheckDistance = 30.f;
+
+	/** Not in GDD: share of the mantle time spent going up before moving forward. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mantle", meta = (ClampMin = "0.05", ClampMax = "0.95"))
+	float MantleUpPortion = 0.6f;
+
+	// ---------- Slide ----------
+
+	/** Slide starts only at or above this horizontal speed, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "cm/s"))
+	float SlideMinEnterSpeed = 600.f;
+
+	/** Instant push when the slide starts, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "cm/s"))
+	float SlideEntryBoost = 350.f;
+
+	/** The slide continues while the key is held and speed stays at or above this, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "cm/s"))
+	float SlideMinSpeed = 350.f;
+
+	/** Not in GDD ("very low friction"): slide deceleration on flat ground, cm/s^2. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0"))
+	float SlideFriction = 250.f;
+
+	/** Speed bonus for each chained slide-jump (0.05 = +5 %). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0"))
+	float SlideJumpChainBonus = 0.05f;
+
+	/** Max horizontal speed of slides and slide-jump chains, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "cm/s"))
+	float SlideJumpMaxSpeed = 1500.f;
+
+	/** Not in GDD: a slide-jump counts as chained if the last slide-jump landed this recently. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "s"))
+	float SlideJumpChainWindow = 0.4f;
+
+	/** Camera drop while sliding (and crouching), cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0", Units = "cm"))
+	float SlideCameraDrop = 40.f;
+
+	/** Camera side tilt while sliding, degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (Units = "deg"))
+	float SlideCameraTilt = 3.f;
+
+	/** Not in GDD: how fast the camera tilt blends in and out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slide", meta = (ClampMin = "0"))
+	float SlideCameraTiltSpeed = 12.f;
+
+	// ---------- Dash ----------
+
+	/** Horizontal dash distance, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0", Units = "cm"))
+	float DashDistance = 750.f;
+
+	/** Dash time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0.01", Units = "s"))
+	float DashDuration = 0.18f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "1"))
+	int32 DashCharges = 2;
+
+	/** Time to refill one charge. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0", Units = "s"))
+	float DashRechargeTime = 1.2f;
+
+	/** GDD §4.6: dash charge time while in Overdrive (State.Overdrive.Active). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0", Units = "s"))
+	float DashRechargeTimeOverdrive = 0.8f;
+
+	/** The first part of the dash gives damage immunity (i-frame). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0", Units = "s"))
+	float DashInvulnerableTime = 0.15f;
+
+	/** Not in GDD: horizontal speed kept when the dash ends, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dash", meta = (ClampMin = "0", Units = "cm/s"))
+	float DashExitSpeed = 950.f;
+
+	// ---------- Ground slam and landing shock wave ----------
+
+	/** Hydraulic slam: downward speed, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "cm/s"))
+	float GroundSlamSpeed = 2500.f;
+
+	/** Falls from this height or more make a shock wave, cm. There is no fall damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "cm"))
+	float ShockwaveMinFallHeight = 600.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "cm"))
+	float ShockwaveRadius = 400.f;
+
+	/** Damage at the center / at the edge (applied by the damage system, M0 step 4). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0"))
+	float ShockwaveDamageCenter = 40.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0"))
+	float ShockwaveDamageEdge = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "s"))
+	float ShockwaveStaggerTime = 0.8f;
+};

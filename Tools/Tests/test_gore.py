@@ -1,0 +1,225 @@
+# GDD §4.8 Gore rule · PIE regression test for dismemberment on the killing shot (Not in GDD; decided by Nebil 09.12.2026:
+# only the killing shot, arms / legs / head, enemy behaviour unchanged; aegis.Gore 0 = reduced violence, nothing comes off).
+#
+# How to run (PIE must be running on L_Test_Movement, which has Rusher_1..3):
+#   exec(open(r"<project>/Tools/Tests/test_gore.py", encoding="utf-8").read())
+# Results: Saved/Tests/gore_results.txt and builtins.aegis_gore_results.
+
+import unreal, builtins, os
+
+IS = unreal.InputService
+I = "/Game/Aegis/Core/Input/"
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+OUT = os.path.join(PROJECT, "Saved", "Tests", "gore_results.txt")
+RUSHER = "/Game/Aegis/Characters/Enemies/Rusher/BP_Enemy_Rusher"
+GIB = "/Game/Aegis/Characters/Enemies/Rusher/Gibs/SM_Rusher_Gib_"
+RESULTS = []
+
+
+def check(name, ok, detail):
+    RESULTS.append(("PASS" if ok else "FAIL", name, detail))
+
+
+def V(x, y, z):
+    return unreal.Vector(float(x), float(y), float(z))
+
+
+class Ctx:
+    def __init__(self):
+        self.world = unreal.EditorLevelLibrary.get_pie_worlds(False)[0]
+        self.pc = unreal.GameplayStatics.get_player_controller(self.world, 0)
+        self.pawn = self.pc.get_controlled_pawn()
+        self.rusher_class = unreal.load_asset(RUSHER).generated_class()
+
+    def now(self): return unreal.GameplayStatics.get_time_seconds(self.world)
+    def console(self, cmd): unreal.SystemLibrary.execute_console_command(self.world, cmd)
+    def cam(self): return self.pc.player_camera_manager.get_camera_location()
+    def gibs(self): return list(unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib))
+
+    def fresh_enemy(self):
+        """A new Rusher 350 cm in front of the player, facing it, health 5 (next Wraith hit kills)."""
+        self.pawn.set_actor_location(V(-2800, 2500, 100), False, True)
+        self.pc.set_control_rotation(unreal.Rotator(0, 0, 0))
+        return unreal.AegisTestLibrary.spawn_actor_for_test(self.world, self.rusher_class, V(-2450, 2500, 92), unreal.Rotator(0, 0, 180))
+
+    def remove(self, e):
+        """Takes a test enemy out of the line of fire for good (destroy_actor is editor-only in Python)."""
+        self.console("aegis.Gore 0")
+        unreal.AegisDamageLibrary.apply_damage(self.pawn, e, 99999.0, unreal.GameplayTag(), None)
+        self.console("aegis.Gore 1")
+        e.set_actor_location(V(-2800, -2500, -2000), False, True)
+
+    def weaken(self, e):
+        for _ in range(20):
+            if e.get_health() <= 8.0:
+                break
+            unreal.AegisDamageLibrary.apply_damage(self.pawn, e, min(e.get_health() - 5.0, 30.0), unreal.GameplayTag(), None)
+
+    def aim_at_limb(self, e, bones, want):
+        """Aims at the first of the given bones whose trace really hits the limb 'want' ('' = torso). Returns the bone or None."""
+        for b in bones:
+            target = e.mesh.get_socket_location(b)
+            cam = self.cam()
+            end = cam + (target - cam) * 1.5
+            hit = unreal.SystemLibrary.line_trace_single(self.world, cam, end, unreal.TraceTypeQuery.ECC_VISIBILITY, False,
+                                                        [self.pawn], unreal.DrawDebugTrace.NONE, True)
+            if hit is None:
+                continue
+            parts = hit.to_tuple()
+            actor = next((p for p in parts if isinstance(p, unreal.Actor)), None)
+            if actor != e:
+                continue
+            limb = str(e.get_limb_for_hit(hit))
+            if limb == (want or "None"):
+                self.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, target))
+                return b
+        return None
+
+
+def wait(c, seconds):
+    t0 = c.now()
+    while c.now() - t0 < seconds:
+        yield
+
+
+def tap_fire(c):
+    IS.inject_action(I + "IA_Fire", 1.0)
+    yield
+    yield
+    yield
+
+
+def kill_case(c, label, bones, want, expect_limbs, piece):
+    """Spawns a weak Rusher, shoots the given limb, checks what came off."""
+    e = c.fresh_enemy()
+    for _ in range(5):
+        yield
+    c.weaken(e)
+    yield
+    yield
+    aimed = c.aim_at_limb(e, bones, want)
+    for yaw in (90, -90, 135, -135):   # a limb hidden behind the other one: turn the enemy and try again
+        if aimed is not None:
+            break
+        e.set_actor_rotation(unreal.Rotator(0, 0, yaw), True)
+        for _ in range(3):
+            yield
+        aimed = c.aim_at_limb(e, bones, want)
+    for _ in range(3):   # let the camera take the new aim, then check it again right before the shot
+        yield
+    if aimed is not None:
+        aimed = c.aim_at_limb(e, [aimed], want)
+    yield
+    if aimed is None:
+        check(label, False, "no aim point on %s hits limb '%s'" % (bones, want))
+        return e
+    gibs0 = {g.get_name() for g in c.gibs()}
+    yield from tap_fire(c)
+    yield from wait(c, 0.1)
+    new = [g for g in c.gibs() if g.get_name() not in gibs0]
+    limbs = [str(x) for x in e.get_detached_limbs()] if unreal.SystemLibrary.is_valid(e) else ["(gone)"]
+    hidden = all(e.mesh.is_bone_hidden_by_name(b) for b in expect_limbs) if unreal.SystemLibrary.is_valid(e) else False
+    meshes = sorted(g.get_piece().static_mesh.get_name() for g in new)
+    physics = all(g.get_piece().is_simulating_physics() for g in new)
+    ok = e.is_dead() and limbs == expect_limbs and hidden and meshes == ([GIB.split("/")[-1] + piece] if piece else []) and physics
+    check(label, ok, "aimed at %s, dead %s, limbs %s, bones hidden %s, pieces %s, physics %s"
+          % (aimed, e.is_dead(), limbs, hidden, meshes, physics))
+    return e
+
+
+def scenario(c):
+    yield
+    c.console("aegis.AI.Freeze 1")
+    c.console("aegis.God 1")
+    c.console("aegis.Gore 1")
+    for e in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase):
+        e.set_actor_location(V(-2800, -2500, 92), False, True)   # the map's Rushers stay out of the line of fire
+    yield
+
+    # ---- Each limb comes off when the killing shot hits it ----
+    yield from kill_case(c, "Arm: killing shot on the left arm -> upperarm_l off, SM_Rusher_Gib_ArmL flies",
+                         ["lowerarm_l", "hand_l", "upperarm_l"], "upperarm_l", ["upperarm_l"], "ArmL")
+    yield from kill_case(c, "Arm: right arm -> upperarm_r",
+                         ["lowerarm_r", "hand_r", "upperarm_r"], "upperarm_r", ["upperarm_r"], "ArmR")
+    yield from kill_case(c, "Leg: killing shot on the left leg -> thigh_l (legs included)",
+                         ["calf_l", "thigh_l", "foot_l"], "thigh_l", ["thigh_l"], "LegL")
+    yield from kill_case(c, "Leg: right leg -> thigh_r",
+                         ["calf_r", "thigh_r", "foot_r"], "thigh_r", ["thigh_r"], "LegR")
+    e = yield from kill_case(c, "Head: killing headshot -> head off",
+                             ["head"], "head", ["head"], "Head")
+    check("Head piece only on a headshot (kill counted as headshot)", e.was_killed_by_headshot(), "headshot %s" % e.was_killed_by_headshot())
+
+    # ---- Torso kill: nothing comes off ----
+    yield from kill_case(c, "Torso: killing shot on the chest -> nothing comes off",
+                         ["spine_03", "spine_02", "pelvis"], "", [], "")
+
+    # ---- Not a killing shot: nothing comes off, enemy keeps going ----
+    e = c.fresh_enemy()
+    for _ in range(5):
+        yield
+    aimed = c.aim_at_limb(e, ["lowerarm_l", "hand_l"], "upperarm_l")
+    gibs0 = len(c.gibs())
+    yield from tap_fire(c)
+    yield from wait(c, 0.1)
+    check("Arm hit that does not kill: no piece, arm stays", aimed is not None and not e.is_dead() and len(e.get_detached_limbs()) == 0
+          and len(c.gibs()) == gibs0 and not e.mesh.is_bone_hidden_by_name("upperarm_l"),
+          "aimed %s, hp %.1f, limbs %s" % (aimed, e.get_health(), [str(x) for x in e.get_detached_limbs()]))
+    c.remove(e)
+
+    # ---- aegis.Gore 0 (reduced violence) ----
+    c.console("aegis.Gore 0")
+    yield from kill_case(c, "aegis.Gore 0: killing arm shot -> nothing comes off",
+                         ["lowerarm_l", "hand_l", "upperarm_l"], "upperarm_l", [], "")
+    c.console("aegis.Gore 1")
+
+    # ---- Pieces never block the player's bullets or the player, and clean up ----
+    gib = c.gibs()[0] if c.gibs() else None
+    if gib:
+        p = gib.get_piece()
+        blocks = (p.get_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY),
+                  p.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN))
+        check("Pieces ignore bullets (Visibility) and pawns", blocks == (unreal.CollisionResponseType.ECR_IGNORE, unreal.CollisionResponseType.ECR_IGNORE),
+              "visibility %s, pawn %s" % blocks)
+    else:
+        check("Pieces ignore bullets (Visibility) and pawns", False, "no piece left to check")
+    life = unreal.load_asset("/Game/Aegis/Characters/Enemies/Rusher/DA_Enemy_Rusher").get_editor_property("gib_life_time")
+    yield from wait(c, life + 0.5)
+    check("Pieces are removed after GibLifeTime (%.1f s)" % life, len(c.gibs()) == 0, "%d left" % len(c.gibs()))
+
+
+def run():
+    unreal.PerformanceService.set_background_throttling(False)
+    RESULTS.clear()
+    c = Ctx()
+    state = {"gen": scenario(c), "done": False, "handle": None}
+
+    def finish():
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        c.console("aegis.AI.Freeze 0")
+        c.console("aegis.God 0")
+        c.console("aegis.Gore 1")
+        unreal.PerformanceService.set_background_throttling(True)
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        passed = sum(1 for r in RESULTS if r[0] == "PASS")
+        lines = ["%s  %s  (%s)" % r for r in RESULTS] + ["TOTAL %d passed, %d failed" % (passed, len(RESULTS) - passed)]
+        with open(OUT, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        state["done"] = True
+
+    def tick(dt):
+        if state["done"]:
+            return
+        try:
+            next(state["gen"])
+        except StopIteration:
+            finish()
+        except Exception:
+            import traceback
+            RESULTS.append(("FAIL", "crashed", traceback.format_exc().replace("\n", " | "))); finish()
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+    builtins.aegis_gore_results = RESULTS
+    print("gore test started ->", OUT)
+
+
+run()

@@ -1,0 +1,260 @@
+// GDD §14.3 Core classes · AAegisPlayerCharacter (first-person player)
+// GDD §4.1 Controls: Move / Look / Jump / Slide / Dash are bound here; the rest arrive with their systems.
+// GDD §4.2 Movement: the movement itself lives in UAegisCharacterMovementComponent.
+// GDD §14.1.3 / §14.3: the player owns its Ability System Component (Vitals + Combat attribute sets).
+// GDD §4.8: F (IA_Execute) runs UGA_GloryKill, else UGA_StealthTakedown (GDD §4.9); GDD §4.2: slide kick and landing shock wave hit enemies here.
+// GDD §4.1: E held (IA_Interact) uses the IAegisInteractable in front of the camera (fuse boxes, GDD §4.9).
+// GDD §4.10: weapons live in UAegisWeaponInventoryComponent; Fire / AltFire / Reload / WeaponSlot are bound here.
+// GDD §4.5: Q (IA_Chrono) runs UGA_ChronoReflex; the bar and the slow-motion live in UAegisChronoComponent.
+// GDD §4.4 / §4.7: Heal, AddArmor and resource fragments are what pickups give.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystemInterface.h"
+#include "GameFramework/Character.h"
+#include "GAS/AegisCombatant.h"
+#include "Data/AegisLootTuning.h"
+#include "AegisPlayerCharacter.generated.h"
+
+class UCameraComponent;
+class UInputAction;
+class UAbilitySystemComponent;
+class UAegisMovementTuning;
+class UAegisVitalsTuning;
+class UAegisCharacterMovementComponent;
+class UAegisAttributeSet_Vitals;
+class UAegisAttributeSet_Combat;
+class UAegisWeaponInventoryComponent;
+class UAegisCombatTuning;
+class UAegisChronoComponent;
+class UGameplayAbility;
+class AAegisEnemyBase;
+struct FInputActionValue;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisDamagedSignature, const FAegisDamageResult&, Result);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisPlateLostSignature, int32, PlatesLeft);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisDiedSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisGloryKillSignature, AAegisEnemyBase*, Enemy);
+
+UCLASS()
+class AEGISGAMEPLAY_API AAegisPlayerCharacter : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant
+{
+	GENERATED_BODY()
+
+public:
+	AAegisPlayerCharacter(const FObjectInitializer& ObjectInitializer);
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement")
+	UAegisCharacterMovementComponent* GetAegisMovement() const;
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono")
+	UAegisChronoComponent* GetChrono() const { return Chrono; }
+
+	/** Q pressed: starts Chrono-Reflex (UGA_ChronoReflex) or, if it runs, stops it and keeps the rest of the bar. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Chrono")
+	bool ToggleChrono();
+
+	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons")
+	UAegisWeaponInventoryComponent* GetWeaponInventory() const { return WeaponInventory; }
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat")
+	const UAegisCombatTuning* GetCombatTuning() const { return CombatTuning; }
+
+	/** True while UGA_GloryKill runs (State.Invulnerable.Execution). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat")
+	bool IsInGloryKill() const;
+
+	/** F pressed: runs UGA_GloryKill if a staggered enemy is within range. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat")
+	bool TryGloryKill();
+
+	/** GDD §4.9: F behind an unalerted enemy runs UGA_StealthTakedown. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryStealthTakedown();
+	/** The enemy F would take down now (HUD prompt), or null. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") AAegisEnemyBase* GetStealthTakedownTarget() const;
+
+	/** The interactable under the crosshair within InteractRange, or null. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Interact") AActor* GetFocusedInteractable() const { return FocusedInteractable.Get(); }
+	/** 0..1 while E is held on it. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Interact") float GetInteractProgress() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Interact") FText GetInteractPrompt() const;
+	/** E pressed / released (input, tests). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Interact") void StartInteract();
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Interact") void StopInteract();
+
+	// IAbilitySystemInterface
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
+
+	// IAegisCombatant
+	virtual const UAegisVitalsTuning* GetVitalsTuning() const override { return VitalsTuning; }
+	virtual void HandleDamageResult(const FAegisDamageResult& Result) override;
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetHealth() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetArmor() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") bool IsDead() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetMaxHealth() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetMaxArmor() const;
+	/** GDD §4.3 / §12: armor is shown in plates (ArmorPlateCount of DA_Vitals). A started plate counts as a plate. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") int32 GetArmorPlateCount() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") int32 GetArmorPlatesLeft() const;
+	/** GDD §4.6: State.Overdrive.Active is on. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") bool IsInOverdrive() const;
+
+	/** GDD §4.4 Bio-Gel: adds health up to MaxHealth, returns what was added. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float Heal(float Amount);
+	/** GDD §4.4 armor shard: adds armor up to MaxArmor, returns what was added. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float AddArmor(float Amount);
+
+
+	/** Every resolved hit (also blocked ones). The HUD listens to these (GDD §4.3 feedback). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Vitals") FAegisDamagedSignature OnDamaged;
+	/** GDD §4.3: "PLATE LOST" icon. */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Vitals") FAegisPlateLostSignature OnArmorPlateLost;
+	/** GDD §4.4: death restarts from the last checkpoint (checkpoint system: M1). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Vitals") FAegisDiedSignature OnDied;
+
+	/** GDD §4.8 execution start / enemy killed (Chrono +25 %, loot x1.5 + 3 armor shards listen to OnGloryKill). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnGloryKillStarted;
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnGloryKill;
+	/** GDD §4.2 slide kick landed on an enemy (Chrono +3 % listens, M0 step 7). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnSlideKick;
+	/** GDD §4.9 takedown start / enemy killed. */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnStealthTakedownStarted;
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnStealthTakedown;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	void Input_Move(const FInputActionValue& Value);
+	void Input_Look(const FInputActionValue& Value);
+	void Input_JumpPressed();
+	void Input_SlidePressed();
+	void Input_SlideReleased();
+	void Input_DashPressed();
+	void Input_FirePressed();
+	void Input_FireReleased();
+	void Input_AltFirePressed();
+	void Input_AltFireReleased();
+	void Input_Reload();
+	void Input_WeaponSlot(const FInputActionValue& Value);
+	void Input_ToggleSuppressor();
+	void Input_Execute();
+	void Input_InteractStarted() { StartInteract(); }
+	void Input_InteractCompleted() { StopInteract(); }
+	void UpdateInteract(float DeltaSeconds);
+	void Input_Chrono();
+
+	/** GDD §4.2: sliding into an enemy -> damage + stagger, once per enemy per slide. */
+	void UpdateSlideKick();
+
+	/** GDD §4.2: landing shock wave damage (centre -> edge) and stagger. */
+	UFUNCTION() void HandleLandingShockwave(FVector Location, float Radius, bool bFromSlam);
+
+	/** Aim zoom: FOV = base FOV / weapon AimZoom while aiming. */
+	void UpdateAimZoom(float DeltaSeconds);
+
+	/** GDD §4.2: the camera tilts sideways while sliding. */
+	void UpdateCameraTilt(float DeltaSeconds);
+
+	/** Sets Health/Armor/Max values from DA_VitalsTuning and the Combat set start values. */
+	void InitAttributes();
+
+	/** Keeps State.Invulnerable.Dash and the DashCharges attribute in step with the movement component. */
+	void SyncMovementToAbilitySystem();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Camera")
+	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Chrono")
+	TObjectPtr<UAegisChronoComponent> Chrono;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|GAS")
+	TObjectPtr<UAbilitySystemComponent> AbilitySystem;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Weapons")
+	TObjectPtr<UAegisWeaponInventoryComponent> WeaponInventory;
+
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|GAS")
+	TObjectPtr<UAegisAttributeSet_Vitals> VitalsSet;
+
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|GAS")
+	TObjectPtr<UAegisAttributeSet_Combat> CombatSet;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
+	TObjectPtr<UAegisMovementTuning> MovementTuning;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
+	TObjectPtr<UAegisVitalsTuning> VitalsTuning;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> SlideAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> FireAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> AltFireAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> ReloadAction;
+
+	/** F: glory kill / takedown / interact (GDD §4.1). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> ExecuteAction;
+
+	/** E held: interact (GDD §4.1). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	/** Q: Chrono-Reflex (GDD §4.1). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> ChronoAction;
+
+	/** V: attach / remove the suppressor of the held weapon (GDD §4.1, IA_ToggleSuppressor). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> ToggleSuppressorAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
+	TObjectPtr<UAegisCombatTuning> CombatTuning;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|GAS")
+	TSubclassOf<UGameplayAbility> GloryKillAbilityClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|GAS")
+	TSubclassOf<UGameplayAbility> ChronoAbilityClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|GAS")
+	TSubclassOf<UGameplayAbility> StealthTakedownAbilityClass;
+
+	/** Value 1..5 = slot key (IMC scalar modifiers). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> WeaponSlotAction;
+
+private:
+	float CameraRoll = 0.f;
+	TSet<TWeakObjectPtr<AActor>> SlideKickedThisSlide;
+	float BaseFieldOfView = 90.f;
+	bool bDiedBroadcast = false;
+	TWeakObjectPtr<AActor> FocusedInteractable;
+	bool bInteractHeld = false;
+	bool bInteractDone = false;
+	float InteractHeldTime = 0.f;
+};

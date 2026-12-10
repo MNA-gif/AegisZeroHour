@@ -4,6 +4,589 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
+## 11.12.2026 · Nebil · Chapter 1 play-tested by a bot, 4 bugs fixed; private GitHub repo
+- **Done:** new play-test bot `Tools/Tests/test_ch1play.py` (suite `ch1play`): plays bridge -> helipad with real input (run, jump, double jump, slide, jump + dash when stuck), shoots, reloads, picks up drops, fights every arena, climbs out of the dry dock pit; logs stuck spots, falls, water, frozen enemies and unfinished arenas. Bugs it found, fixed:
+  1. **No suppressor** (GDD §6: start weapon "Wraith with the temporary suppressor"; the Ch1 Shadow route takes lookouts down with it). Every shot was heard at 40 m, so the mandatory customs fight always alarmed the dry dock. New: `UAegisWeaponData::bStartsWithSuppressor` + `SuppressorDamageMultiplier` 0.9 (GDD mod table), `AAegisWeaponBase::ToggleSuppressor / IsSuppressed / SetHasSuppressor / OnSuppressorChanged`, V (`IA_ToggleSuppressor`) bound on the player; `DA_Weapon_Wraith` starts with it. Breaking at the end of Ch1 (GDD §7.4) is not done (no Ch2 yet).
+  2. **Enemies under the pier:** navmesh on the seabed, also under the pier deck; pier arena enemies walked there, out of sight, and the arena never ended. Seabed no longer affects navigation.
+  3. **Open ramps:** `SM_Port_Ramp_600` was a tilted plate; the bot fell off the T3 catwalk under it and was wedged. Now a closed wedge with one convex hull (all ramps of the kit).
+  4. Route notes, not bugs: the maze lane north of the 2-high K3b stack and the way round the pier high ground are narrow but walkable.
+- **Tested (PIE):** `ch1` 34/34 (new: suppressor quiet / V loud, no sea navmesh, ramps closed), `ch1play` 5/5 (192 s, 5/5 arenas finished by fighting, no stuck spot, no sea fall), `weapons` 24/24 (+ suppressor default and x0.9). Full regression of the other 16 suites green (detection 14/14 after its noise test removes the suppressor; enemy 17/17 after the test's teleport helper stops the old path; gore 11/11 on re-run, the leg hit failed once).
+- **Not tested:** a human playthrough; suppressor HUD icon (none yet: `OnSuppressorChanged` is there for the HUD).
+- **Next:** HUD suppressor icon; Ch1 hand playtest; M1 row 9 Workbench, row 10 Save / checkpoints.
+- **Problems:** a Python-spawned `NavModifierVolume` had no brush and did nothing; convex decomposition made a hull traces missed (CLAUDE.md gotchas).
+
+## 10.12.2026 · Nebil · Chapter 1 grey box rebuilt to LDD v2
+- **Done:** `build_ch1_rusty_rain.py` rewritten to the v2 reverse-S layout (A1 Bridge ... F2 Helipad, 930 meshes, 58 lights, 12 enemies, 5 arenas with `<Arena>_Entry` / `_Fallback` markers, 5 checkpoint placeholders, landmarks L1 crane beacon / L2 orange boat light / L3 tanker warning). Crane walkway = Platform_400 plates (the railed walkway on stacks had no navmesh). Port kit: closed pieces now use one simple box collision (`solid_collision()`; container insides were navmesh islands). The crane cabin Nano stash moved to the plaza high ground (the crane ladder is a placeholder until M2). Sniper-nest sandbags turned along the parapets (they blocked L2).
+- **Tested (PIE):** `test_ch1.py` 31/31, new `s_readability`: spawns visible from each arena entry and never behind it, fallback <= 15 m, no drop below -300 on the critical path (200 cm samples), L1/L2/L3 visible from the bridge; all tutorial, Shadow, patrol, lookout, Storm and arena checks on v2 coordinates. The walkway Rusher test now accepts "down and within HoldDistance" (it waits there while others hold the melee tokens). Screenshots `docs/levels/ch1_after_topdown.png`, `ch1_after_bridge_view.png`.
+- **Not tested:** LDD checklist items 1-3 (exit light brightest, blue Shadow entrances, green reward lamps) and 8 (walk-through time) need screenshots per entrance and a hand playtest; other regression suites not re-run after the kit collision change.
+- **Next:** Nebil plays the chapter by hand; then M1 row 9 Workbench and row 10 Save / checkpoints.
+- **Problems:** the walkway Rusher test was flaky at 425 cm (hold distance 450, not attack range 180) -> test limit = HoldDistance + 50.
+
+## 10.12.2026 · Nebil · Chapter 1 redesign (paper layout, level-designer skill)
+- **Done:** new user skill `level-designer` (~/.claude/skills). Audit of the v1 grey box + v2 design in `docs/levels/L_Ch1_RustyRain_LDD.md` (intent, reverse-S layout ~520 m, 3 landmarks, thresholds with checkpoints, encounter table with fallbacks, pacing chart, readability checklist). "Before" top-down: `docs/levels/ch1_before_topdown.png`.
+- **Next:** Nebil's go -> rebuild the grey box to v2 with the builder, adapt `test_ch1.py`, screenshots, hand playtest.
+- **Problems:** none; nothing in the level changed yet.
+
+## 10.12.2026 · Nebil · High enemies no longer stuck (ledge drop) + Ch1 fixes
+- **Done:** Nebil reported "enemies up high get stuck when they see us". Cause: the crane walkway is a navmesh island; the chase got a partial path, walked to the edge and waited forever. New `AAegisAIController::TryLedgeDrop` (called by "Aegis Chase Target"): with a partial path (at its end) or no path, and the target 150-900 cm lower, the enemy jumps straight up, then is pushed toward the target near the top (clears ~1 m rails). `UAegisCombatTuning` "AI|Ledge Drop" (min / max height, edge radius, forward 400, up 550, push below 100 cm/s, cooldown 2 s; Not in GDD). Ch1: the walkway guard is now a Glass Cannon (`B1_Yard_Walkway_Lookout`, GDD §7.1 lookouts taken down with the Wraith); `stack()` got a base height, so the dry dock hull containers now stand on the pit floor (they floated at 0..500 and the hull lookout fell into the pit); Nano_Hull stash moved onto a hull stack. Navmesh of L_Ch1 set to **Dynamic** runtime generation (PIE kept getting an empty static navmesh copy -> all MoveTo failed).
+- **Tested (PIE):** `test_ch1.py` 26/26: a Rusher put on the walkway with the player 5 m below jumps once (`GetLedgeDrops` 1), lands (z 148) and reaches the player (2.95 m); lookouts stand on walkway z 592 / hull z -12; patrols pass again. Build succeeded.
+- **Not tested:** drops into the sea / pit edge cases; other regression suites (chase task changed).
+
+## 10.12.2026 · Nebil · Guard patrols (GDD §4.9 Hidden, §7.1)
+- **Done:** Nebil reported "enemies stand still". Cause: Hidden had no behaviour (comment said "patrol routes come with the gray box chapter"). New `AAegisPatrolRoute` (AegisGameplay, spline points = stops, `bLoop` or ping-pong); `AAegisEnemyBase::PatrolRoute` (set on the placed instance); `AAegisAIController::UpdatePatrol`: Hidden walks the route at `WalkSpeed`, waits `PatrolStopWait` at each stop, rejoins at the nearest stop after Suspicious / Search; a guard without a route walks back to its post (spawn point, old facing) after a search. New `UAegisDetectionTuning` fields `PatrolStopWait` 2.5 s, `ReturnToPostDistance` 150 cm (Not in GDD). Ch1: 5 routes (yard loop, crane walkway back and forth, north / south quay, dry dock pit loop); bridge guards, gate guards and lookouts stay posted. `run_suites.py` waits for a running navmesh build before PIE.
+- **Tested (PIE):** `test_ch1.py` 24/24, new `s_patrol`: the 5 routed guards moved > 4 m and reached stops in 20 s while staying Hidden, the walkway guard stayed on the walkway (lowest z 592), the 7 posted guards did not drift. By hand: standing in the open yard, the patrolling yard guard walked up, saw the player and started the yard arena. Build succeeded.
+- **Not tested:** return-to-post after a search by input; other regression suites (AI controller changed: Hidden branch only).
+- **Problems:** the first run failed with "moved 0" because PIE started while `RebuildNavigation` was still running (empty navmesh copy, every MoveTo failed) -> the runner now waits.
+
+## 10.12.2026 · Nebil · Chapter 1 level L_Ch1_RustyRain (GDD §7.1, M1 row 13 in the real level)
+- **Done** (decision: no more test maps for content; build straight in the chapter levels). New level `/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain`, built by `Tools/Env/build_ch1_rusty_rain.py` (re-runnable, removes only actors tagged `Ch1`). 414 meshes, 30 lights, 12 placed enemies, 5 arenas, outliner folders per zone, actor names `A1_Bridge_*` ... `F2_Helipad_*`.
+  - **A Bridge + descent:** railway bridge at 12 m (player start), lane closed by 3-high container rows; landing (shock wave) -> pipe racks with a 130 cm gap (slide) -> 400 cm concrete block (double jump) -> 600 cm gap at 400 cm (jump + dash) with a climb-out step -> 2 guards with their backs to the lane (first takedown).
+  - **B Entrance Yard:** Storm = fuel tanker in front of the main gate (red warning light), barrels, 2 ramps, 5 guards (one Glass Cannon on a perch) in an alarm zone whose Combat starts the yard arena (`DA_Arena_Ch1_Yard`: 2 waves, 12 enemies, 2 Glass Cannons). Shadow = covered tunnel on the north wall (blue entrance light, Bio stash at the end) and crane walkways on 2-high stacks (blue access light, Nano stash on the 750 cm "crane cabin"); 2 fuse boxes, each darkens half of the yard (light volume + 2 lamps).
+  - **C Container Maze:** 18 stacks 1-3 high with stair steps, perches on the 3-high tops, crane stand-in (pillar + red light), Nano stash on a top stack; arena `DA_Arena_Ch1_Maze` = GDD 3 waves (6 + Technician / 4 + 2 Glass Cannon + Technician / Elite + 4).
+  - **D Customs warehouse:** roofed hall, low partition (glass placeholder), arena of 4 smugglers behind it (`DA_Arena_Ch1_Customs`), 2 stashes, intel placeholder.
+  - **E Dry dock no. 4 + office:** 20 x 40 m pit, 6 m deep, hull stand-in, scaffold walkways, way out by steps; 5 guards in an alarm zone + short Storm arena; office/cell with the GDD L1 / L2 props (table, two chairs facing, coffee + tea cups, no restraints), Bio stash.
+  - **F Escape pier:** 35 pier tiles, toppled containers as cover, fuel drums, boat stand-in, sea bed with climb-back steps; boss arena with stand-in waves (`DA_Arena_Ch1_Pier_StandIn`: Elite + 4) until Malik exists; helipad (level end marker).
+  - Night storm: moon, HDRI sky light, fog, exposure 10, weather controller (rain + lightning). Main path = warm sodium lights, Shadow entrances = blue (GDD §7.0).
+  - Port kit: new `SM_Port_Floor_2000`, `Wall_2000`, `Pillar_600`, `Ramp_600`, `PipeRack_400`.
+  - Placeholders (`TargetPoint`, folder Placeholders) for what is missing: opening cinematic, tanker explosion, knee-deep water, crane cabin, glass + Chrono pop-up, intel log, door kick + "Geç kaldık", Malik, interrogation, Emre arrival.
+  - Not in GDD: every size and position, enemy counts outside the arenas, stash places (budget from §4.12).
+  - Test runner: `run_suites.py` knows "ch1" (loads the level and starts PIE on the bridge).
+- **Tested (PIE):** new `Tools/Tests/test_ch1.py` 21/21: content (5 arenas, 2 zones with 5 members each, 12 enemies); stashes Nano 4 / Bio 3, 7/7 hidden, `aegis.Economy.Report 1` says "Nano OK / Bio OK"; fuse boxes linked; weather (rain on, wetness 1, lightning at 23.9 s); **tutorial with real input:** running off the bridge lands at x -9877 with the shock wave, slide passes the pipes (standing capsule 176 cm > 130 gap), a plain run is stopped by the 400 block, double jump gets on it (feet 402), jump + dash crosses the gap (lowest 491), the lane leads to the guards; climb-out step 250; guards face away; Shadow geometry (tunnel roof 420, walkway 500 from a 250 step); dry dock steps -350 / -100; Storm: the gate guard sees the player -> zone Combat -> yard arena active, wave 1 alive; maze arena starts with the Support, customs and pier arenas start. Screenshots `Saved/ch1_bridge_view.png`, `Saved/ch1_yard_gate.png`.
+- **Not tested / not done:** a full hand playthrough start -> pier (time budget 16-20 min not measured); a full Shadow run without alarm; the dry dock climb-out by input (geometry only); arenas have no doors and no checkpoints (row 10); boss, cinematics, tanker explosion, crane, water, intel, door kick (placeholders); the other regression suites were not re-run (no gameplay code changed, only the kit meshes were rebuilt); rain also falls inside the warehouse.
+- **Next:** play the chapter by hand and say what feels wrong; then M1 row 9 Workbench and row 10 Save / checkpoints (needed for the chapter).
+- **Problems:** a running jump off the 12 m bridge flies ~15 m and cleared the pipes -> bridge moved 20 m back. Measured double jump is ~216 cm at the feet (not 277), mantle reaches 260 above the feet -> a 500 wall cannot be climbed; the tutorial uses a 400 block. The editor crashed once in D3D12 after `HighResShot` / Slate captures with the window hidden; relaunched, nothing lost (level was saved).
+
+## 10.12.2026 · Nebil · Chapter 1 assets (CC0 textures, port kit, rain + lightning, GDD §7.1)
+- **Done** (GDD §7.1 atmosphere: heavy rain with Niagara, wet materials, rusty container maze, lightning on the horizon every 20-40 s).
+  - **Textures (CC0):** 8 ambientCG / Poly Haven sets (CorrugatedSteel005, PaintedMetal004, Rust009, Asphalt031, Concrete034, DiamondPlate008A, MetalWalkway013, Planks037A; 37 textures) + HDRI `T_HDRI_MoonlessGolf` in `/Game/Aegis/Environment/Port/Textures`. Licence notes in `ThirdPartyLicenses/ambientCG_PolyHaven.md`.
+  - **Material:** `M_PortSurface` (paint tint, detail normal, world-space rust mask, wetness from `MPC_Weather`: darker base colour, glossy, flatter normal, up-facing surfaces wetter) + 12 instances (`MI_Port_*`: asphalt, concrete, steel, plate, walkway, planks, rust, 4 container colours, tanker).
+  - **Port kit** (`Tools/Env/build_port_kit.py`, Geometry Script, re-runnable): `SM_Port_Container20/40`, `Floor_400`, `Wall_400`, `Platform_400`, `Walkway_400`, `Pier_400`, `Barrel`, `FuelTanker`; 50 cm grid, complex collision, 200 cm per UV.
+  - **Rain:** `NS_Rain` = GPU emitter "Rain" (6000 streaks recycled in the camera view 1-25 m, velocity-aligned 1-1.6 x 40-70 cm sprites, ~1100 cm/s, light wind) + CPU emitter "Splash" (500/s on a 15 m disc around the actor, 0.2-0.3 s). Materials `M_RainStreak` (unlit translucent, brighter during a flash) and `MI_RainSplash`. Fixed bounds 60 x 60 x 45 m.
+  - **`AAegisWeatherController`** (C++, one per level): starts the rain, writes Wetness / RainIntensity to `MPC_Weather`, flashes lightning every 20-40 s (own movable directional light + `LightningFlash` in the MPC; quick pulse, 60 % chance of a second pulse). Cheat `aegis.Weather.Lightning`. Numbers in new `DA_WeatherTuning`.
+  - **Test map `L_Test_Port`** (`Tools/Env/build_port_test_scene.py`, re-runnable): 48 x 48 m asphalt yard, pier, walls, 12 container stacks (1-3 high), tanker, barrels, catwalk on top of a stack; moonlight, HDRI sky light, volumetric fog, red / blue / orange neon and sodium lamps, warm start landmark; weather controller.
+  - Not in GDD: wetness 1, rain intensity 1, flash 0.18 s, double flash 60 % / 0.12 s, flash light 6 lux, all rain particle numbers, the scene layout and light colours.
+- **Tested (PIE):** the pawn spawns in `L_Test_Port`; at runtime `MPC_Weather` Wetness = 1 and RainIntensity = 1; the rain component is active with `NS_Rain` and the streaks are visible; the first lightning was scheduled 35.9 s after start (inside 20-40); `aegis.Weather.Lightning` raises the lightning count and the flash lights the yard (checked with a 3 s flash, then set back to 0.18 s); `NS_Rain` compile state UpToDate, no errors. Screenshots `Saved/port_night_yard.png`, `Saved/port_night_corridor.png`, `Saved/port_lightning.png`. C++ build succeeded.
+- **Not tested / not done:** splashes are hard to see at game distance (to tune); wet asphalt reflections are weak; screen-space drops and the visor rain layer; rain / thunder sounds; the crane (not built); performance of 6000 GPU particles not measured; regression suites not re-run (no gameplay code changed); the yard is an art test, not a level-blockout layout (no checkpoints, no route).
+- **Next:** M1 plan row 9, Workbench (GDD §4.11, §4.12); later the chapter 1 blockout with this kit.
+- **Problems:** in a new level the `StartPIE` tool without a start transform spawned the pawn at 0,0,0 (inside the floor) -> pass `startTransform`. Manual exposure bias 3 gave a black screen; 10 works. Moon + flash directional lights gave the forward-shading priority warning -> moon priority 1.
+
+## 09.12.2026 · Nebil · M1 step 9 (Economy subsystem, GDD §4.12)
+- **Done** (GDD §4.12: Nano-Alloy and Bio-Polymer units; enemies drop only fragments, 3 fragments = 1 unit (§4.7); whole units come from stashes; chapter budgets Nano / Bio 5/4, 5/4, 6/4, 6/4, 5/3 = 27 / 19; fragments ~20 % of a budget; >= 60 % of stashes on the Shadow route or in exploration areas; `aegis.Economy.Report` from §14.6).
+  - **`UAegisEconomySubsystem`** (game instance subsystem, so the resources stay when the chapter map changes): units, loose fragments, fragments collected, stashes opened; `AddFragment`, `AddUnits`, `CanAfford`, `Spend` (refuses and takes nothing if there is not enough; the workbench in row 9 uses it), `ResetEconomy`; events `OnResourcesChanged`, `OnUnitCompleted`, `OnStashOpened`.
+  - **Old way removed:** the counters on `AAegisPlayerCharacter` (`AddResources`, `AddResourceFragment`, `GetNanoAlloy`, `GetBioPolymer`, `GetNanoFragments`, `GetBioPolymerFragments`) are gone. Pickups and `aegis.GiveResources` now go to the subsystem; `test_loot.py` and `test_cheats.py` read the subsystem.
+  - **`AAegisStash`** (gray box case 50 x 35 x 30 cm, blue = Nano-Alloy, green = Bio-Polymer, dark once opened): `Resource`, `Units`, `Route` (Shadow / Storm / Exploration); hold E (the `IAegisInteractable` from step 8) for 0.5 s to open it once; `SetContents` for stashes spawned at runtime (boss drops later).
+  - **`aegis.Economy.Report [chapter]`** prints every stash (name, resource, units, route, place, opened), the totals, the hidden share against 60 % and the chapter budget (stash part = budget x 0.8, within 1 unit = OK, else TOO FEW / TOO MANY), and what the player holds. Chapter 6+ says that nothing may be placed after T5.
+  - Data: new `DA_EconomyTuning` (Project Settings > Aegis Gameplay > Economy): fragments per unit 3, chapter budgets, fragment share 0.2, hidden share 0.6, open time 0.5 s, stash colours.
+  - Not in GDD: stash open time 0.5 s, stash size and colours, "OK within 1 unit" in the report.
+- **Tested (PIE):** new `Tools/Tests/test_economy.py` 7/7: GDD numbers (3, budgets, 27 / 19, 60 %, 20 %); real Nano-Alloy fragment pickups go 0+1 -> 0+2 -> 1+0 with one unit event; 2 Bio-Polymer fragments stay fragments; a stash shows "[E] Open stash", opens after 0.50 s held, +2 Bio-Polymer, then no prompt and a second hold gives nothing; spending 2 Nano with 1 is refused and takes nothing, 1 Nano + 2 Bio is paid; the report with 4 stashes says chapter 1 "Nano OK / Bio OK" and "TOO FEW HIDDEN" (2 of 4), chapter 3 OK, chapter 6 "No GDD budget". `test_loot` 20/20 and `test_cheats` 10/10 on the subsystem. Full regression 280/280 (economy 7, takedown 9, detection 14, alarm 13, elite 16, support 17, glasscannon 20, enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11, hud 14, movement 31, arena 21). Screenshot `Saved/economy_stashes.png`.
+- **Not tested / not done:** keeping the resources across a real map change (no second chapter map yet); saving them to disk (save system, later); a resource counter on the HUD (it comes with the workbench screen, row 9); boss drops (bosses are M2+); the stash model and opening sound (art).
+- **Next:** M1 plan row 9, Workbench (GDD §4.11, §4.12).
+- **Problems:** the runtime-spawned stash kept the colour of its default type; fixed with `SetContents`. Non-ASCII characters inside C++ `TEXT()` showed as "Â·"; the report text is ASCII now.
+
+## 09.12.2026 · Nebil · M1 step 8 (Stealth takedown + fuse boxes, GDD §4.9)
+- **Done** (GDD §4.9: takedown = F behind the enemy, within 150 cm, enemy not in Combat, 1.2 s silent; witnesses in sight become Suspicious. Fuse box = hold E 1.5 s, the area's lights go out, enemy sight range -50 %, 1-2 enemies turn Suspicious and come to check the box, can be switched back on).
+  - **`UGA_StealthTakedown`** (C++, given to the player next to the glory kill): F runs the glory kill first (a staggered enemy), else the takedown. Target = nearest living enemy within 150 cm whose back faces the player (rear arc 120 deg) and that is not in Combat. Placeholder animation like the glory kill: the player snaps behind it, input locked for 1.2 s (player clock), then the enemy dies with kill type `StealthTakedown` (its loot and Chrono gain were already there). No noise. At the start and at the end every other enemy that sees the player turns Suspicious (`WitnessTakedown`; the victim does not count as a found corpse for it, so the GDD row "-> Suspicious" holds). The body stays 90 s (killed outside Combat).
+  - **Interaction (GDD §4.1 E hold):** new `IAegisInteractable` interface; the player traces 220 cm from the camera, holds E (`IA_Interact`, now set on `BP_AegisPlayer`) for the object's hold time; one use per press. The workbench (row 9) will use the same interface.
+  - **`AAegisFuseBox`** (gray box cube): links `LightVolumes` and light actors. Off: the volumes go to `FuseOffLightLevel` 0 (sight 2500 -> 1200 cm), the lights hide, and 1-2 of the nearest enemies within 30 m that are not in Combat get a stimulus at the box (Suspicious, walk there). On: the saved levels and lights come back.
+  - **HUD (only listens):** under the crosshair "[F] Takedown" when a takedown is possible, "[E] Lights off / on" when looking at a box, and a ring around the crosshair that fills while E is held. Texts, sizes in `DA_HUD` (Prompts); the prompt sits 100 px below the centre at text scale 1.5 after the screenshot check.
+  - Data: `DA_CombatTuning` (takedown range 150, time 1.2, rear arc 120, stand-off 10; interact range 220), `DA_DetectionTuning` (fuse hold 1.5, off level 0, checkers 1-2, radius 30 m).
+  - Not in GDD: rear arc 120 deg, invulnerable during the takedown (same state as the glory kill), interact range 2.2 m, check radius 30 m, box size.
+- **Tested (PIE):** new `Tools/Tests/test_takedown.py` 9/9: GDD numbers; F target and "[F] Takedown" only from behind at 1.3 m (not in front, side, 2 m, or when the enemy is in Combat); a real F press: takedown 1.17 s, dies with StealthTakedown, input free again; nobody heard a noise, body 90 s; a witness 19 m away -> Suspicious (not Search / Combat), an enemy looking away stays Hidden; fuse box: "[E] Lights off", ring 0.50 at 0.75 s, released early = nothing; held 1.50 s -> volume dark, lamp off, sight 2500 -> 1200; the nearest enemy turned Suspicious and went to the box, others and a far one stayed Hidden; switched back on, level and lamp restored. Full regression 273/273 (takedown 9, detection 14, alarm 13, elite 16, support 17, glasscannon 20, enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11 on the rerun (the known flaky right-leg aim check failed once), hud 14, movement 31, arena 21). Screenshots `Saved/takedown_prompt.png`, `Saved/fusebox_prompt.png`.
+- **Not tested / not done:** a real E key hold (tested through `StartInteract` / `StopInteract`, the same functions the input calls); the neck-break / knife animations and sounds (art, M2); a fuse box in a real level with real lights (gray box chapter); gamepad prompts (the texts say [F] / [E]).
+- **Next:** M1 plan row 8, Economy subsystem (GDD §4.12).
+- **Problems:** a test edit put a comment after a Python line-continuation backslash; the suite runner crashed and left PIE running (fixed; `run_suites.py` reports such crashes in the log).
+
+## 09.12.2026 · Nebil · M1 step 7 (Alarm states, GDD §4.9)
+- **Done** (GDD §4.9 alarm table: Hidden / Suspicious / Search / Combat; Suspicious 15 s -> Hidden, Search 60 s -> Suspicious, Combat 45 s without contact -> Search, reinforcements stay; a seen corpse -> Search; Combat starts the zone's Storm route arena).
+  - **Alarm state in `UAegisDetectionComponent`** (per enemy): Hidden -> Suspicious when the meter starts to fill or a noise is heard; Suspicious / Search -> Combat when detected (or hit); timers above (Suspicious counts from the last sight / noise). Leaving Combat empties the meter so the player can be detected again. `OnAlarmStateChanged` event.
+  - **Behaviour** (`AAegisAIController::UpdateInvestigate`, run by the existing "Aegis Wait For Target" task, so all `ST_*` trees got it without asset edits): Suspicious walks to the last sight / noise point; Search walks random reachable points within 15 m of the search centre (the corpse, or where the player was last seen) and stands 2 s at each; Hidden stands (patrol routes come with the gray box chapter, plan row 13). Walk speed outside Combat (`UAegisEnemyData.WalkSpeed` 250), run speed in Combat.
+  - **Flashlight** (GDD "turns its flashlight on"): a spot light on each enemy, on in Suspicious and Search, off in Hidden, Combat and death. Look values in `DA_DetectionTuning` (Flashlight section).
+  - **Alarm zone:** new `AAegisAlarmZone` (designer box + `StormArena` link to an `AAegisArenaDirector`). Enemies inside the box and the arena's reinforcements are members. One member in Combat -> all members join Combat with the player as target and the Storm arena starts (once; a cleared arena stays cleared). Contact (any member sees or hits the player) restarts every member's 45 s timer, so the zone drops to Search together.
+  - **Corpses:** an enemy killed outside Combat stays 90 s (`StealthCorpseLifeSpan`) so others can find it; killed in Combat keeps the short 2 s. A killing shot no longer turns the dying enemy into a Combat alarm by itself (its gunshot noise still counts).
+  - **Debug:** `aegis.AI.ShowDetection 1` text now starts with the alarm state and its time left; a yellow line shows the walk goal.
+  - **Old way replaced:** the AI controller takes / drops its target from the alarm state (the `OnDetected` binding is gone). **Also affected:** `test_detection.py` now keeps its enemies still (`disable_movement`) because Suspicious enemies walk to the player and fill faster up close.
+  - Not in GDD: walk speed 250, search radius 15 m, 2 s per search point, accept radius 1.2 m, corpse 90 s, flashlight look, Search also uses the flashlight.
+- **Tested (PIE):** new `Tools/Tests/test_alarm.py` 13/13 (GDD timers 15 / 60 / 45 in the data; the run shortens them in memory to 5 / 4 / 3 s and puts them back): Hidden at start, walk 250, flashlight off; a heard gunshot -> Suspicious + flashlight + walked 998 -> 380 cm towards the noise; Suspicious -> Hidden after 4.97 s (timer 5); meter starts -> Suspicious, walks to where it saw the player; detected -> Combat, target, run 650, flashlight off; zone: 3 members, one hit -> all 3 in Combat, Storm arena Active, 1 raise; no contact -> all 3 to Search after 2.95 s (timer 3), targets dropped; search points 7-14 m from the centre (last seen spot); Search -> Suspicious after 3.97 s (timer 4) -> Hidden, arena still active; stealth kill: body 90 s, nobody alarmed; witness sees the body -> Search around it; hit while searching -> Combat; kill in Combat -> 2 s body. Full regression 257/257: detection 14, alarm 13, elite 16, support 17, glasscannon 20, enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11, hud 14, movement 31, arena 21. Screenshot `Saved/alarm_flashlight.png` (L_Test_Arena: an alarmed Rusher with its flashlight beam on the wall).
+- **Not tested / not done:** the real 15 / 60 / 45 s timers in play (only the shortened ones); a zone and arena in a real level (gray box chapter); "Search: doors lock" (needs the zone's doors, gray box); barks; patrol routes in Hidden; Search in groups (now each enemy walks its own random points around the same centre); a corpse found when the body lies under another enemy's ragdoll.
+- **Next:** M1 plan row 7, Stealth takedown + fuse boxes (GDD §4.9).
+- **Problems:** after the full test run PIE was left on L_Test_Arena, so the first screenshot spawned enemies on the wrong map (fixed by checking the PIE world name). In daylight on L_Test_Movement the flashlight cannot be seen; the arena map is darker.
+
+## 09.12.2026 · Nebil · M1 step 6 (Detection component: stealth meter, GDD §4.9)
+- **Done** (GDD §4.9: 70 deg cone, 25 m sight / 12 m in the dark, light is a multiplier, crouch x0.5 / run x1.0 / slide-dash x1.5, noise radii suppressed shot 5 m / shot 40 m / dash 8 m / ground slam 20 m, white -> yellow -> red arc over the enemy).
+  - **`UAegisDetectionComponent`** (C++, on every `AAegisEnemyBase`): each frame, if the player is in the cone, in range and not behind a wall (enemies do not block), the meter fills: 0.5 s at <= 5 m up to 3 s at the edge of the range, x stance, x light (x0.5 in full dark). A heard noise adds 0.5. Full meter = detected: `OnDetected` fires once and the AI takes the player as target. No sight or noise for 2 s -> the meter drains 0.2/s. It keeps `LastStimulusLocation` for the alarm states (next step). Uses the enemy's own time (Chrono Reflex / `aegis.AI.Freeze` slow it).
+  - **Old way removed:** the AI controller's AIPerception sight sense and `UAegisEnemyData.LoseSightRadius` are gone; sight is only the meter now. **Also affected:** damage and arena alerts still give the target at once (the meter is set full, no arc); `test_enemy.py` sight check waits 4 s instead of 2 s (the meter takes ~1.9 s at 16 m).
+  - **Light:** new `AAegisLightVolume` (designer box, `LightLevel` 0..1, `Priority`; M1 decision: volumes, not probes). Outside any volume `DefaultLightLevel` 1 (lit). `SetLightLevel` is ready for the fuse boxes.
+  - **Noise:** the player's shots (`bSuppressed` on `UAegisWeaponData`, false for all weapons until mods), dash start and ground-slam landing call `UAegisDetectionComponent::ReportNoise`.
+  - **Data:** new `DA_DetectionTuning` (`UAegisDetectionTuning`), linked from `DA_CombatTuning.DetectionTuning`. Arc colours / size in `DA_HUD` (Detection section).
+  - **HUD:** `AAegisHUD` draws a ring over each enemy that is noticing: grey empty ring, filled part white below 50 %, yellow from 50 %, full red for 2 s after detection, then hidden.
+  - **Debug:** `aegis.AI.ShowDetection 1` cone now has the range of the moment (shorter in the dark) and the meter colour (green / white / yellow / red) plus "meter %, light, stance x" text.
+  - Not in GDD: fill times 0.5 / 3 s, near 5 m, dark fill x0.5, noise gain 0.5, drain delay 2 s and 0.2/s, red shown 2 s, default light 1, arc look.
+- **Tested (PIE):** new `Tools/Tests/test_detection.py` 14/14 (GDD numbers in the data; 10 m standing lit detected in 1.10 s (expected 1.12); target set when full; HUD arc white then yellow from 50 %, red when detected, hidden after 2 s; behind it / 27 m / behind Block_300 = meter 0; crouch 2.27 s (expected 2.25, stance x0.5); dark volume: range 1200, unseen at 16 m, 4.60 s at 10 m (expected 4.57); drain holds 2 s then falls; a real shot heard 30 m away +0.5, 2 shots = detected, 45 m hears nothing; suppressed / dash / slam heard just inside the radius, not just outside; a real dash heard at 6 m; damage = instant target with no arc). Full regression 244/244: detection 14, elite 16, support 17, glasscannon 20, enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11, hud 14, movement 31, arena 21. Screenshot `Saved/detection_arcs.png` (yellow 75 % and white 45 % arcs).
+- **Not tested / not done:** a real ground slam heard (tested through `ReportNoise` with the slam type; the slam call sits next to the existing shockwave broadcast); light volumes in a real level (gray box chapter); a seen corpse -> Search and losing the player (alarm states, next step); a suppressor mod.
+- **Next:** M1 plan row 6, Alarm states (Hidden / Suspicious / Search / Combat, GDD §4.9 timers 15 s / 60 s / 45 s).
+- **Problems:** `AegisEnemyData.h` had broken "§" characters (an earlier PowerShell edit saved it in the wrong encoding); fixed back to UTF-8. In the first test run the player's bullet hit the enemy it was testing noise on (damage = instant detection): noise tests must shoot away from the enemy.
+
+## 09.12.2026 · Nebil · M1 step 5 (Elite variant: chain Rusher "Zincirli Fedai")
+- **Done** (GDD §5.1 Elite: role upgraded, health x2.5, a new ability, max 3 per chapter; §5.3 Ch1 Elite "throws a chain and pulls the player"; §5.2 Elite = 8 points).
+  - `Content/Aegis/Characters/Enemies/Elite/`: `BP_Enemy_Elite` (copy of the Rusher BP, capsule scale 1.15 so it reads bigger), `DA_Enemy_Elite` (copy of the Rusher DA, `bElite`, chain on), `DA_Vitals_Elite` 375 health (= Rusher 150 x 2.5) / 50 armor. Same Kallari model, Rusher state tree and gib pieces (no new art, licence `Paragon_Kallari.md`).
+  - **Chain (C++, `AAegisEnemyBase`, new `Chain` section in `UAegisEnemyData`):** wind-up 0.8 s (telegraph colour + `SFX_Chain_Windup`, aim follows the player until 0.25 s before the throw) -> chain head flies from `hand_r` at 40 m/s up to 18 m (walls stop it, enemies do not) -> on a hit 10 Kinetic damage + `SFX_Chain_Hit`, the player is pulled to 2.2 m at 18 m/s (max 1.2 s) -> the normal Rusher melee follows. Cooldown 6 s.
+  - **Counters:** step/dash out of the line after the aim locks (miss); dash i-frame / any `State.Invulnerable` (the chain passes); a stagger (slide kick) stops the wind-up (no cooldown spent); death and glory stagger stop it too.
+  - **AI:** `Aegis Chase Target` throws the chain when the target is 6-18 m away, in sight, and a ranged attack token is free (GDD §5.2 token rule); closer than 6 m it fights in melee as before.
+  - **Director (GDD §5.1 "max 3 per chapter"):** `DA_CombatTuning.MaxElitesPerChapter` 3; all arena directors of a level together send at most 3 Elites, a capped Elite is skipped (a wave of only Elites then ends). `ResetArena` (retry after death) gives the arena its Elites back.
+  - Sounds are our own (`Tools/Content/make_sfx.py`, note in `ThirdPartyLicenses/Generated_SFX.md`).
+  - Not in GDD: every chain number above, the 1.15 scale, the chain needing a ranged token.
+- **Tested (PIE):** new `Tools/Tests/test_elite.py` 16/16 (data: Elite flag, director role Elite / own role Rusher, 375 = 150 x 2.5, 8 points, max 3; spawned Elite has 375 health; throws from 12 m after a 0.80 s wind-up; chain visible; hook = 10 Kinetic; pulled 989 cm to 211 cm from it in 0.57 s; melee right after; no throw during the 6 s cooldown, a throw right after it; side step after the lock = miss with no damage; invulnerable = pass-through, not moved; stagger in the wind-up = no throw, no cooldown; from 26 m it walks in and throws at 18 m; at 3 m only melee). `test_arena.py` now 21/21 (+ a wave able to buy 5 Elites sends 3 and the arena ends; reset gives them back). Regression: support 17, glasscannon 20, enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, hud 14 all green; gore 10/11 on the first run (right-leg shot hit the left thigh), 11/11 on the rerun: a flaky aim check that was there before, gore code not touched. Screenshot: Elite next to a Rusher, chain in flight.
+- **Not tested / not done:** a real dash through the chain (tested with the same invulnerable tag via `aegis.God`); the chain hitting a wall in a real level; Elite in a level arena wave (GDD Ch1 wave 3: 1 Elite + 4 Rushers) waits for the gray box chapter; a chain model / rattle loop and a throw animation (now the Rusher telegraph / strike montages and a glowing line); barks.
+- **Next:** M1 plan row 5, Detection component (GDD §4.9 stealth meter).
+- **Problems:** `aegis.AI.ShowDetection` stayed on after `test_cheats.py` (console variables outlive PIE) and drew sight cones in screenshots; the test now turns it off. A global time dilation of 0.0001 broke the Kallari chain-blade physics until PIE restarted (use >= 0.02 for screenshots).
+
+## 09.12.2026 · Nebil · M1 step 4 (Glass Cannon enemy + off-screen rule)
+- **Done** (GDD §5.1 Glass Cannon, §5.2 off-screen attack rule). Model: Paragon Murdock (licence `ThirdPartyLicenses/Paragon_Murdock.md`).
+  - `BP_Enemy_GlassCannon` / `DA_Enemy_GlassCannon` / `ST_GlassCannon` / `ABP_Enemy_GlassCannon` / `AM_GlassCannon_*` / `SM_GlassCannon_Gib_*`; `DA_Vitals_GlassCannon` 60 health, 0 armor.
+  - **Telegraph (GDD):** 1.2 s red laser from the `Muzzle` socket along the aim line (stretched cylinder, brighter towards the shot, blinks once locked) + rising electronic sound (`SFX_GlassCannon_Charge`, stopped if the shot is cancelled); the body glows red. Shot: 70 Kinetic damage, `SFX_GlassCannon_Shot`.
+  - **Dash counter:** the aim follows the player until `AimLockTime` 0.3 s before the shot, then locks; a dash out of the line makes it miss. `AimHeightOffset` 50 cm aims at the upper body so the laser points at the view.
+  - **High ground:** new `AAegisPerchPoint` (designer-placed). With `bUsesPerches` the `Aegis Ranged Combat` task claims the highest free perch within 30 m that is >= 10 m from the player and sees them, walks up and shoots from it; it gives the perch up when the player comes within 10 m, after 3 s without sight, or when it flees (6 m). One enemy per perch; a dead claimer frees it.
+  - **Off-screen rule (all ranged enemies, `DA_CombatTuning`):** a shooter outside the player's screen does x0.5 damage; before its first off-screen shot a warning sound plays (`SFX_OffScreenWarning`, at the shooter). If it goes off screen only at the moment of the shot, the shot waits 0.6 s after the warning. Coming back on screen re-arms the warning.
+  - Sounds are our own (made by `Tools/Content/make_sfx.py`, no download; note in `ThirdPartyLicenses/Generated_SFX.md`), Sound Class `SC_World`, attenuation `ATT_EnemyWarning`.
+  - New `Tools/Tests/run_suites.py`: runs many PIE test suites in one go (log in `Saved/Tests/suites_log.txt`).
+  - Not in GDD: recovery 2.0 s, spread 0.5 deg, range 40 m, preferred 22 m, flee 6 m, lock 0.3 s, perch distances and times, warning lead 0.6 s, laser look.
+- **Tested (PIE):** new `Tools/Tests/test_glasscannon.py` 20/20 (data; laser + sound during the aim; shot exactly 1.2 s after the telegraph; 70 Kinetic on screen; aim follows then locks and a 3.5 m side step dodges; stagger cancels shot, laser and sound; off screen: one warning before the first shot, 35 damage x2, back on screen 70; turned away mid-aim: warning at the shot, shot 1.8 s after the telegraph, 35 damage; perch claimed, ramp climbed, shot from the perch; second Glass Cannon does not take it; player close -> given up; dead claimer frees it). Regression all green: support 17 (test now faces the Support and waits for the bonds), enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11, hud 14, arena 19. Screenshots: model next to a Rusher, red laser + red glow.
+- **Not tested / not done:** headshot one-shot: only the Breacher kills it with one head shot (162); the Wraith needs 3 head bullets (28 each), so GDD's "headshot in one shot" needs the later marksman weapons; stealth kill (M1 step 7); Glass Cannon in an arena wave and perches in a real level (gray box chapter); bark lines; laser/sound art polish.
+- **Next:** M1 step 5, Elite variant.
+- **Problems:** the editor lost the MCP connection once after a test run (it was running again with a new PID; cause not found). Duplicating the Murdock demo ABP loaded `MurdockPlayerCharacter` again and PIE stopped at the compile-error dialog (see CLAUDE.md).
+
+## 09.12.2026 · Nebil · M1 step 3 (Support enemy)
+- **Done** (GDD §5.1 Support, §5.2 ranged tokens). Model: Paragon Lt. Belica (licence note `ThirdPartyLicenses/Paragon_LtBelica.md`).
+  - `BP_Enemy_Support` / `DA_Enemy_Support` / `ST_Support` / `ABP_Enemy_Support` / `AM_Support_*` / `SM_Support_Gib_*` / `M_SupportBond`; `DA_Vitals_Support` 120 health, 0 armor.
+  - **Bond:** up to `BondMaxTargets` 4 nearest non-Support allies within `BondRadius` 1500 cm. Bonded allies take damage x(1 - 0.3) (`AegisDamageLibrary`) and attack 25 % more often (recovery / 1.25), glow in the Support's colour (`BondedGlow` 0.12) and get a pulsing beam (cylinder + `M_SupportBond`). Bonds drop when an ally leaves the radius, the Support dies, or the Support is staggered (stagger rule Not in GDD); free slots refill.
+  - **First ranged attack** (in `AAegisEnemyBase`, any enemy with `bRangedAttack`): hitscan from the muzzle socket with `RangedSpreadDegrees` spread, `RangedDamage` 8 `Damage.Type.Energy`, Lyra tracer FX; the aim time is the telegraph (0.4 s), then recovery 1.2 s.
+  - **`Aegis Ranged Combat` StateTree task:** holds at `PreferredRange` 1600 cm (shoots up to x1.25), walks in when it has no line of sight, flees on the NavMesh when the player is within `FleeDistance` 700 cm, and shoots only with a ranged token (`DA_CombatTuning.MaxRangedAttackers` 3). Enemies now use RVO avoidance so they do not get stuck behind each other.
+  - All new numbers are DA fields; range, flee, spread, damage, aim/recovery times and look values are Not in GDD.
+- **Tested (PIE):** new `Tools/Tests/test_support.py` 17/17 (bond to the 4 nearest only, beam lengths match distances, glow, 20 -> 14 damage, fire rate x1.25, leave radius / stagger / death drop bonds, 3 of 3 shots hit for 8 Energy, a shot every 1.6 s, holds at 18.5 m, flees from 4.2 m to 7 m without shooting, never more than 3 ranged token holders with 5 Supports). Regression all green: enemy 17, weapons 23, loot 20, damage 11, chrono 19, cheats 10, gore 11, hud 14, arena 19. Screenshots: beams + glow, Support aiming at the player.
+- **Not tested / not done:** the off-screen rule for ranged enemies (comes with Glass Cannon), barks and sounds (need CC0 downloads), Support in an arena wave, bond beam art polish, a Support dying to gibs in a real fight (gib assets exist, only the shared gib path was tested).
+- **Next:** M1 step 4, Glass Cannon (Paragon Murdock).
+- **Problems:** opening the Belica demo character Blueprint pops a blocking compile-error dialog (see CLAUDE.md gotchas).
+
+## 09.12.2026 · Nebil · M1 step 2 (helmet HUD)
+- **Done** (GDD §12 HUD, §4.3 armor feedback). Nebil said to build it without a mock first.
+  - `AAegisHUD` (Canvas, `AegisUI`). It only reads the player and listens to events (`OnArmorPlateLost`, `UAegisLootSubsystem::OnLootCollected`) and never drives gameplay. It draws:
+    - **Bottom left:** health bar, 4 armor plates (each fills with its 25 armor), health and armor numbers.
+    - **"PLATE LOST":** the lost plate flashes and the text shows for 1.5 s (GDD §4.3).
+    - **Low health:** below 25 % the health bar pulses red (GDD §4.3).
+    - **Under the crosshair** (GDD §12):
+      - The Chrono bar is an arc, coloured charging / ready / active, with a tick at the activation percent (`ChronoMinActivatePercent`).
+      - Dash notches sit on a smaller arc; the recharging notch fills up.
+    - **Pickup messages** above the vitals: "+ BIO-GEL x2". The same type within 2 s adds up; messages fade out.
+    - **Overdrive:** a red full-screen tint while `State.Overdrive.Active` is on (GDD §4.6).
+    - **Crosshair and ammo block** as before.
+  - Timers use real time, so Chrono does not slow the HUD.
+  - New `UAegisHUDData` / `/Game/Aegis/UI/DA_HUD`: every size, colour, time and player-facing text (pickup names, PLATE LOST, RELOADING) moved out of the HUD class. `BP_AegisHUD.HUDData` = DA_HUD. All look values are Not in GDD.
+  - Player: `GetArmorPlateCount()`, `GetArmorPlatesLeft()`, `IsInOverdrive()`.
+- **Tested (PIE):**
+  - New `Tools/Tests/test_hud.py` 14/14:
+    - the vitals text matches the player
+    - a lost plate drops the count and shows PLATE LOST, which goes away after 1.5 s
+    - the low-health warning shows only below 25 %
+    - two Bio-Gels give one "BIO-GEL x2" message, which goes away after 2 s
+    - the Chrono arc shows 10 / 62 / 100 %
+    - the dash notches follow the charges
+    - the Overdrive tint shows only while Overdrive is on
+    - the ammo block is still there
+  - Regression: weapons 23/23, enemy 17/17, loot 20/20, damage 11/11, Chrono 19/19, cheats 10/10, gore 11/11, arena 19/19.
+  - Screenshots in L_Test_Movement (PLATE LOST, pickups, Overdrive tint) and L_Test_Arena.
+- **Not tested:**
+  - Detection arrows (they come with detection, M1 step 6).
+  - Style meter, boss bar, radio portrait (later milestones).
+  - The look at 4K and on a gamepad.
+  - Visor curvature / noise ("diegetic" look; GDD §12): the HUD is flat for now.
+- **Next:** M1 step 3, the Support enemy. Nebil adds the Paragon pack for it (suggested: Lt. Belica) from Fab first.
+- **Problems:**
+  - The editor crashed once in `EnhancedInput` while PIE was stopping, right after a test run in which the player died. No game code was in the call stack. After a relaunch, all suites passed and every StopPIE worked.
+  - `capture_image` fails while the editor window is minimized. Restoring the window fixed it.
+  - Player-facing texts are `FText` fields in DA_HUD; moving them to `ST_UI` (GDD §16.1.8) is still open.
+
+## 09.12.2026 · Nebil · M1 step 1 (role tags and role points for all roles)
+- **Done** (GDD §5.1 roles, §5.2 AI Director points):
+  - M1 plan approved (`docs/M1_PLAN.md`, decisions written there):
+    - HUD moves up to step 2.
+    - Ranged attacks are hitscan with a tracer.
+    - Detection light comes from light volumes.
+    - Support and Glass Cannon get new Paragon models.
+  - Native tags `Enemy.Role.Support`, `Enemy.Role.GlassCannon`, `Enemy.Role.Elite` (they were only in the .ini before).
+  - `UAegisEnemyData`:
+    - New `bElite` flag: Elite is a variant of a role, not a role of its own.
+    - New `GetDirectorRole()`: returns Elite for an Elite, otherwise the role.
+    - The AI Director points (`UAegisArenaData::GetPointsForData`, also BlueprintPure) and the loot base row both use the director role.
+  - `DA_Arena_Test` RolePoints: Rusher 2, Support 3, Glass Cannon 3, Elite 8 (GDD values).
+  - `DT_LootRules`: rows for Support, GlassCannon and Elite. Each is a copy of the Rusher row (ammo 0.3, Bio-Gel 0.15); the values are Not in GDD.
+- **Tested (PIE):**
+  - arena 19/19, with 3 new checks:
+    - points per role, and any Elite = 8
+    - an Elite uses the Elite tag for points and loot but keeps its role for behaviour
+    - every role has a loot base row
+  - loot 20/20.
+- **Not tested:** a real mixed wave (no Support / Glass Cannon enemy exists yet; comes with steps 3 and 4).
+- **Next:** M1 step 2, the HUD: health / armor, ammo, Chrono bar, dash charges, detection arrows, pickup messages, Overdrive tint. Show a mock first (visual change). Nebil adds the Paragon packs for Support (suggested: Lt. Belica) and Glass Cannon (suggested: Murdock) before step 3.
+- **Problems:** first build failed: the tag namespace is `AegisTags`, not `AegisGameplayTags`.
+
+## 09.12.2026 · Nebil · Dismemberment on the killing shot (arms, legs, head)
+- **Done** (GDD §4.8 gore rule; the rule itself is Not in GDD, decided by Nebil: only the killing shot, legs included, enemy behaviour unchanged):
+  - `Tools/Content/make_gibs.py` (editor tool): cuts limb pieces out of a skeletal mesh by dominant bone weight.
+    - Pieces: `upperarm_l/r`, `thigh_l/r` and `head` subtrees.
+    - Tentacle bones are left out; in the reference pose they stand out as 2 m rods.
+    - Orphan vertices are removed, the pivot sits at the limb root, and each piece gets one convex-hull collision.
+    - Re-running it updates the assets in place.
+    - Output: `Rusher/Gibs/SM_Rusher_Gib_{ArmL,ArmR,LegL,LegR,Head}`: arm 100 cm, leg 109 cm, head 22 cm.
+  - `AAegisGib`: a physics piece that ignores pawns, camera and bullets and removes itself after `GibLifeTime`.
+  - `UAegisEnemyData` "Gore" fields: `GibPieces` (bone + mesh), `GibSpeed`, `GibUpSpeed`, `GibSpin`, `GibLifeTime`, `GibFX`. All values are Not in GDD.
+  - `AAegisEnemyBase`:
+    - Weapons report each bullet hit through `NoteBulletHit`.
+    - On a normal (not glory) death, the limbs hit in that frame get `HideBoneByName`; a gib flies along the shot direction and sparks play at the wound.
+    - The model's physics bodies now block Visibility (query only), so arms and legs outside the Body volume can be hit.
+    - A Body-volume hit counts as torso (nothing comes off). A Head-volume hit or a head bone takes the head.
+    - A hit on the skeleton root body (a big hip shape in Kallari's physics asset) uses the nearest bone.
+  - `aegis.Gore 0` (reduced violence) turns dismemberment off.
+  - `UAegisTestLibrary::SpawnActorForTest`: Python cannot spawn into the PIE world by itself.
+- **Tested (PIE):**
+  - New `Tools/Tests/test_gore.py` 11/11:
+    - each arm, each leg and the head come off on a killing shot, with the bone hidden and the right piece simulating physics
+    - a chest kill and a non-killing arm hit take nothing
+    - `aegis.Gore 0` takes nothing
+    - pieces ignore bullets and pawns, and are gone after 6 s
+  - Regression: weapons 23/23, enemy 17/17, loot 20/20, damage 11/11, Chrono 19/19, cheats 10/10, arena 16/16.
+  - Slow-motion screenshot: left arm cut at the shoulder, the piece lands behind the Rusher.
+- **Not tested:** glory kill (the code skips dismemberment there, but no test covers it); hydraulic fluid / blood (only sparks for now; the GDD gore rule asks for blood + hydraulic fluid + sparks); a settings-menu switch for `aegis.Gore` (no settings menu yet).
+- **Next:** blood / hydraulic fluid effect at the wound and on the piece; a "Violence: Full / Reduced" option in the settings menu that sets `aegis.Gore`; gib meshes for the other enemy models.
+- **Problems:** first tries hit a leftover live test enemy in the line of fire. Fixed by moving tested enemies away and killing them (Python `destroy_actor` does nothing in PIE).
+
+## 09.12.2026 · Nebil · Weapons get Lyra art: first-person model, muzzle flash, tracer, impact, crosshair, ammo counter
+- **Done:**
+  - Copied 88 Lyra packages (rifle and shotgun models, 5 Niagara systems and their dependencies) into `Content/Weapons` and `Content/Effects`. Licence note: `ThirdPartyLicenses/Lyra.md`.
+  - `UAegisWeaponData` new "View" fields: `ViewMesh`, `ViewOffset/Rotation/Scale`, `MuzzleOffset`, `ViewKickBack/Pitch/Recovery`, `MuzzleFlashFX`, `TracerFX`, `ImpactFX`, `CharacterImpactFX`, muzzle light colour, intensity and time. `UAegisWeaponRules::ViewModelDepthScale` (0.25) feeds the camera's first-person scale, so the gun does not sink into walls.
+  - `AAegisWeaponBase`:
+    - `ViewMesh` (first-person primitive) is attached to the owner's camera; only the equipped weapon is visible.
+    - On each shot: model kick, muzzle light, and Lyra Niagara user parameters (`User.Trigger`, `User.MuzzlePosition`, `User.ImpactPositions` / `ImpactNormals` / `NumberOfHits`), with one tracer per pellet and separate world and character impacts.
+    - Module adds `Niagara`.
+  - `AAegisHUD` (Canvas):
+    - The crosshair gap grows with weapon spread (half while aiming).
+    - Bottom right: weapon name and `magazine / pool`; the counter turns red at 25 % of the magazine or less.
+    - The HUD only reads.
+  - `DA_Weapon_Wraith` uses `SM_Rifle` and `DA_Weapon_Breacher` uses `SM_Shotgun`, both at yaw -92 (barrel = mesh +Y). Muzzles: Wraith (0, 52, 2), Breacher (0, 34, 0). View offsets: Wraith (60, 15, -19), Breacher (53, 15, -18), so the stock stays >= 15 cm in front of the camera (closer, the near clip plane cut the rear half and it looked see-through).
+  - `ABP_Enemy_Rusher`: removed the 4 "Cast To KallariPlayerCharacter" nodes with their combo calls, the Attacking bind and the `Character` variable. They loaded the broken Paragon demo Blueprint, which blocked PIE with a "Blueprint compile error" dialog.
+- **Tested (PIE):**
+  - weapons 23/23 (new: model on `FirstPersonCamera` with the muzzle 85 cm ahead; 57 effects for 19 shots; HUD text `WRAITH | 21 / 240` matches).
+  - enemy 17/17, loot 20/20, damage 11/11, Chrono 19/19, cheats 10/10, arena 16/16.
+  - Screenshots in L_Test_Arena: tracer runs from the muzzle to the crosshair, sparks at the hit point; Breacher shows a wider crosshair.
+- **Not tested:** Breacher's muzzle point by number (only by eye; orientation corrected after Nebil's report, weapons re-run 23/23); fire sounds (not wired yet; Lyra sounds were not copied); the look at 4K.
+- **Next:** fire / reload sounds; first-person arms; models for Support / Glass Cannon / Elite (M1).
+- **Problems:** the first weapons run right after an editor restart missed all 19 Wraith body shots (first-PIE hitch); the rerun passed 23/23. The editor crashed once in D3D12 during a game-viewport capture (MCP `capture_image`), not in game code. Camera recoil causes strong motion blur on Breacher shots (engine motion blur; can be reduced in post-process later).
+
+## 09.12.2026 · Nebil · Rusher walk/run animation fix
+- **Done:** enemies slid in the idle pose while moving. Cause: AI path following set the velocity directly, so `GetCurrentAcceleration` stayed 0 and `ABP_Enemy_Rusher` (Kallari ABP) never left Idle (`IsAccelerating` false). Fix: `AAegisEnemyBase` constructor sets `GetNavMovementProperties()->bUseAccelerationForPaths = true`.
+- **Tested (PIE):** chasing Rushers: velocity 650, acceleration 2048, `IsAccelerating` true; screenshot in L_Test_Arena shows the run cycle. arena 16/16, enemy 17/17, loot 20/20, Chrono 19/19.
+- **Next:** weapon visuals from Lyra (`../LyraStarterGame/Content/Weapons`: Rifle, Shotgun, Pistol; 1.8 GB content): migrate `SK_Rifle` → Wraith, shotgun → Breacher, plus muzzle flash / tracer / impact, crosshair and ammo counter.
+- **Problems:** none new.
+
+## 09.12.2026 · Nebil · Rusher gets the Paragon: Kallari model (no more gray box enemy)
+- **Done:**
+  - `UAegisEnemyData` new "Character" fields: `CharacterMesh`, `AnimClass`, `HeadBone`, `MeshOffset`, `MeshYaw`, `StateOverlayMaterial`, `TelegraphMontage`, `StrikeMontage`, `StaggerMontage`, `DeathMontage`.
+  - `AAegisEnemyBase::InitCharacterMesh`: with a model set, the gray box Body/Head become invisible hit volumes; Head (tag "Head") follows the `head` bone; `FitBodyToMesh` keeps the Body volume under the head every frame (crouched poses had hidden the head inside the body).
+  - `UpdateActionMontage`: telegraph (rate fitted to `AttackTelegraphTime`), strike, stagger (loop, stopped at stagger end) and death (holds last frame) play as montages on slot `UpperBody`; the `FullBody` curve (value 1) in `A_Rusher_*` makes them full-body.
+  - State colours on the model: `M_EnemyStateOverlay` (additive fresnel) as overlay material for telegraph / stagger / glory stagger.
+  - `ABP_Enemy_Rusher` = copy of `Kallari_AnimBlueprint` (locomotion, aim offset, foot IK). Changes: BeginPlay no longer plays `LevelStart_Montage`; `YawDelta` divides by `max(DeltaTimeX, 0.001)` (was a divide-by-zero warning every frame).
+  - `DA_Enemy_Rusher` uses all of it. Licence note: `ThirdPartyLicenses/Paragon_Kallari.md`.
+- **Tested (PIE):** enemy 17/17, weapons 20/20, Chrono 19/19, loot 20/20, damage 11/11, cheats 10/10, arena 16/16. Line traces at the model: head bone → `Head`, spine/pelvis → `Body` on all 3 Rushers. Screenshot in L_Test_Arena: Rushers run in, attack, telegraph glow visible. 0 "Divide by zero" / overlay warnings after the fixes.
+- **Not tested:** movement test (no enemy code in it); glory-kill and death animations only seen through the tests, not by eye.
+- **Next:** weapon visuals (first-person model, muzzle flash, tracer, impact, crosshair, ammo counter): needs the Lyra Starter Game from Fab. Then Support / Glass Cannon / Elite models (Belica, Wraith, Grux/Steel) in M1.
+- **Problems:**
+  - ABPs created with `AnimBlueprintFactory` + `AnimGraphService` in this engine version output an empty pose (all bones scale 0) even with one sequence player; the broken ones are in `Content/Aegis/_to_delete/`. Copying a working ABP is the workaround.
+  - `Content/ParagonKallari` is 2.2 GB: do not push it to a public remote (licence); each member adds it from Fab.
+  - Old `UAegisEnemyAnimInstance` C++ class removed (unused after the switch).
+
+## 09.12.2026 · Nebil · M0 step 10 (GDD §14.6 console commands) · M0 code list done
+- **Done:**
+  - `aegis.Overdrive 0|1` (no argument toggles) sets `State.Overdrive.Active` on the player. GDD §4.6 effects that read it:
+    - player damage x1.4: `DA_CombatTuning.OverdriveDamageMultiplier`, applied in `UAegisDamageLibrary::ApplyDamage` when the instigator is the player
+    - glory kill at 35 % health and Chrono bar x2: these already read the tag
+    - dash charge time 0.8 s: `DA_MovementTuning.DashRechargeTimeOverdrive`, `UAegisCharacterMovementComponent::GetDashRechargeTime`
+  - `aegis.GiveResources N B`: whole Nano-Alloy / Bio-Polymer units on the player (`AddResources`, `GetNanoAlloy`, `GetBioPolymer`), kept there until `UAegisEconomySubsystem` (M1).
+  - `aegis.AI.ShowDetection 0|1`: each enemy's sight cone (green = no target, red = target) and a red line to its target. M0 has sight only.
+  - Test: `Tools/Tests/test_cheats.py` (results `Saved/Tests/cheats_results.txt`).
+  - §14.6 commands now in the game:
+    - `aegis.God`, `aegis.GiveAllWeapons`, `aegis.GiveResources`
+    - `aegis.Chrono.Infinite`, `aegis.Overdrive`
+    - `aegis.AI.Freeze`, `aegis.AI.ShowDetection`, `aegis.AI.ShowTokens`
+    - `aegis.Arena.Skip`, `aegis.Loot.Debug`
+- **Tested (PIE):** cheats test 10 passed, 0 failed:
+  - `aegis.Overdrive 1` sets the tag; `0` clears it; no argument toggles it.
+  - Damage: 10 damage → 10.00 normally, 14.00 in Overdrive. Enemy damage to the player is not boosted (10.00).
+  - Chrono: +10 % gain → 20 in Overdrive, 10 without.
+  - Dash recharge: 0.78 s in Overdrive, 1.18 s without.
+  - Glory stagger reached at 30 % health in Overdrive.
+  - `aegis.GiveResources 5 3` → Nano-Alloy 0 → 5, Bio-Polymer 0 → 3.
+  - `aegis.AI.ShowDetection 1` is set; screenshot shows red cones on the alerted Rushers and a green cone on the idle one.
+  - Re-run after the change: movement 31/31, damage 11/11, weapons 20/20, enemy 17/17, Chrono 19/19, loot 20/20, arena 16/16. 144 checks, all green.
+- **Not done (systems come in later milestones, so their commands wait):**
+  - `aegis.Checkpoint.Next|Prev` and `aegis.Chapter N`: save / checkpoint, M1.
+  - `aegis.Economy.Report`: stashes and economy, M1.
+  - `aegis.Style.Debug`: style score, GDD §4.14.
+  - Overdrive red HUD tint and music layer (no HUD / music yet); the Overdrive story trigger (M4).
+  - Fragment → unit conversion (3 fragments = 1 unit, GDD §4.12) waits for the economy subsystem.
+- **Also fixed in `L_Test_Arena`:** all walls raised to 10 m (lintels 3–10 m), NavMesh bounds raised to match.
+  - Why: a double jump (~277 cm) plus a mantle (260 cm) reaches ~537 cm above the feet, so the player could climb the old 5 m room walls. From a 3 m platform that is ~837 cm, over the old 8 m arena wall.
+  - Rule R3: walls must be ≥ reach + 50.
+  - Arena test re-run: 16/16.
+- **Risks found (not fixed, need a decision):**
+  - The player dying inside an arena does not call `ResetArena`: there is no respawn system yet (M1 save / checkpoint step).
+  - Spawns use `AdjustIfPossibleButAlwaysSpawn`: an enemy can appear pushed aside if a spawn point is blocked.
+- **Problems:** none new. Note: this step touches 9 files and was built without asking for a plan first, because Nebil was away and said not to wait for answers.
+- **Next:**
+  - M0 check (GDD §15): Nebil plays `L_Test_Movement` and `L_Test_Arena` by hand with mouse and keyboard and says whether movement and gunplay feel fun. Also try the new debug commands.
+  - Then the M1 plan (GDD §15): the 3 enemy roles (Support, Glass Cannon + Elite) with their points in `DA_Arena_*`; detection / stealth; workbench and economy; save / checkpoint; HUD.
+  - The first M1 step is a plan to show, not code. Draft: `docs/M1_PLAN.md` (13 steps + 4 questions), waiting for Nebil's OK.
+
+## 09.12.2026 · Nebil · M0 step 9 (L_Test_Arena + AAegisArenaDirector)
+- **Done:**
+  - `AAegisArenaDirector` (GDD §14.3, §5.2), in `AegisGameplay/Arena/`:
+    - The player entering `StartVolume` locks every door.
+    - Waves are point budgets sent in groups; a new group comes when the points on the field drop below the threshold.
+    - Never more than `MaxAliveEnemies` (14) alive at once.
+    - Spawn point choice: outside the player's view cone or behind cover (line trace), and at least 1200 cm away. If none fits: the farthest hidden point, then the farthest point. Each spawn is recorded (`GetSpawnRecords`).
+    - After the last wave the doors open.
+    - `ResetArena()` (for a retry from the arena-start checkpoint).
+    - Events `OnArenaStarted`, `OnWaveStarted`, `OnArenaCleared`. The checkpoint is a log line for now (save system M1).
+  - `AAegisArenaDoor`: gray box panel. Closed = red light. Open = panel sunk into the floor, green light.
+  - `AAegisArenaSpawnPoint`: arrow, hidden in game.
+  - `UAegisArenaData`, `/Game/Aegis/Data/DA_Arena_Test`:
+    - role points: only Rusher = 2 for now; the other role tags do not exist yet
+    - max 14 alive
+    - wave 1 = 12 points, wave 2 = 16 points; groups of 8, refill below 4
+    - spawn, door and look values
+  - Enemy `Alert(Target)` + `OnAlerted`: arena spawns go for the player at once. `AAegisAIController` listens.
+  - Console: `aegis.Arena.Skip` (GDD §14.6) removes the living arena enemies and opens the doors.
+  - `/Game/Aegis/Levels/Test/L_Test_Arena` (level-blockout skill):
+    - Layout:
+      - start room 15 x 15 m → 4 m door → arena 40 x 40 m (walls 8 m) → 4 m door → exit room
+      - 2 platforms 3 m high, each with a 15° ramp
+      - 7 high covers 250 cm and 7 low covers 100 cm
+      - 6 spawn points, 2 of them on the platforms
+    - Folders `Area1_Start` / `Area2_Arena` / `Area3_Exit` / `Lights` / `Gameplay`; NavMesh.
+    - Lights:
+      - dark overall; warm start room, orange arena, cyan exit room
+      - guide light over each exit door
+      - fixed exposure (post process, brightness 6)
+  - Test: `Tools/Tests/test_arena.py` (results `Saved/Tests/arena_results.txt`).
+- **Tested (PIE):** arena test 16 passed, 0 failed:
+  - Before the start the entry door is open and the exit door closed. Walking in starts the arena and closes both doors; a trace through the entry door is blocked.
+  - Wave 1:
+    - The first group is 4 Rushers (8 points).
+    - The Rushers target the player at once and run in (2885 → 1260 cm in 2.5 s).
+    - At 2 points left, the rest of the budget comes (2 Rushers, 12/12 spent).
+    - Killing all of them starts wave 2.
+  - Cap: lowered to 3 for the test, it held at 3, and one death let the 4th spawn.
+  - Totals: all waves cleared → both doors open; 14 Rushers in all; max alive seen 4.
+  - Spawn points: all 14 spawns were out of sight; the closest was 1751 cm away.
+  - `ResetArena` → idle, doors back. `aegis.Arena.Skip` → 2 enemies removed, cleared, doors open.
+  - NavMesh path from all 6 spawn points to the centre (also up the ramps).
+  - Re-run: movement 31/31, damage 11/11, weapons 20/20, enemy 17/17, Chrono 19/19, loot 20/20.
+  - Screenshots:
+    - From the start room, the entry door + guide light is the brightest spot.
+    - Inside the arena, the exit guide light is the brightest spot and the floor is lit after adding 4 fill lights.
+- **Not done:**
+  - Explosive barrels (no system yet).
+  - Real checkpoints / save.
+  - Support, Glass Cannon and Elite roles (only Rusher points).
+  - Off-screen attack rule (GDD §5.2, needs ranged enemies).
+  - The hand-played feel of the full loop.
+  - `reference.md` metrics gym still not measured; sizes come from the step 3 movement test (jump 117 cm, mantle 120 cm from the ground).
+- **Not in GDD (guesses):**
+  - group 8 points, refill below 4
+  - spawn interval 0.4 s, wave start delay 2 s
+  - min spawn distance 1200 cm, view cone 65° half angle, sight test height 120 cm
+  - door move time 0.6 s; arena layout sizes
+- **Problems:**
+  - Python cannot spawn actors in PIE (no `begin_deferred_actor_spawn_from_class`), hence `ResetArena` for the Skip test.
+  - Light edits in the same Python call as `StopPIE` change the PIE copies, not the editor level: edit in a separate call.
+  - Spawn points 4–6 were never chosen from the entry position (too close or visible); fine for now.
+- **Next:** M0 step 10: the M0 console commands left from GDD §14.6: `aegis.Overdrive`, `aegis.GiveResources`, `aegis.AI.ShowDetection`.
+
+## 09.12.2026 · Nebil · M0 step 8 (loot: UAegisLootSubsystem)
+- **Done:**
+  - `UAegisLootSubsystem` (world): runs the GDD §4.7 algorithm on every `UAegisCombatEventsSubsystem::OnEnemyKilled`:
+    - Step 1, base drop by role: `DT_LootRules`, Rusher row: small ammo 30 %, small Bio-Gel 15 %.
+    - Step 2, need drops: health < 35 % → 2 Bio-Gel; held weapon ammo < 30 % → 2 universal mags. Each is 85 % likely, x1.5 (ceil = 3) on a glory kill.
+    - Step 3: glory kill = 3 armor shards, plus a Nano fragment 12 % of the time. Stealth takedown = 1 shard.
+    - Step 4, pity: health < 20 % and > 6 s since the last Bio-Gel → 1 large Bio-Gel.
+    - Step 5: at most 12 pickups on the ground (the oldest goes), 350 cm magnet.
+  - Subsystem API: `EvaluateDrops` (no spawn, for tests and debug), `MakeContext`, `SpawnDrops`, `SetSeed`, `OnLootCollected`.
+  - `AAegisPickup` + `/Game/Aegis/Core/Loot/BP_Pickup`: a gray box glowing sphere. It is pulled in within the magnet radius and collected at 70 cm.
+    - Bio-Gel +10 (small) / +25 (large) health; armor shard +5 armor; universal mag 40 rounds (60/40 split, GDD §4.10); small ammo 15.
+    - Nano and Bio-Polymer fragments are counted on the player (`GetNanoFragments`) until `UAegisEconomySubsystem` (M1).
+    - Bio-Gel, shards and ammo stay on the floor while that value is full.
+  - Colours: Bio-Gel green, ammo orange, armor shard blue (GDD §4.7); Nano purple and Bio-Polymer teal are guesses.
+  - `DA_LootTuning` (`/Game/Aegis/Data`) holds every number. It is found through Project Settings > Aegis Gameplay (`UAegisGameplaySettings`, `Config/DefaultGame.ini`).
+  - Player: `Heal`, `AddArmor`, `GetMaxHealth`, `GetMaxArmor`. Inventory: `GetCurrentAmmoFraction` = (mag + pool) / (mag size + pool cap). Native `Loot.*` tags.
+  - Console: `aegis.Loot.Debug 0|1` prints every decision (reasons included) on screen and to the log.
+  - Renamed `SM_Chrono` → `MIX_Chrono` (GDD §14.5 uses `SM_` for static meshes); `DA_CombatTuning` follows.
+  - Test: `Tools/Tests/test_loot.py` (results `Saved/Tests/loot_results.txt`).
+- **Tested (PIE):** loot test 20 passed, 0 failed:
+  - Algorithm, 4000 rolls each with seed 1234:
+    - base: ammo 0.303 / Bio-Gel 0.145
+    - need: Bio-Gel x2 0.854, mags x2 0.840; no need drops at 36 % health / 31 % ammo
+    - glory kill: 3 shards every time, x3 need drops 0.845 / 0.848, Nano 0.122
+    - takedown: 1 shard
+    - pity: 15 % health and 7 s → always; at 5 s or 25 % health → never
+    - no `DT_LootRules` row → no base drop
+  - Context from the real player: health 0.300, ammo 1.000.
+  - Pickups:
+    - At 4.2 m it is not pulled; at 3 m it is pulled and collected (health 30 → 40).
+    - At full health a Bio-Gel stays.
+    - Shard: armor 0 → 5. Universal mag: Kinetic pool 200 → 224. Nano fragment: count 0 → 1.
+    - 15 drops → 12 on the ground, the 3 oldest removed.
+  - Real kills:
+    - A glory kill dropped 3 shards on the floor (z 15). They stayed while armor was full.
+    - A normal kill at 30 % health dropped 2 Bio-Gel at the body.
+    - The debug log line read "need: health 30% < 35% -> 2 Bio-Gel".
+  - Re-run: enemy 17/17, Chrono 19/19, movement 31/31, damage 11/11, weapons 20/20.
+  - Screenshot of all 7 pickup types: the colours read clearly after lowering the glow to 1.5–2.
+- **Not done:**
+  - Difficulty (Valkyrie lowers the need thresholds to 25 %, GDD §4.15): no difficulty system yet.
+  - Pickup sound and VFX, HUD pickup message.
+  - Bio-Gel Efficiency mod (+40 %, workbench).
+  - Stealth takedown (the rule is in, the kill type is not).
+  - Bosses' guaranteed Nano + Bio-Polymer.
+  - Pickups do not bob or spin.
+- **Not in GDD (guesses):**
+  - Rusher base chances 30 % / 15 %.
+  - Pickup amounts: universal mag 40 rounds, small ammo 15.
+  - Which Bio-Gel size drops: small for base and need drops, large for pity.
+  - Pickup behaviour: the oldest goes at the cap; full values are not collected; magnet speed 1200 cm/s; collect radius 70 cm; scatter 90 cm.
+  - Look: pickup sizes and glow; Nano and Bio-Polymer colours.
+  - What "ammo %" means: magazine + pool.
+- **Problems:**
+  - `EditorAssetLibrary.does_asset_exist` returned False for `DA_LootTuning` once while the asset was loaded; `unreal.load_asset` with the full object path worked.
+  - Python cannot set `UAegisGameplaySettings` (soft pointer not exposed), so the ini was written by hand and loaded with `RELOADCFG AegisGameplaySettings`.
+- **Next:** M0 step 9: `L_Test_Arena`, a gray box arena with Rushers to play the whole loop (GDD §16.2). Read GDD §7.0 and the arena rules first.
+
+## 09.12.2026 · Nebil · M0 step 7 (Chrono-Reflex)
+- **Done:**
+  - `UAegisChronoComponent` (player): bar in `ChronoEnergy` (0..100 %), start rules (>= 25 %, 1.0 s cooldown), drain 100 % per 4.0 real s, early cancel keeps the rest. World `SetGlobalTimeDilation(0.25)`; the player and every actor it owns (weapons) get `CustomTimeDilation = 4`, so movement, fire rate, reload and dash timers stay real time. Enemies are never touched one by one, so `aegis.AI.Freeze` and Chrono do not overwrite each other. Sets `State.Chrono.Active`. Events `OnChronoStarted`, `OnChronoEnded`, `OnEnergyGained(Gained, NewEnergy)`.
+  - Gains: kill +10, headshot kill +15, Glory Kill +25, stealth takedown +15 (no takedown yet), slide kick stagger +3; x2 in Overdrive (GDD §4.6). Only the player's own kills count.
+  - `UGA_ChronoReflex` on Q / RB (`IA_Chrono`, `BP_AegisPlayer.ChronoAction`); Q again = early cancel (`AAegisPlayerCharacter::ToggleChrono`). Blocked during a glory kill.
+  - `UAegisCombatEventsSubsystem` (world): `OnEnemyKilled(Enemy, Killer, KillType, bHeadshot)` for every enemy death (Chrono listens; loot in step 8 will too).
+  - Headshot flag through the damage path: `ApplyDamage(..., bHeadshot)` adds the native tag `Damage.Headshot` (not in GDD §14.4), `FAegisDamageResult::bHeadshot`, `AAegisEnemyBase::WasKilledByHeadshot`. The weapon sets it when a pellet hit the head.
+  - `UAbilityTask_WaitOwnerTime`: the glory kill wait now runs on the player clock (was world time, so 3.2 s under Chrono).
+  - Look: the camera post process blends in over 0.15 s: saturation 0.7, ice-blue colour gain, edge chromatic aberration.
+  - Sound: `/Game/Aegis/Audio/Mix/SM_Chrono` (fade 0.15 s, `SC_World` pitch 0.8, low-pass 1200 Hz) pushed while Chrono runs; `SC_Player` stays clear. `DA_CombatTuning` has a new "Chrono" section with every value.
+  - Console: `aegis.Chrono.Infinite 0|1`.
+  - Test: `Tools/Tests/test_chrono.py` (results `Saved/Tests/chrono_results.txt`).
+- **Tested (PIE):** Chrono test 19 passed, 0 failed:
+  - Q is refused at 0 % and 20 %, starts at 100 %. While on: world 0.25, player x4, weapon x4, tag set, look alpha 1 (saturation 0.70, fringe 3.0), mix pushed.
+  - A full bar lasted 3.999 s real time. Off: everything back to 1, tag and mix removed.
+  - Cooldown: refused at 0.5 s, accepted at 1.1 s. Early cancel after 1.02 s kept 74.6 %.
+  - Speed in Chrono: player walk 708 → 693 cm per 0.8 real s; Wraith 1117 RPM in real time; Rusher 672 → 168 cm/s (ratio 0.250).
+  - Freeze during Chrono: enemy 0 → 1, world stays 0.25.
+  - Glory kill under Chrono took 0.797 real s and gave +25 (and not +10).
+  - Gains: real Wraith headshot kill +15; slide kick +3; damage from another actor +0; body kill in Overdrive +20; plain gain +10; Infinite keeps 100 % after 2 s.
+  - Re-run: enemy 17/17, movement 31/31, damage 11/11, weapons 20/20.
+  - Screenshots before / after: Chrono reads paler and cooler, with colour fringes on the edges.
+- **Not done:**
+  - Chrono arc under the crosshair (HUD).
+  - Bullet trail ribbons (Niagara), enemy laser sights x3 (no ranged enemy yet), visor flash on exit.
+  - "Vuuum" in/out sounds and heartbeat: need CC0 sound files, ask before download. No sound uses `SC_World` / `SC_Player` yet, so the mix was only checked as pushed, not heard.
+  - Music layer.
+  - Hold-to-use option and "reduce flashing" (settings menu, GDD §13).
+  - Chrono I / II upgrades (workbench).
+  - Style points for Chrono kills.
+- **Not in GDD (guesses):** fringe 3.0, tint (0.85, 0.95, 1.15), blend 0.15 s, world sound pitch 0.8, low-pass 1200 Hz, mix fade 0.15 s, tag `Damage.Headshot`.
+- **Problems:**
+  - Under Chrono the enemy glory stagger window (3 s, enemy clock) lasts 12 real seconds. This is how a slowed world should work, but check it in play.
+  - Projectiles spawned by the player later must be owned by it, or they will be slowed too.
+- **Next:** M0 step 8: `UAegisLootSubsystem` (GDD §4.7), listening to `UAegisCombatEventsSubsystem::OnEnemyKilled`. Read GDD §4.7 first.
+
+## 09.12.2026 · Nebil · M0 step 6 (Rusher, StateTree, stagger, Glory Kill)
+- **Done:**
+  - `UAegisEnemyData` (DA_Enemy_Rusher: role tag, vitals 150 / 50, StateTree, run speed, sight 2500 cm / 70°, melee 40 with 0.5 s telegraph, attack / hit range, recovery, hold distance, slide kick stagger 0.6 s, can stagger / can be glory killed, gray box colours + `M_Graybox` material) and `UAegisCombatTuning` (DA_CombatTuning: glory threshold 20 % / Overdrive 35 %, window 3.0 s, recover to 25 %, range 250 cm, duration 0.8 s, slide kick 15, max 2 melee / 3 ranged attackers).
+  - `AAegisEnemyBase` (AegisGameplay): GAS vitals like the player, gray box body + head (`Head` tag for headshots, capsule ignores Visibility so traces hit the meshes), own clock (Chrono-ready), short stagger and glory stagger (`Enemy.State.Staggered`), attack telegraph → hit → recovery, death (tips over, removed after 2 s). Colours: red normal, yellow telegraph, flickering orange glory stagger, grey short stagger. Events `OnDamaged`, `OnStaggered`, `OnStaggerEnded`, `OnAttackTelegraph`, `OnAttackStrike`, `OnDied(Enemy, Killer, KillType)`.
+  - `AAegisAIController` (AegisAI): AIPerception sight from the enemy data, StateTree AI component (tree from the data), target stays once seen or when hit. `UAegisAttackTokenSubsystem` (GDD §5.2 tokens). StateTree nodes: Wait For Target, Chase Target, Melee Attack, Staggered + conditions Is Staggered, Has Target.
+  - `ST_Rusher`: Root → Staggered (enter: is staggered) / Idle (enter: no target) / Chase → Attack → Root.
+  - `UGA_GloryKill` on F (`IA_Execute`): nearest glory-killable enemy within 250 cm, player snaps in front of it, input locked, `State.Invulnerable.Execution` for 0.8 s, enemy dies (kill type GloryKill), look direction restored. Player events `OnGloryKillStarted`, `OnGloryKill`, `OnSlideKick`.
+  - Slide kick (GDD §4.2): sliding into an enemy → 15 damage + its slide kick stagger, once per enemy per slide. Landing shock wave now hits enemies: 40 centre → 15 edge, 0.8 s stagger.
+  - Console: `aegis.AI.Freeze 0|1`, `aegis.AI.ShowTokens 0|1` (GDD §14.6). Native tags `Enemy.Role.Rusher`, `Enemy.State.Staggered`.
+  - `L_Test_Movement`: NavMesh bounds + `Rusher_1..3` in the far corner (folder `Enemies`). Movement, damage and weapon tests now freeze the AI while they run.
+  - Test: `Tools/Tests/test_enemy.py` (results `Saved/Tests/enemy_results.txt`).
+- **Tested (PIE):** enemy test 17 passed, 0 failed: sees the player at 16 m in the cone; runs and attacks; telegraph → hit 0.500 s; hit = 40 to the player; 3 Rushers → never more than 2 token holders, the third waits; Freeze stops all; 160 + 20 dmg → 20 health → glory stagger 2.98 s, no attack, back to 37.5 (25 %); no glory kill on a healthy enemy or from 4 m; F at 2.2 m: 0.800 s, 30 dmg blocked, enemy dead (GloryKill), yaw restored; slide kick 15 dmg + 0.6 s stagger, ends after 0.600 s; shock wave 33.8 / 21.2 (expected 33.8 / 21.2), 0.8 s stagger; normal kill → removed after 2 s. Re-run: movement 31/31, damage 11/11, weapons 20/20. Screenshot: glory-staggered Rusher orange next to a normal red one.
+- **Not done (later steps):** Rusher slide / jump / flank (needs EQS); glory kill loot ×1.5 + 3 armor shards (step 8 loot) and Chrono +25 % / +3 % (step 7, events are ready); 3 × 3 glory kill animations, 0.15 s camera blend, scream sound, gore (M2 art/audio); full detection / alarm model (GDD §4.9, stealth); ranged tokens unused until a ranged enemy exists.
+- **Not in GDD (guesses):** Rusher run speed 650, attack range 180 / hit range 230, recovery 0.8 s, hold distance 450, lose sight 3000, corpse 2 s, armor 2 plates, glory kill stand-off 40 cm, slide kick reach 40 cm, glow strengths.
+- **Problems:** `UAbilityTask_WaitDelay` runs on world time, so during Chrono-Reflex (world 0.25×) the 0.8 s glory kill would take 3.2 s real time: fix with Chrono in step 7. `aegis.AI.Freeze` sets the enemy's `CustomTimeDilation` to 0; Chrono will also set it, the two must not overwrite each other (step 7).
+- **Next:** M0 step 7: `UGA_ChronoReflex` (global time dilation 0.25 + player and weapon compensation, post-process, sound low-pass). Read GDD §4.5 first.
+
+## 08.12.2026 · Nebil · M0 step 5 (weapons: Wraith, Breacher, inventory)
+- **Done:**
+  - `UAegisWeaponData` (DA_Weapon_*: pool, damage type, fire mode, RPM, alt fire, damage, pellets, headshot ×, falloff, magazine, reserve, reload, spread, recoil) and `UAegisWeaponRules` (DA_WeaponRules: switch 0.25 s, 5 slots, universal ammo 60/40, slide spread ×0.85, zoom blend speed).
+  - `AAegisWeaponBase`: hitscan from the view point, one trace per pellet, spread cone (×0.85 while sliding), head = component tag `Head` or bone name with "head", linear falloff, damage summed per target per shot → `UAegisDamageLibrary::ApplyDamage`, small recoil, reload timer, auto reload on empty, own clock (DeltaSeconds, so Chrono time dilation will apply), semi auto / full auto / toggle, aim zoom. Event `OnShotFired(PelletsHit, Headshots)`. Debug cvar `aegis.Weapon.Debug 1`.
+  - `UAegisWeaponInventoryComponent` on the player: slots in pickup order (max 5), shared Kinetic / Energy pools (cap = largest `ReserveMax` of the carried weapons of that pool), new weapon = full magazine + its reserve, 0.25 s switch, out of ammo → `OnDryFire` + switch to the next weapon with ammo, `AddUniversalAmmo` 60/40. Events `OnWeaponEquipped`, `OnDryFire`.
+  - Player input: Fire (LMB/RT), AltFire (RMB/LT), Reload (R), WeaponSlot 1–5; FOV = base / AimZoom while aiming.
+  - Assets: `DA_Weapon_Wraith` (Kinetic, auto 1100 RPM, 14 dmg, head ×2, 40 / 240, falloff 20→50 m to ×0.5, reload 2.0 s, zoom 1.3), `DA_Weapon_Breacher` (Kinetic, semi 180 RPM, right click full auto 300 RPM, 9 × 12, 8 / 48), `DA_WeaponRules`, `DA_Vitals_TrainingDummy` (1000 HP, no armor).
+  - `AAegisTrainingDummy` + `BP_TrainingDummy` (Not in GDD, test target: body + head, GAS damage, resets 1 s after "death"). Firing lane in `L_Test_Movement`: `FiringPoint_Range` (−2800, 2500) and dummies at 10 / 30 / 55 m (folder `Testing`).
+  - Console: `aegis.GiveAllWeapons` (GDD §14.6).
+  - Test: `Tools/Tests/test_weapons.py` (results `Saved/Tests/weapons_results.txt`).
+- **Tested (PIE):** weapons test 20 passed, 0 failed: start Wraith 40 / pool 240; held fire 19 shots in 1 s = 1117 RPM; body hit 14; headshot 28; falloff 35 m = 10.57, 55 m = 7.0; R reload 1.95 s, mag 17 → 40, pool 240 → 217; empty mag auto reload; zoom FOV 90 → 69.2 → 90; GiveAllWeapons → Breacher slot 2; key 2 switch 0.23 s; Breacher hold = 1 shot, 9/9 pellets = one 108 damage event; taps limited to 180 RPM; right click full auto 304 RPM and back; universal ammo + pool cap 240; Wraith and pool empty → 1 dry click → auto switch to Breacher. Movement 31/31 and damage 11/11 re-run after the change.
+- **Not tested:** slide spread ×0.85 (random cone, no numeric check yet); gamepad triggers; Energy pool (no Energy weapon until Volt, M1).
+- **Not in GDD (guesses in the DA_ assets):** Breacher falloff 10→20 m to ×0.2, max range 40 m, head ×1.5, reload 2.5 s, spread 4°, recoil 1°; Wraith spread 0.5°, recoil 0.05°; ammo pool rule "cap = largest ReserveMax of carried weapons of that pool" is my reading of GDD §4.10.
+- **Problems:** no crosshair / ammo HUD yet (HUD only listens: `OnShotFired`, `OnWeaponEquipped`, `OnDryFire` are ready); no weapon mesh, muzzle flash or sound (M2 art).
+- **Next:** M0 step 6: gray-box Rusher enemy + StateTree + stagger + `UGA_GloryKill`. Read GDD §5 (enemies, AI) and §4.8 (Glory Kill) first.
+
+## 08.12.2026 · Nebil · M0 step 4 (GAS: vitals, combat attributes, damage)
+- **Done:**
+  - `AAegisPlayerCharacter` owns a `UAbilitySystemComponent` with `UAegisAttributeSet_Vitals` (Health, MaxHealth, Armor, MaxArmor + meta `IncomingDamage`) and `UAegisAttributeSet_Combat` (ChronoEnergy 0..100 %, DashCharges, StyleScore).
+  - GDD §4.4 damage split in `PostGameplayEffectExecute`: armor takes 70 % while there is armor, what the armor cannot take goes to health; 4 plates × 25; no regeneration; death broadcast once.
+  - `DA_VitalsTuning` (MaxHealth 100, MaxArmor 100, 4 plates, absorb 0.7). `UAegisDamageEffect` (instant, SetByCaller) + `GE_Damage` asset. `UAegisDamageLibrary::ApplyDamage(Instigator, Target, Amount, DamageType)`.
+  - `IAegisCombatant` interface (tuning + `HandleDamageResult`), character events `OnDamaged`, `OnArmorPlateLost`, `OnDied` for the HUD.
+  - Dash i-frame now sets `State.Invulnerable.Dash`; any `State.Invulnerable.*` tag blocks damage. DashCharges attribute mirrors the movement component.
+  - Native tags in `AegisCore/AegisGameplayTags`. New tags (not in GDD §14.4): `State.Invulnerable.Cheat`, `SetByCaller.Damage`.
+  - Console: `aegis.God 0|1` (GDD §14.6).
+  - `GameplayCueNotifyPaths=/Game/Aegis` in `DefaultGame.ini` (removes the GAS start-up warning; takes effect next editor start).
+  - Test: `Tools/Tests/test_damage.py` (results `Saved/Tests/damage_results.txt`).
+- **Tested (PIE):** damage test 11 passed, 0 failed: start 100/100; 20 dmg → armor 86 health 94; damage type kept; 86 → 72 loses a plate (event "3 left"); 110 dmg on 72 armor → armor 0, health −38 (50); no armor → full damage to health; dash i-frame blocks (0.1× slow motion); aegis.God 1 blocks, 0 restores; no regen over 2 s; death at 0, broadcast once, health never negative. Movement test re-run after the change: 31 passed, 0 failed.
+- **Not done:** death → restart from checkpoint (checkpoints are M1, GDD §4.15); shock wave / slide kick damage to enemies (needs an enemy, M0 step 6); Bio-Gel and nano shard pickups (M1 loot).
+- **Next:** M0 step 5: `AAegisWeaponBase` + `UAegisWeaponData`; Wraith (hitscan, auto) and Breacher (shotgun, semi/full auto). Read GDD §4.10 and §6 first.
+
+## 08.12.2026 · Nebil · M0 step 3 (movement component)
+- **Done:**
+  - `UAegisCharacterMovementComponent` (GDD §4.2): double jump (480 / 560 with vertical reset), coyote time 0.12 s, jump buffer 0.10 s, crouch 400, slide (enter ≥ 600, +350 push, low friction, gravity along slopes, ends below 350 or on release, slide-jump keeps speed, chained slide-jump +5 % up to 1500), dash (750 cm / 0.18 s in move direction, 2 charges, 1.2 s each, i-frame 0.15 s, air dash stops the fall), hydraulic slam (Ctrl in air, 2500 down), landing shock wave event (600+ cm or slam, radius 400), automatic mantle (ledge ≤ hands 140 + 120 cm, 0.35 s).
+  - Camera: slide/crouch drop 40 cm (crouched capsule 40 cm shorter), slide tilt 3°.
+  - `DA_MovementTuning` holds every value; fields without a GDD number are marked "Not in GDD" (slide friction 250, chain window 0.4 s, dash exit speed 950, hand height 140, mantle up share 0.6).
+  - Events for later VFX/sound/damage: `OnJumped`, `OnSlideStarted/Ended`, `OnDashStarted`, `OnGroundSlamStarted`, `OnMantleStarted`, `OnLandingShockwave`.
+  - Debug cvar `aegis.Movement.Debug 1` (logs `[Move]` events, draws mantle target and shock wave sphere). Not in GDD §14.6; added for testing.
+  - `Tower_700` added to `L_Test_Movement`.
+  - Re-runnable test: `Tools/Tests/test_movement.py` (16 scenarios, results in `Saved/Tests/movement_results.txt`).
+- **Tested (PIE, injected input):** 31 passed, 0 failed. Run 950, crouch 400, slide 950 → 1296 at entry and still 1100 after 0.8 s, camera −40 cm and roll 3.00°, slide ends after 3.87 s and turns into crouch, slide-jump 1275 → 1275, chained 1251 → 1313 (×1.050), jumps 480 / 560 / no third, coyote 0.05 s → first jump, 0.25 s → only air jump, buffer fired 0.05 s after the press, dash 753 cm, charges 2 → 1 → 0, back at 1.18 s and 2.38 s, i-frame on in the first 0.13 s and off after 0.17 s (0.1× slow motion), air dash vz 0, slam −2533, shock wave on slam and on 700 cm fall, none on 300 cm, mantle 120 cm ledge in 0.33 s, no mantle on 300 cm from the ground, mantle 300 cm after a jump.
+- **Not tested / not done:** real keyboard/mouse feel by hand; shock wave damage + stagger and slide kick (need GAS step 4 and an enemy step 6); i-frame is only a flag until GAS (`State.Invulnerable.Dash`); feedback VFX/sound (thruster flash, sparks, "tısss", camera shake, weapon lowering on mantle) waits for real assets; dash into a 30 cm step stops instead of stepping up.
+- **Next:** M0 step 4 GAS: `UAegisAttributeSet_Vitals` (Health, MaxHealth, Armor, MaxArmor), `UAegisAttributeSet_Combat` (ChronoEnergy, DashCharges, StyleScore), damage GameplayEffect (armor 70 % / health 30 %, GDD §4.4).
+
+## 08.12.2026 · Nebil · M0 step 2 (player character, camera, helmet frame)
+- **Done:**
+  - C++: `AAegisGameMode` (abstract), `AAegisPlayerController` (adds `IMC_Default`), `AAegisPlayerCharacter` (first-person camera, Move / Look / Jump), `UAegisMovementTuning` data asset (RunSpeed, GroundAcceleration, AirControl, FirstJumpZVelocity), `AAegisHUD` (adds the helmet frame at 15 % opacity, GDD §4.3).
+  - Assets: `BP_AegisGameMode`, `BP_AegisPlayerController`, `BP_AegisPlayer`, `BP_AegisHUD`, `DA_MovementTuning` (GDD §4.2 values), `WBP_HelmetFrame` + `M_HelmetFrame` (graphite oval vignette, placeholder until M2 art).
+  - `L_Test_Movement` gray box (floor 60x60 m, 30 cm step, 120 cm ledge, 300 cm block, 16° ramp to a 2 m platform) set as editor startup map, game default map and global game mode.
+  - `AndroidFileServer` plugin disabled so the editor stops writing a `SecurityToken` into `DefaultEngine.ini`.
+- **Tested (PIE, input injected with `InputService.inject_action`):**
+  - Classes at runtime: BP_AegisGameMode_C / BP_AegisPlayerController_C / BP_AegisPlayer_C / BP_AegisHUD_C.
+  - Tuning applied: MaxWalkSpeed 950, MaxAcceleration 6000, AirControl 0.65, JumpZ 480 (log line `Movement tuning applied`).
+  - Move forward 90 frames: max horizontal speed 950.0 cm/s. Look X for 30 frames: yaw 0 → 75 and the walk followed the new direction.
+  - Jump: rose 117.5 cm (theory 480²/2g = 117.6 cm), landed back at the start height.
+  - Look Y = -1 (what mouse-up gives after Negate Y): pitch 0 → +50 (looks up).
+  - `WBP_HelmetFrame` in viewport at opacity 0.15; screenshot at 1.0 shows the vignette draws (`Saved/VibeUE/Captures/capture-game-20261208-231538.png`).
+- **Not tested:** real mouse / keyboard / gamepad by hand (only injected action values); the player spawned at (0,0) instead of the PlayerStart at (-1500,0) (likely PIE "play from camera"; check in a standalone run).
+- **Next:** M0 step 3 `UAegisCharacterMovementComponent`: double jump, coyote time, jump buffer, slide (+ slide-jump chain), dash (2 charges + i-frame), ground slam, landing shock wave, mantle; all values in `DA_MovementTuning`.
+
+## 08.12.2026 · Nebil · M0 step 1 (Enhanced Input)
+- **Done:** 14 Input Actions from GDD §4.1 and `IMC_Default` (33 mappings) in `Content/Aegis/Core/Input`. Modifiers: WASD swizzle/negate, Look negate Y, DeadZone on sticks and triggers, `IA_WeaponSlot` is Axis1D with Scalar 1–5 on keys 1–5.
+- **Tested:** assets re-read from disk: every action and key mapping present, slot 3 scalar = 3. Not tested in PIE yet (no character).
+- **Next:** M0 step 2 `AAegisPlayerCharacter` + first-person camera + helmet frame overlay (15 %).
+- **Problems / open:** GDD §4.1 maps gamepad Y to both `IA_Interact` (hold) and `IA_WeaponWheel` (hold) → only Interact mapped, wheel has no gamepad key yet. `IA_WeaponSlot` gamepad (D-pad + wheel) not mapped (GDD does not say which D-pad buttons). `IMC_Cinematic` and `IMC_Menu` not made yet. The editor adds an Android File Server `SecurityToken` to `DefaultEngine.ini`; do not commit it.
+
 ## 08.12.2026 · Nebil · M0 step 1 (project skeleton)
 - **Done:** UE 5.8 C++ project with the five GDD §14.2 modules (AegisCore primary, AegisGameplay, AegisAI, AegisUI, AegisEditor), plugins GameplayAbilities / StateTree / GameplayStateTree / CommonUI / VibeUE, GDD §14.4 gameplay tags in `Config/DefaultGameplayTags.ini`, `Content/Aegis/` folders from §14.5, GDD in `docs/GDD.md`.
 - **Next:** M0 step 1 rest: Enhanced Input actions from GDD §4.1 (`IA_*`, `IMC_Default` in `Content/Aegis/Core/Input`), then step 2 `AAegisPlayerCharacter`.

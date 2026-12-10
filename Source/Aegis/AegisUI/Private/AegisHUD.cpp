@@ -1,0 +1,504 @@
+// GDD §12 HUD, GDD §4.3 Armor feedback (helmet frame, PLATE LOST) · AAegisHUD, GDD §4.9 detection arcs, GDD §4.1 / §4.9 F / E prompts
+
+#include "AegisHUD.h"
+#include "AegisHUDData.h"
+#include "AegisUI.h"
+#include "Blueprint/UserWidget.h"
+#include "AegisPlayerCharacter.h"
+#include "AegisCharacterMovementComponent.h"
+#include "Combat/AegisChronoComponent.h"
+#include "Data/AegisCombatTuning.h"
+#include "Data/AegisMovementTuning.h"
+#include "Data/AegisWeaponData.h"
+#include "Loot/AegisLootSubsystem.h"
+#include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Enemies/AegisDetectionComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EngineUtils.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/World.h"
+
+float AAegisHUD::Now() const
+{
+	// Real time: Chrono slows the world, the HUD keeps its own pace.
+	return GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+}
+
+float AAegisHUD::UIScale() const
+{
+	return Canvas ? Canvas->ClipY / 1080.f : 1.f;
+}
+
+void AAegisHUD::BeginPlay()
+{
+	Super::BeginPlay();
+
+	APlayerController* PC = GetOwningPlayerController();
+	if (!HUDData)
+	{
+		UE_LOG(LogAegisUI, Warning, TEXT("%s: HUDData (DA_HUD) is not set; only the helmet frame is shown."), *GetName());
+	}
+	if (!PC || !HelmetFrameClass)
+	{
+		UE_LOG(LogAegisUI, Warning, TEXT("%s: no owning player or HelmetFrameClass is not set."), *GetName());
+		return;
+	}
+
+	HelmetFrame = CreateWidget<UUserWidget>(PC, HelmetFrameClass);
+	if (HelmetFrame)
+	{
+		HelmetFrame->SetRenderOpacity(HelmetFrameOpacity);
+		HelmetFrame->SetVisibility(ESlateVisibility::HitTestInvisible);
+		HelmetFrame->AddToViewport(/*ZOrder*/ 100);
+		UE_LOG(LogAegisUI, Log, TEXT("Helmet frame shown at opacity %.2f"), HelmetFrameOpacity);
+	}
+}
+
+void AAegisHUD::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (AAegisPlayerCharacter* Player = BoundPlayer.Get())
+	{
+		Player->OnArmorPlateLost.RemoveDynamic(this, &AAegisHUD::HandlePlateLost);
+	}
+	if (UAegisLootSubsystem* Loot = GetWorld() ? GetWorld()->GetSubsystem<UAegisLootSubsystem>() : nullptr)
+	{
+		Loot->OnLootCollected.RemoveDynamic(this, &AAegisHUD::HandleLootCollected);
+	}
+	Super::EndPlay(Reason);
+}
+
+void AAegisHUD::BindEvents(AAegisPlayerCharacter* Player)
+{
+	// The pawn can arrive after the HUD (and change on respawn): bind when it shows up.
+	if (Player != BoundPlayer.Get())
+	{
+		if (AAegisPlayerCharacter* Old = BoundPlayer.Get())
+		{
+			Old->OnArmorPlateLost.RemoveDynamic(this, &AAegisHUD::HandlePlateLost);
+		}
+		if (Player)
+		{
+			Player->OnArmorPlateLost.AddUniqueDynamic(this, &AAegisHUD::HandlePlateLost);
+		}
+		BoundPlayer = Player;
+	}
+	if (!bLootBound)
+	{
+		if (UAegisLootSubsystem* Loot = GetWorld() ? GetWorld()->GetSubsystem<UAegisLootSubsystem>() : nullptr)
+		{
+			Loot->OnLootCollected.AddUniqueDynamic(this, &AAegisHUD::HandleLootCollected);
+			bLootBound = true;
+		}
+	}
+}
+
+void AAegisHUD::HandlePlateLost(int32 PlatesLeft)
+{
+	PlateLostStart = Now();
+	PlateLostIndex = PlatesLeft;   // the plate right after the ones still full
+}
+
+void AAegisHUD::HandleLootCollected(EAegisLootType Type, AAegisPickup* /*Pickup*/)
+{
+	const float MessageTime = HUDData ? HUDData->PickupMessageTime : 2.f;
+	const float T = Now();
+	for (int32 i = 0; i < PickupMessages.Num(); ++i)
+	{
+		if (PickupMessages[i].Type == Type && T - PickupMessages[i].StartTime < MessageTime)
+		{
+			FAegisHUDPickupMessage Message = PickupMessages[i];
+			++Message.Count;
+			Message.StartTime = T;
+			PickupMessages.RemoveAt(i);
+			PickupMessages.Insert(Message, 0);
+			return;
+		}
+	}
+	FAegisHUDPickupMessage Message;
+	Message.Type = Type;
+	Message.Count = 1;
+	Message.StartTime = T;
+	PickupMessages.Insert(Message, 0);
+	const int32 MaxMessages = HUDData ? HUDData->MaxPickupMessages : 4;
+	if (PickupMessages.Num() > MaxMessages)
+	{
+		PickupMessages.SetNum(MaxMessages);
+	}
+}
+
+FString AAegisHUD::PickupMessageText(const FAegisHUDPickupMessage& Message) const
+{
+	const FText* Name = HUDData ? HUDData->PickupNames.Find(Message.Type) : nullptr;
+	FString Text = Name ? Name->ToString() : UEnum::GetDisplayValueAsText(Message.Type).ToString();
+	if (Message.Count > 1)
+	{
+		Text += FString::Printf(TEXT(" x%d"), Message.Count);
+	}
+	return Text;
+}
+
+TArray<FString> AAegisHUD::GetPickupMessages() const
+{
+	TArray<FString> Out;
+	const float MessageTime = HUDData ? HUDData->PickupMessageTime : 2.f;
+	for (const FAegisHUDPickupMessage& Message : PickupMessages)
+	{
+		if (Now() - Message.StartTime < MessageTime)
+		{
+			Out.Add(PickupMessageText(Message));
+		}
+	}
+	return Out;
+}
+
+void AAegisHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(GetOwningPawn());
+	BindEvents(Player);
+	if (!Canvas || !HUDData || !Player)
+	{
+		LastAmmoText.Reset();
+		LastVitalsText.Reset();
+		return;
+	}
+
+	DrawOverdrive(Player);
+	DrawDetectionArcs();
+	const float VitalsTop = DrawVitals(Player);
+	DrawPickups(VitalsTop);
+	DrawChronoAndDash(Player);
+	DrawPrompts(Player);
+
+	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
+	const AAegisWeaponBase* Weapon = Inventory ? Inventory->GetCurrentWeapon() : nullptr;
+	if (Weapon && Weapon->GetWeaponData())
+	{
+		DrawCrosshair(Weapon);
+		DrawAmmo(Weapon, Inventory);
+	}
+	else
+	{
+		LastAmmoText.Reset();
+	}
+}
+
+TArray<float> AAegisHUD::GetDetectionArcFills() const
+{
+	TArray<float> Out;
+	for (const TPair<float, FLinearColor>& Arc : LastDetectionArcs)
+	{
+		Out.Add(Arc.Key);
+	}
+	return Out;
+}
+
+TArray<FLinearColor> AAegisHUD::GetDetectionArcColors() const
+{
+	TArray<FLinearColor> Out;
+	for (const TPair<float, FLinearColor>& Arc : LastDetectionArcs)
+	{
+		Out.Add(Arc.Value);
+	}
+	return Out;
+}
+
+void AAegisHUD::DrawPrompts(const AAegisPlayerCharacter* Player)
+{
+	const UAegisHUDData& D = *HUDData;
+	LastPromptText.Reset();
+	LastHoldFill = 0.f;
+	FText Prompt;
+	if (Player->GetFocusedInteractable())
+	{
+		Prompt = FText::Format(D.InteractPromptFormat, Player->GetInteractPrompt());
+		LastHoldFill = Player->GetInteractProgress();
+	}
+	else if (Player->GetStealthTakedownTarget())
+	{
+		Prompt = D.TakedownPromptText;
+	}
+	if (Prompt.IsEmpty())
+	{
+		return;
+	}
+	const float S = UIScale();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	LastPromptText = Prompt.ToString();
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float Scale = D.PromptTextScale * S;
+	float W = 0.f, H = 0.f;
+	GetTextSize(LastPromptText, W, H, Font, Scale);
+	DrawText(LastPromptText, D.TextColor, Centre.X - W * 0.5f, Centre.Y + D.PromptOffsetY * S, Font, Scale);
+	if (LastHoldFill > 0.f)
+	{
+		DrawArc(Centre, D.HoldArcRadius * S, 180.f - 360.f * LastHoldFill, 180.f, D.HoldArcThickness * S, D.TextColor, 32);
+	}
+}
+
+void AAegisHUD::DrawDetectionArcs()
+{
+	// GDD §4.9: a filling arc over each enemy that is noticing the player (white -> yellow -> red).
+	LastDetectionArcs.Reset();
+	const float S = UIScale();
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const UAegisDetectionComponent* Detection = It->GetDetection();
+		if (!Detection || !Detection->ShouldShowMeter())
+		{
+			continue;
+		}
+		const float Top = It->GetCapsuleComponent() ? It->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		FVector2D Screen;
+		if (!PlayerOwner || !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation() + FVector(0.f, 0.f, Top + HUDData->DetectionArcHeight), Screen, true))
+		{
+			continue;
+		}
+		FLinearColor Color = HUDData->DetectionNoticeColor;
+		switch (Detection->GetStage())
+		{
+		case EAegisDetectionStage::Suspicious: Color = HUDData->DetectionSuspiciousColor; break;
+		case EAegisDetectionStage::Detected: Color = HUDData->DetectionDetectedColor; break;
+		default: break;
+		}
+		const float Fill = FMath::Clamp(Detection->GetMeter(), 0.f, 1.f);
+		const float Radius = HUDData->DetectionArcRadius * S;
+		const float Thick = HUDData->DetectionArcThickness * S;
+		// Empty ring, then the filled part from the top, clockwise.
+		DrawArc(Screen, Radius, -180.f, 180.f, Thick, HUDData->EmptyColor, 32);
+		if (Fill > 0.f)
+		{
+			DrawArc(Screen, Radius, 180.f - 360.f * Fill, 180.f, Thick, Color, FMath::Max(2, FMath::RoundToInt(32 * Fill)));
+		}
+		LastDetectionArcs.Emplace(Fill, Color);
+	}
+}
+
+void AAegisHUD::DrawOverdrive(const AAegisPlayerCharacter* Player)
+{
+	bLastOverdriveTint = Player->IsInOverdrive();
+	if (bLastOverdriveTint)
+	{
+		DrawRect(HUDData->OverdriveTint, 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
+void AAegisHUD::DrawArc(const FVector2D& Centre, float Radius, float FromDeg, float ToDeg, float Thickness, const FLinearColor& Color, int32 Segments)
+{
+	if (ToDeg <= FromDeg)
+	{
+		return;
+	}
+	const int32 Steps = FMath::Max(1, FMath::CeilToInt(Segments * (ToDeg - FromDeg) / 360.f * 4.f));
+	auto Point = [&](float Deg)
+	{
+		const float Rad = FMath::DegreesToRadians(Deg);
+		return FVector2D(Centre.X + Radius * FMath::Sin(Rad), Centre.Y + Radius * FMath::Cos(Rad));
+	};
+	FVector2D Prev = Point(FromDeg);
+	for (int32 i = 1; i <= Steps; ++i)
+	{
+		const FVector2D Next = Point(FMath::Lerp(FromDeg, ToDeg, float(i) / Steps));
+		DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, Thickness);
+		Prev = Next;
+	}
+}
+
+void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
+{
+	const float S = UIScale();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
+	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
+	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
+	const float Len = HUDData->CrosshairLength * S;
+	const float Thick = FMath::Max(1.f, HUDData->CrosshairThickness * S);
+	LastCrosshairGap = Gap;
+	const FVector2D Dirs[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
+	for (const FVector2D& D : Dirs)
+	{
+		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), HUDData->CrosshairColor, Thick);
+	}
+	DrawRect(HUDData->CrosshairColor, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
+}
+
+void AAegisHUD::DrawChronoAndDash(const AAegisPlayerCharacter* Player)
+{
+	const float S = UIScale();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	const UAegisHUDData& D = *HUDData;
+
+	// ---- Chrono bar: arc under the crosshair, filling left to right ----
+	if (const UAegisChronoComponent* Chrono = Player->GetChrono())
+	{
+		const float Fill = FMath::Clamp(Chrono->GetEnergy() / 100.f, 0.f, 1.f);
+		const UAegisCombatTuning* Tuning = Player->GetCombatTuning();
+		const float MinFill = Tuning ? FMath::Clamp(Tuning->ChronoMinActivatePercent / 100.f, 0.f, 1.f) : 0.f;
+		const float From = -D.ChronoArcHalfAngle;
+		const float Span = D.ChronoArcHalfAngle * 2.f;
+		const float R = D.ChronoArcRadius * S;
+		const float Thick = FMath::Max(1.f, D.ChronoArcThickness * S);
+		const FLinearColor FillColor = Chrono->IsChronoActive() ? D.ChronoActiveColor : (Chrono->CanStartChrono() ? D.ChronoReadyColor : D.ChronoChargingColor);
+		DrawArc(Centre, R, From, From + Span, Thick, D.EmptyColor, D.ChronoArcSegments);
+		DrawArc(Centre, R, From, From + Span * Fill, Thick, FillColor, D.ChronoArcSegments);
+		// Tick where Chrono can be switched on.
+		const float MarkRad = FMath::DegreesToRadians(From + Span * MinFill);
+		const FVector2D Dir(FMath::Sin(MarkRad), FMath::Cos(MarkRad));
+		const float HalfMark = D.ChronoMarkLength * 0.5f * S;
+		DrawLine(Centre.X + Dir.X * (R - HalfMark), Centre.Y + Dir.Y * (R - HalfMark), Centre.X + Dir.X * (R + HalfMark), Centre.Y + Dir.Y * (R + HalfMark), D.TextColor, FMath::Max(1.f, S * 1.5f));
+		LastChronoFill = Fill;
+	}
+
+	// ---- Dash notches: one per charge on a smaller arc; the recharging one fills up ----
+	const UAegisCharacterMovementComponent* Move = Player->GetAegisMovement();
+	const UAegisMovementTuning* MoveTuning = Move ? Move->GetTuning() : nullptr;
+	if (Move && MoveTuning)
+	{
+		const int32 MaxCharges = FMath::Max(1, MoveTuning->DashCharges);
+		const int32 Charges = FMath::Clamp(Move->GetDashCharges(), 0, MaxCharges);
+		const float Total = MaxCharges * D.DashNotchAngle + (MaxCharges - 1) * D.DashNotchGapAngle;
+		const float R = D.DashArcRadius * S;
+		const float Thick = FMath::Max(1.f, D.DashNotchThickness * S);
+		for (int32 i = 0; i < MaxCharges; ++i)
+		{
+			const float From = -Total * 0.5f + i * (D.DashNotchAngle + D.DashNotchGapAngle);
+			DrawArc(Centre, R, From, From + D.DashNotchAngle, Thick, D.EmptyColor, D.ChronoArcSegments);
+			if (i < Charges)
+			{
+				DrawArc(Centre, R, From, From + D.DashNotchAngle, Thick, D.DashReadyColor, D.ChronoArcSegments);
+			}
+			else if (i == Charges)
+			{
+				FLinearColor Partial = D.DashReadyColor;
+				Partial.A *= 0.5f;
+				DrawArc(Centre, R, From, From + D.DashNotchAngle * FMath::Clamp(Move->GetDashRechargeAlpha(), 0.f, 1.f), Thick, Partial, D.ChronoArcSegments);
+			}
+		}
+		LastDashShown = Charges;
+	}
+}
+
+float AAegisHUD::DrawVitals(const AAegisPlayerCharacter* Player)
+{
+	const float S = UIScale();
+	const UAegisHUDData& D = *HUDData;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float X = D.Margin * S;
+	const float W = D.VitalsWidth * S;
+	const float Bottom = Canvas->ClipY - D.Margin * S;
+	const float T = Now();
+
+	// ---- Health bar (bottom row) ----
+	const float MaxHealth = FMath::Max(1.f, Player->GetMaxHealth());
+	const float HealthFrac = FMath::Clamp(Player->GetHealth() / MaxHealth, 0.f, 1.f);
+	bLastLowHealth = HealthFrac < D.LowHealthFraction;
+	FLinearColor HealthColor = D.HealthColor;
+	if (bLastLowHealth)
+	{
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(T * D.LowHealthPulseRate * 2.f * PI);
+		HealthColor = FLinearColor::LerpUsingHSV(D.WarningColor, D.HealthColor, Pulse * 0.6f);
+	}
+	const float HealthH = D.HealthBarHeight * S;
+	const float HealthY = Bottom - HealthH;
+	DrawRect(D.EmptyColor, X, HealthY, W, HealthH);
+	DrawRect(HealthColor, X, HealthY, W * HealthFrac, HealthH);
+
+	// ---- Armor plates (row above) ----
+	const int32 PlateCount = Player->GetArmorPlateCount();
+	const int32 PlatesLeft = Player->GetArmorPlatesLeft();
+	const float PerPlate = FMath::Max(1.f, Player->GetMaxArmor()) / PlateCount;
+	const float Armor = Player->GetArmor();
+	const float PlateH = D.PlateHeight * S;
+	const float PlateY = HealthY - D.VitalsRowGap * S - PlateH;
+	const float PlateGap = D.PlateGap * S;
+	const float PlateW = (W - PlateGap * (PlateCount - 1)) / PlateCount;
+	bLastPlateLostShown = T - PlateLostStart < D.PlateLostTime;
+	for (int32 i = 0; i < PlateCount; ++i)
+	{
+		const float PX = X + i * (PlateW + PlateGap);
+		const float PlateFill = FMath::Clamp((Armor - i * PerPlate) / PerPlate, 0.f, 1.f);
+		DrawRect(D.EmptyColor, PX, PlateY, PlateW, PlateH);
+		DrawRect(D.ArmorColor, PX, PlateY, PlateW * PlateFill, PlateH);
+		if (bLastPlateLostShown && i == PlateLostIndex && FMath::Frac(T * 6.f) < 0.5f)
+		{
+			DrawRect(D.WarningColor, PX, PlateY, PlateW, PlateH);
+		}
+	}
+	LastPlatesShown = PlatesLeft;
+
+	// ---- Numbers: health and armor ----
+	const FString HealthText = FString::Printf(TEXT("%d"), FMath::CeilToInt(Player->GetHealth()));
+	const FString ArmorText = FString::Printf(TEXT("%d"), FMath::CeilToInt(Armor));
+	const float TextScale = D.VitalsTextScale * S;
+	float HW = 0.f, HH = 0.f, AW = 0.f, AH = 0.f;
+	GetTextSize(HealthText, HW, HH, Font, TextScale);
+	GetTextSize(ArmorText, AW, AH, Font, TextScale);
+	const float TextY = PlateY - D.VitalsRowGap * S - HH;
+	DrawText(HealthText, bLastLowHealth ? D.WarningColor : D.HealthColor, X, TextY, Font, TextScale);
+	DrawText(ArmorText, D.ArmorColor, X + W - AW, TextY, Font, TextScale);
+	LastVitalsText = FString::Printf(TEXT("%s | %s | %d/%d"), *HealthText, *ArmorText, PlatesLeft, PlateCount);
+
+	float Top = TextY;
+	if (bLastPlateLostShown)
+	{
+		const FString Lost = D.PlateLostText.ToString();
+		float LW = 0.f, LH = 0.f;
+		GetTextSize(Lost, LW, LH, Font, TextScale);
+		Top -= LH + D.VitalsRowGap * S;
+		DrawText(Lost, D.WarningColor, X, Top, Font, TextScale);
+	}
+	return Top;
+}
+
+void AAegisHUD::DrawPickups(float VitalsTop)
+{
+	const float S = UIScale();
+	const UAegisHUDData& D = *HUDData;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float T = Now();
+	const float Scale = D.PickupTextScale * S;
+	float Y = VitalsTop - D.VitalsRowGap * S;
+	PickupMessages.RemoveAll([&](const FAegisHUDPickupMessage& M) { return T - M.StartTime >= D.PickupMessageTime; });
+	for (const FAegisHUDPickupMessage& Message : PickupMessages)
+	{
+		const FString Text = TEXT("+ ") + PickupMessageText(Message);
+		float W = 0.f, H = 0.f;
+		GetTextSize(Text, W, H, Font, Scale);
+		Y -= H;
+		const float Left = D.PickupMessageTime - (T - Message.StartTime);
+		FLinearColor Color = D.PickupColors.Contains(Message.Type) ? D.PickupColors[Message.Type] : D.TextColor;
+		if (D.PickupFadeTime > 0.f)
+		{
+			Color.A *= FMath::Clamp(Left / D.PickupFadeTime, 0.f, 1.f);
+		}
+		DrawText(Text, Color, D.Margin * S, Y, Font, Scale);
+	}
+}
+
+void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInventoryComponent* Inventory)
+{
+	const UAegisHUDData& D = *HUDData;
+	const UAegisWeaponData* Data = Weapon->GetWeaponData();
+	const int32 Mag = Weapon->GetAmmoInMagazine();
+	const int32 Pool = Inventory->GetReserve(Data->AmmoPool);
+	const bool bLow = Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
+	// Player-facing weapon names will come from ST_UI (GDD §16.1.8); the dev id stands in until then.
+	const FString Name = Data->WeaponId.ToString().ToUpper() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
+	const FString Count = FString::Printf(TEXT("%d / %d"), Mag, Pool);
+	LastAmmoText = Name + TEXT(" | ") + Count;
+
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	const float S = UIScale();
+	const float Scale = D.AmmoTextScale * S;
+	float W = 0.f, H = 0.f, NW = 0.f, NH = 0.f;
+	GetTextSize(Count, W, H, Font, Scale);
+	GetTextSize(Name, NW, NH, Font, Scale * D.AmmoNameScale);
+	const float X = Canvas->ClipX - D.Margin * S;
+	const float Y = Canvas->ClipY - D.Margin * S;
+	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
+	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
+}

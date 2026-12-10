@@ -1,0 +1,384 @@
+# GDD §7.1 Chapter 1 "Rusty Rain" · play-test bot for L_Ch1_RustyRain (LDD §7 checklist item 8, level-blockout R9).
+# Plays the critical path bridge -> helipad like a player: real input only (IA_Move toward the next waypoint, camera
+# turned with the control rotation), and when it stops making progress it tries what a player would try: jump,
+# double jump, slide, jump + dash, back off. It shoots at enemies it can see, and stays to fight every arena that starts
+# (up to FIGHT_LIMIT s). God mode is on so the run reaches the end; damage taken is still counted.
+# The log lists stuck spots (no way on after every move), unexpected falls, water / pit falls, enemies that do not move,
+# arenas that do not finish, and the time per zone.
+#
+# How to run: builtins.aegis_suites = ["ch1play"]; exec(open(r"<project>/Tools/Tests/run_suites.py").read())
+# Results: Saved/Tests/ch1play_results.txt (events + checks).
+
+import unreal, builtins, math, os
+
+IS = unreal.InputService
+I = "/Game/Aegis/Core/Input/"
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+OUT = os.path.join(PROJECT, "Saved", "Tests", "ch1play_results.txt")
+AS = unreal.AegisArenaState
+RESULTS, EVENTS = [], []
+FIGHT_LIMIT = 75.0          # s a fight may take before the bot skips the arena (logged)
+REACH = 160.0               # cm, waypoint reached (2D)
+
+# Critical path of LDD v2 (x east, y north), from the bridge start to the helipad. Comments = what a player does there.
+ROUTE = [("A1 bridge", -14000, 4000),       # run off the broken end, 12 m drop
+         ("A2 landing", -12000, 4000), ("A2 lane", -10400, 2000),
+         ("A2 pipes/block/gap", -10400, -1800),   # slide, double jump, jump + dash
+         ("A2 guards", -10400, -3000), ("B1 dock ramp", -10400, -3600), ("B1 dock", -9200, -3600),
+         ("B1 yard", -7000, -3600), ("B1 gate", -5000, -2700), ("T1 tunnel in", -3550, -2800),
+         ("T1 tunnel out", -1550, -2800), ("C1 maze", -1000, -2900), ("C1 maze 2", -250, -2900),
+         ("C1 maze 3", -250, -1900), ("C1 maze 4", 800, -1750), ("C1 maze 5", 1300, -1750), ("C1 maze 6", 1600, -2000),
+         ("C2 plaza", 2450, -2800),   # ground lane north of the 2-high stack K3b (navmesh path)
+         ("C2 exit", 3650, -3700), ("T2 ramp", 6450, -3700), ("D1 customs", 9250, -3700),
+         ("D1 stairs", 9250, -2600), ("T3 catwalk", 9925, -2600), ("T3 catwalk N", 9925, 1800),
+         ("T3 ramp down", 9850, 2600), ("E1 quay N", 12800, 2600), ("E1 quay E", 12800, -1000),
+         ("E2 office", 14700, -1000), ("T4 quay", 15000, -1000), ("T4 quay end", 19000, -1100),
+         ("F1 pier", 22800, -1750), ("F1 pier 2", 23300, -1750), ("F1 pier 3", 23400, -1250),   # round the high ground
+         ("F2 helipad", 25600, -1100)]
+ARENAS = ["B1_Yard_Storm_Director", "C2_Plaza_Arena_Director", "D2_Glass_Chrono_Director", "E1_Drydock_Storm_Director",
+          "F1_Pier_Boss_StandIn_Director"]
+
+
+# Ways out of the dry dock pit (x 10000..12500, y -2500..1500, floor -600): low step -> high step -> quay, as a player
+# looks for them after dropping in during the fight.
+PIT = (10000, 12500, -2500, 1500)
+PIT_EXITS = {"NE": [(12200, 700), (12200, 950), (12200, 1250), (12200, 1750)],
+             "SW": [(10900, -2100), (10900, -2350), (10300, -2350), (10300, -2750)]}
+
+
+def in_pit(x, y, feet):
+    return PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3] and feet < -300
+
+
+def check(name, ok, detail):
+    RESULTS.append(("PASS" if ok else "FAIL", name, detail))
+
+
+class Ctx:
+    def __init__(self):
+        w = unreal.EditorLevelLibrary.get_pie_worlds(False)[0]
+        self.world = w
+        self.pc = unreal.GameplayStatics.get_player_controller(w, 0)
+        self.pawn = self.pc.get_controlled_pawn()
+        self.cmc = self.pawn.get_component_by_class(unreal.AegisCharacterMovementComponent)
+        self.capsule = self.pawn.get_component_by_class(unreal.CapsuleComponent)
+        self.damage = [0]
+        self.pawn.on_damaged.add_callable(lambda info: self.damage.__setitem__(0, self.damage[0] + 1))
+        self.labels = {a.get_actor_label(): a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)}
+
+    def now(self): return unreal.GameplayStatics.get_time_seconds(self.world)
+    def console(self, cmd): unreal.SystemLibrary.execute_console_command(self.world, cmd)
+    def loc(self): return self.pawn.get_actor_location()
+    def feet(self): return self.loc().z - self.capsule.get_scaled_capsule_half_height()
+    def tap(self, action): IS.inject_action(I + action, 1.0)
+    def ground(self): return self.cmc.is_moving_on_ground()
+
+    def face(self, x, y, pitch=0.0):
+        l = self.loc()
+        self.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=pitch, yaw=math.degrees(math.atan2(y - l.y, x - l.x))))
+
+    def move(self, fwd=1.0, right=0.0):
+        IS.inject_action(I + "IA_Move", right, fwd, 0.0)
+
+    def sees(self, actor):
+        cam = self.pc.player_camera_manager.get_camera_location()
+        t = actor.get_actor_location()
+        hit = unreal.SystemLibrary.line_trace_single(self.world, cam, t, unreal.TraceTypeQuery.ECC_VISIBILITY, False,
+                                                     [self.pawn, actor], unreal.DrawDebugTrace.NONE, True)
+        b = hit.to_tuple() if hit else None
+        return (not b) or (not b[0])
+
+
+def teleport(c, x, y):
+    hit = unreal.SystemLibrary.line_trace_single(c.world, unreal.Vector(x, y, 4000), unreal.Vector(x, y, -2000),
+                                                 unreal.TraceTypeQuery.ECC_VISIBILITY, False, [c.pawn],
+                                                 unreal.DrawDebugTrace.NONE, True)
+    b = hit.to_tuple() if hit else None
+    z = b[5].z if b and b[0] else 0.0
+    c.pawn.set_actor_location(unreal.Vector(x, y, z + c.capsule.get_scaled_capsule_half_height() + 5), False, True)
+    c.cmc.stop_movement_immediately()
+
+
+def ev(c, kind, text):
+    l = c.loc()
+    EVENTS.append("%6.1f s  %-8s (%d, %d, %d)  %s" % (c.now(), kind, l.x, l.y, c.feet(), text))
+
+
+def wait(c, seconds, each=None):
+    t0 = c.now()
+    while c.now() - t0 < seconds:
+        if each: each()
+        yield
+
+
+def enemies(c):
+    return [e for e in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase) if not e.is_dead()]
+
+
+def ammo(c):
+    inv = c.pawn.get_weapon_inventory()
+    w = inv.get_current_weapon()
+    return w.get_ammo_in_magazine(), inv.get_reserve(w.get_weapon_data().get_editor_property("ammo_pool"))
+
+
+def grab_loot(c, radius=1500.0):
+    """A player walks over the drops near him (ammo, health): returns True if it moved toward one."""
+    near = [p for p in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisPickup)
+            if (p.get_actor_location() - c.loc()).length() < radius]
+    if not near:
+        return False
+    t = min(near, key=lambda p: (p.get_actor_location() - c.loc()).length()).get_actor_location()
+    c.face(t.x, t.y)
+    c.move()
+    return True
+
+
+def shoot_nearest(c, max_dist=2500.0):
+    """Aim at the nearest visible enemy and fire; returns True if it fired."""
+    mag, res = ammo(c)
+    w = c.pawn.get_weapon_inventory().get_current_weapon()
+    if mag == 0 and res > 0 and not w.is_reloading():
+        c.tap("IA_Reload")
+        return False
+    best, bd = None, max_dist
+    for e in enemies(c):
+        d = (e.get_actor_location() - c.loc()).length()
+        if d < bd and c.sees(e):
+            best, bd = e, d
+    if not best:
+        return False
+    cam = c.pc.player_camera_manager.get_camera_location()
+    r = unreal.MathLibrary.find_look_at_rotation(cam, best.get_actor_location())
+    c.pc.set_control_rotation(r)
+    c.tap("IA_Fire")
+    return True
+
+
+# Moves a player tries when it does not get closer to the waypoint, in this order.
+UNSTICK = ["jump", "double", "slide", "jumpdash", "back", "double", "left", "right", "jumpdash"]
+
+
+def unstick(c, how, wx, wy):
+    if how == "jump":
+        c.tap("IA_Jump"); yield from wait(c, 0.6, lambda: (c.face(wx, wy), c.move()))
+    elif how == "double":
+        c.tap("IA_Jump"); yield from wait(c, 0.3, lambda: (c.face(wx, wy), c.move()))
+        c.tap("IA_Jump"); yield from wait(c, 0.9, lambda: (c.face(wx, wy), c.move()))
+    elif how == "slide":
+        yield from wait(c, 0.7, lambda: (c.face(wx, wy), c.move(), IS.inject_action(I + "IA_Slide", 1.0)))
+    elif how == "jumpdash":
+        c.tap("IA_Jump"); yield from wait(c, 0.25, lambda: (c.face(wx, wy), c.move()))
+        c.tap("IA_Dash"); yield from wait(c, 0.8, lambda: (c.face(wx, wy), c.move()))
+    elif how == "back":
+        yield from wait(c, 0.8, lambda: (c.face(wx, wy), c.move(-1.0)))
+    elif how in ("left", "right"):
+        yield from wait(c, 0.8, lambda: (c.face(wx, wy), c.move(0.3, -1.0 if how == "left" else 1.0)))
+
+
+def fight(c, d, name):
+    """Stay and fight an active arena like a player: shoot the nearest visible enemy, strafe, close in if none seen."""
+    t0 = c.now()
+    ev(c, "ARENA", "%s started (%d waves), ammo %s" % (name, d.get_wave_count(), ammo(c)))
+    seen_pos = {}
+    stuck_logged = set()
+    side = [1.0, c.now()]
+    blind = {"since": c.now(), "exit": None, "i": 0}
+
+    def climb_out():
+        """In the pit with nobody in sight: a player takes the nearest steps up to see the quay."""
+        l = c.loc()
+        if blind["exit"] is None:
+            blind["exit"] = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+            blind["i"] = 0
+            ev(c, "PIT", "nobody in sight from the pit, climbing out by the %s steps" % blind["exit"])
+        pts = PIT_EXITS[blind["exit"]]
+        x, y = pts[min(blind["i"], len(pts) - 1)]
+        if math.hypot(x - l.x, y - l.y) < 120:
+            blind["i"] += 1
+        c.face(x, y)
+        c.move()
+        if c.ground() and int(c.now() * 2) % 3 == 0 and c.cmc.velocity.length() < 50:
+            c.tap("IA_Jump")
+
+    def step():
+        if c.now() - side[1] > 1.5:
+            side[0], side[1] = -side[0], c.now()
+        mag, res = ammo(c)
+        if mag + res < 30 and grab_loot(c):
+            return
+        l = c.loc()
+        if in_pit(l.x, l.y, c.feet()) and c.now() - blind["since"] > 3.0:
+            climb_out()
+            if shoot_nearest(c):
+                blind["since"] = c.now()
+            return
+        if not shoot_nearest(c):
+            al = d.get_alive_enemies()
+            if al:
+                t = min(al, key=lambda e: (e.get_actor_location() - c.loc()).length())
+                c.face(t.get_actor_location().x, t.get_actor_location().y)
+                c.move(1.0, 0.0)
+        else:
+            blind["since"] = c.now()
+            c.move(0.0, side[0])
+        if int(c.now() * 2) % 2 == 0:
+            for e in d.get_alive_enemies():
+                k = e.get_name()
+                p = e.get_actor_location()
+                if k not in seen_pos:
+                    seen_pos[k] = (p, c.now())
+                elif (p - seen_pos[k][0]).length() > 80:
+                    seen_pos[k] = (p, c.now())
+                elif c.now() - seen_pos[k][1] > 10 and k not in stuck_logged and (p - c.loc()).length() > 700 and not c.sees(e):
+                    stuck_logged.add(k)
+                    EVENTS.append("%6.1f s  %-8s (%d, %d, %d)  %s %s did not move for 10 s, out of sight, %.0f m from the player" % (
+                        c.now(), "ENEMY", p.x, p.y, p.z, name, e.get_class().get_name().replace("_C", ""),
+                        (p - c.loc()).length() / 100))
+    while d.get_state() == AS.ACTIVE and c.now() - t0 < FIGHT_LIMIT:
+        step()
+        yield
+    if d.get_state() == AS.ACTIVE:
+        al = d.get_alive_enemies()
+        ev(c, "ARENA", "%s NOT finished after %.0f s (ammo %s): wave %d/%d, alive %d at %s -> skipped" % (
+            name, FIGHT_LIMIT, ammo(c), d.get_current_wave() + 1, d.get_wave_count(), len(al),
+            [(round(e.get_actor_location().x), round(e.get_actor_location().y), round(e.get_actor_location().z)) for e in al][:6]))
+        c.console("aegis.Arena.Skip")
+        yield from wait(c, 0.5)
+        return False
+    ev(c, "ARENA", "%s finished in %.0f s, ammo %s" % (name, c.now() - t0, ammo(c)))
+    return True
+
+
+def playthrough(c):
+    yield
+    c.console("aegis.God 1")
+    dirs = {n: c.labels.get(n) for n in ARENAS}
+    fought, finished = set(), set()
+    stuck_spots, falls, water = [], [], []
+    t_start = c.now()
+    zone_t = {}
+    air = {"z": None, "planned": True}       # the first fall (bridge) is planned
+    todo = list(ROUTE)
+    detours = [0]
+    while todo:
+        wname, wx, wy = todo.pop(0)
+        # dropped into the pit and the next point is outside: climb out by the nearest steps first
+        l = c.loc()
+        if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
+            detours[0] += 1
+            side = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+            ev(c, "PIT", "in the dry dock pit, climbing out by the %s steps" % side)
+            todo = [("E1 pit exit %s" % side, x, y) for x, y in PIT_EXITS[side]] + [(wname, wx, wy)] + todo
+            continue
+        t_wp = c.now()
+        tries, best = 0, None
+        last_check = (c.now(), math.hypot(wx - c.loc().x, wy - c.loc().y))
+        while math.hypot(wx - c.loc().x, wy - c.loc().y) > REACH:
+            l = c.loc()
+            if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
+                detours[0] += 1
+                side = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+                ev(c, "PIT", "fell into the dry dock pit, climbing out by the %s steps" % side)
+                todo = [("E1 pit exit %s" % side, x, y) for x, y in PIT_EXITS[side]] + [(wname, wx, wy)] + todo
+                break
+            # arenas that started (walk-in trigger or Storm) are fought on the spot
+            for n, d in dirs.items():
+                if d and n not in fought and d.get_state() == AS.ACTIVE:
+                    fought.add(n)
+                    ok = yield from fight(c, d, n.replace("_Director", ""))
+                    if ok:
+                        finished.add(n)
+                    last_check = (c.now(), math.hypot(wx - c.loc().x, wy - c.loc().y))
+            # falls
+            if not c.ground():
+                air["z"] = c.feet() if air["z"] is None else max(air["z"], c.feet())
+            elif air["z"] is not None:
+                drop = air["z"] - c.feet()
+                # dropping into the dry dock pit is the Storm way in (LDD E1), not an accident
+                if drop > 450 and not air["planned"] and not in_pit(c.loc().x, c.loc().y, c.feet()):
+                    falls.append((round(c.loc().x), round(c.loc().y), round(drop)))
+                    ev(c, "FALL", "unplanned drop of %.0f cm on the way to %s" % (drop, wname))
+                if drop > 450:
+                    air["planned"] = False
+                air["z"] = None
+            if c.feet() < -300 and not in_pit(c.loc().x, c.loc().y, c.feet()) and (not water or c.now() - water[-1][2] > 5):
+                water.append((round(c.loc().x), round(c.loc().y), c.now()))
+                ev(c, "WATER", "below -300 (sea or pit) on the way to %s" % wname)
+            # move + shoot what is in the way
+            c.face(wx, wy)
+            c.move()
+            if int(c.now() * 4) % 3 == 0:
+                if shoot_nearest(c, 1500):
+                    c.face(wx, wy)
+            # progress check every 0.7 s
+            if c.now() - last_check[0] > 0.7:
+                dist = math.hypot(wx - c.loc().x, wy - c.loc().y)
+                if last_check[1] - dist < 60 and c.ground():
+                    if tries < len(UNSTICK):
+                        yield from unstick(c, UNSTICK[tries], wx, wy)
+                        tries += 1
+                    else:
+                        stuck_spots.append((wname, round(c.loc().x), round(c.loc().y), round(c.feet())))
+                        ev(c, "STUCK", "no way on toward %s after %s -> teleported" % (wname, ", ".join(UNSTICK)))
+                        teleport(c, wx, wy)
+                        tries = 0
+                elif last_check[1] - dist >= 60:
+                    if tries >= 2:
+                        ev(c, "HARD", "needed %s to get on toward %s" % (", ".join(UNSTICK[:tries]), wname))
+                    tries = 0
+                last_check = (c.now(), math.hypot(wx - c.loc().x, wy - c.loc().y))
+            if c.now() - t_wp > 90:
+                ev(c, "STUCK", "90 s without reaching %s -> teleported" % wname)
+                stuck_spots.append((wname, round(c.loc().x), round(c.loc().y), round(c.feet())))
+                teleport(c, wx, wy)
+                t_wp = c.now()
+            yield
+        zone = wname.split()[0]
+        zone_t[zone] = zone_t.get(zone, 0.0) + (c.now() - t_wp)
+    total = c.now() - t_start
+    ev(c, "END", "helipad reached in %.0f s (%s)" % (total, ", ".join("%s %.0f" % kv for kv in zone_t.items())))
+    check("The bot plays bridge -> helipad without a stuck spot", not stuck_spots, "%s" % stuck_spots)
+    check("No unplanned drop > 4.5 m on the critical path", not falls, "%s" % falls)
+    check("No fall into the sea on the critical path (the dry dock pit has ways out, checked by the stuck rule)", not water, "%s" % [w[:2] for w in water])
+    check("Every arena on the path starts and is finished by fighting (%d s limit each)" % FIGHT_LIMIT,
+          fought == set(n for n in ARENAS if dirs[n]) and finished == fought,
+          "started %s, finished %s" % (sorted(x.split("_Director")[0] for x in fought), sorted(x.split("_Director")[0] for x in finished)))
+    check("Run time recorded (LDD target with fights 16-20 min for a human; bot time is a lower bound)", True,
+          "%.0f s, damage events %d" % (total, c.damage[0]))
+
+
+def run():
+    unreal.PerformanceService.set_background_throttling(False)
+    RESULTS.clear(); EVENTS.clear()
+    c = Ctx()
+    state = {"gen": playthrough(c), "done": False, "handle": None}
+
+    def finish():
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        c.console("aegis.God 0")
+        unreal.PerformanceService.set_background_throttling(True)
+        passed = sum(1 for r in RESULTS if r[0] == "PASS")
+        lines = ["EVENT " + e for e in EVENTS] + ["%s  %s  (%s)" % r for r in RESULTS] + [
+            "TOTAL %d passed, %d failed" % (passed, len(RESULTS) - passed)]
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        with open(OUT, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        state["done"] = True
+
+    def tick(dt):
+        if state["done"]:
+            return
+        try:
+            next(state["gen"])
+        except StopIteration:
+            finish()
+        except Exception:
+            import traceback
+            RESULTS.append(("FAIL", "crashed", traceback.format_exc().replace("\n", " | "))); finish()
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+    builtins.aegis_ch1play_events = EVENTS
+    print("ch1 play-test started ->", OUT)
+
+
+run()

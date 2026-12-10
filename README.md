@@ -1,0 +1,29 @@
+# Aegis: Zero Hour
+
+First-person action game (Unreal Engine 5.8, C++). Design: `docs/GDD.md`. Progress and next steps: `docs/PROGRESS.md` (newest on top). Milestone plan: `docs/M1_PLAN.md`. Chapter 1 level design: `docs/levels/L_Ch1_RustyRain_LDD.md`.
+
+## Setup
+
+1. **Unreal Engine 5.8** (Epic Games Launcher) and **Visual Studio 2022** with "Game development with C++".
+2. **Git LFS** before cloning: `git lfs install`, then `git clone <repo url>`.
+3. **Add the Epic / Fab packs.** They are free, but their licence does not allow them in a repository. In the Epic Games Launcher (Fab, "Add to project" -> AegisZeroHour), add:
+   - **Paragon: Kallari** -> `Content/ParagonKallari/` (Rusher enemy)
+   - **Paragon: Lt. Belica** -> `Content/ParagonLtBelica/` (Support enemy)
+   - **Paragon: Murdock** -> `Content/ParagonMurdock/` (Glass Cannon enemy)
+   - **Lyra Starter Game**: create it as a separate project, then copy its `Content/Weapons/` and `Content/Effects/` folders into this project's `Content/` with the same paths (weapon models and effects).
+   Details and licences: `ThirdPartyLicenses/`.
+4. Right-click `AegisZeroHour.uproject` -> **Generate Visual Studio project files**, open the `.sln`, build **Development Editor / Win64**, then open the project.
+5. Optional: the editor plugin **VibeUE** (Fab) is used for AI-assisted editing (Claude via MCP, see `CLAUDE.md`). Without it, disable it in Edit -> Plugins.
+
+## Play
+
+Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` and press Play. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).
+
+## Tests and tools
+
+- PIE test suites: `Tools/Tests/` (run with `run_suites.py`, results in `Saved/Tests/`). Chapter 1: `ch1` (31 checks) and `ch1play` (play-test bot, bridge -> helipad).
+- The Chapter 1 grey box is built by `Tools/Env/build_ch1_rusty_rain.py` (re-runnable); the port kit meshes by `Tools/Env/build_port_kit.py`.
+
+## Rules
+
+Code, assets, commits and docs in English. Commit messages: `[Name] area: what changed`. Gameplay numbers live in the `DA_*` data assets, not in code. Never commit passwords, API keys, tokens or Claude session logs.

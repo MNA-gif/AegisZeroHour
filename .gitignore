@@ -32,3 +32,14 @@ _sessions/
 # Per-user editor folders
 Content/Developers/
 Content/Collections/
+
+# Epic / Fab packs (Fab Standard License: never in a repository; each member adds them from Fab, see README)
+Content/ParagonKallari/
+Content/ParagonLtBelica/
+Content/ParagonMurdock/
+Content/Weapons/
+Content/Effects/
+
+# Per-user content
+Content/Developers/
+Content/Collections/

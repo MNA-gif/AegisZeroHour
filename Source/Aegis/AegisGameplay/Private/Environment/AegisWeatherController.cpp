@@ -1,0 +1,155 @@
+// GDD §7.1 Chapter 1 atmosphere [ZORUNLU] · Weather controller: rain, wetness, lightning every 20-40 s.
+
+#include "Environment/AegisWeatherController.h"
+
+#include "Data/AegisWeatherTuning.h"
+#include "Components/DirectionalLightComponent.h"
+#include "EngineUtils.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+
+static const TCHAR* GAegisDefaultWeatherTuning = TEXT("/Game/Aegis/Data/DA_WeatherTuning.DA_WeatherTuning");
+
+AAegisWeatherController::AAegisWeatherController()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+	Rain = CreateDefaultSubobject<UNiagaraComponent>(TEXT("Rain"));
+	Rain->SetupAttachment(RootComponent);
+	Rain->SetAutoActivate(false);
+
+	FlashLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("FlashLight"));
+	FlashLight->SetupAttachment(RootComponent);
+	FlashLight->SetMobility(EComponentMobility::Movable);
+	FlashLight->SetRelativeRotation(FRotator(-55.f, 35.f, 0.f));
+	FlashLight->SetIntensity(0.f);
+	FlashLight->SetCastShadows(true);
+	FlashLight->SetVisibility(false);
+	// The flash must not steal the sun / atmosphere slot of the level's main directional light.
+	FlashLight->SetAtmosphereSunLight(false);
+}
+
+void AAegisWeatherController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!Tuning)
+	{
+		Tuning = LoadObject<UAegisWeatherTuning>(nullptr, GAegisDefaultWeatherTuning);
+	}
+	if (!Tuning)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("AegisWeatherController: no DA_WeatherTuning, weather off"));
+		return;
+	}
+
+	Collection = Tuning->WeatherCollection.LoadSynchronous();
+	if (UNiagaraSystem* System = Tuning->RainSystem.LoadSynchronous())
+	{
+		Rain->SetAsset(System);
+		Rain->Activate(true);
+	}
+	FlashLight->SetLightColor(Tuning->FlashColor);
+
+	ApplyWeather(Tuning->Wetness, Tuning->RainIntensity);
+	SetFlash(0.f);
+	ScheduleNextLightning();
+}
+
+void AAegisWeatherController::ApplyWeather(float InWetness, float InRainIntensity)
+{
+	if (Collection)
+	{
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, TEXT("Wetness"), FMath::Clamp(InWetness, 0.f, 1.f));
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, TEXT("RainIntensity"), FMath::Clamp(InRainIntensity, 0.f, 1.f));
+	}
+	if (Rain)
+	{
+		Rain->SetVisibility(InRainIntensity > 0.01f);
+	}
+}
+
+void AAegisWeatherController::ScheduleNextLightning()
+{
+	const float Min = Tuning ? Tuning->LightningIntervalMin : 20.f;
+	const float Max = Tuning ? FMath::Max(Tuning->LightningIntervalMax, Min) : 40.f;
+	NextLightningTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(Min, Max);
+}
+
+void AAegisWeatherController::TriggerLightning()
+{
+	FlashStartTime = GetWorld()->GetTimeSeconds();
+	bDoubleFlash = Tuning && FMath::FRand() < Tuning->DoubleFlashChance;
+	++LightningCount;
+	ScheduleNextLightning();
+}
+
+void AAegisWeatherController::SetFlash(float Alpha)
+{
+	FlashAlpha = Alpha;
+	if (Collection)
+	{
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, TEXT("LightningFlash"), Alpha);
+	}
+	if (FlashLight)
+	{
+		FlashLight->SetVisibility(Alpha > 0.001f);
+		FlashLight->SetIntensity(Alpha * (Tuning ? Tuning->FlashLightIntensity : 0.f));
+	}
+}
+
+void AAegisWeatherController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Tuning)
+	{
+		return;
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now >= NextLightningTime)
+	{
+		TriggerLightning();
+	}
+
+	if (FlashStartTime < 0.f)
+	{
+		return;
+	}
+
+	// Pulse shape: instant rise, quadratic fall. A double flash adds a weaker second pulse after a short gap.
+	const float D = Tuning->FlashDuration;
+	const float T = Now - FlashStartTime;
+	auto Pulse = [D](float Local) { return (Local < 0.f || Local > D) ? 0.f : FMath::Square(1.f - Local / D); };
+	float Alpha = Pulse(T);
+	float End = D;
+	if (bDoubleFlash)
+	{
+		const float Second = D + Tuning->DoubleFlashGap;
+		Alpha = FMath::Max(Alpha, 0.8f * Pulse(T - Second));
+		End = Second + D;
+	}
+	SetFlash(Alpha);
+	if (T > End)
+	{
+		FlashStartTime = -1.f;
+		SetFlash(0.f);
+	}
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisLightningCommand(
+	TEXT("aegis.Weather.Lightning"),
+	TEXT("aegis.Weather.Lightning - flash lightning now on every AegisWeatherController."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		if (!World) { return; }
+		for (TActorIterator<AAegisWeatherController> It(World); It; ++It)
+		{
+			It->TriggerLightning();
+		}
+	}),
+	ECVF_Cheat);
