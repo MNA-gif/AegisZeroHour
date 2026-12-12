@@ -54,6 +54,13 @@ def scenario(c):
     flags = [v[0] for v in ids.values()]
     check("Toggle-aim applies to the zoom weapons only", any(flags) and not all(flags) or len(ids) < 2, str(ids))
     check("No weapon claims a double tap before it is pressed", not any(v[1] for v in ids.values()), str(ids))
+    save = unreal.AegisSaveSubsystem.get(c.world)
+    S.set_editor_property("boss_phase_checkpoints", False)
+    off = save.activate_boss_phase_checkpoint("TestBoss", 1, c.pawn)
+    S.set_editor_property("boss_phase_checkpoints", True)
+    on = save.activate_boss_phase_checkpoint("TestBoss", 1, c.pawn)
+    S.set_editor_property("boss_phase_checkpoints", False)
+    check("Boss phase checkpoint: only when the option is on", (not off) and on and str(save.get_checkpoint_id()) == "TestBoss_Phase2", "off %s on %s id %s" % (off, on, save.get_checkpoint_id()))
     check("Objective marker actor class is available", unreal.AegisObjectiveMarker is not None, "")
     check("Boss component and HUD bar API are present", unreal.AegisBossComponent is not None, "")
 

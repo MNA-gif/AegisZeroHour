@@ -8,6 +8,7 @@
 #include "Data/AegisEnemyData.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "AegisPlayerCharacter.h"
+#include "Data/AegisSaveSubsystem.h"
 #include "AegisGameplay.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
@@ -128,6 +129,10 @@ void UAegisBossComponent::EnterPhase(int32 NewPhase)
 	if (P->AddsOnStart > 0) { SpawnAdds(P->AddClass, P->AddsOnStart); }
 	if (NewPhase > 0)
 	{
+		if (UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this))
+		{
+			Save->ActivateBossPhaseCheckpoint(GetOwner()->GetFName(), NewPhase, Cast<AAegisPlayerCharacter>(GetPlayer()));
+		}
 		if (P->bKillsEmre)
 		{
 			for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { It->ScriptedDeath(); break; }

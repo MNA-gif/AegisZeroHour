@@ -33,6 +33,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleSlide = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bHoldChrono = false;   // Chrono only while Q is held
 	/** An objective marker on the HUD (on by default). */
+	/** GDD §4.15 / §13: a checkpoint at the start of each boss phase from phase 2 on (not on Zero Hour). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bBossPhaseCheckpoints = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bObjectiveMarker = false;   // GDD §13: off by default
 };
 

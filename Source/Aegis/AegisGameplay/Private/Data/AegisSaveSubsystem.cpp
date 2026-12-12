@@ -1,6 +1,7 @@
 // GDD §4.15 Save and checkpoints · UAegisSaveSubsystem
 
 #include "Data/AegisSaveSubsystem.h"
+#include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Data/AegisModStore.h"
 #include "Combat/AegisStyleSubsystem.h"
@@ -130,6 +131,13 @@ void UAegisSaveSubsystem::ActivateCheckpoint(FName CheckpointId, const FTransfor
 	CheckpointState = Capture(Player);
 	UGameplayStatics::SaveGameToSlot(CheckpointState, SlotName(AutoSlot), 0);
 	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Checkpoint %s, auto save written"), *CheckpointId.ToString());
+}
+
+bool UAegisSaveSubsystem::ActivateBossPhaseCheckpoint(FName BossId, int32 Phase, AAegisPlayerCharacter* Player)
+{
+	if (!Player || !UAegisAccessibilityLibrary::Get()->bBossPhaseCheckpoints || !IsCheckpointAllowed(false)) { return false; }
+	ActivateCheckpoint(FName(*FString::Printf(TEXT("%s_Phase%d"), *BossId.ToString(), Phase + 1)), Player->GetActorTransform(), false, Player);
+	return true;
 }
 
 bool UAegisSaveSubsystem::SaveToSlot(int32 Slot, AAegisPlayerCharacter* Player)

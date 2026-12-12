@@ -36,6 +36,8 @@ public:
 
 	/** Called by a checkpoint: remembers where to respawn and writes the auto save. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void ActivateCheckpoint(FName CheckpointId, const FTransform& Where, bool bChapterStart, AAegisPlayerCharacter* Player);
+	/** GDD §4.15: the accessibility option "boss phase checkpoints"; false when off or when the difficulty only saves at the chapter start. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool ActivateBossPhaseCheckpoint(FName BossId, int32 Phase, AAegisPlayerCharacter* Player);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Save") FName GetCheckpointId() const { return CurrentCheckpoint; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Save") bool HasCheckpoint() const { return !CurrentCheckpoint.IsNone(); }
 
