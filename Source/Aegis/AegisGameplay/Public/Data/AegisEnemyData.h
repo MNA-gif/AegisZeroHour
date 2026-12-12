@@ -482,9 +482,9 @@ public:
 
 	// ---------- Gray box look ----------
 
-	/** Not in GDD: body stays this long after death. */
+	/** Not in GDD: body stays this long after death (the blood subsystem also caps the number of bodies). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0", Units = "s"))
-	float CorpseLifeSpan = 2.f;
+	float CorpseLifeSpan = 25.f;
 
 	/** M_Graybox (vector "Color", scalar "Glow"); body and head use it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
@@ -542,6 +542,22 @@ public:
 	/** Speed given to the ragdoll along the killing shot (cm/s), scaled by 1 + damage / max health. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollImpulse = 520.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollUpImpulse = 160.f;
+	/** Ragdoll physics asset (main-bone capsules + human joint limits, Tools/Content/build_ragdolls.py). Also the hit bodies while alive. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") TObjectPtr<class UPhysicsAsset> RagdollPhysicsAsset;
+	/** Share of the death push every body gets (the rest goes to the hit bone, which twists the body). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", ClampMax = "1")) float RagdollWholeBodyShare = 0.7f;
+	/** Share of the enemy's own run velocity the ragdoll keeps (momentum). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", ClampMax = "1")) float RagdollKeepVelocity = 1.f;
+	/** Overkill push: the death push grows by damage / max health, up to this much extra (0.6 = x1.6 at most). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0")) float RagdollOverkillMax = 0.6f;
+	/** Most speed a fresh corpse may have (cm/s); stops a running enemy + shotgun blast from sliding across the map. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollMaxSpeed = 1100.f;
+	/** High-friction, no-bounce material for the corpse (bodies grip the floor instead of sliding). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") TObjectPtr<class UPhysicalMaterial> RagdollPhysMaterial;
+	/** Blood: 0 = red blood only, 1 = cybernetic fluid only (the mix of both sprays from wounds). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float CyberFluidShare = 0.3f;
+	/** Blood amount scale for this enemy (bigger bodies bleed more). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0")) float BloodScale = 1.f;
 	/** Push (cm/s) a normal hit gives while alive; 0 = heavy enemy, no flinch. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitKnockback = 90.f;
 	/** Body flash on every hit. */

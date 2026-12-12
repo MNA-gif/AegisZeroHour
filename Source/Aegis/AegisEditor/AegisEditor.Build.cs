@@ -10,6 +10,6 @@ public class AegisEditor : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "AegisCore", "AegisGameplay", "AegisAI" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "Slate", "SlateCore", "PhysicsUtilities", "MeshUtilities", "MeshUtilitiesCommon", "AssetRegistry", "PhysicsCore" });
 	}
 }

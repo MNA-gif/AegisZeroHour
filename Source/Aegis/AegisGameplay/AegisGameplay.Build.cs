@@ -8,7 +8,7 @@ public class AegisGameplay : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "GameplayAbilities", "GameplayTasks", "StateTreeModule", "DeveloperSettings", "Niagara", "AegisCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "GameplayAbilities", "GameplayTasks", "StateTreeModule", "DeveloperSettings", "Niagara", "PhysicsCore", "AegisCore" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "AIModule", "NavigationSystem", "Slate", "SlateCore" });
 	}

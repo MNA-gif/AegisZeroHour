@@ -168,6 +168,10 @@ void AAegisEnemyBase::InitCharacterMesh()
 	}
 	bUsesCharacterMesh = true;
 	SkelMesh->SetSkeletalMeshAsset(EnemyData->CharacterMesh);
+	if (EnemyData->RagdollPhysicsAsset)
+	{
+		SkelMesh->SetPhysicsAsset(EnemyData->RagdollPhysicsAsset, /*bForceReInit*/ true);
+	}
 	SkelMesh->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f));
 	// Weapon traces (Visibility) also hit the model's physics bodies, so arms and legs outside the Body volume can be hit
 	// and the hit bone is known (dismemberment). Nothing else collides with the model.
@@ -1835,13 +1839,26 @@ void AAegisEnemyBase::StartRagdoll()
 	SkelMesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	SkelMesh->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 	SkelMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+	const FVector RunVelocity = GetVelocity().GetClampedToMaxSize(EnemyData->RagdollMaxSpeed) * EnemyData->RagdollKeepVelocity;
+	if (EnemyData->RagdollPhysMaterial)
+	{
+		SkelMesh->SetPhysMaterialOverride(EnemyData->RagdollPhysMaterial);
+	}
 	SkelMesh->SetAllBodiesSimulatePhysics(true);
 	SkelMesh->SetSimulatePhysics(true);
 	SkelMesh->SetAllBodiesPhysicsBlendWeight(1.f);
 	SkelMesh->WakeAllRigidBodies();
-	const float Scale = 1.f + (GetMaxHealth() > 0.f ? LastHitDamage / GetMaxHealth() : 0.f);
+	const float Scale = 1.f + FMath::Min(EnemyData->RagdollOverkillMax, GetMaxHealth() > 0.f ? LastHitDamage / GetMaxHealth() : 0.f);
 	const FVector Impulse = Dir * EnemyData->RagdollImpulse * Scale + FVector::UpVector * EnemyData->RagdollUpImpulse;
-	SkelMesh->AddImpulse(Impulse, HitBone, /*bVelChange*/ true);
+	// Momentum + push together never above the cap (a sprinting enemy hit by a blast still drops near where it died).
+	const FVector WholeBody = (RunVelocity + Impulse * EnemyData->RagdollWholeBodyShare).GetClampedToMaxSize(EnemyData->RagdollMaxSpeed);
+	// The whole body moves together (momentum + most of the push); the hit bone gets the rest, so the body twists
+	// around the wound instead of one limb flying off alone.
+	SkelMesh->AddImpulseToAllBodiesBelow(WholeBody, SkelMesh->GetBoneName(0), /*bVelChange*/ true, /*bIncludeSelf*/ true);
+	if (HitBone != NAME_None && SkelMesh->GetBodyInstance(HitBone))
+	{
+		SkelMesh->AddImpulse(Impulse * (1.f - EnemyData->RagdollWholeBodyShare), HitBone, /*bVelChange*/ true);
+	}
 	bRagdolled = true;
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s ragdoll (impulse %.0f cm/s)"), *GetName(), Impulse.Size());
 }

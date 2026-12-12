@@ -4,6 +4,17 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
+## OPEN WORK (13.12.2026 request, Karahan) - resume here after any stop
+Quality bar: Doom Eternal / Ultrakill / Trepang2 / F.E.A.R.; verify each in PIE with screenshots.
+1. [in progress] Ragdolls: jointed PA_Ragdoll_Kallari/Belica/Murdock (`Tools/Content/build_ragdolls.py`, `UAegisRagdollBuilder`) - no stretch measured; fixing corpse sliding (overkill cap, max speed, high-friction phys material `RagdollPhysMaterial`).
+2. Native movement (friction 14, braking 9000, gravity 1.75, jump Z x1.32) + no speed lines while walking/running.
+3. F.E.A.R.-style Chrono: start full + passive regen, strong look/sound package.
+4. FP arms (Murdock_Executioner, `UAegisFPRigComponent`, IK), weapon bob/sway/inertia/landing, stock-bash melee on F (draft header in Public/Data/AegisFPRigData.h).
+5. Animated glory kills: 3 directions x 3 variations (wrist blade, hydraulic fist, stock), enemy reaction anims, gore.
+6. Blood + cybernetic fluid droplets and wall decals (optimized, pooled).
+7. Ground slam: no effect on short falls, power/radius/destruction by height, breakable props.
+8. 8 enemies on L_Test_Movement; regression suites; commit + push.
+
 ## 12.12.2026 · Nebil · Feel pass: armor that falls off, upgrades you feel, chapter-start workbench
 - **Done:** VALKYRIE voice lines with the 30 s repeat rule (plate lost, armor depleted, vitals critical, Chrono full, bond detected, suppressor failed), subtitle size / background / speaker options, directional SFX captions, colour-independent role shape icons (suite `voice`). Feel pass (Not in GDD where marked, Nebil 12.12.2026):
   1. **Armor falls off:** every armor hit throws small plate chips at the hit point (`ArmorChipsPerHit`); armored soldiers (Rusher, Elite, IceBreaker, SandHunter, GoldenLegionnaire) now wear 4 plates (Tank layout, same body) that break off one per quarter of armor lost (`bPlatesFollowArmor`, no weak point for them). Tank-like plated heavies keep plates that absorb shots and leave a pulsing yellow weak point (one hit kills); weak point brighter (glow 25, radius 18) and plate hits throw chips too.
