@@ -39,6 +39,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") const UAegisWeaponData* GetWeaponData() const { return Data; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetAmmoInMagazine() const { return AmmoInMagazine; }
+	/** Cheats and tests. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") void SetAmmoInMagazine(int32 Amount) { AmmoInMagazine = FMath::Max(0, Amount); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsReloading() const { return bReloading; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsFullAuto() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAiming() const { return bAiming; }

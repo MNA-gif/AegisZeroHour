@@ -13,6 +13,7 @@
 #include "Loot/AegisLootSubsystem.h"
 #include "Weapons/AegisWeaponBase.h"
 #include "Combat/AegisStyleSubsystem.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "Economy/AegisWorkbench.h"
 #include "Economy/AegisEconomySubsystem.h"
 #include "Data/AegisFeelTuning.h"
@@ -274,6 +275,7 @@ void AAegisHUD::DrawHUD()
 	DrawPickups(VitalsTop);
 	DrawChronoAndDash(Player);
 	DrawStyle();
+	DrawSubtitles();
 	DrawPrompts(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
@@ -383,6 +385,10 @@ void AAegisHUD::DrawDetectionArcs()
 
 void AAegisHUD::DrawOverdrive(const AAegisPlayerCharacter* Player)
 {
+	if (const float EndA = Player->GetOverdriveEndAlpha(); EndA > 0.f)
+	{
+		DrawRect(FLinearColor(0.1f, 0.4f, 1.f, 0.14f * EndA), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
 	bLastOverdriveTint = Player->IsInOverdrive();
 	if (bLastOverdriveTint)
 	{
@@ -427,6 +433,26 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), HUDData->CrosshairColor, Thick);
 	}
 	DrawRect(HUDData->CrosshairColor, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
+}
+
+void AAegisHUD::DrawSubtitles()
+{
+	// GDD §13: subtitles at the bottom centre; speaker name first.
+	const UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this);
+	if (!Sub) { return; }
+	const TArray<FAegisSubtitleLine> Lines = Sub->GetActiveLines();
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float S = UIScale();
+	float Y = Canvas->ClipY - 170.f * S;
+	for (int32 i = Lines.Num() - 1; i >= 0; --i)
+	{
+		const FString Text = FString::Printf(TEXT("%s: %s"), *Lines[i].Speaker.ToString(), *Lines[i].Text.ToString());
+		float W = 0.f, H = 0.f;
+		GetTextSize(Text, W, H, Font, S);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Canvas->ClipX * 0.5f - W * 0.5f - 8.f * S, Y - 3.f * S, W + 16.f * S, H + 6.f * S);
+		DrawText(Text, Lines[i].Speaker == TEXT("Valkyrie") ? HUDData->ArmorColor : HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
+		Y -= H + 10.f * S;
+	}
 }
 
 void AAegisHUD::DrawStyle()

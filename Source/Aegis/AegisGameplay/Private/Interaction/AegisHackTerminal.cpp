@@ -1,0 +1,65 @@
+// GDD §4.13 Hack points · AAegisHackTerminal
+
+#include "Interaction/AegisHackTerminal.h"
+#include "Companion/AegisCompanion.h"
+#include "Data/AegisCompanionTuning.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Enemies/AegisDetectionComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+
+AAegisHackTerminal::AAegisHackTerminal()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	Mesh->SetMobility(EComponentMobility::Movable);
+	RootComponent = Mesh;
+}
+
+void AAegisHackTerminal::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (bDone) { return; }
+	if (!Hacker.IsValid())
+	{
+		for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { Hacker = *It; break; }
+	}
+	AAegisCompanion* H = Hacker.Get();
+	const AActor* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!H || !Player) { return; }
+	const UAegisCompanionTuning* T = H->GetTuning();
+	const bool bPlayerNear = FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < CallRadius;
+	if (!bAnnounced && bPlayerNear)
+	{
+		bAnnounced = true;
+		H->SayRandom(T->HackStartLines);
+	}
+	if (!bAnnounced) { return; }
+	if (FVector::Dist2D(H->GetActorLocation(), GetActorLocation()) > T->HackRadius)
+	{
+		// walk (again) to the terminal whenever the player is near: scripted moves or following may have pulled him away
+		if (bPlayerNear && GetWorld()->GetTimeSeconds() >= NextMoveOrder)
+		{
+			NextMoveOrder = GetWorld()->GetTimeSeconds() + 1.0;
+			H->MoveToHack(GetActorLocation() + GetActorForwardVector() * 80.f);
+		}
+		return;
+	}
+	// the player has to keep the area clear
+	bBlocked = false;
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat
+			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) < ProtectRadius) { bBlocked = true; break; }
+	}
+	if (bBlocked) { return; }
+	Progress += Dt;
+	if (Progress >= HackSeconds)
+	{
+		bDone = true;
+		H->SayRandom(T->HackDoneLines);
+		H->bFollowing = true;
+		OnHacked.Broadcast();
+	}
+}

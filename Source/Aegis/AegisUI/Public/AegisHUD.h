@@ -67,6 +67,7 @@ protected:
 	void DrawCrosshair(const class AAegisWeaponBase* Weapon);
 	void DrawChronoAndDash(const AAegisPlayerCharacter* Player);
 	void DrawStyle();
+	void DrawSubtitles();
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);
 	void DrawAmmo(const class AAegisWeaponBase* Weapon, const class UAegisWeaponInventoryComponent* Inventory);

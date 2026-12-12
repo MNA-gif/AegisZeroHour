@@ -28,6 +28,12 @@ public:
 
 	// ---------- Overdrive (GDD §4.6) ----------
 
+	/** Visor warning when Overdrive starts (GDD §4.6; the Turkish text is set in DA_CombatTuning). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Overdrive") FText OverdriveStartText = FText::FromString(TEXT("WARNING: LIMITERS DISABLED - OVERDRIVE ACTIVE"));
+	/** VALKYRIE line when Overdrive ends. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Overdrive") FText OverdriveEndText = FText::FromString(TEXT("Limiters back online."));
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Overdrive", meta = (ClampMin = "0", Units = "s")) float OverdriveTextSeconds = 4.f;
+
 	/** Damage dealt by the player while in Overdrive (State.Overdrive.Active): +40 %. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Overdrive", meta = (ClampMin = "0"))
 	float OverdriveDamageMultiplier = 1.4f;

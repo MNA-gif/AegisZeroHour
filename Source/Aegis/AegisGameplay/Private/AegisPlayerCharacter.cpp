@@ -2,6 +2,7 @@
 // GDD §4.1 Controls, GDD §4.2 Movement system
 
 #include "AegisPlayerCharacter.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "AegisGameplay.h"
 #include "AegisCharacterMovementComponent.h"
@@ -839,6 +840,37 @@ int32 AAegisPlayerCharacter::GetArmorPlatesLeft() const
 bool AAegisPlayerCharacter::IsInOverdrive() const
 {
 	return AbilitySystem && AbilitySystem->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active);
+}
+
+void AAegisPlayerCharacter::BeginOverdrive()
+{
+	if (!AbilitySystem || IsInOverdrive()) { return; }
+	AbilitySystem->SetLooseGameplayTagCount(AegisTags::State_Overdrive_Active, 1);
+	if (UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this))
+	{
+		const UAegisCombatTuning* T = GetCombatTuning();
+		Sub->Push(TEXT("Valkyrie"), T->OverdriveStartText, T->OverdriveTextSeconds);
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("Overdrive begins"));
+}
+
+void AAegisPlayerCharacter::EndOverdrive()
+{
+	if (!AbilitySystem || !IsInOverdrive()) { return; }
+	AbilitySystem->SetLooseGameplayTagCount(AegisTags::State_Overdrive_Active, 0);
+	OverdriveEndedTime = GetWorld()->GetTimeSeconds();
+	if (UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this))
+	{
+		const UAegisCombatTuning* T = GetCombatTuning();
+		Sub->Push(TEXT("Valkyrie"), T->OverdriveEndText, T->OverdriveTextSeconds);
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("Overdrive ends"));
+}
+
+float AAegisPlayerCharacter::GetOverdriveEndAlpha() const
+{
+	const double Dt = GetWorld()->GetTimeSeconds() - OverdriveEndedTime;
+	return Dt < 2.5 ? FMath::Clamp(1.f - static_cast<float>(Dt) / 2.5f, 0.f, 1.f) : 0.f;
 }
 
 float AAegisPlayerCharacter::Heal(float Amount)

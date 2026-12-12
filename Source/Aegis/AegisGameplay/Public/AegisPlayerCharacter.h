@@ -142,6 +142,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") int32 GetArmorPlatesLeft() const;
 	/** GDD §4.6: State.Overdrive.Active is on. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") bool IsInOverdrive() const;
+	/** GDD §4.6: starts Overdrive (end of Emre's death scene) with the visor warning. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") void BeginOverdrive();
+	/** GDD §4.6: Vural is dead - visor turns blue, VALKYRIE speaks. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") void EndOverdrive();
+	/** True for a moment after Overdrive ended (the HUD tints blue). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") float GetOverdriveEndAlpha() const;
 
 	/** GDD §4.4 Bio-Gel: adds health up to MaxHealth, returns what was added. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float Heal(float Amount);
@@ -321,6 +327,7 @@ private:
 	FVector DashStreakDir = FVector::ForwardVector;
 	int32 HitStopCount = 0;
 	float AppliedExtraArmor = 0.f;
+	double OverdriveEndedTime = -100.0;
 	float HitStopRemaining = 0.f;
 	TSet<TWeakObjectPtr<AActor>> SlideKickedThisSlide;
 	float BaseFieldOfView = 90.f;

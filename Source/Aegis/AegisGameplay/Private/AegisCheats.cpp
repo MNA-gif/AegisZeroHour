@@ -2,6 +2,8 @@
 // aegis.Overdrive 0|1, aegis.Arena.Skip
 
 #include "AegisGameplay.h"
+#include "Companion/AegisCompanion.h"
+#include "EngineUtils.h"
 #include "Economy/AegisEconomySubsystem.h"
 #include "Combat/AegisStyleSubsystem.h"
 #include "Data/AegisDifficultySubsystem.h"
@@ -193,5 +195,23 @@ static FAutoConsoleCommandWithWorldAndArgs GAegisGrantAllModsCommand(
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (UAegisModSubsystem* M = UAegisModSubsystem::Get(World)) { M->GrantAll(); }
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisEmreCommand(
+	TEXT("aegis.Emre.Death"),
+	TEXT("aegis.Emre.Death - plays Emre's scripted death (starts Overdrive). aegis.Emre.End ends Overdrive (Vural dead)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		for (TActorIterator<AAegisCompanion> It(World); It; ++It) { It->ScriptedDeath(); }
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisOverdriveEndCommand(
+	TEXT("aegis.Emre.End"),
+	TEXT("aegis.Emre.End - ends Overdrive with the VALKYRIE line."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (AAegisPlayerCharacter* P = AegisLocalPlayerChar(World)) { P->EndOverdrive(); }
 	}),
 	ECVF_Cheat);
