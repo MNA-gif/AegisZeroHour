@@ -15,6 +15,7 @@
 #include "GameFramework/Character.h"
 #include "GAS/AegisCombatant.h"
 #include "Data/AegisLootTuning.h"
+#include "Data/AegisFPRigData.h"
 #include "AegisPlayerCharacter.generated.h"
 
 class UCameraComponent;
@@ -31,6 +32,8 @@ class UAegisChronoComponent;
 class UGameplayAbility;
 class AAegisEnemyBase;
 class UAegisFeelTuning;
+class UAegisFPRigComponent;
+class UAegisFPRigData;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisDamagedSignature, const FAegisDamageResult&, Result);
@@ -55,6 +58,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono")
 	UAegisChronoComponent* GetChrono() const { return Chrono; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") UAegisFPRigComponent* GetFPRig() const { return FPRig; }
 
 	/** Q pressed: starts Chrono-Reflex (UGA_ChronoReflex) or, if it runs, stops it and keeps the rest of the bar. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Chrono")
@@ -75,6 +79,9 @@ public:
 	/** F pressed: runs UGA_GloryKill if a staggered enemy is within range. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat")
 	bool TryGloryKill();
+	/** Stock bash (F with nothing to execute). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryMelee();
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetMeleeHits() const { return MeleeHits; }
 
 	/** GDD §4.9: F behind an unalerted enemy runs UGA_StealthTakedown. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryStealthTakedown();
@@ -237,6 +244,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Chrono")
 	TObjectPtr<UAegisChronoComponent> Chrono;
 
+	/** First-person arms + weapon motion + melee / reload / glory kill moves. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|FP")
+	TObjectPtr<UAegisFPRigComponent> FPRig;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|GAS")
 	TObjectPtr<UAbilitySystemComponent> AbilitySystem;
 
@@ -302,7 +313,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
 	TObjectPtr<UAegisFeelTuning> FeelTuning;
 
+	/** DA_FPRig: arms, weapon motion and the move library (melee, reloads, glory kills). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
+	TObjectPtr<UAegisFPRigData> FPRigData;
+
 	UFUNCTION() void HandleDashStarted();
+	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* Target);
+	void DoMeleeHit();
+	double MeleeReadyTime = 0.0;
+	int32 MeleeHits = 0;
 	UFUNCTION() void HandleSlideStarted();
 	UFUNCTION() void HandleJumped(int32 JumpIndex);
 	UFUNCTION() void HandleGroundSlam();

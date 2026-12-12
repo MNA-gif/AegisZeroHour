@@ -28,6 +28,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0"))
 	float GroundAcceleration = 6000.f;
 
+	/** Not in GDD (feel, Nebil 13.12.2026: "Ultrakill-native"): turning friction on the ground. Higher = the velocity
+	 *  follows a new input direction faster (UE default 8 felt like sliding on ice). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0"))
+	float GroundFriction = 14.f;
+
+	/** Not in GDD: deceleration when the move keys are released, cm/s^2 (stops in a few frames). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0"))
+	float BrakingDeceleration = 9000.f;
+
+	/** Not in GDD: friction factor while braking (UE default 2). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ground", meta = (ClampMin = "0"))
+	float BrakingFrictionFactor = 1.f;
+
+	/** Not in GDD: gravity scale. Heavier gravity + faster jumps keep the same jump height with less floating. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0.1"))
+	float GravityScale = 1.75f;
+
 	// ---------- Air / jump ----------
 
 	/** Share of direction change allowed in the air (0..1). */

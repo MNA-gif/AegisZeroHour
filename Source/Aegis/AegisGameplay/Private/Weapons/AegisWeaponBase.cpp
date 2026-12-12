@@ -98,13 +98,35 @@ void AAegisWeaponBase::UpdateView(float DeltaSeconds)
 		if (Strip && Strip->IsVisible() != ViewMesh->IsVisible()) { Strip->SetVisibility(ViewMesh->IsVisible()); }
 	}
 	Kick = FMath::FInterpTo(Kick, 0.f, DeltaSeconds, Data->ViewKickRecovery);
-	const FVector Offset = Data->ViewOffset - FVector(Data->ViewKickBack * Kick, 0.f, 0.f);
-	const FRotator Rot = (FRotator(Data->ViewKickPitch * Kick, 0.f, 0.f).Quaternion() * Data->ViewRotation.Quaternion()).Rotator();
-	ViewMesh->SetRelativeLocationAndRotation(Offset, Rot);
+	ApplyViewTransform();
 	if (MuzzleLight->IsVisible() && LocalTime >= MuzzleLightOffTime)
 	{
 		MuzzleLight->SetVisibility(false);
 	}
+}
+
+void AAegisWeaponBase::ApplyViewTransform()
+{
+	if (!Data)
+	{
+		return;
+	}
+	// Kick, then the rig's motion rotating the whole model around its rest point (the hands follow through the grips).
+	const FQuat Proc = ProcRotation.Quaternion();
+	const FVector Local = -FVector(Data->ViewKickBack * Kick, 0.f, 0.f);
+	const FVector Offset = Data->ViewOffset + ProcLocation + Proc.RotateVector(Local);
+	const FQuat Rot = Proc * FRotator(Data->ViewKickPitch * Kick, 0.f, 0.f).Quaternion() * Data->ViewRotation.Quaternion();
+	ViewMesh->SetRelativeLocationAndRotation(Offset, Rot);
+}
+
+float AAegisWeaponBase::GetReloadProgress() const
+{
+	if (!bReloading || !Data)
+	{
+		return 0.f;
+	}
+	const float Total = FMath::Max(0.01f, ReloadDuration);
+	return FMath::Clamp(1.f - static_cast<float>(ReloadEndTime - LocalTime) / Total, 0.f, 1.f);
 }
 
 void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResult>& Hits, const TArray<FVector>& TraceEnds)
@@ -508,6 +530,7 @@ void AAegisWeaponBase::StartReload()
 		ReloadTime = Mods.FastReloadTime;       // Double Magazine: every second reload is quick
 	}
 	ReloadEndTime = LocalTime + ReloadTime;
+	ReloadDuration = ReloadTime;
 	if (Data->ReloadOutSound) { UGameplayStatics::PlaySound2D(this, Data->ReloadOutSound); }
 	if (CVarAegisWeaponDebug.GetValueOnGameThread() > 0)
 	{

@@ -46,6 +46,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAiming() const { return bAiming; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetShotsFired() const { return ShotsFired; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") UStaticMeshComponent* GetViewMesh() const { return ViewMesh; }
+	/** First-person motion (bob, sway, moves) from UAegisFPRigComponent, camera space, pivot at the view offset. */
+	void SetProceduralOffset(const FVector& Location, const FRotator& Rotation) { ProcLocation = Location; ProcRotation = Rotation; }
+	/** Puts the view model where it belongs this frame (kick + procedural offset); the rig calls it before reading grips. */
+	void ApplyViewTransform();
+	/** 0..1 progress of the running reload (0 when not reloading). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetReloadProgress() const;
 	/** Effects spawned so far (muzzle flash, tracer, impacts): for tests. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetEffectsSpawned() const { return EffectsSpawned; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") FVector GetMuzzleLocation() const;
@@ -120,6 +126,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<UStaticMeshComponent> ViewMesh;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<class UPointLightComponent> MuzzleLight;
 	float Kick = 0.f;
+	FVector ProcLocation = FVector::ZeroVector;
+	FRotator ProcRotation = FRotator::ZeroRotator;
+	float ReloadDuration = 1.f;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PowerStrips;
 	int32 ShownPowerLevel = -1;
 	int32 ShotSoundsPlayed = 0;

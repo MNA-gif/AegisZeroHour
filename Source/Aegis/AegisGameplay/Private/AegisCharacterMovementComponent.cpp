@@ -39,6 +39,10 @@ void UAegisCharacterMovementComponent::SetTuning(const UAegisMovementTuning* InT
 	MaxWalkSpeed = Tuning->RunSpeed;
 	MaxWalkSpeedCrouched = Tuning->CrouchSpeed;
 	MaxAcceleration = Tuning->GroundAcceleration;
+	GroundFriction = Tuning->GroundFriction;
+	BrakingDecelerationWalking = Tuning->BrakingDeceleration;
+	BrakingFrictionFactor = Tuning->BrakingFrictionFactor;
+	GravityScale = Tuning->GravityScale;
 	AirControl = Tuning->AirControl;
 	JumpZVelocity = Tuning->FirstJumpZVelocity;
 	DashCharges = GetMaxDashCharges();

@@ -88,6 +88,8 @@ public:
 	/** Workbench: the install moment. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") TObjectPtr<USoundBase> ModInstallSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0", Units = "s")) float UpgradeBannerTime = 2.5f;
+	/** Speed-line overlay on/off (Karahan 13.12.2026: off - read as a cheap effect while running; the dash keeps its FOV kick, roll and shake). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement") bool bSpeedLines = false;
 	/** Speed lines: overlay shows above this speed (cm/s) and is full at SpeedLinesFullSpeed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SpeedLinesStartSpeed = 900.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "1")) float SpeedLinesFullSpeed = 1500.f;

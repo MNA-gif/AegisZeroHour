@@ -14,6 +14,8 @@
 class UAbilitySystemComponent;
 class UAegisCombatTuning;
 class UCameraComponent;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisChronoEventSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisChronoGainSignature, float, Gained, float, NewEnergy);
@@ -37,6 +39,11 @@ public:
 	/** 0..1 blend of the Chrono screen look (for tests and the HUD). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono") float GetLookAlpha() const { return LookAlpha; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono") bool IsSoundMixPushed() const { return bMixPushed; }
+	/** 0..1 progress of the entry shock ring (1 = done), for tests. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono") float GetPulseProgress() const { return PulseTime; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono") bool IsHeartbeatPlaying() const;
+	/** Extra camera FOV this frame (entry punch), added by the player. */
+	float GetFovOffset() const { return FovOffset; }
 
 	/** Starts the slow-motion. Use UGA_ChronoReflex from gameplay; this is what the ability calls. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Chrono") bool StartChrono();
@@ -69,6 +76,12 @@ private:
 	void SetSoundMix(bool bOn);
 
 	TWeakObjectPtr<UCameraComponent> Camera;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Heartbeat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PulseMID;
+	float PulseTime = 1.f;        // 0..1, entry ring
+	float ExitFlashTime = 1.f;    // 0..1, exit flash
+	float FovOffset = 0.f;
+	float SinceEnd = 100.f;       // real seconds since Chrono ended (passive refill waits)
 	float CooldownRemaining = 0.f;
 	float LookAlpha = 0.f;
 	bool bActive = false;

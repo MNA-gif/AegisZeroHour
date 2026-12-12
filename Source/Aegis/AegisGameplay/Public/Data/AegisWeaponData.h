@@ -260,6 +260,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0"))
 	float ViewKickRecovery = 12.f;
 
+	/** Not in GDD (first-person arms): where the hand bones sit on the model, in the model's own space
+	 *  (Tools/Content/setup_fp_arms.py). The right hand holds the pistol grip, the left the handguard / pump / magazine. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands")
+	FTransform RightHandGrip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands")
+	FTransform LeftHandGrip;
+	/** Left hand during the reload's "magazine out" part (on the magazine well). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands")
+	FTransform LeftHandMagazine;
+	/** Pistol-size weapon: uses the rig's pistol reload. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands")
+	bool bPistolGrip = false;
+
 	/** Niagara (Lyra): User.Trigger, User.Direction. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View")
 	TObjectPtr<class UNiagaraSystem> MuzzleFlashFX;

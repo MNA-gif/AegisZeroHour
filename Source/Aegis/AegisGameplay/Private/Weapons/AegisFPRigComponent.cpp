@@ -1,0 +1,729 @@
+// GDD §4.8 Glory Kill animations · GDD §4.2 movement feel · first-person arms and weapon motion.
+
+#include "Weapons/AegisFPRigComponent.h"
+#include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Data/AegisWeaponData.h"
+#include "AegisPlayerCharacter.h"
+#include "AegisCharacterMovementComponent.h"
+#include "AegisGameplay.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimTypes.h"
+#include "Camera/CameraComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "ReferenceSkeleton.h"
+#include "Sound/SoundBase.h"
+
+namespace
+{
+	/** Rotation that turns the frame (A dir, A hinge) into (B dir, B hinge). */
+	FQuat FrameDelta(const FVector& DirA, const FVector& HingeA, const FVector& DirB, const FVector& HingeB)
+	{
+		auto Frame = [](const FVector& D, const FVector& H)
+		{
+			const FVector X = D.GetSafeNormal();
+			FVector Z = (H - X * FVector::DotProduct(H, X)).GetSafeNormal();
+			if (Z.IsNearlyZero())
+			{
+				Z = FVector::CrossProduct(X, FMath::Abs(X.Z) < 0.9f ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal();
+			}
+			const FVector Y = FVector::CrossProduct(Z, X);
+			return FMatrix(X, Y, Z, FVector::ZeroVector).ToQuat();
+		};
+		return Frame(DirB, HingeB) * Frame(DirA, HingeA).Inverse();
+	}
+
+	template <typename K>
+	void FindKeys(const TArray<K>& Keys, float Time, int32& A, int32& B, float& Alpha)
+	{
+		A = 0;
+		B = 0;
+		Alpha = 0.f;
+		if (Keys.Num() <= 1 || Time <= Keys[0].Time)
+		{
+			return;
+		}
+		for (int32 I = 1; I < Keys.Num(); ++I)
+		{
+			if (Time <= Keys[I].Time)
+			{
+				A = I - 1;
+				B = I;
+				const float Span = FMath::Max(1e-4f, Keys[I].Time - Keys[I - 1].Time);
+				// Smooth in and out between keys (animator ease), not linear robot moves.
+				Alpha = FMath::SmoothStep(0.f, 1.f, (Time - Keys[I - 1].Time) / Span);
+				return;
+			}
+		}
+		A = B = Keys.Num() - 1;
+	}
+
+	FTransform PoseAt(const TArray<FAegisFPPoseKey>& Keys, float Time, float& OutHide)
+	{
+		OutHide = 0.f;
+		if (Keys.Num() == 0)
+		{
+			return FTransform::Identity;
+		}
+		int32 A, B;
+		float Alpha;
+		FindKeys(Keys, Time, A, B, Alpha);
+		OutHide = FMath::Lerp(Keys[A].Hide, Keys[B].Hide, Alpha);
+		return FTransform(FQuat::Slerp(Keys[A].Rotation.Quaternion(), Keys[B].Rotation.Quaternion(), Alpha), FMath::Lerp(Keys[A].Location, Keys[B].Location, Alpha));
+	}
+
+	float ScalarAt(const TArray<FAegisFPScalarKey>& Keys, float Time)
+	{
+		if (Keys.Num() == 0)
+		{
+			return 0.f;
+		}
+		int32 A, B;
+		float Alpha;
+		FindKeys(Keys, Time, A, B, Alpha);
+		return FMath::Lerp(Keys[A].Value, Keys[B].Value, Alpha);
+	}
+}
+
+UAegisFPRigComponent::UAegisFPRigComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	// After movement and the weapon's own tick: the view model is placed here, then the hands go on it.
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+void UAegisFPRigComponent::SetRigData(const UAegisFPRigData* InData)
+{
+	RigData = InData;
+	if (HasBegunPlay())
+	{
+		InitRig();
+	}
+}
+
+void UAegisFPRigComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	InitRig();
+	if (UAegisCharacterMovementComponent* MoveComp = GetOwner()->FindComponentByClass<UAegisCharacterMovementComponent>())
+	{
+		MoveComp->OnDashStarted.AddUniqueDynamic(this, &UAegisFPRigComponent::NotifyDash);
+	}
+}
+
+AAegisWeaponBase* UAegisFPRigComponent::GetWeapon() const
+{
+	const AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(GetOwner());
+	const UAegisWeaponInventoryComponent* Inventory = Player ? Player->GetWeaponInventory() : nullptr;
+	return Inventory ? Inventory->GetCurrentWeapon() : nullptr;
+}
+
+FVector UAegisFPRigComponent::GetHandLocation(bool bRight) const
+{
+	if (!Arms || !bReady)
+	{
+		return FVector::ZeroVector;
+	}
+	const FArm& Arm = bRight ? Right : Left;
+	return Arms->GetBoneLocationByName(Arms->GetBoneName(Arm.Hand), EBoneSpaces::WorldSpace);
+}
+
+void UAegisFPRigComponent::InitRig()
+{
+	bReady = false;
+	Camera = GetOwner()->FindComponentByClass<UCameraComponent>();
+	if (!RigData || !RigData->ArmsMesh || !Camera)
+	{
+		return;
+	}
+	if (!Arms)
+	{
+		Arms = NewObject<UPoseableMeshComponent>(GetOwner(), TEXT("FPArms"));
+		Arms->SetupAttachment(Camera);
+		Arms->RegisterComponent();
+		Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Arms->SetCastShadow(false);
+		Arms->SetCanEverAffectNavigation(false);
+		Arms->bOnlyOwnerSee = false;
+		Arms->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		Arms->bComponentUseFixedSkelBounds = true;
+	}
+	Arms->SetSkinnedAssetAndUpdate(RigData->ArmsMesh);
+	Arms->SetRelativeRotation(RigData->MeshRotation);
+	Arms->SetRelativeScale3D(FVector(RigData->MeshScale));
+
+	const FReferenceSkeleton& Ref = RigData->ArmsMesh->GetRefSkeleton();
+	const int32 Num = Ref.GetNum();
+	RefLocal = Ref.GetRefBonePose();
+	Parents.SetNum(Num);
+	for (int32 B = 0; B < Num; ++B)
+	{
+		Parents[B] = Ref.GetParentIndex(B);
+	}
+	auto Collect = [&Ref](const TArray<FName>& Names, TArray<int32>& Out)
+	{
+		Out.Reset();
+		for (const FName& Name : Names)
+		{
+			const int32 B = Ref.FindBoneIndex(Name);
+			if (B != INDEX_NONE)
+			{
+				Out.Add(B);
+			}
+		}
+	};
+	Collect(RigData->HiddenBones, HiddenBones);
+	Collect(RigData->CollapseBones, CollapseBones);
+	Collect(RigData->KeepBones, KeepBones);
+
+	// Grip pose of the fingers (and the elbow bend sign) from the grip animation.
+	TArray<FTransform> GripLocal = RefLocal;
+	if (UAnimSequence* Anim = RigData->GripPoseAnim)
+	{
+		const USkeleton* Skel = Anim->GetSkeleton();
+		if (Skel)
+		{
+			const FAnimExtractContext Ctx(static_cast<double>(RigData->GripPoseTime));
+			for (int32 B = 0; B < Num; ++B)
+			{
+				const int32 SkelIndex = Skel->GetReferenceSkeleton().FindBoneIndex(Ref.GetBoneName(B));
+				if (SkelIndex != INDEX_NONE)
+				{
+					Anim->GetBoneTransform(GripLocal[B], FSkeletonPoseBoneIndex(SkelIndex), Ctx, false);
+				}
+			}
+		}
+	}
+
+	InitArm(Right, RigData->RightUpperArm, RigData->RightLowerArm, RigData->RightHand, TEXT("_r"), GripLocal);
+	InitArm(Left, RigData->LeftUpperArm, RigData->LeftLowerArm, RigData->LeftHand, TEXT("_l"), GripLocal);
+	if (RigData->bLeftFingersFromRight)
+	{
+		// Paragon left/right bones are point-mirrored, so a mirrored finger motion has the same local delta rotation.
+		for (FFinger& F : Left.Fingers)
+		{
+			FString Name = Ref.GetBoneName(F.Bone).ToString();
+			Name.LeftChopInline(2);
+			if (Name.StartsWith(TEXT("index")))
+			{
+				Name = TEXT("middle") + Name.RightChop(5);
+			}
+			const int32 RightBone = Ref.FindBoneIndex(FName(*(Name + TEXT("_r"))));
+			for (const FFinger& RF : Right.Fingers)
+			{
+				if (RF.Bone == RightBone)
+				{
+					F.Axis = RF.Axis;
+					F.Angle = RF.Angle;
+				}
+			}
+		}
+	}
+	bReady = Right.Hand != INDEX_NONE && Left.Hand != INDEX_NONE;
+
+	if (RigData->BladeMesh)
+	{
+		if (!Blade)
+		{
+			Blade = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("FPWristBlade"));
+			Blade->RegisterComponent();
+			Blade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Blade->SetCastShadow(false);
+			Blade->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		}
+		Blade->SetStaticMesh(RigData->BladeMesh);
+		if (RigData->BladeMaterial)
+		{
+			Blade->SetMaterial(0, RigData->BladeMaterial);
+		}
+		Blade->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, RigData->BladeBone);
+		Blade->SetVisibility(false);
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("FP rig %s: %d bones, arms %s (L %.1f/%.1f)"), bReady ? TEXT("ready") : TEXT("FAILED"), Num, *RigData->ArmsMesh->GetName(), Right.L1, Right.L2);
+}
+
+void UAegisFPRigComponent::InitArm(FArm& Arm, FName Upper, FName Lower, FName Hand, const TCHAR* Side, const TArray<FTransform>& GripLocal)
+{
+	const FReferenceSkeleton& Ref = RigData->ArmsMesh->GetRefSkeleton();
+	Arm = FArm();
+	Arm.Upper = Ref.FindBoneIndex(Upper);
+	Arm.Lower = Ref.FindBoneIndex(Lower);
+	Arm.Hand = Ref.FindBoneIndex(Hand);
+	if (Arm.Upper == INDEX_NONE || Arm.Lower == INDEX_NONE || Arm.Hand == INDEX_NONE)
+	{
+		Arm.Hand = INDEX_NONE;
+		return;
+	}
+	Arm.L1 = RefLocal[Arm.Lower].GetLocation().Size();
+	Arm.L2 = RefLocal[Arm.Hand].GetLocation().Size();
+	// Elbow bend sign: in the grip pose the forearm turns about its local Z (Paragon skeletons) one way.
+	const FQuat Delta = RefLocal[Arm.Lower].GetRotation().Inverse() * GripLocal[Arm.Lower].GetRotation();
+	FVector Axis;
+	float Angle;
+	Delta.ToAxisAndAngle(Axis, Angle);
+	Arm.Sign = (Axis.Z * Angle) >= 0.f ? 1.f : -1.f;
+
+	const FString SideStr(Side);
+	for (int32 B = 0; B < Ref.GetNum(); ++B)
+	{
+		const FString Name = Ref.GetBoneName(B).ToString();
+		if (!Name.EndsWith(SideStr))
+		{
+			continue;
+		}
+		if (Name.StartsWith(TEXT("lowerarm_twist")) && Parents[B] == Arm.Lower)
+		{
+			Arm.TwistBones.Add(B);
+		}
+		const bool bFinger = Name.StartsWith(TEXT("index")) || Name.StartsWith(TEXT("middle")) || Name.StartsWith(TEXT("ring")) || Name.StartsWith(TEXT("pinky")) || Name.StartsWith(TEXT("thumb"));
+		if (bFinger)
+		{
+			FFinger F;
+			F.Bone = B;
+			F.Ref = RefLocal[B].GetRotation();
+			(F.Ref.Inverse() * GripLocal[B].GetRotation()).ToAxisAndAngle(F.Axis, F.Angle);
+			if (F.Angle > PI)
+			{
+				F.Angle -= 2.f * PI;
+			}
+			Arm.Fingers.Add(F);
+		}
+	}
+}
+
+void UAegisFPRigComponent::NotifyDash()
+{
+	if (RigData)
+	{
+		SpringVel += FVector(-RigData->DashKick, 0.f, 0.f);
+	}
+}
+
+bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target)
+{
+	if (!bReady)
+	{
+		return false;
+	}
+	Move = InMove;
+	bMoveActive = true;
+	MoveTime = 0.f;
+	NextEvent = 0;
+	MoveTarget = Target;
+	Move.Events.Sort([](const FAegisFPEventKey& A, const FAegisFPEventKey& B) { return A.Time < B.Time; });
+	return true;
+}
+
+void UAegisFPRigComponent::StopMove()
+{
+	bMoveActive = false;
+	MoveTarget.Reset();
+}
+
+void UAegisFPRigComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bReady || !Arms || !Camera)
+	{
+		return;
+	}
+	// The owner runs in real time during Chrono (CustomTimeDilation), DeltaTime is already its own time.
+	UpdateMove(DeltaTime);
+	UpdateMotion(DeltaTime);
+	UpdateArms();
+}
+
+void UAegisFPRigComponent::UpdateMove(float DeltaTime)
+{
+	MoveWeaponLoc = FVector::ZeroVector;
+	MoveWeaponRot = FRotator::ZeroRotator;
+	MoveHide = 0.f;
+	FTransform CamMove = FTransform::Identity;
+
+	// Reload: the weapon's own timer drives the reload move (no events, hands only).
+	AAegisWeaponBase* Weapon = GetWeapon();
+	const UAegisWeaponData* WData = Weapon ? Weapon->GetWeaponData() : nullptr;
+	bReloadPlaying = !bMoveActive && Weapon && Weapon->IsReloading();
+	const FAegisFPMove* Playing = nullptr;
+	float T = 0.f;
+	if (bMoveActive)
+	{
+		MoveTime += DeltaTime;
+		Playing = &Move;
+		T = MoveTime;
+		while (NextEvent < Move.Events.Num() && Move.Events[NextEvent].Time <= MoveTime)
+		{
+			const FAegisFPEventKey& E = Move.Events[NextEvent++];
+			++EventsFired;
+			if (E.Sound)
+			{
+				UGameplayStatics::PlaySound2D(this, E.Sound);
+			}
+			OnMoveEvent.Broadcast(E.Event, E.Bone.IsNone() ? Move.TargetBone : E.Bone, E.Strength, MoveTarget.Get());
+		}
+	}
+	else if (bReloadPlaying && RigData)
+	{
+		Playing = (WData && WData->bPistolGrip) ? &RigData->PistolReloadMove : &RigData->ReloadMove;
+		T = Weapon->GetReloadProgress() * Playing->Duration;
+	}
+
+	if (Playing)
+	{
+		float Hide = 0.f;
+		const FTransform W = PoseAt(Playing->Weapon, T, Hide);
+		MoveWeaponLoc = W.GetLocation();
+		MoveWeaponRot = W.Rotator();
+		MoveHide = Hide;
+		float Unused;
+		CamMove = PoseAt(Playing->Camera, T, Unused);
+		BladeOut = ScalarAt(Playing->Blade, T);
+	}
+	else
+	{
+		BladeOut = FMath::FInterpTo(BladeOut, 0.f, DeltaTime, 12.f);
+	}
+	if (bMoveActive && MoveTime >= Move.Duration)
+	{
+		StopMove();
+	}
+
+	// Hands (camera space) - from the move keys, else the weapon grips (set after the weapon is placed, in UpdateArms).
+	CurlR = CurlL = 1.f;
+	HandCamR = Playing && Playing->RightHand.Num() > 0 ? EvalHand(Playing->RightHand, T, true, CurlR) : FTransform::Identity;
+	HandCamL = Playing && Playing->LeftHand.Num() > 0 ? EvalHand(Playing->LeftHand, T, false, CurlL) : FTransform::Identity;
+	bHandFromMoveR = Playing && Playing->RightHand.Num() > 0;
+	bHandFromMoveL = Playing && Playing->LeftHand.Num() > 0;
+
+	CameraLoc = CamMove.GetLocation();
+	CameraRot = CamMove.Rotator();
+
+	if (Blade && RigData)
+	{
+		const bool bShow = BladeOut > 0.02f;
+		if (Blade->IsVisible() != bShow)
+		{
+			Blade->SetVisibility(bShow);
+			if (bShow && RigData->BladeOutSound)
+			{
+				UGameplayStatics::PlaySound2D(this, RigData->BladeOutSound);
+			}
+		}
+		FTransform BT = RigData->BladeTransform;
+		BT.SetScale3D(BT.GetScale3D() * FVector(FMath::Max(0.01f, BladeOut), 1.f, 1.f));
+		Blade->SetRelativeTransform(BT);
+	}
+}
+
+void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
+{
+	const AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(GetOwner());
+	const UAegisCharacterMovementComponent* MoveComp = Player ? Player->FindComponentByClass<UAegisCharacterMovementComponent>() : nullptr;
+	if (!Player || !MoveComp || !RigData || DeltaTime <= 0.f)
+	{
+		return;
+	}
+	const UAegisFPRigData& D = *RigData;
+	const FRotator Control = Player->GetControlRotation();
+	const FVector Vel = Player->GetVelocity();
+	const FRotator Yaw(0.f, Control.Yaw, 0.f);
+	const FVector LocalVel = Yaw.UnrotateVector(Vel);   // X forward, Y right
+	const bool bGround = MoveComp->IsMovingOnGround();
+	const bool bSliding = MoveComp->IsSliding();
+	const float Speed2D = FVector(Vel.X, Vel.Y, 0.f).Size();
+	const float RunSpeed = FMath::Max(100.f, MoveComp->MaxWalkSpeed);
+
+	// --- equip raise on weapon change
+	AAegisWeaponBase* Weapon = GetWeapon();
+	if (Weapon != LastWeapon.Get())
+	{
+		if (LastWeapon.IsValid() || Weapon)
+		{
+			EquipAlpha = 0.f;
+			if (D.EquipSound && LastWeapon.IsValid())
+			{
+				UGameplayStatics::PlaySound2D(this, D.EquipSound);
+			}
+		}
+		LastWeapon = Weapon;
+	}
+	EquipAlpha = FMath::Min(1.f, EquipAlpha + DeltaTime / D.EquipTime);
+	const float Equip = 1.f - FMath::SmoothStep(0.f, 1.f, EquipAlpha);
+
+	// --- walk bob (two steps per cycle; figure-8: side at half frequency)
+	const float BobTarget = (bGround && !bSliding) ? FMath::Clamp(Speed2D / RunSpeed, 0.f, 1.2f) : 0.f;
+	BobWeight = FMath::FInterpTo(BobWeight, BobTarget, DeltaTime, D.BobBlendSpeed);
+	BobPhase += (bGround && !bSliding ? Speed2D : 0.f) * DeltaTime / D.BobStride * 2.f * PI;
+	BobPhase = FMath::Fmod(BobPhase, 4.f * PI);
+	const float S1 = FMath::Sin(BobPhase);
+	const float S2 = FMath::Sin(2.f * BobPhase);
+	const FVector BobLoc(D.BobLocation.X * S2 * BobWeight, D.BobLocation.Y * S1 * BobWeight, -D.BobLocation.Z * FMath::Abs(S1) * BobWeight);
+	const FRotator BobRot(D.BobRotation.Pitch * S2 * BobWeight, D.BobRotation.Yaw * S1 * BobWeight, D.BobRotation.Roll * S1 * BobWeight);
+
+	// --- look sway: the weapon lags behind the look and springs back
+	if (!bHaveLastControl)
+	{
+		LastControl = Control;
+		bHaveLastControl = true;
+	}
+	const FRotator LookDelta = (Control - LastControl).GetNormalized();
+	LastControl = Control;
+	const FRotator SwayTarget(
+		FMath::Clamp(-LookDelta.Pitch / DeltaTime * D.SwayLag, -D.SwayMax, D.SwayMax),
+		FMath::Clamp(-LookDelta.Yaw / DeltaTime * D.SwayLag, -D.SwayMax, D.SwayMax),
+		FMath::Clamp(-LookDelta.Yaw / DeltaTime * D.SwayLag * 0.6f, -D.SwayMax, D.SwayMax));
+	Sway = FMath::RInterpTo(Sway, SwayTarget, DeltaTime, D.SwaySpeed);
+
+	// --- inertia: the weapon lags against the acceleration
+	const FVector Accel = (LocalVel - LastLocalVelocity) / DeltaTime;
+	LastLocalVelocity = LocalVel;
+	const FVector InertiaTarget = (-Accel * D.InertiaScale).GetClampedToMaxSize(D.InertiaMax);
+	Inertia = FMath::VInterpTo(Inertia, FVector(InertiaTarget.X, InertiaTarget.Y, 0.f), DeltaTime, 10.f);
+	StrafeRollNow = FMath::FInterpTo(StrafeRollNow, FMath::Clamp(LocalVel.Y / RunSpeed, -1.f, 1.f), DeltaTime, 8.f);
+
+	// --- air: the weapon floats up when falling, dips when rising
+	const float AirTarget = bGround ? 0.f : FMath::Clamp(-Vel.Z * D.AirLift, -D.AirMax, D.AirMax);
+	AirOffset.Z = FMath::FInterpTo(AirOffset.Z, AirTarget, DeltaTime, 8.f);
+	AirPitchNow = FMath::FInterpTo(AirPitchNow, bGround ? 0.f : FMath::Clamp(Vel.Z * D.AirPitch, -D.AirMax, D.AirMax), DeltaTime, 8.f);
+	const bool bFalling = MoveComp->IsFalling();
+	if (bFalling)
+	{
+		LastFallSpeed = FMath::Max(0.f, -Vel.Z);
+		if (!bWasFalling && Vel.Z > 50.f)
+		{
+			SpringVel += FVector(0.f, 0.f, -D.JumpKick);   // jump: the weapon dips
+		}
+	}
+	else if (bWasFalling)
+	{
+		// landing: the weapon and the camera are pushed down by the impact and spring back
+		SpringVel += FVector(0.f, 0.f, -FMath::Min(LastFallSpeed * D.LandWeaponKick, D.LandKickMax) * 18.f);
+		CamSpringVel -= FMath::Min(LastFallSpeed * D.LandCameraKick, D.LandKickMax) * 18.f;
+	}
+	bWasFalling = bFalling;
+
+	// spring (critically damped-ish)
+	const FVector SpringAcc = -SpringPos * D.SpringStiffness - SpringVel * D.SpringDamping;
+	SpringVel += SpringAcc * DeltaTime;
+	SpringPos += SpringVel * DeltaTime;
+	SpringPos = SpringPos.GetClampedToMaxSize(D.LandKickMax);
+	const float CamAcc = -CamSpringPos * D.SpringStiffness - CamSpringVel * D.SpringDamping;
+	CamSpringVel += CamAcc * DeltaTime;
+	CamSpringPos = FMath::Clamp(CamSpringPos + CamSpringVel * DeltaTime, -D.LandKickMax, D.LandKickMax);
+
+	SlideAlpha = FMath::FInterpTo(SlideAlpha, bSliding ? 1.f : 0.f, DeltaTime, 10.f);
+	CrouchAlpha = FMath::FInterpTo(CrouchAlpha, (MoveComp->IsCrouching() && !bSliding) ? 1.f : 0.f, DeltaTime, 10.f);
+	const bool bAiming = Weapon && Weapon->IsAiming();
+	const float Steady = bAiming ? 0.25f : 1.f;   // aiming keeps the sights still
+
+	WeaponLoc = (BobLoc + Inertia + AirOffset + SpringPos + D.SlideOffset * SlideAlpha + D.CrouchOffset * CrouchAlpha) * Steady
+		+ FVector(0.f, Sway.Yaw * D.SwayShift, Sway.Pitch * D.SwayShift) * Steady
+		+ D.EquipOffset * Equip + MoveWeaponLoc + D.HiddenWeaponOffset * MoveHide;
+	WeaponRot = FRotator(
+		(BobRot.Pitch + Sway.Pitch + AirPitchNow) * Steady + D.SlideRotation.Pitch * SlideAlpha + D.EquipRotation.Pitch * Equip + MoveWeaponRot.Pitch + D.HiddenWeaponRotation.Pitch * MoveHide,
+		(BobRot.Yaw + Sway.Yaw) * Steady + D.SlideRotation.Yaw * SlideAlpha + D.EquipRotation.Yaw * Equip + MoveWeaponRot.Yaw + D.HiddenWeaponRotation.Yaw * MoveHide,
+		(BobRot.Roll + Sway.Roll + StrafeRollNow * D.StrafeRoll) * Steady + D.SlideRotation.Roll * SlideAlpha + D.EquipRotation.Roll * Equip + MoveWeaponRot.Roll + D.HiddenWeaponRotation.Roll * MoveHide);
+	if (Weapon)
+	{
+		Weapon->SetProceduralOffset(WeaponLoc, WeaponRot);
+		Weapon->ApplyViewTransform();
+	}
+
+	// camera: tiny bob, strafe roll, landing dip, + the move's camera keys
+	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * FMath::Abs(S1) * BobWeight + CamSpringPos);
+	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll);
+}
+
+FTransform UAegisFPRigComponent::GripInCamera(bool bRight, bool bMagazine) const
+{
+	const AAegisWeaponBase* Weapon = GetWeapon();
+	const UAegisWeaponData* WData = Weapon ? Weapon->GetWeaponData() : nullptr;
+	const UStaticMeshComponent* View = Weapon ? Weapon->GetViewMesh() : nullptr;
+	if (!WData || !View || !Camera)
+	{
+		// No weapon: hands relaxed low in front.
+		return FTransform(FRotator(0.f, bRight ? -20.f : 20.f, bRight ? 90.f : -90.f), FVector(28.f, bRight ? 14.f : -14.f, -32.f));
+	}
+	const FTransform Grip = bRight ? WData->RightHandGrip : (bMagazine ? WData->LeftHandMagazine : WData->LeftHandGrip);
+	// Hand bone transform in the weapon model's space -> world -> camera space (scale ignored).
+	FTransform World = Grip * View->GetComponentTransform();
+	World.SetScale3D(FVector::OneVector);
+	FTransform Cam = Camera->GetComponentTransform();
+	Cam.SetScale3D(FVector::OneVector);
+	return World.GetRelativeTransform(Cam);
+}
+
+FTransform UAegisFPRigComponent::KeyToCamera(const FAegisFPHandKey& Key, bool bRight) const
+{
+	switch (Key.Space)
+	{
+	case EAegisFPSpace::Grip:
+	{
+		const FTransform G = GripInCamera(bRight, Key.Bone == TEXT("Magazine"));
+		return FTransform(G.GetRotation() * Key.Rotation.Quaternion(), G.GetLocation() + Key.Location);
+	}
+	case EAegisFPSpace::Target:
+	{
+		AActor* Target = MoveTarget.Get();
+		const ACharacter* Char = Cast<ACharacter>(Target);
+		const USkeletalMeshComponent* Mesh = Char ? Char->GetMesh() : nullptr;
+		const FName Bone = Key.Bone.IsNone() ? Move.TargetBone : Key.Bone;
+		if (Mesh && Camera && Mesh->GetBoneIndex(Bone) != INDEX_NONE)
+		{
+			FTransform Cam = Camera->GetComponentTransform();
+			Cam.SetScale3D(FVector::OneVector);
+			const FVector BoneCam = Cam.InverseTransformPosition(Mesh->GetBoneLocation(Bone));
+			return FTransform(Key.Rotation, BoneCam + Key.Location);
+		}
+		return FTransform(Key.Rotation, Key.Location + FVector(60.f, 0.f, 0.f));
+	}
+	default:
+		return FTransform(Key.Rotation, Key.Location);
+	}
+}
+
+FTransform UAegisFPRigComponent::EvalHand(const TArray<FAegisFPHandKey>& Keys, float Time, bool bRight, float& OutCurl) const
+{
+	int32 A, B;
+	float Alpha;
+	FindKeys(Keys, Time, A, B, Alpha);
+	const FTransform TA = KeyToCamera(Keys[A], bRight);
+	const FTransform TB = KeyToCamera(Keys[B], bRight);
+	OutCurl = FMath::Lerp(Keys[A].Curl, Keys[B].Curl, Alpha);
+	return FTransform(FQuat::Slerp(TA.GetRotation(), TB.GetRotation(), Alpha), FMath::Lerp(TA.GetLocation(), TB.GetLocation(), Alpha));
+}
+
+void UAegisFPRigComponent::ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const
+{
+	for (const FFinger& F : Arm.Fingers)
+	{
+		Local[F.Bone].SetRotation(F.Ref * FQuat(F.Axis, F.Angle * Curl));
+	}
+}
+
+void UAegisFPRigComponent::SolveArm(const FArm& Arm, const FTransform& TargetMesh, const FVector& PoleMesh, TArray<FTransform>& Local, const TArray<FTransform>& CS, float& OutError) const
+{
+	// Component-space joints of the reference pose (everything above the upper arm is not moved by the rig).
+	const FTransform& UpperCS = CS[Arm.Upper];
+	const FTransform LowerRefCS = RefLocal[Arm.Lower] * UpperCS;
+	const FTransform HandRefCS = RefLocal[Arm.Hand] * LowerRefCS;
+	const FVector U = UpperCS.GetLocation();
+	const FVector T = TargetMesh.GetLocation();
+
+	// Two-bone IK: elbow on the pole side.
+	FVector ToT = T - U;
+	const float Reach = Arm.L1 + Arm.L2;
+	float Dist = ToT.Size();
+	const FVector Dir = Dist > 1e-3f ? ToT / Dist : FVector::ForwardVector;
+	Dist = FMath::Clamp(Dist, FMath::Abs(Arm.L1 - Arm.L2) + 0.1f, Reach * 0.9995f);
+	const float A = (Arm.L1 * Arm.L1 - Arm.L2 * Arm.L2 + Dist * Dist) / (2.f * Dist);
+	const float H = FMath::Sqrt(FMath::Max(0.f, Arm.L1 * Arm.L1 - A * A));
+	FVector PoleDir = (PoleMesh - Dir * FVector::DotProduct(PoleMesh, Dir)).GetSafeNormal();
+	if (PoleDir.IsNearlyZero())
+	{
+		PoleDir = FVector::CrossProduct(Dir, FVector::RightVector).GetSafeNormal();
+	}
+	const FVector Elbow = U + Dir * A + PoleDir * H;
+	const FVector Wrist = U + Dir * Dist;
+
+	const FVector DU = (Elbow - U).GetSafeNormal();
+	const FVector DL = (Wrist - Elbow).GetSafeNormal();
+	FVector Hinge = FVector::CrossProduct(DU, DL).GetSafeNormal() * Arm.Sign;
+	if (Hinge.IsNearlyZero())
+	{
+		Hinge = PoleDir ^ DU;
+	}
+	const FVector RefDU = (LowerRefCS.GetLocation() - U).GetSafeNormal();
+	const FVector RefDL = (HandRefCS.GetLocation() - LowerRefCS.GetLocation()).GetSafeNormal();
+	const FVector RefHinge = LowerRefCS.GetRotation().RotateVector(FVector::UpVector);
+
+	const FQuat UpperRot = FrameDelta(RefDU, RefHinge, DU, Hinge) * UpperCS.GetRotation();
+	const FQuat LowerRot = FrameDelta(RefDL, RefHinge, DL, Hinge) * LowerRefCS.GetRotation();
+	const FQuat HandRot = TargetMesh.GetRotation();
+
+	const int32 UpperParent = Parents[Arm.Upper];
+	const FQuat ParentRot = UpperParent != INDEX_NONE ? CS[UpperParent].GetRotation() : FQuat::Identity;
+	Local[Arm.Upper].SetRotation(ParentRot.Inverse() * UpperRot);
+	Local[Arm.Lower].SetRotation(UpperRot.Inverse() * LowerRot);
+	const FQuat HandLocal = LowerRot.Inverse() * HandRot;
+	Local[Arm.Hand].SetRotation(HandLocal);
+
+	// Forearm twist bones share the wrist roll (no candy-wrapped wrists).
+	if (RigData && Arm.TwistBones.Num() > 0)
+	{
+		const FVector BoneAxis = RefLocal[Arm.Hand].GetLocation().GetSafeNormal();
+		FQuat Swing, Twist;
+		HandLocal.ToSwingTwist(BoneAxis, Swing, Twist);
+		for (int32 B : Arm.TwistBones)
+		{
+			Local[B].SetRotation(FQuat::Slerp(FQuat::Identity, Twist, RigData->ForearmTwistShare) * RefLocal[B].GetRotation());
+		}
+	}
+	OutError = FVector::Dist(Wrist, T);
+}
+
+void UAegisFPRigComponent::UpdateArms()
+{
+	const UAegisFPRigData& D = *RigData;
+	if (!bHandFromMoveR) { HandCamR = GripInCamera(true, false); }
+	if (!bHandFromMoveL) { HandCamL = GripInCamera(false, false); }
+
+	TArray<FTransform> Local = RefLocal;
+	for (int32 B : HiddenBones)
+	{
+		Local[B].SetScale3D(FVector::ZeroVector);
+	}
+	// Component space of the reference pose (only bones above the arms are needed, the rest is rebuilt by the mesh).
+	const int32 Num = Local.Num();
+	TArray<FTransform> CS;
+	CS.SetNum(Num);
+	for (int32 B = 0; B < Num; ++B)
+	{
+		CS[B] = Parents[B] == INDEX_NONE ? RefLocal[B] : RefLocal[B] * CS[Parents[B]];
+	}
+
+	// Place the body so the shoulders sit at ShoulderCenter (camera space).
+	const FVector MidCS = (CS[Right.Upper].GetLocation() + CS[Left.Upper].GetLocation()) * 0.5f;
+	const FQuat MeshRot = FRotator(0.f, D.BodyYaw, 0.f).Quaternion() * D.MeshRotation.Quaternion();
+	const FVector RelLoc = D.ShoulderCenter - MeshRot.RotateVector(MidCS * D.MeshScale);
+	Arms->SetRelativeLocationAndRotation(RelLoc, MeshRot);
+	const FTransform MeshToCam(MeshRot, RelLoc, FVector(D.MeshScale));
+
+	auto ToMesh = [&](const FTransform& CamT)
+	{
+		FTransform M;
+		M.SetLocation(MeshToCam.InverseTransformPosition(CamT.GetLocation()));
+		M.SetRotation(MeshRot.Inverse() * CamT.GetRotation());
+		return M;
+	};
+	SolveArm(Right, ToMesh(HandCamR), MeshRot.Inverse().RotateVector(D.RightElbowPole), Local, CS, HandErrorR);
+	SolveArm(Left, ToMesh(HandCamL), MeshRot.Inverse().RotateVector(D.LeftElbowPole), Local, CS, HandErrorL);
+	ApplyCurl(Right, CurlR, Local);
+	ApplyCurl(Left, CurlL, Local);
+
+	// Torso shrunk out of view; the kept bones (clavicles) are put back exactly where the reference pose has them.
+	if (CollapseBones.Num() > 0)
+	{
+		for (int32 B : CollapseBones)
+		{
+			Local[B].SetScale3D(FVector(0.01f));
+		}
+		TArray<FTransform> Actual;
+		Actual.SetNum(Num);
+		for (int32 B = 0; B < Num; ++B)
+		{
+			if (KeepBones.Contains(B) && Parents[B] != INDEX_NONE)
+			{
+				Local[B] = CS[B].GetRelativeTransform(Actual[Parents[B]]);
+				Local[B].SetRotation(Local[B].GetRotation().GetNormalized());
+			}
+			Actual[B] = Parents[B] == INDEX_NONE ? Local[B] : Local[B] * Actual[Parents[B]];
+		}
+	}
+	Arms->BoneSpaceTransforms = Local;
+	Arms->MarkRefreshTransformDirty();
+	Arms->RefreshBoneTransforms();
+}

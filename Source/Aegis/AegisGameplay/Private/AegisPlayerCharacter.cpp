@@ -16,6 +16,8 @@
 #include "Interaction/AegisInteractable.h"
 #include "Abilities/GA_ChronoReflex.h"
 #include "Combat/AegisChronoComponent.h"
+#include "Weapons/AegisFPRigComponent.h"
+#include "Data/AegisFPRigData.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Data/AegisCombatTuning.h"
 #include "Data/AegisEnemyData.h"
@@ -27,6 +29,7 @@
 #include "Data/AegisFeelTuning.h"
 #include "Data/AegisModStore.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "AegisGameplayTags.h"
@@ -55,6 +58,7 @@ AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectIni
 	GloryKillAbilityClass = UGA_GloryKill::StaticClass();
 	StealthTakedownAbilityClass = UGA_StealthTakedown::StaticClass();
 	Chrono = CreateDefaultSubobject<UAegisChronoComponent>(TEXT("Chrono"));
+	FPRig = CreateDefaultSubobject<UAegisFPRigComponent>(TEXT("FPRig"));
 	ChronoAbilityClass = UGA_ChronoReflex::StaticClass();
 
 	// First person: the body turns with the controller yaw, the camera follows pitch.
@@ -70,6 +74,11 @@ UAegisCharacterMovementComponent* AAegisPlayerCharacter::GetAegisMovement() cons
 
 void AAegisPlayerCharacter::BeginPlay()
 {
+	if (FPRig)
+	{
+		FPRig->SetRigData(FPRigData);
+		FPRig->OnMoveEvent.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleRigEvent);
+	}
 	Super::BeginPlay();
 	UAegisAccessibilityLibrary::ApplyColorblind();
 	if (Chrono) { Chrono->OnEnergyGained.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleChronoGain); }
@@ -388,7 +397,7 @@ void AAegisPlayerCharacter::InitAttributes()
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetMaxArmorAttribute(), VitalsTuning->MaxArmor);
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), VitalsTuning->MaxHealth);
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetArmorAttribute(), VitalsTuning->MaxArmor);
-	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Combat::GetChronoEnergyAttribute(), 0.f);
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Combat::GetChronoEnergyAttribute(), CombatTuning ? CombatTuning->ChronoStartPercent : 0.f);
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Combat::GetStyleScoreAttribute(), 0.f);
 	SyncMovementToAbilitySystem();
 	bDiedBroadcast = false;
@@ -531,7 +540,7 @@ void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
 	const float Speed = (Rules ? Rules->AimZoomInterpSpeed : GetDefault<UAegisWeaponRules>()->AimZoomInterpSpeed) * (Weapon ? Weapon->GetAimSpeedScale() : 1.f);
 	// Base FOV (aim zoom interpolated) + feel kicks; the interpolated part is kept without the kicks.
 	AimFov = FMath::FInterpTo(AimFov > 0.f ? AimFov : BaseFieldOfView, BaseFieldOfView / Zoom, DeltaSeconds, Speed);
-	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick) * (Zoom > 1.f ? 0.3f : 1.f));
+	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick + (Chrono ? Chrono->GetFovOffset() : 0.f)) * (Zoom > 1.f ? 0.3f : 1.f));
 }
 
 void AAegisPlayerCharacter::SyncMovementToAbilitySystem()
@@ -622,15 +631,22 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 	FirstPersonCamera->ClearAdditiveOffset();
 	const float Roll = CameraRoll + DashRollKick + ExecCamRoll;
 	FRotator Offset(0.f, 0.f, Roll);
+	FVector OffsetLocation = FVector::ZeroVector;
+	if (FPRig)
+	{
+		// Walk bob, strafe roll, landing dip and the camera keys of melee / glory kill moves.
+		Offset += FPRig->GetCameraRotationOffset();
+		OffsetLocation = FPRig->GetCameraLocationOffset();
+	}
 	if (CameraShake > 0.01f)
 	{
 		Offset.Pitch += FMath::FRandRange(-1.f, 1.f) * CameraShake;
 		Offset.Yaw += FMath::FRandRange(-1.f, 1.f) * CameraShake;
 		Offset.Roll += FMath::FRandRange(-1.f, 1.f) * CameraShake * 0.5f;
 	}
-	if (!Offset.IsNearlyZero(0.01f))
+	if (!Offset.IsNearlyZero(0.01f) || !OffsetLocation.IsNearlyZero(0.01f))
 	{
-		FirstPersonCamera->AddAdditiveOffset(FTransform(Offset), 0.f);
+		FirstPersonCamera->AddAdditiveOffset(FTransform(Offset, OffsetLocation), 0.f);
 	}
 }
 
@@ -778,10 +794,117 @@ void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)
 
 void AAegisPlayerCharacter::Input_Execute()
 {
-	// GDD §4.1 F: glory kill first (a staggered enemy), else a stealth takedown.
-	if (!TryGloryKill())
+	// GDD §4.1 F: glory kill first (a staggered enemy), else a stealth takedown, else a stock bash.
+	if (!TryGloryKill() && !TryStealthTakedown())
 	{
-		TryStealthTakedown();
+		TryMelee();
+	}
+}
+
+bool AAegisPlayerCharacter::TryMelee()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!FPRig || !FPRigData || !CombatTuning || IsInGloryKill() || FPRig->IsPlayingMove() || Now < MeleeReadyTime)
+	{
+		return false;
+	}
+	if (AAegisWeaponBase* Weapon = WeaponInventory ? WeaponInventory->GetCurrentWeapon() : nullptr)
+	{
+		Weapon->CancelReload();   // the bash interrupts a reload (it restarts on the next R)
+	}
+	MeleeReadyTime = Now + CombatTuning->MeleeCooldown;
+	return FPRig->PlayMove(FPRigData->MeleeMove, nullptr);
+}
+
+void AAegisPlayerCharacter::HandleRigEvent(EAegisFPEvent Event, FName /*Bone*/, float /*Strength*/, AActor* /*Target*/)
+{
+	if (Event == EAegisFPEvent::Strike && FPRigData && FPRig && FPRig->GetMoveName() == FPRigData->MeleeMove.Name)
+	{
+		DoMeleeHit();
+	}
+}
+
+void AAegisPlayerCharacter::DoMeleeHit()
+{
+	const UAegisCombatTuning* T = CombatTuning;
+	if (!T)
+	{
+		return;
+	}
+	const FVector Eye = FirstPersonCamera->GetComponentLocation();
+	const FVector Fwd = GetControlRotation().Vector();
+	const float CosCone = FMath::Cos(FMath::DegreesToRadians(T->MeleeConeAngle));
+
+	// Enemies in the cone, nearest first, line of sight from the eye.
+	TArray<TPair<float, AAegisEnemyBase*>> Found;
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		AAegisEnemyBase* E = *It;
+		if (!E || E->IsDead())
+		{
+			continue;
+		}
+		const FVector Closest = E->GetActorLocation() + FVector(0.f, 0.f, FMath::Clamp(Eye.Z - E->GetActorLocation().Z, -60.f, 60.f));
+		const FVector To = Closest - Eye;
+		const float Dist = To.Size() - E->GetSimpleCollisionRadius();
+		if (Dist > T->MeleeRange || FVector::DotProduct(To.GetSafeNormal(), Fwd) < CosCone)
+		{
+			continue;
+		}
+		FHitResult Block;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AegisMelee), false, this);
+		Q.AddIgnoredActor(E);
+		if (GetWorld()->LineTraceSingleByChannel(Block, Eye, Closest, ECC_Visibility, Q))
+		{
+			continue;
+		}
+		Found.Add({ Dist, E });
+	}
+	Found.Sort([](const TPair<float, AAegisEnemyBase*>& A, const TPair<float, AAegisEnemyBase*>& B) { return A.Key < B.Key; });
+
+	int32 Hit = 0;
+	for (const TPair<float, AAegisEnemyBase*>& P : Found)
+	{
+		if (Hit >= T->MeleeMaxTargets)
+		{
+			break;
+		}
+		AAegisEnemyBase* E = P.Value;
+		UAegisDamageLibrary::ApplyDamage(this, E, T->MeleeDamage, AegisTags::Damage_Type_Kinetic);
+		if (!E->IsDead())
+		{
+			E->ApplyStagger(T->MeleeStaggerTime);
+			const FVector Push = FVector(Fwd.X, Fwd.Y, 0.f).GetSafeNormal() * T->MeleeKnockback + FVector::UpVector * T->MeleeKnockUp;
+			E->LaunchCharacter(Push, true, true);
+		}
+		if (T->MeleeHitSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, T->MeleeHitSound, E->GetActorLocation());
+		}
+		++Hit;
+	}
+	if (Hit > 0)
+	{
+		++MeleeHits;
+		StartHitStop(T->MeleeHitStop);
+		AddCameraShake(T->MeleeShake);
+		AddFovPunch(T->MeleeFovPunch);
+		return;
+	}
+	// Nothing alive in reach: a wall / prop gets the stock (sound + small shake).
+	FHitResult WorldHit;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AegisMeleeWorld), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(WorldHit, Eye, Eye + Fwd * T->MeleeRange * 0.7f, ECC_Visibility, Q))
+	{
+		if (T->MeleeWorldHitSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, T->MeleeWorldHitSound, WorldHit.ImpactPoint);
+		}
+		AddCameraShake(T->MeleeShake * 0.5f);
+		if (UPrimitiveComponent* C = WorldHit.GetComponent(); C && C->IsSimulatingPhysics())
+		{
+			C->AddImpulseAtLocation(Fwd * T->MeleeKnockback * 20.f, WorldHit.ImpactPoint);
+		}
 	}
 }
 

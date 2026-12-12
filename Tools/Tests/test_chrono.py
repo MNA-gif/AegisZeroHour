@@ -148,8 +148,8 @@ def scenario(c):
     yield from wait_real(0.3)
     pp = c.pawn.get_editor_property("first_person_camera").get_editor_property("post_process_settings")
     sat = pp.get_editor_property("color_saturation")
-    check("Look: blend to full in 0.15 s, saturation 0.7, edge fringe on; sound mix pushed",
-          near(ch.get_look_alpha(), 1.0, 1e-4) and near(sat.x, 0.7, 1e-3) and pp.get_editor_property("scene_fringe_intensity") > 0.0 and ch.is_sound_mix_pushed(),
+    check("Look: blend to full in 0.15 s, tuning saturation, edge fringe on; sound mix pushed",
+          near(ch.get_look_alpha(), 1.0, 1e-4) and near(sat.x, unreal.load_asset("/Game/Aegis/Data/DA_CombatTuning").get_editor_property("chrono_saturation"), 1e-3) and pp.get_editor_property("scene_fringe_intensity") > 0.0 and ch.is_sound_mix_pushed(),
           "alpha %.2f, saturation %.2f, fringe %.2f, mix %s" % (ch.get_look_alpha(), sat.x, pp.get_editor_property("scene_fringe_intensity"), ch.is_sound_mix_pushed()))
 
     # ---- 2. Full bar = 4.0 real seconds ----

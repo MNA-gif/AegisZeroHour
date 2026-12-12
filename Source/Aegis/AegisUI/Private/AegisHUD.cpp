@@ -174,6 +174,11 @@ void AAegisHUD::DrawMovementFx(const AAegisPlayerCharacter* Player)
 {
 	// Speed lines: streaks from the screen edge toward the centre; the dash adds a coloured streak sweep (GDD §4.2 feel).
 	const UAegisFeelTuning* Feel = Player->GetFeelTuning();
+	if (!Feel || !Feel->bSpeedLines)
+	{
+		LastSpeedLines = 0.f;
+		return;
+	}
 	const float Lines = FMath::Max(Player->GetSpeedLines(), Player->GetDashStreak());
 	LastSpeedLines = Lines;
 	if (Lines < 0.02f)

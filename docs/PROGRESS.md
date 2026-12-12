@@ -6,14 +6,15 @@ Format per entry: date · name · Done / Next / Problems.
 
 ## OPEN WORK (13.12.2026 request, Karahan) - resume here after any stop
 Quality bar: Doom Eternal / Ultrakill / Trepang2 / F.E.A.R.; verify each in PIE with screenshots.
-1. [in progress] Ragdolls: jointed PA_Ragdoll_Kallari/Belica/Murdock (`Tools/Content/build_ragdolls.py`, `UAegisRagdollBuilder`) - no stretch measured; fixing corpse sliding (overkill cap, max speed, high-friction phys material `RagdollPhysMaterial`).
-2. Native movement (friction 14, braking 9000, gravity 1.75, jump Z x1.32) + no speed lines while walking/running.
-3. F.E.A.R.-style Chrono: start full + passive regen, strong look/sound package.
-4. FP arms (Murdock_Executioner, `UAegisFPRigComponent`, IK), weapon bob/sway/inertia/landing, stock-bash melee on F (draft header in Public/Data/AegisFPRigData.h).
-5. Animated glory kills: 3 directions x 3 variations (wrist blade, hydraulic fist, stock), enemy reaction anims, gore.
-6. Blood + cybernetic fluid droplets and wall decals (optimized, pooled).
+1. [done, pushed 75c73da] Ragdolls: jointed PA_Ragdoll_* , no stretch, no sliding corpses.
+2. [done, needs suite re-run] Native movement (friction 14, braking 9000, gravity 1.75, jump Z from DA) + no speed lines; mouse smoothing off. Tests fixed to read the DA; re-run suites movement + chrono.
+3. [mostly done] F.E.A.R. Chrono: starts full, passive regen, pulse ring material M_PP_ChronoPulse, heartbeat/enter/exit SFX, cold high-contrast look. Left: verify regen in PIE, visible tracers in Chrono.
+4. [in progress] FP arms: `UAegisFPRigComponent` + `DA_FPRig` built by `Tools/Content/setup_fp_arms.py` (arms Belica_HeavyArmor, grips per weapon measured from mesh slices, BodyYaw 38, view offsets). Rifle (Wraith/Kodiak) and ARC9 hands look right. NEXT STEP: (a) hide Belica's guns / lower body / face mask by material section (slots 1,2,3) instead of scaling the `weapon` bone to 0 - that scaling tears the right glove; add `HiddenMaterialSlots` to UAegisFPRigData and call ShowMaterialSection in the rig; remove weapon/pistol/smg bones from HIDDEN. (b) left fingers stay straight with Belica (bLeftFingersFromRight copy seems not to apply - log it). (c) pistol (Vektor) two-hand grip still broken. (d) then verify bob/sway, stock-bash melee (F), reload move; add a test suite.
+5. Animated glory kills: 3 directions x 3 variations (wrist blade, hydraulic fist, stock) as FAegisFPMove data, enemy reaction anims, gore.
+6. Dismemberment by hit location (head/arm/leg) + blood and cybernetic fluid droplets and wall decals (optimized, pooled).
 7. Ground slam: no effect on short falls, power/radius/destruction by height, breakable props.
-8. 8 enemies on L_Test_Movement; regression suites; commit + push.
+8. Blender props READY (not imported yet): 20 FBX in `Tools/Content/Models/` (armor fragments, gore/cyber chunks, stump + neck caps, 7 loot pickups, wrist blade; slot names M_Armor/M_ArmorCore/M_Metal/M_Glow/M_Gore/M_Bone/M_Cable/M_Blade/M_Polymer; sources in `Models/blender_src`). Import to /Game/Aegis/Meshes/Props, make materials, assign to loot, armor chips, gibs, wrist blade.
+9. 8 enemies on L_Test_Movement; regression suites; PROGRESS + CLAUDE.md gotchas; commit + push.
 
 ## 12.12.2026 · Nebil · Feel pass: armor that falls off, upgrades you feel, chapter-start workbench
 - **Done:** VALKYRIE voice lines with the 30 s repeat rule (plate lost, armor depleted, vitals critical, Chrono full, bond detected, suppressor failed), subtitle size / background / speaker options, directional SFX captions, colour-independent role shape icons (suite `voice`). Feel pass (Not in GDD where marked, Nebil 12.12.2026):

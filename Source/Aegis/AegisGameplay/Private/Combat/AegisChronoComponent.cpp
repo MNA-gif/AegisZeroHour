@@ -16,6 +16,8 @@
 #include "GameFramework/WorldSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundMix.h"
+#include "Components/AudioComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 bool UAegisChronoComponent::bInfiniteEnergy = false;
 
@@ -54,6 +56,17 @@ void UAegisChronoComponent::BeginPlay()
 	{
 		UE_LOG(LogAegisGameplay, Warning, TEXT("%s: no CombatTuning, Chrono-Reflex is off."), *GetNameSafe(GetOwner()));
 	}
+	else if (UCameraComponent* Cam = Camera.Get(); Cam && GetTuning()->ChronoPulseMaterial)
+	{
+		// The shock ring material stays in the camera's blendables at weight 0 until Chrono starts.
+		PulseMID = UMaterialInstanceDynamic::Create(GetTuning()->ChronoPulseMaterial, this);
+		Cam->PostProcessSettings.WeightedBlendables.Array.Add(FWeightedBlendable(0.f, PulseMID));
+	}
+}
+
+bool UAegisChronoComponent::IsHeartbeatPlaying() const
+{
+	return Heartbeat && Heartbeat->IsPlaying();
 }
 
 void UAegisChronoComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -64,6 +77,10 @@ void UAegisChronoComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		bActive = false;
 	}
 	SetSoundMix(false);
+	if (Heartbeat)
+	{
+		Heartbeat->Stop();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -117,6 +134,26 @@ bool UAegisChronoComponent::StartChrono()
 	{
 		ASC->SetLooseGameplayTagCount(AegisTags::State_Chrono_Active, 1);
 	}
+	// GDD §4.5: "vuuum" in, heartbeat under everything while it runs.
+	PulseTime = 0.f;
+	if (const UAegisCombatTuning* Tuning = GetTuning())
+	{
+		if (Tuning->ChronoEnterSound)
+		{
+			UGameplayStatics::PlaySound2D(this, Tuning->ChronoEnterSound);
+		}
+		if (Tuning->ChronoHeartbeatSound)
+		{
+			if (!Heartbeat)
+			{
+				Heartbeat = UGameplayStatics::CreateSound2D(this, Tuning->ChronoHeartbeatSound, 1.f, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ false, /*bAutoDestroy*/ false);
+			}
+			if (Heartbeat)
+			{
+				Heartbeat->FadeIn(0.3f);
+			}
+		}
+	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("Chrono-Reflex ON (bar %.1f%%)"), GetEnergy());
 	OnChronoStarted.Broadcast();
 	return true;
@@ -138,6 +175,16 @@ void UAegisChronoComponent::StopChrono()
 	}
 	const UAegisCombatTuning* Tuning = GetTuning();
 	CooldownRemaining = Tuning ? Tuning->ChronoCooldown : 0.f;
+	SinceEnd = 0.f;
+	ExitFlashTime = 0.f;
+	if (Tuning && Tuning->ChronoExitSound)
+	{
+		UGameplayStatics::PlaySound2D(this, Tuning->ChronoExitSound);
+	}
+	if (Heartbeat)
+	{
+		Heartbeat->FadeOut(0.4f, 0.f);
+	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("Chrono-Reflex OFF (bar %.1f%% kept)"), GetEnergy());
 	OnChronoEnded.Broadcast();
 }
@@ -207,9 +254,18 @@ void UAegisChronoComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 			StopChrono();
 		}
 	}
-	else if (CooldownRemaining > 0.f)
+	else
 	{
-		CooldownRemaining = FMath::Max(0.f, CooldownRemaining - RealDelta);
+		if (CooldownRemaining > 0.f)
+		{
+			CooldownRemaining = FMath::Max(0.f, CooldownRemaining - RealDelta);
+		}
+		// Slow passive refill after a short wait (kills fill it much faster).
+		SinceEnd += RealDelta;
+		if (Tuning && SinceEnd >= Tuning->ChronoRegenDelay && Tuning->ChronoRegenPerSecond > 0.f && GetEnergy() < 100.f)
+		{
+			SetEnergy(GetEnergy() + Tuning->ChronoRegenPerSecond * RealDelta);
+		}
 	}
 
 	UpdateLook(RealDelta);
@@ -225,24 +281,62 @@ void UAegisChronoComponent::UpdateLook(float RealDelta)
 	}
 
 	const float Target = bActive ? 1.f : 0.f;
-	if (LookAlpha == Target)
+	const float Step = Tuning->ChronoLookBlendTime > 0.f ? RealDelta / Tuning->ChronoLookBlendTime : 1.f;
+	LookAlpha = FMath::Clamp(LookAlpha + (Target > LookAlpha ? Step : -Step), 0.f, 1.f);
+	PulseTime = FMath::Min(1.f, PulseTime + RealDelta / Tuning->ChronoPulseTime);
+	ExitFlashTime = FMath::Min(1.f, ExitFlashTime + RealDelta / Tuning->ChronoExitFlashTime);
+	const bool bPulse = PulseTime < 1.f;
+	const bool bFlash = ExitFlashTime < 1.f;
+	if (LookAlpha <= 0.f && !bPulse && !bFlash && FovOffset == 0.f && !Cam->PostProcessSettings.bOverride_ColorSaturation)
 	{
 		return;
 	}
-	const float Step = Tuning->ChronoLookBlendTime > 0.f ? RealDelta / Tuning->ChronoLookBlendTime : 1.f;
-	LookAlpha = FMath::Clamp(LookAlpha + (Target > LookAlpha ? Step : -Step), 0.f, 1.f);
 
-	// GDD §4.5: saturation -30 %, ice-blue chromatic aberration at the screen edges.
+	// Entry punch: the view snaps in and eases back out while the ring runs over the screen.
+	const float PulseEnv = bPulse ? FMath::Sin(PI * FMath::Pow(PulseTime, 0.6f)) : 0.f;
+	FovOffset = Tuning->ChronoPulseFov * PulseEnv;
+	const float Chromatic = UAegisAccessibilityLibrary::Get()->ChromaticScale;
+	// Exit: short white-blue visor flash (GDD §4.5).
+	const float Flash = bFlash ? Tuning->ChronoExitFlash * (1.f - ExitFlashTime) * (1.f - ExitFlashTime) : 0.f;
+
+	// GDD §4.5: saturation -30 %, ice-blue chromatic aberration at the screen edges; plus vignette, motion blur, grain, bloom.
 	FPostProcessSettings& PP = Cam->PostProcessSettings;
-	const bool bOn = LookAlpha > 0.f;
+	const bool bOn = LookAlpha > 0.f || bPulse || bFlash;
 	PP.bOverride_ColorSaturation = bOn;
 	PP.bOverride_ColorGain = bOn;
+	PP.bOverride_ColorContrast = bOn;
 	PP.bOverride_SceneFringeIntensity = bOn;
+	PP.bOverride_VignetteIntensity = bOn;
+	PP.bOverride_MotionBlurAmount = bOn;
+	PP.bOverride_FilmGrainIntensity = bOn;
+	PP.bOverride_BloomIntensity = bOn;
 	const float Sat = FMath::Lerp(1.f, Tuning->ChronoSaturation, LookAlpha);
 	PP.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
-	const FLinearColor Gain = FMath::Lerp(FLinearColor::White, Tuning->ChronoTint, LookAlpha);
+	const FLinearColor Gain = FMath::Lerp(FLinearColor::White, Tuning->ChronoTint, LookAlpha) + FLinearColor(0.8f, 0.9f, 1.f) * Flash;
 	PP.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.f);
-	PP.SceneFringeIntensity = Tuning->ChronoFringeIntensity * LookAlpha * UAegisAccessibilityLibrary::Get()->ChromaticScale;
+	const float Contrast = FMath::Lerp(1.f, Tuning->ChronoContrast, LookAlpha);
+	PP.ColorContrast = FVector4(Contrast, Contrast, Contrast, 1.f);
+	PP.SceneFringeIntensity = (Tuning->ChronoFringeIntensity * LookAlpha + Tuning->ChronoPulseFringe * PulseEnv) * Chromatic;
+	PP.VignetteIntensity = FMath::Lerp(0.4f, Tuning->ChronoVignette, LookAlpha);
+	PP.MotionBlurAmount = FMath::Lerp(0.5f, Tuning->ChronoMotionBlur, LookAlpha);
+	PP.FilmGrainIntensity = Tuning->ChronoGrain * LookAlpha;
+	PP.BloomIntensity = FMath::Lerp(0.675f, Tuning->ChronoBloom, LookAlpha);
+	if (!bOn)
+	{
+		FovOffset = 0.f;
+	}
+	if (PulseMID && PP.WeightedBlendables.Array.Num() > 0)
+	{
+		PulseMID->SetScalarParameterValue(TEXT("Pulse"), PulseTime);
+		PulseMID->SetScalarParameterValue(TEXT("Strength"), Tuning->ChronoPulseStrength * Chromatic);
+		for (FWeightedBlendable& B : PP.WeightedBlendables.Array)
+		{
+			if (B.Object == PulseMID)
+			{
+				B.Weight = bPulse ? 1.f : 0.f;
+			}
+		}
+	}
 }
 
 void UAegisChronoComponent::HandleEnemyKilled(AAegisEnemyBase* Enemy, AActor* Killer, EAegisKillType KillType, bool bHeadshot)

@@ -8,6 +8,8 @@
 #include "AegisCombatTuning.generated.h"
 
 class USoundMix;
+class USoundBase;
+class UMaterialInterface;
 class UAegisDetectionTuning;
 
 UCLASS(BlueprintType)
@@ -143,6 +145,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Off-Screen", meta = (ClampMin = "0", ClampMax = "0.4"))
 	float OffScreenEdgeMargin = 0.02f;
 
+	// ---------- Stock melee (Not in GDD, Karahan 13.12.2026: F with no glory kill / takedown target = rifle-stock bash) ----------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0")) float MeleeDamage = 35.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "cm")) float MeleeRange = 190.f;
+	/** Half-angle of the hit cone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", ClampMax = "90", Units = "deg")) float MeleeConeAngle = 40.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "1")) int32 MeleeMaxTargets = 2;
+	/** Push on a hit enemy (cm/s), along the look and up. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0")) float MeleeKnockback = 900.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0")) float MeleeKnockUp = 220.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float MeleeStaggerTime = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float MeleeHitStop = 0.07f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "deg")) float MeleeShake = 2.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "deg")) float MeleeFovPunch = 3.f;
+	/** Time between bashes (from the start of one). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float MeleeCooldown = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") TObjectPtr<USoundBase> MeleeHitSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") TObjectPtr<USoundBase> MeleeWorldHitSound;
+
 	// ---------- Chrono-Reflex (GDD §4.5) ----------
 
 	/** World speed while Chrono is on (0.25 = the world is 75 % slower). The player and its weapons stay at real time. */
@@ -201,6 +222,52 @@ public:
 	/** Pushed while Chrono is on: world sounds (SC_World) low-pass and lower pitch, the player's own sounds (SC_Player) stay clear. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Sound")
 	TObjectPtr<USoundMix> ChronoSoundMix;
+
+	// Not in GDD (Karahan 13.12.2026, F.E.A.R. / Trepang2 reference): the bar starts full and refills on its own, slowly.
+	/** Bar at the start of a level / after a respawn (%). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono", meta = (ClampMin = "0", ClampMax = "100"))
+	float ChronoStartPercent = 100.f;
+	/** Passive refill (% per real second) after ChronoRegenDelay; kills still fill it much faster. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono", meta = (ClampMin = "0"))
+	float ChronoRegenPerSecond = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono", meta = (ClampMin = "0", Units = "s"))
+	float ChronoRegenDelay = 2.5f;
+
+	/** Edge darkening, motion blur, film grain and bloom while Chrono is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float ChronoVignette = 0.75f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float ChronoMotionBlur = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float ChronoGrain = 0.22f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0"))
+	float ChronoBloom = 1.6f;
+	/** Contrast while on (1 = none). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0.5", ClampMax = "2"))
+	float ChronoContrast = 1.12f;
+
+	/** Entry: a shock ring runs out from the centre of the screen (post-process material, scalar Pulse 0..1, Strength), the
+	 *  fringe spikes and the view punches in (FOV). Exit: a short white-blue visor flash (GDD §4.5). Real seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look")
+	TObjectPtr<UMaterialInterface> ChronoPulseMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0.05", Units = "s"))
+	float ChronoPulseTime = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0"))
+	float ChronoPulseStrength = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0"))
+	float ChronoPulseFringe = 9.f;
+	/** FOV change at the peak of the entry punch (negative = zoom in), degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look")
+	float ChronoPulseFov = -9.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0.05", Units = "s"))
+	float ChronoExitFlashTime = 0.25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Look", meta = (ClampMin = "0"))
+	float ChronoExitFlash = 2.2f;
+
+	/** GDD §4.5: "vuuum" in, reverse "vuuum" out, slow deep heartbeat (looping) while on. 2D, player sound class. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Sound") TObjectPtr<USoundBase> ChronoEnterSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Sound") TObjectPtr<USoundBase> ChronoExitSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chrono|Sound") TObjectPtr<USoundBase> ChronoHeartbeatSound;
 
 	// --- Ledge drop (melee enemies on a ledge with no path down to the target). Not in GDD. ---
 

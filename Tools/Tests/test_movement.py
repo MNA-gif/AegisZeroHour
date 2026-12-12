@@ -174,8 +174,11 @@ def s_double_jump(c):
     c.tap("IA_Jump"); yield
     yield
     vz3 = c.vz(); used3 = c.cmc.get_jumps_used()
-    check("First jump 480", 440 <= vz1 <= 481 and used1 == 1, "vz %.0f jumps=%d" % (vz1, used1))
-    check("Double jump resets to 560", 520 <= vz2 <= 561 and used2 == 2, "vz %.0f jumps=%d" % (vz2, used2))
+    _mt = unreal.load_asset("/Game/Aegis/Data/DA_MovementTuning")
+    j1, j2 = _mt.get_editor_property("first_jump_z_velocity"), _mt.get_editor_property("second_jump_z_velocity")
+    # one frame of (scaled) gravity may already be applied when sampled
+    check("First jump = tuning (%.0f)" % j1, j1 * 0.85 <= vz1 <= j1 + 1 and used1 == 1, "vz %.0f jumps=%d" % (vz1, used1))
+    check("Double jump resets to tuning (%.0f)" % j2, j2 * 0.85 <= vz2 <= j2 + 1 and used2 == 2, "vz %.0f jumps=%d" % (vz2, used2))
     check("No third jump", used3 == 2 and vz3 < vz2, "vz %.0f jumps=%d" % (vz3, used3))
     for _ in wait(c, 1.2): yield
 
