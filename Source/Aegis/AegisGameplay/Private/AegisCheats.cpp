@@ -3,6 +3,10 @@
 
 #include "AegisGameplay.h"
 #include "Economy/AegisEconomySubsystem.h"
+#include "Combat/AegisStyleSubsystem.h"
+#include "Data/AegisDifficultySubsystem.h"
+#include "Data/AegisSaveSubsystem.h"
+#include "Data/AegisModStore.h"
 #include "AegisGameplayTags.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Combat/AegisChronoComponent.h"
@@ -14,6 +18,12 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
+
+static AAegisPlayerCharacter* AegisLocalPlayerChar(UWorld* World)
+{
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	return PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;
+}
 
 static UAbilitySystemComponent* AegisLocalPlayerASC(UWorld* World)
 {
@@ -130,3 +140,58 @@ static FAutoConsoleCommandWithWorldAndArgs GAegisEconomyReportCommand(
 		}
 	}),
 	ECVF_Default);
+
+// ---- Phase B commands (GDD §14.6): style, difficulty, saves, mods ----
+static FAutoConsoleCommandWithWorldAndArgs GAegisStyleCommand(
+	TEXT("aegis.Style"),
+	TEXT("aegis.Style [points] - add style points (default 500); prints rank and chapter report."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UAegisStyleSubsystem* Style = UAegisStyleSubsystem::Get(World);
+		if (!Style) { return; }
+		Style->NoteAction(EAegisStyleAction::Kill, FName(*FString::Printf(TEXT("cheat%d"), FMath::Rand())), Args.Num() > 0 ? FCString::Atof(*Args[0]) : 500.f);
+		const FAegisChapterReport R = Style->BuildReport();
+		UE_LOG(LogAegisGameplay, Log, TEXT("aegis.Style: score %.0f rank %s | time %.0f s kills %d alarms %d grade %s"), Style->GetScore(), *UAegisStyleSubsystem::RankName(Style->GetRank()), R.TimeSeconds, R.Kills, R.Alarms, *R.Grade);
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisDifficultyCommand(
+	TEXT("aegis.Difficulty"),
+	TEXT("aegis.Difficulty 0..3 - Novice, Operator, Valkyrie, Zero Hour (Zero Hour only after the game is finished: aegis.Difficulty 3 force)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(World);
+		if (!D || Args.Num() == 0) { return; }
+		if (Args.Num() > 1) { D->SetGameFinished(true); }
+		UE_LOG(LogAegisGameplay, Log, TEXT("aegis.Difficulty %s"), D->SetDifficulty(FCString::Atoi(*Args[0])) ? TEXT("set") : TEXT("refused"));
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisSaveCommand(
+	TEXT("aegis.Save"),
+	TEXT("aegis.Save 0..2 - save to a manual slot."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(World);
+		UE_LOG(LogAegisGameplay, Log, TEXT("aegis.Save %s"), Save && Save->SaveToSlot(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0, AegisLocalPlayerChar(World)) ? TEXT("ok") : TEXT("failed"));
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisLoadCommand(
+	TEXT("aegis.Load"),
+	TEXT("aegis.Load 0..3 - load a slot (3 = auto save)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(World);
+		UE_LOG(LogAegisGameplay, Log, TEXT("aegis.Load %s"), Save && Save->LoadFromSlot(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 3, AegisLocalPlayerChar(World)) ? TEXT("ok") : TEXT("failed"));
+	}),
+	ECVF_Cheat);
+
+static FAutoConsoleCommandWithWorldAndArgs GAegisGrantAllModsCommand(
+	TEXT("aegis.GrantAllMods"),
+	TEXT("aegis.GrantAllMods - own every weapon and armor mod."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (UAegisModSubsystem* M = UAegisModSubsystem::Get(World)) { M->GrantAll(); }
+	}),
+	ECVF_Cheat);

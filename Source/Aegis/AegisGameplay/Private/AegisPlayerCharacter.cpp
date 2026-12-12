@@ -2,6 +2,7 @@
 // GDD §4.1 Controls, GDD §4.2 Movement system
 
 #include "AegisPlayerCharacter.h"
+#include "Data/AegisAccessibilitySettings.h"
 #include "AegisGameplay.h"
 #include "AegisCharacterMovementComponent.h"
 #include "Data/AegisMovementTuning.h"
@@ -118,7 +119,7 @@ const UAegisFeelTuning* AAegisPlayerCharacter::GetFeelTuning() const
 
 void AAegisPlayerCharacter::AddCameraShake(float Degrees)
 {
-	CameraShake = FMath::Min(CameraShake + Degrees, GetFeelTuning()->MaxShake);
+	CameraShake = FMath::Min(CameraShake + Degrees * UAegisAccessibilityLibrary::Get()->CameraShakeScale, GetFeelTuning()->MaxShake);
 }
 
 void AAegisPlayerCharacter::AddFovPunch(float Degrees)

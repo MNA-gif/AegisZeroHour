@@ -2,6 +2,7 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Data/AegisEnemyData.h"
 #include "Data/AegisCombatTuning.h"
@@ -1451,7 +1452,7 @@ FName AAegisEnemyBase::GetLimbForHit(const FHitResult& Hit) const
 
 void AAegisEnemyBase::DetachHitLimbs()
 {
-	if (CVarAegisGore.GetValueOnGameThread() <= 0 || !EnemyData || !bUsesCharacterMesh || ShotHitsFrame != GFrameCounter)
+	if (CVarAegisGore.GetValueOnGameThread() <= 0 || UAegisAccessibilityLibrary::Get()->bViolenceFilter || !EnemyData || !bUsesCharacterMesh || ShotHitsFrame != GFrameCounter)
 	{
 		return;
 	}

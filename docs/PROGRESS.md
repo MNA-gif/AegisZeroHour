@@ -4,6 +4,11 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
+## 12.12.2026 · Nebil · Mechanics phase A (arsenal, mods, workbench) + phase B part 1 (style, difficulty, save, accessibility)
+- **Done:** 5 weapons with alt fires, 23 workbench mods + workbench actor/HUD, style system (`UAegisStyleSubsystem`, ranks D..VALKYRIE, variety, decay, damage penalty, chapter report with grade + Ghost/Storm medals, HUD rank), 4 difficulty assets (damage, enemy budget, telegraph, glory-kill and loot thresholds, Zero Hour checkpoint rule), save slots + checkpoints + respawn (`UAegisSaveSubsystem`, `AAegisCheckpoint`), accessibility options (shake, chromatic, game speed, violence filter) and console commands `aegis.Style / Difficulty / Save / Load / GrantAllMods`. Suites: 19 regression + arsenal 17/17 + phaseb 24/24 all green.
+- **Next:** B4 Overdrive trigger at Emre's death, B5 Emre companion AI, B6 Ch2-5 enemy variants + elites, B7 boss mechanics, remaining accessibility UI (colorblind, flicker, hold/toggle wiring, objective marker), thermal-vision effect, alt-fire HUD indicator, place checkpoints/workbenches in levels, save of collectibles/intel.
+- **Problems:** colorblind/flicker/toggle options are stored but not wired to visuals/input yet. Checkpoint actors are not placed in any level yet.
+
 ## 11.12.2026 · Nebil · Chapter 1 play-tested by a bot, 4 bugs fixed; private GitHub repo
 - **Done:** new play-test bot `Tools/Tests/test_ch1play.py` (suite `ch1play`): plays bridge -> helipad with real input (run, jump, double jump, slide, jump + dash when stuck), shoots, reloads, picks up drops, fights every arena, climbs out of the dry dock pit; logs stuck spots, falls, water, frozen enemies and unfinished arenas. Bugs it found, fixed:
   1. **No suppressor** (GDD §6: start weapon "Wraith with the temporary suppressor"; the Ch1 Shadow route takes lookouts down with it). Every shot was heard at 40 m, so the mandatory customs fight always alarmed the dry dock. New: `UAegisWeaponData::bStartsWithSuppressor` + `SuppressorDamageMultiplier` 0.9 (GDD mod table), `AAegisWeaponBase::ToggleSuppressor / IsSuppressed / SetHasSuppressor / OnSuppressorChanged`, V (`IA_ToggleSuppressor`) bound on the player; `DA_Weapon_Wraith` starts with it. Breaking at the end of Ch1 (GDD §7.4) is not done (no Ch2 yet).

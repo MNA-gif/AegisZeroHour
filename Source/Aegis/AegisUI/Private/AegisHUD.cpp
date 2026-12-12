@@ -12,6 +12,7 @@
 #include "Data/AegisWeaponData.h"
 #include "Loot/AegisLootSubsystem.h"
 #include "Weapons/AegisWeaponBase.h"
+#include "Combat/AegisStyleSubsystem.h"
 #include "Economy/AegisWorkbench.h"
 #include "Economy/AegisEconomySubsystem.h"
 #include "Data/AegisFeelTuning.h"
@@ -272,6 +273,7 @@ void AAegisHUD::DrawHUD()
 	const float VitalsTop = DrawVitals(Player);
 	DrawPickups(VitalsTop);
 	DrawChronoAndDash(Player);
+	DrawStyle();
 	DrawPrompts(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
@@ -425,6 +427,25 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), HUDData->CrosshairColor, Thick);
 	}
 	DrawRect(HUDData->CrosshairColor, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
+}
+
+void AAegisHUD::DrawStyle()
+{
+	// GDD §4.14: style rank (D .. VALKYRIE) top right; optional element, on by default.
+	const UAegisStyleSubsystem* Style = UAegisStyleSubsystem::Get(this);
+	if (!Style || !Style->IsHudVisible() || Style->GetScore() < 1.f) { return; }
+	const float S = UIScale();
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	const FString Name = UAegisStyleSubsystem::RankName(Style->GetRank());
+	float W = 0.f, H = 0.f;
+	GetTextSize(Name, W, H, Font, 2.f * S);
+	const float X = Canvas->ClipX - HUDData->Margin * S;
+	const float Y = HUDData->Margin * S;
+	const FLinearColor C = Style->GetRank() >= EAegisStyleRank::S ? HUDData->WarningColor : HUDData->TextColor;
+	DrawText(Name, C, X - W, Y, Font, 2.f * S);
+	const float BarW = 160.f * S;
+	DrawRect(HUDData->EmptyColor, X - BarW, Y + H + 4.f * S, BarW, 5.f * S);
+	DrawRect(C, X - BarW, Y + H + 4.f * S, BarW * Style->GetRankProgress(), 5.f * S);
 }
 
 void AAegisHUD::DrawChronoAndDash(const AAegisPlayerCharacter* Player)

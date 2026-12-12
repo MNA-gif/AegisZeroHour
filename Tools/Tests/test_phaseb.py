@@ -131,6 +131,21 @@ def scenario(c):
     diff.set_difficulty(3)
     check("Zero Hour: only chapter start checkpoints", save.is_checkpoint_allowed(True) and not save.is_checkpoint_allowed(False), "")
     diff.set_difficulty(1)
+    # ---- accessibility (GDD 13) ----
+    acc = unreal.AegisAccessibilityLibrary
+    st = unreal.AegisAccessibilitySettings.get_default_object() if hasattr(unreal.AegisAccessibilitySettings, "get_default_object") else None
+    check("Accessibility settings exist", st is not None, str(st))
+    if st is not None:
+        st.set_editor_property("game_speed", 0.6)
+        check("Game speed 60 % allowed on Operator", abs(acc.get_effective_game_speed(c.world) - 0.6) < 0.01, str(acc.get_effective_game_speed(c.world)))
+        diff.set_difficulty(2)
+        check("Game speed locked on Valkyrie", acc.get_effective_game_speed(c.world) == 1.0, str(acc.get_effective_game_speed(c.world)))
+        diff.set_difficulty(1)
+        st.set_editor_property("game_speed", 1.0)
+        pre = c.pawn.get_editor_property("camera_shake") if False else None
+        st.set_editor_property("camera_shake_scale", 0.0)
+        check("Shake scale option stored", st.get_editor_property("camera_shake_scale") == 0.0, "")
+        st.set_editor_property("camera_shake_scale", 1.0)
     c.console("aegis.AI.Freeze 0")
 
 

@@ -1,6 +1,7 @@
 // GDD §4.5 Chrono-Reflex
 
 #include "Combat/AegisChronoComponent.h"
+#include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisModStore.h"
 #include "Combat/AegisCombatEventsSubsystem.h"
 #include "AegisPlayerCharacter.h"
@@ -241,7 +242,7 @@ void UAegisChronoComponent::UpdateLook(float RealDelta)
 	PP.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
 	const FLinearColor Gain = FMath::Lerp(FLinearColor::White, Tuning->ChronoTint, LookAlpha);
 	PP.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.f);
-	PP.SceneFringeIntensity = Tuning->ChronoFringeIntensity * LookAlpha;
+	PP.SceneFringeIntensity = Tuning->ChronoFringeIntensity * LookAlpha * UAegisAccessibilityLibrary::Get()->ChromaticScale;
 }
 
 void UAegisChronoComponent::HandleEnemyKilled(AAegisEnemyBase* Enemy, AActor* Killer, EAegisKillType KillType, bool bHeadshot)

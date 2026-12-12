@@ -1,0 +1,52 @@
+// GDD §13 Accessibility · UAegisAccessibilitySettings: player options (saved to GameUserSettings.ini) + UAegisAccessibilityLibrary helpers.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DeveloperSettings.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "AegisAccessibilitySettings.generated.h"
+
+UENUM(BlueprintType)
+enum class EAegisColorblindMode : uint8 { Off, Deuteranopia, Protanopia, Tritanopia };
+
+UCLASS(Config = GameUserSettings, meta = (DisplayName = "Aegis Accessibility"))
+class AEGISGAMEPLAY_API UAegisAccessibilitySettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	/** 0 = no camera shake, 1 = normal. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0", ClampMax = "1")) float CameraShakeScale = 1.f;
+	/** 0 = no chromatic aberration (Chrono edges), 1 = normal. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0", ClampMax = "1")) float ChromaticScale = 1.f;
+	/** Fewer flashes: hit-stop, muzzle and damage flashes are reduced. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bReduceFlicker = false;
+	/** 0.5 .. 1.0, only on Novice and Operator. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0.5", ClampMax = "1")) float GameSpeed = 1.f;
+	/** Violence filter: no limb gibs. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bViolenceFilter = false;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bProfanityFilter = false;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") EAegisColorblindMode Colorblind = EAegisColorblindMode::Off;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSubtitles = true;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleAim = false;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleSlide = false;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleChrono = false;
+	/** An objective marker on the HUD (on by default). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bObjectiveMarker = true;
+};
+
+UCLASS()
+class AEGISGAMEPLAY_API UAegisAccessibilityLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintPure, Category = "Aegis|Accessibility") static const UAegisAccessibilitySettings* Get();
+	/** Writes the options to GameUserSettings.ini. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility") static void SaveOptions();
+	/** Game speed after the difficulty rule: 1.0 when the difficulty does not allow slowing down. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static float GetEffectiveGameSpeed(const UObject* WorldContext);
+	/** Applies the effective game speed to the world (call after changing the option or the difficulty). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static void ApplyGameSpeed(const UObject* WorldContext);
+};
