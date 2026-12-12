@@ -1,0 +1,99 @@
+// GDD §8 Boss summary table + §6 boss fights · UAegisBossData (DA_Boss_*): phases, attack set, weak-point windows, twin bond. [AYAR]
+// Health, speed and damage numbers are play-test guesses (GDD gives health, phase count and the phase health limits).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "GameplayTagContainer.h"
+#include "AegisBossData.generated.h"
+
+class AAegisEnemyBase;
+
+UENUM(BlueprintType)
+enum class EAegisBossAttackType : uint8
+{
+	ShotgunBurst,   // fast hitscan volley, deadly up close (Malik's Breacher)
+	Hook,           // red hook, 0.8 s telegraph, pulls the player in; dash dodges it (uses the enemy's chain data)
+	Charge,         // straight-line rush; the boss is dazed (and open) afterwards
+	MortarRain,     // red circles with a telegraph (Frost, Haddad, Polluks)
+	GroundSlam,     // circle around the boss
+	SummonAdds,     // reinforcements (capped)
+	Teleport,       // blink next to the player (twin swap, Seraphim)
+	FuelThrow,      // one big burning circle on the player (Malik phase 2)
+};
+
+USTRUCT(BlueprintType)
+struct AEGISGAMEPLAY_API FAegisBossAttack
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) EAegisBossAttackType Type = EAegisBossAttackType::ShotgunBurst;
+	/** Wind-up before the strike. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = "0.1")) float Telegraph = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Damage = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Radius = 300.f;
+	/** Shots / shells / adds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Count = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Range = 1200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Cooldown = 4.f;
+	/** After the attack the boss is open: damage x WeakMultiplier for this long (0 = none). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float WeakWindow = 0.f;
+	/** Charge speed (cm/s) or shell flight time for rains. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Speed = 1800.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FLinearColor Color = FLinearColor(1.f, 0.1f, 0.05f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSubclassOf<AAegisEnemyBase> AddClass;
+};
+
+USTRUCT(BlueprintType)
+struct AEGISGAMEPLAY_API FAegisBossPhase
+{
+	GENERATED_BODY()
+
+	/** The phase begins when health falls to or under this fraction (phase 1 = 1.0). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = "0", ClampMax = "1")) float StartFraction = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FText Label;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float SpeedMultiplier = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float DamageMultiplier = 1.f;
+	/** Pause between two attacks. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float AttackInterval = 2.5f;
+	/** Scripted beat when the phase starts: the boss cannot be hurt and does nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float TransitionSeconds = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FAegisBossAttack> Attacks;
+	/** Reinforcements when the phase starts (0 = none). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 AddsOnStart = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSubclassOf<AAegisEnemyBase> AddClass;
+	/** Emre dies when this phase begins (Vural, GDD §7.5.4). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bKillsEmre = false;
+};
+
+UCLASS(BlueprintType)
+class AEGISGAMEPLAY_API UAegisBossData : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** "KAPTAN 'KANCA' MALIK" */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") FText BossName;
+	/** "LIMANIN SAHIBI" */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") FText Title;
+	/** GDD §8: 2-3 s name card at the start. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss", meta = (ClampMin = "1")) float NameCardSeconds = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") TArray<FAegisBossPhase> Phases;
+	/** Damage multiplier while a weak window is open (GDD: x2). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") float WeakMultiplier = 2.f;
+	/** The boss sends its reinforcements at the player, never anyone else. Max adds alive at the same time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") int32 MaxAdds = 4;
+	/** Bosses cannot be glory killed or staggered by the player (GDD §4.5 table). */
+
+	// ----- Twins (Kastor and Polluks, GDD §6 Ch4) -----
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") bool bTwin = false;
+	/** The first twin comes back with this much health if the other lives past the window. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinReviveWindow = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinReviveHealth = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinEnrageSpeed = 1.4f;
+
+	// ----- Ending -----
+	/** Vural: the Overdrive ends when he falls (GDD §7.5.4). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ending") bool bEndsOverdrive = false;
+};

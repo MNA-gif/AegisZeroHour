@@ -21,6 +21,7 @@ class UAegisCombatTuning;
 class UAudioComponent;
 class UAegisDetectionComponent;
 class UAegisEnemyAbilityComponent;
+class UAegisBossComponent;
 
 UENUM(BlueprintType)
 enum class EAegisKillType : uint8
@@ -223,6 +224,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsRevivePending() const { return bRevivePending; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FVector GetMuzzleLocationPublic() const { return GetMuzzleLocation(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisEnemyAbilityComponent* GetAbilities() const { return Abilities; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisBossComponent* GetBoss() const { return BossComp; }
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisEnemyEventSignature OnRevived;
 
 	// ---------- Alert (arena spawns, GDD §5.2) ----------
@@ -325,6 +327,7 @@ private:
 	bool bRevivePending = false;
 	float RevivePendingLife = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UAegisEnemyAbilityComponent> Abilities;
+	UPROPERTY(Transient) TObjectPtr<UAegisBossComponent> BossComp;
 	TMap<TWeakObjectPtr<const UObject>, float> ExternalMultipliers;
 	ECollisionEnabled::Type SavedCapsuleColl = ECollisionEnabled::QueryAndPhysics;
 	ECollisionEnabled::Type SavedBodyColl = ECollisionEnabled::QueryAndPhysics;

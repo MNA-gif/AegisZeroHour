@@ -1,0 +1,109 @@
+// GDD §8 Boss summary table · UAegisBossComponent: phases by health, scheduled boss attacks, weak windows, twin bond, HUD data.
+// Lives on an AAegisEnemyBase whose DA_Enemy has a Boss data asset; the enemy's own melee / chain / ranged AI keeps running.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Data/AegisBossData.h"
+#include "AegisBossComponent.generated.h"
+
+class AAegisEnemyBase;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisBossPhaseSignature, int32, NewPhase);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisBossEventSignature);
+
+UCLASS(ClassGroup = "Aegis", meta = (BlueprintSpawnableComponent))
+class AEGISGAMEPLAY_API UAegisBossComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UAegisBossComponent();
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	void SetData(const UAegisBossData* InData) { Data = InData; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") const UAegisBossData* GetData() const { return Data; }
+
+	/** The two twins call this on each other. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void LinkTwin(AAegisEnemyBase* Other);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") AAegisEnemyBase* GetTwin() const { return Twin.Get(); }
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") int32 GetPhaseIndex() const { return Phase; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") int32 GetPhaseCount() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetHealthFraction() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsEngaged() const { return bEngaged; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsDefeated() const { return bDefeated; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsInTransition() const { return Time < TransitionEnd; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsWeakWindowOpen() const { return Time < WeakEnd; }
+	/** Damage multiplier the boss takes right now: 0 in a phase transition, WeakMultiplier in a weak window. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetDamageGate() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetNameCardAlpha() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetPhaseThreshold(int32 Index) const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") int32 GetAttacksDone() const { return AttacksDone; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") int32 GetAttackCount(EAegisBossAttackType Type) const;
+	/** Seconds the twin has left before it rises again (0 = no countdown). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetReviveCountdown() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsEnraged() const { return bEnraged; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetSpeedMultiplier() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetDamageMultiplier() const;
+	/** Tests: run one attack of the current phase now. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") bool ForceAttack(EAegisBossAttackType Type);
+
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Boss") FAegisBossPhaseSignature OnPhaseChanged;
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Boss") FAegisBossEventSignature OnEngaged;
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Boss") FAegisBossEventSignature OnDefeated;
+
+	/** HUD: the live bosses of this world (twins show as one pair). */
+	static void GetActiveBosses(const UWorld* World, TArray<UAegisBossComponent*>& Out);
+
+private:
+	AAegisEnemyBase* Owner() const;
+	AActor* GetPlayer() const;
+	const FAegisBossPhase* CurrentPhase() const;
+	void EnterPhase(int32 NewPhase);
+	void UpdatePhase();
+	void UpdateAttacks();
+	void BeginAttack(const FAegisBossAttack& A);
+	void ExecuteAttack();
+	void UpdateRun();
+	void UpdateTwin();
+	void UpdateEnd();
+	void SpawnAdds(TSubclassOf<AAegisEnemyBase> Class, int32 Count);
+	int32 CountAddsAlive() const;
+	void SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color) const;
+
+	UPROPERTY(Transient) TObjectPtr<const UAegisBossData> Data;
+	TWeakObjectPtr<AAegisEnemyBase> Twin;
+	TArray<TWeakObjectPtr<AAegisEnemyBase>> Adds;
+	TMap<uint8, double> NextReady;
+	TMap<uint8, int32> Done;
+
+	double Time = 0.0;
+	double EngageTime = 0.0;
+	double TransitionEnd = 0.0;
+	double WeakEnd = 0.0;
+	double NextAttack = 0.0;
+	double AttackStrikeAt = 0.0;
+	double AttackEnd = 0.0;
+	double ChargeEnd = 0.0;
+	double TwinDeadSince = -1.0;
+	int32 Phase = -1;
+	int32 AttacksDone = 0;
+	int32 ShotsLeft = 0;
+	double NextShot = 0.0;
+	bool bEngaged = false;
+	bool bDefeated = false;
+	bool bEnraged = false;
+	bool bAttacking = false;
+	bool bChargeActive = false;
+	bool bChargeHit = false;
+	bool bWatchHook = false;
+	bool bPrevChaining = false;
+	bool bEndHandled = false;
+	FAegisBossAttack Current;
+	FVector ChargeDir = FVector::ForwardVector;
+	float BaseRunSpeed = 0.f;
+};

@@ -154,6 +154,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy")
 	FGameplayTag GetDirectorRole() const { return bElite ? AegisTags::Enemy_Role_Elite.GetTag() : Role; }
 
+	/** GDD §8: set on bosses; the enemy gets a UAegisBossComponent. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss")
+	TObjectPtr<class UAegisBossData> Boss;
+
 	/** GDD §5.3 chapter variants and elite specials. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
 	FAegisEnemySpecial Special;

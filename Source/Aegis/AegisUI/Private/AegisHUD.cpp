@@ -19,6 +19,8 @@
 #include "Data/AegisFeelTuning.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Enemies/AegisEnemyBase.h"
+#include "Enemies/AegisBossComponent.h"
+#include "Data/AegisBossData.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
@@ -276,6 +278,7 @@ void AAegisHUD::DrawHUD()
 	DrawChronoAndDash(Player);
 	DrawStyle();
 	DrawSubtitles();
+	DrawBosses();
 	DrawPrompts(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
@@ -705,4 +708,84 @@ void AAegisHUD::DrawWorkbench()
 		Text(Bench->GetMessage().ToString(), FLinearColor(1.f, 0.8f, 0.2f), Left, H * 0.82f, 1.2f);
 	}
 	Text(TEXT("A/D tab   W/S select   Enter/E buy or switch   Esc close"), FLinearColor(0.6f, 0.6f, 0.6f), Left, H * 0.9f, 0.95f);
+}
+
+void AAegisHUD::DrawBosses()
+{
+	// GDD §8: every boss has a health bar at the top with its name and phase notches; a 2-3 s name card at the start.
+	TArray<UAegisBossComponent*> Bosses;
+	UAegisBossComponent::GetActiveBosses(GetWorld(), Bosses);
+	const float S = UIScale();
+	float Y = HUDData->Margin * S;
+	UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
+	for (UAegisBossComponent* B : Bosses)
+	{
+		if (!B->IsEngaged() || !B->GetData()) { continue; }
+		const AAegisEnemyBase* Twin = B->GetTwin();
+		if (Twin)
+		{
+			const UAegisBossComponent* TB = Twin->GetBoss();
+			if (TB && TB < B && !TB->IsDefeated()) { continue; }   // a pair is drawn once, by the lower pointer
+		}
+		if (B->IsDefeated()) { continue; }
+		DrawBossBar(B, Y);
+		const float A = B->GetNameCardAlpha();
+		if (A > 0.01f)
+		{
+			const FString Card = FString::Printf(TEXT("%s - %s"), *B->GetData()->BossName.ToString(), *B->GetData()->Title.ToString());
+			float W = 0.f, H = 0.f;
+			GetTextSize(Card, W, H, Big, 2.f * S);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * A), 0.f, Canvas->ClipY * 0.28f - 14.f * S, Canvas->ClipX, H + 28.f * S);
+			FLinearColor C = HUDData->WarningColor; C.A = A;
+			DrawText(Card, C, Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.28f, Big, 2.f * S);
+		}
+	}
+}
+
+void AAegisHUD::DrawBossBar(UAegisBossComponent* B, float& Y)
+{
+	const float S = UIScale();
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float BarW = Canvas->ClipX * 0.42f;
+	const float X = Canvas->ClipX * 0.5f - BarW * 0.5f;
+	const float BarH = 12.f * S;
+	TArray<UAegisBossComponent*> Bars;
+	Bars.Add(B);
+	if (AAegisEnemyBase* T = B->GetTwin()) { if (UAegisBossComponent* TB = T->GetBoss()) { Bars.Add(TB); } }
+	const FString Name = B->GetData()->BossName.ToString();
+	float W = 0.f, H = 0.f;
+	GetTextSize(Name, W, H, Font, S);
+	DrawText(Name, HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
+	Y += H + 3.f * S;
+	for (UAegisBossComponent* Bar : Bars)
+	{
+		const float F = Bar->GetHealthFraction();
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 2.f * S, Y - 2.f * S, BarW + 4.f * S, BarH + 4.f * S);
+		DrawRect(HUDData->EmptyColor, X, Y, BarW, BarH);
+		const FLinearColor Fill = Bar->IsWeakWindowOpen() ? HUDData->WarningColor : (Bar->IsEnraged() ? FLinearColor(1.f, 0.2f, 0.1f, 1.f) : HUDData->HealthColor);
+		DrawRect(Bar->IsInTransition() ? FLinearColor(0.7f, 0.7f, 0.7f, 1.f) : Fill, X, Y, BarW * F, BarH);
+		for (int32 i = 1; i < Bar->GetPhaseCount(); ++i)
+		{
+			DrawRect(FLinearColor::Black, X + BarW * Bar->GetPhaseThreshold(i) - 1.f * S, Y - 3.f * S, 2.f * S, BarH + 6.f * S);   // phase notch
+		}
+		const float Left = Bar->GetReviveCountdown();
+		if (Left > 0.f)
+		{
+			const FString Txt = FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Left));
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Txt, TW, TH, Font, S);
+			DrawText(Txt, HUDData->WarningColor, X + BarW + 8.f * S, Y - 2.f * S, Font, S);
+		}
+		Y += BarH + 8.f * S;
+	}
+	if (const FAegisBossPhase* Ph = B->GetData()->Phases.IsValidIndex(B->GetPhaseIndex()) ? &B->GetData()->Phases[B->GetPhaseIndex()] : nullptr)
+	{
+		if (!Ph->Label.IsEmpty())
+		{
+			const FString L = Ph->Label.ToString();
+			GetTextSize(L, W, H, Font, 0.8f * S);
+			DrawText(L, HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y - 4.f * S, Font, 0.8f * S);
+			Y += H;
+		}
+	}
 }

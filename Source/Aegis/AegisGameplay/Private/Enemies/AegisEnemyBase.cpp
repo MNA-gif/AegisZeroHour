@@ -3,6 +3,7 @@
 
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisEnemyAbilityComponent.h"
+#include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisMortarShell.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
@@ -137,6 +138,12 @@ void AAegisEnemyBase::BeginPlay()
 	{
 		Abilities = NewObject<UAegisEnemyAbilityComponent>(this, TEXT("Abilities"));
 		Abilities->RegisterComponent();
+	}
+	if (EnemyData && EnemyData->Boss)
+	{
+		BossComp = NewObject<UAegisBossComponent>(this, TEXT("Boss"));
+		BossComp->SetData(EnemyData->Boss);
+		BossComp->RegisterComponent();
 	}
 }
 
@@ -724,7 +731,7 @@ void AAegisEnemyBase::FinishGloryKill(AActor* Executor)
 
 bool AAegisEnemyBase::CanBeTakenDown() const
 {
-	return !bDead && !bBeingExecuted && !bGloryStaggered && !IsStaggered()
+	return !bDead && !BossComp && !bBeingExecuted && !bGloryStaggered && !IsStaggered()
 		&& (!Detection || Detection->GetAlarmState() != EAegisAlarmState::Combat);
 }
 
@@ -1292,6 +1299,7 @@ float AAegisEnemyBase::GetDamageTakenMultiplierFrom(const AActor* Source) const
 {
 	if (bBuried) { return 0.f; }
 	float M = GetDamageTakenMultiplier();
+	if (BossComp) { M *= BossComp->GetDamageGate(); }
 	for (const TPair<TWeakObjectPtr<const UObject>, float>& P : ExternalMultipliers)
 	{
 		if (P.Key.IsValid()) { M = FMath::Min(M, P.Value); }   // a dome and a bond do not stack: the stronger one counts
