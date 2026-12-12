@@ -2,6 +2,7 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Data/AegisDifficultySubsystem.h"
 #include "Data/AegisEnemyData.h"
 #include "Data/AegisCombatTuning.h"
 #include "Data/AegisVitalsTuning.h"
@@ -213,7 +214,7 @@ void AAegisEnemyBase::UpdateActionMontage()
 	{
 	case 1:
 		Montage = EnemyData->TelegraphMontage;
-		if (const float Time = IsChaining() ? EnemyData->ChainWindupTime : EnemyData->AttackTelegraphTime; Montage && Time > KINDA_SMALL_NUMBER)
+		if (const float Time = IsChaining() ? EnemyData->ChainWindupTime : GetAttackTelegraphTime(); Montage && Time > KINDA_SMALL_NUMBER)
 		{
 			Rate = Montage->GetPlayLength() / Time;
 		}
@@ -271,6 +272,12 @@ void AAegisEnemyBase::InitVitals()
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetArmorAttribute(), Vitals->MaxArmor);
 }
 
+float AAegisEnemyBase::GetAttackTelegraphTime() const
+{
+	// GDD §4.15: the difficulty scales every telegraph (Operator = reference).
+	return EnemyData ? EnemyData->AttackTelegraphTime * UAegisDifficultySubsystem::GetCurrentData(this)->GetTelegraphScale() : 0.f;
+}
+
 float AAegisEnemyBase::GetHealth() const
 {
 	return AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetHealthAttribute());
@@ -322,7 +329,8 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 	{
 		const UAbilitySystemComponent* InstigatorASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Result.Instigator);
 		const bool bOverdrive = InstigatorASC && InstigatorASC->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active);
-		const float Threshold = bOverdrive ? CombatTuning->GloryKillHealthThresholdOverdrive : CombatTuning->GloryKillHealthThreshold;
+		const float DifficultyThreshold = UAegisDifficultySubsystem::GetCurrentData(this)->GloryKillThresholdOverride;
+		const float Threshold = bOverdrive ? CombatTuning->GloryKillHealthThresholdOverdrive : (DifficultyThreshold > 0.f ? DifficultyThreshold : CombatTuning->GloryKillHealthThreshold);
 		if (GetHealth() <= Threshold * GetMaxHealth())
 		{
 			BeginGloryStagger();
@@ -727,7 +735,7 @@ bool AAegisEnemyBase::StartAttack(AActor* Target)
 	}
 	AttackTarget = Target;
 	AttackPhase = EAegisAttackPhase::Telegraph;
-	AttackPhaseEndTime = LocalTime + EnemyData->AttackTelegraphTime;
+	AttackPhaseEndTime = LocalTime + GetAttackTelegraphTime();
 	if (EnemyData->bRangedAttack)
 	{
 		AimPoint = Target->GetActorLocation() + FVector(0.f, 0.f, EnemyData->AimHeightOffset);
@@ -1178,7 +1186,7 @@ void AAegisEnemyBase::UpdateAimLaser()
 	if (AimLaserMaterial)
 	{
 		// Brighter towards the shot; blinks once the aim is locked.
-		const float Telegraph = FMath::Max(EnemyData->AttackTelegraphTime, 0.01f);
+		const float Telegraph = FMath::Max(GetAttackTelegraphTime(), 0.01f);
 		const float Progress = FMath::Clamp(1.f - static_cast<float>(AttackPhaseEndTime - LocalTime) / Telegraph, 0.f, 1.f);
 		const float Blink = bAimLocked ? (FMath::Sin(static_cast<float>(LocalTime) * 60.f) > 0.f ? 1.5f : 0.5f) : 1.f;
 		AimLaserMaterial->SetScalarParameterValue(TEXT("Glow"), EnemyData->AimLaserGlow * (1.f + Progress) * Blink);
@@ -1496,6 +1504,7 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 	}
 	bDead = true;
 	bKilledByHeadshot = bHeadshot;
+	bKilledByWeakPoint = PendingHitKind == EAegisHitKind::WeakPoint;
 	bGloryStaggered = false;
 	bBeingExecuted = false;
 	StaggerEndTime = -1.0;

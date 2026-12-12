@@ -27,6 +27,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons")
 	AAegisWeaponBase* AddWeapon(const UAegisWeaponData* WeaponData);
 
+	/** Adds the weapon with this WeaponId from AllWeapons (saves, cheats). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons") AAegisWeaponBase* AddWeaponById(FName WeaponId);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") TArray<FName> GetWeaponIds() const;
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Ammo") void SetReserve(EAegisAmmoPool Pool, int32 Amount);
+
 	/** GDD §14.6 aegis.GiveAllWeapons. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons")
 	void GiveAllWeapons();

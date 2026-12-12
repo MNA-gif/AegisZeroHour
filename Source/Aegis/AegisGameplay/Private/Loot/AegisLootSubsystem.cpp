@@ -1,6 +1,7 @@
 // GDD §4.7 Dynamic loot algorithm
 
 #include "Loot/AegisLootSubsystem.h"
+#include "Data/AegisDifficultySubsystem.h"
 #include "Loot/AegisPickup.h"
 #include "AegisGameplaySettings.h"
 #include "AegisPlayerCharacter.h"
@@ -125,18 +126,22 @@ TArray<EAegisLootType> UAegisLootSubsystem::EvaluateDrops(const FAegisLootContex
 
 	// 2) Need-based drops.
 	const int32 NeedCount = FMath::CeilToInt(Tuning->NeedCount * Multiplier);
-	if (Context.HealthPct < Tuning->NeedHealthThreshold)
+	// GDD §4.15: Valkyrie lowers the need thresholds to 25 %.
+	const float NeedOverride = UAegisDifficultySubsystem::GetCurrentData(this)->LootNeedThresholdOverride;
+	const float NeedHealthThreshold = NeedOverride > 0.f ? NeedOverride : Tuning->NeedHealthThreshold;
+	const float NeedAmmoThreshold = NeedOverride > 0.f ? NeedOverride : Tuning->NeedAmmoThreshold;
+	if (Context.HealthPct < NeedHealthThreshold)
 	{
 		const bool bHit = Stream.FRand() < Tuning->NeedChance;
 		if (bHit) { Add(EAegisLootType::BioGelSmall, NeedCount); }
-		Note(FString::Printf(TEXT("need: health %.0f%% < %.0f%% -> %s"), Context.HealthPct * 100.f, Tuning->NeedHealthThreshold * 100.f,
+		Note(FString::Printf(TEXT("need: health %.0f%% < %.0f%% -> %s"), Context.HealthPct * 100.f, NeedHealthThreshold * 100.f,
 			bHit ? *FString::Printf(TEXT("%d Bio-Gel"), NeedCount) : TEXT("roll missed")));
 	}
-	if (Context.AmmoPct < Tuning->NeedAmmoThreshold)
+	if (Context.AmmoPct < NeedAmmoThreshold)
 	{
 		const bool bHit = Stream.FRand() < Tuning->NeedChance;
 		if (bHit) { Add(EAegisLootType::AmmoUniversal, NeedCount); }
-		Note(FString::Printf(TEXT("need: ammo %.0f%% < %.0f%% -> %s"), Context.AmmoPct * 100.f, Tuning->NeedAmmoThreshold * 100.f,
+		Note(FString::Printf(TEXT("need: ammo %.0f%% < %.0f%% -> %s"), Context.AmmoPct * 100.f, NeedAmmoThreshold * 100.f,
 			bHit ? *FString::Printf(TEXT("%d universal mags"), NeedCount) : TEXT("roll missed")));
 	}
 

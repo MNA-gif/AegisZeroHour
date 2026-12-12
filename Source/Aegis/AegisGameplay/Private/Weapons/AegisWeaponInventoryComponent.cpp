@@ -109,6 +109,30 @@ void UAegisWeaponInventoryComponent::GiveAllWeapons()
 	}
 }
 
+AAegisWeaponBase* UAegisWeaponInventoryComponent::AddWeaponById(FName WeaponId)
+{
+	for (const UAegisWeaponData* WeaponData : AllWeapons)
+	{
+		if (WeaponData && WeaponData->WeaponId == WeaponId) { return AddWeapon(WeaponData); }
+	}
+	return nullptr;
+}
+
+TArray<FName> UAegisWeaponInventoryComponent::GetWeaponIds() const
+{
+	TArray<FName> Out;
+	for (const AAegisWeaponBase* W : Weapons)
+	{
+		if (W && W->GetWeaponData()) { Out.Add(W->GetWeaponData()->WeaponId); }
+	}
+	return Out;
+}
+
+void UAegisWeaponInventoryComponent::SetReserve(EAegisAmmoPool Pool, int32 Amount)
+{
+	Reserve.FindOrAdd(Pool) = FMath::Clamp(Amount, 0, GetReserveCap(Pool));
+}
+
 AAegisWeaponBase* UAegisWeaponInventoryComponent::GetCurrentWeapon() const
 {
 	return Weapons.IsValidIndex(CurrentIndex) ? Weapons[CurrentIndex].Get() : nullptr;

@@ -1,0 +1,194 @@
+// GDD §4.15 Save and checkpoints · UAegisSaveSubsystem
+
+#include "Data/AegisSaveSubsystem.h"
+#include "Data/AegisDifficultySubsystem.h"
+#include "Data/AegisModStore.h"
+#include "Combat/AegisStyleSubsystem.h"
+#include "Economy/AegisEconomySubsystem.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Weapons/AegisWeaponBase.h"
+#include "AegisPlayerCharacter.h"
+#include "AegisGameplay.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+
+UAegisSaveSubsystem* UAegisSaveSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAegisSaveSubsystem>() : nullptr;
+}
+
+bool UAegisSaveSubsystem::IsCheckpointAllowed(bool bChapterStart) const
+{
+	return bChapterStart || !UAegisDifficultySubsystem::GetCurrentData(this)->bCheckpointsOnlyAtChapterStart;
+}
+
+void UAegisSaveSubsystem::BindPlayer(AAegisPlayerCharacter* Player)
+{
+	if (Player && Player != BoundPlayer.Get())
+	{
+		BoundPlayer = Player;
+		Player->OnDied.AddUniqueDynamic(this, &UAegisSaveSubsystem::HandlePlayerDied);
+	}
+}
+
+void UAegisSaveSubsystem::HandlePlayerDied()
+{
+	++Deaths;
+	if (AutoRespawnDelay > 0.f && HasCheckpoint() && GetWorld())
+	{
+		GetWorld()->GetTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateLambda([this]()
+		{
+			RespawnAtCheckpoint(BoundPlayer.Get());
+		}), AutoRespawnDelay, false);
+	}
+}
+
+UAegisSaveGame* UAegisSaveSubsystem::Capture(AAegisPlayerCharacter* Player) const
+{
+	UAegisSaveGame* S = Cast<UAegisSaveGame>(UGameplayStatics::CreateSaveGameObject(UAegisSaveGame::StaticClass()));
+	S->SavedAt = FDateTime::Now();
+	S->CheckpointId = CurrentCheckpoint;
+	S->CheckpointTransform = CheckpointTransform;
+	if (const UWorld* World = GetWorld()) { S->ChapterMap = FName(*UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())); }
+	if (const UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(this))
+	{
+		S->Difficulty = D->GetDifficultyIndex();
+		S->bGameFinished = D->IsGameFinished();
+	}
+	if (Player)
+	{
+		S->Health = Player->GetHealth();
+		S->Armor = Player->GetArmor();
+		if (const UAegisWeaponInventoryComponent* Inv = Player->GetWeaponInventory())
+		{
+			S->Weapons = Inv->GetWeaponIds();
+			S->KineticReserve = Inv->GetReserve(EAegisAmmoPool::Kinetic);
+			S->EnergyReserve = Inv->GetReserve(EAegisAmmoPool::Energy);
+		}
+	}
+	if (const UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this))
+	{
+		int32 U[2], F[2], C[2], N;
+		E->CaptureState(U, F, C, N);
+		S->Units = { U[0], U[1] }; S->Fragments = { F[0], F[1] }; S->FragmentsCollected = { C[0], C[1] };
+		S->StashesOpened = N;
+		S->OpenedStashIds = E->GetOpenedStashIds().Array();
+	}
+	if (const UAegisModSubsystem* M = UAegisModSubsystem::Get(this))
+	{
+		S->OwnedMods = M->GetOwnedIds();
+		for (const FName Id : S->OwnedMods) { if (!M->IsActive(Id)) { S->DisabledMods.Add(Id); } }
+	}
+	if (const UAegisStyleSubsystem* St = UAegisStyleSubsystem::Get(this))
+	{
+		const FAegisChapterReport R = St->BuildReport();
+		S->PlaySeconds = R.TimeSeconds; S->Kills = R.Kills; S->Alarms = R.Alarms;
+	}
+	return S;
+}
+
+void UAegisSaveSubsystem::Apply(const UAegisSaveGame* S, AAegisPlayerCharacter* Player)
+{
+	if (UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(this))
+	{
+		D->SetGameFinished(S->bGameFinished);
+		D->SetDifficulty(S->Difficulty);
+	}
+	if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this))
+	{
+		const int32 U[2] = { S->Units.IsValidIndex(0) ? S->Units[0] : 0, S->Units.IsValidIndex(1) ? S->Units[1] : 0 };
+		const int32 F[2] = { S->Fragments.IsValidIndex(0) ? S->Fragments[0] : 0, S->Fragments.IsValidIndex(1) ? S->Fragments[1] : 0 };
+		const int32 C[2] = { S->FragmentsCollected.IsValidIndex(0) ? S->FragmentsCollected[0] : 0, S->FragmentsCollected.IsValidIndex(1) ? S->FragmentsCollected[1] : 0 };
+		E->RestoreState(U, F, C, S->StashesOpened, S->OpenedStashIds);
+	}
+	if (UAegisModSubsystem* M = UAegisModSubsystem::Get(this))
+	{
+		M->SetOwnedIds(S->OwnedMods);
+		for (const FName Id : S->OwnedMods) { M->SetActive(Id, !S->DisabledMods.Contains(Id)); }
+	}
+	if (Player)
+	{
+		if (UAegisWeaponInventoryComponent* Inv = Player->GetWeaponInventory())
+		{
+			for (const FName Id : S->Weapons) { Inv->AddWeaponById(Id); }
+			Inv->SetReserve(EAegisAmmoPool::Kinetic, S->KineticReserve);
+			Inv->SetReserve(EAegisAmmoPool::Energy, S->EnergyReserve);
+		}
+	}
+}
+
+void UAegisSaveSubsystem::ActivateCheckpoint(FName CheckpointId, const FTransform& Where, bool bChapterStart, AAegisPlayerCharacter* Player)
+{
+	if (!IsCheckpointAllowed(bChapterStart)) { return; }
+	BindPlayer(Player);
+	CurrentCheckpoint = CheckpointId;
+	CheckpointTransform = Where;
+	CheckpointState = Capture(Player);
+	UGameplayStatics::SaveGameToSlot(CheckpointState, SlotName(AutoSlot), 0);
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Checkpoint %s, auto save written"), *CheckpointId.ToString());
+}
+
+bool UAegisSaveSubsystem::SaveToSlot(int32 Slot, AAegisPlayerCharacter* Player)
+{
+	if (Slot < 0 || Slot > AutoSlot) { return false; }
+	BindPlayer(Player);
+	UAegisSaveGame* S = Capture(Player);
+	S->Label = Slot == AutoSlot ? TEXT("Auto") : FString::Printf(TEXT("Slot %d"), Slot + 1);
+	return UGameplayStatics::SaveGameToSlot(S, SlotName(Slot), 0);
+}
+
+bool UAegisSaveSubsystem::LoadFromSlot(int32 Slot, AAegisPlayerCharacter* Player)
+{
+	if (Slot < 0 || Slot > AutoSlot || !UGameplayStatics::DoesSaveGameExist(SlotName(Slot), 0)) { return false; }
+	UAegisSaveGame* S = Cast<UAegisSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName(Slot), 0));
+	if (!S) { return false; }
+	BindPlayer(Player);
+	CurrentCheckpoint = S->CheckpointId;
+	CheckpointTransform = S->CheckpointTransform;
+	CheckpointState = S;
+	Apply(S, Player);
+	if (Player)
+	{
+		Player->ReviveAt(CheckpointTransform);
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Loaded slot %d (checkpoint %s)"), Slot, *CurrentCheckpoint.ToString());
+	return true;
+}
+
+bool UAegisSaveSubsystem::DeleteSlot(int32 Slot)
+{
+	return Slot >= 0 && Slot <= AutoSlot && UGameplayStatics::DeleteGameInSlot(SlotName(Slot), 0);
+}
+
+FAegisSaveSlotInfo UAegisSaveSubsystem::GetSlotInfo(int32 Slot) const
+{
+	FAegisSaveSlotInfo Info;
+	if (Slot < 0 || Slot > AutoSlot || !UGameplayStatics::DoesSaveGameExist(SlotName(Slot), 0)) { return Info; }
+	if (const UAegisSaveGame* S = Cast<UAegisSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName(Slot), 0)))
+	{
+		Info.bExists = true; Info.Label = S->Label; Info.CheckpointId = S->CheckpointId; Info.SavedAt = S->SavedAt; Info.PlaySeconds = S->PlaySeconds;
+	}
+	return Info;
+}
+
+bool UAegisSaveSubsystem::RespawnAtCheckpoint(AAegisPlayerCharacter* Player)
+{
+	if (!Player || !HasCheckpoint()) { return false; }
+	if (CheckpointState) { Apply(CheckpointState, Player); }
+	Player->ReviveAt(CheckpointTransform);
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Respawn at %s"), *CurrentCheckpoint.ToString());
+	return true;
+}
+
+void UAegisSaveSubsystem::NewGame()
+{
+	CurrentCheckpoint = NAME_None;
+	CheckpointState = nullptr;
+	Deaths = 0;
+	if (UAegisModSubsystem* M = UAegisModSubsystem::Get(this)) { M->ResetMods(); }
+	if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this)) { E->ResetEconomy(); }
+}

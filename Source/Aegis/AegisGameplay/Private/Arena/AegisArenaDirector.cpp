@@ -1,6 +1,7 @@
 // GDD §14.3 AAegisArenaDirector, GDD §5.2 AI Director, GDD §4.15 checkpoints (arena start / end), GDD §5.1 Elite limit per chapter
 
 #include "Arena/AegisArenaDirector.h"
+#include "Data/AegisDifficultySubsystem.h"
 #include "Arena/AegisArenaDoor.h"
 #include "Arena/AegisArenaSpawnPoint.h"
 #include "Data/AegisArenaData.h"
@@ -242,6 +243,12 @@ TArray<AAegisEnemyBase*> AAegisArenaDirector::GetAliveEnemies() const
 	return Result;
 }
 
+int32 AAegisArenaDirector::ScaledBudget(const FAegisArenaWave& Wave) const
+{
+	// GDD §4.15: the difficulty scales how many enemies come (x0.8 / x1 / x1.2 / x1.3).
+	return FMath::RoundToInt(Wave.Budget * UAegisDifficultySubsystem::GetCurrentData(this)->EnemyCountMultiplier);
+}
+
 void AAegisArenaDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -258,7 +265,7 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
-	const bool bBudgetLeft = WaveSpentPoints < Wave->Budget && Wave->Enemies.Num() > 0;
+	const bool bBudgetLeft = WaveSpentPoints < ScaledBudget(*Wave) && Wave->Enemies.Num() > 0;
 	if (!bSendingGroup && bBudgetLeft && (Alive.Num() == 0 || GetAlivePoints() < Wave->RefillBelowPoints))
 	{
 		bSendingGroup = true;
@@ -272,13 +279,13 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 		{
 			NextSpawnTime = Now + ArenaData->SpawnInterval;
 		}
-		if (GroupSpentPoints >= Wave->GroupPoints || WaveSpentPoints >= Wave->Budget)
+		if (GroupSpentPoints >= Wave->GroupPoints || WaveSpentPoints >= ScaledBudget(*Wave))
 		{
 			bSendingGroup = false;
 		}
 	}
 
-	if (!bSendingGroup && WaveSpentPoints >= Wave->Budget && Alive.Num() == 0)
+	if (!bSendingGroup && WaveSpentPoints >= ScaledBudget(*Wave) && Alive.Num() == 0)
 	{
 		if (ArenaData->Waves.IsValidIndex(WaveIndex + 1))
 		{
@@ -327,15 +334,15 @@ bool AAegisArenaDirector::TrySpawnOne()
 		}
 		if (bAllCapped)
 		{
-			WaveSpentPoints = Wave->Budget;   // nothing else to buy in this wave
+			WaveSpentPoints = ScaledBudget(*Wave);   // nothing else to buy in this wave
 		}
 		UE_LOG(LogAegisGameplay, Log, TEXT("[Arena] Elite limit reached: %s skipped"), *GetNameSafe(EnemyClass));
 		return false;
 	}
 	const int32 Cost = ArenaData->GetPointsFor(EnemyClass);
-	if (!EnemyClass || WaveSpentPoints + Cost > Wave->Budget)
+	if (!EnemyClass || WaveSpentPoints + Cost > ScaledBudget(*Wave))
 	{
-		WaveSpentPoints = Wave->Budget;   // the rest of the budget cannot buy this enemy: the wave is spent
+		WaveSpentPoints = ScaledBudget(*Wave);   // the rest of the budget cannot buy this enemy: the wave is spent
 		return false;
 	}
 

@@ -1,6 +1,7 @@
 // GDD §4.4 Damage model, GDD §5.1 Support bond damage resistance
 
 #include "GAS/AegisDamageLibrary.h"
+#include "Data/AegisDifficultySubsystem.h"
 #include "GAS/AegisDamageEffect.h"
 #include "AegisGameplay.h"
 #include "AegisGameplayTags.h"
@@ -38,6 +39,12 @@ bool UAegisDamageLibrary::ApplyDamage(AActor* Instigator, AActor* Target, float 
 	if (PlayerInstigator && PlayerInstigator->GetCombatTuning() && InstigatorASC && InstigatorASC->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active))
 	{
 		Amount *= PlayerInstigator->GetCombatTuning()->OverdriveDamageMultiplier;
+	}
+
+	// GDD §4.15: the difficulty scales the damage the player takes.
+	if (Cast<AAegisPlayerCharacter>(Target))
+	{
+		Amount *= UAegisDifficultySubsystem::GetCurrentData(Target)->DamageTakenMultiplier;
 	}
 
 	// GDD §5.1: an enemy bonded by a Support takes 30 % less damage.

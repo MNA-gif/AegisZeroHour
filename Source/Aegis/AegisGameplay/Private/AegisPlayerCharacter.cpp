@@ -545,6 +545,17 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 	}
 }
 
+void AAegisPlayerCharacter::ReviveAt(const FTransform& Where)
+{
+	InitAttributes();
+	AppliedExtraArmor = 0.f;
+	ApplyArmorMods();
+	TeleportTo(Where.GetLocation() + FVector(0.f, 0.f, 100.f), Where.Rotator());
+	if (AController* C = GetController()) { C->SetControlRotation(Where.Rotator()); }
+	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s revived"), *GetName());
+}
+
 void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 {
 	const UAegisCharacterMovementComponent* Move = GetAegisMovement();

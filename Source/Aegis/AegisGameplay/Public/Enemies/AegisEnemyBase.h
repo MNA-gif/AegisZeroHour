@@ -88,6 +88,9 @@ public:
 	TObjectPtr<class AAegisPatrolRoute> PatrolRoute;
 	/** The killing hit was a headshot (GDD §4.5 Chrono +15 %). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool WasKilledByHeadshot() const { return bKilledByHeadshot; }
+	/** AttackTelegraphTime scaled by the difficulty (GDD §4.15). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetAttackTelegraphTime() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool WasKilledByWeakPoint() const { return bKilledByWeakPoint; }
 
 	// ---------- Gore ----------
 
@@ -282,6 +285,7 @@ private:
 	bool bGloryStaggered = false;
 	bool bBeingExecuted = false;
 	bool bKilledByHeadshot = false;
+	bool bKilledByWeakPoint = false;
 	double HitFlashEnd = -1.0;
 	bool bRagdolled = false;
 	double BurnEnd = -1.0;

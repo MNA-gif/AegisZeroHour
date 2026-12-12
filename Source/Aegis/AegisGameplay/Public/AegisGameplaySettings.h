@@ -9,6 +9,8 @@
 
 class UAegisLootTuning;
 class UAegisEconomyTuning;
+class UAegisStyleTuning;
+class UAegisDifficultyData;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Aegis Gameplay"))
 class AEGISGAMEPLAY_API UAegisGameplaySettings : public UDeveloperSettings
@@ -23,4 +25,17 @@ public:
 	/** GDD §4.12: DA_EconomyTuning used by UAegisEconomySubsystem and stashes. */
 	UPROPERTY(Config, EditAnywhere, Category = "Economy")
 	TSoftObjectPtr<UAegisEconomyTuning> EconomyTuning;
+
+	/** GDD §4.14: DA_StyleTuning used by UAegisStyleSubsystem. */
+	UPROPERTY(Config, EditAnywhere, Category = "Style")
+	TSoftObjectPtr<UAegisStyleTuning> StyleTuning = TSoftObjectPtr<UAegisStyleTuning>(FSoftObjectPath(TEXT("/Game/Aegis/Data/DA_StyleTuning.DA_StyleTuning")));
+
+	/** GDD §4.15: the four difficulty assets (Novice, Operator, Valkyrie, Zero Hour) in this order. */
+	UPROPERTY(Config, EditAnywhere, Category = "Difficulty")
+	TArray<TSoftObjectPtr<UAegisDifficultyData>> Difficulties = {
+		TSoftObjectPtr<UAegisDifficultyData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Difficulty/DA_Difficulty_Novice.DA_Difficulty_Novice"))),
+		TSoftObjectPtr<UAegisDifficultyData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Difficulty/DA_Difficulty_Operator.DA_Difficulty_Operator"))),
+		TSoftObjectPtr<UAegisDifficultyData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Difficulty/DA_Difficulty_Valkyrie.DA_Difficulty_Valkyrie"))),
+		TSoftObjectPtr<UAegisDifficultyData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Difficulty/DA_Difficulty_ZeroHour.DA_Difficulty_ZeroHour")))
+	};
 };

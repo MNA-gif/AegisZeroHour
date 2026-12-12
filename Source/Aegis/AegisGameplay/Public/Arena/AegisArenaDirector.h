@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisArenaData.h"
 #include "AegisArenaDirector.generated.h"
 
 class UBoxComponent;
@@ -86,6 +87,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Arena") TArray<TObjectPtr<AAegisArenaDoor>> Doors;
 
 protected:
+	int32 ScaledBudget(const FAegisArenaWave& Wave) const;
 	virtual void BeginPlay() override;
 
 	UFUNCTION() void HandleStartOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other, UPrimitiveComponent* OtherComp,

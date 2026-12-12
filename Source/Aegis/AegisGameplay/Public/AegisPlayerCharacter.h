@@ -145,6 +145,8 @@ public:
 
 	/** GDD §4.4 Bio-Gel: adds health up to MaxHealth, returns what was added. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float Heal(float Amount);
+	/** After death (checkpoint respawn): full vitals, alive again, standing at Where. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") void ReviveAt(const FTransform& Where);
 	/** GDD §4.4 armor shard: adds armor up to MaxArmor, returns what was added. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float AddArmor(float Amount);
 

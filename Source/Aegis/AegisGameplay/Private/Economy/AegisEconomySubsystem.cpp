@@ -68,13 +68,35 @@ void UAegisEconomySubsystem::ResetEconomy()
 		Units[I] = Fragments[I] = FragmentsCollected[I] = 0;
 	}
 	StashesOpened = 0;
+	OpenedStashIds.Reset();
 	Broadcast();
 }
 
 void UAegisEconomySubsystem::NotifyStashOpened(AAegisStash* Stash)
 {
 	++StashesOpened;
+	if (Stash) { OpenedStashIds.Add(Stash->GetFName()); }
 	OnStashOpened.Broadcast(Stash);
+}
+
+void UAegisEconomySubsystem::RestoreState(const int32 InUnits[2], const int32 InFragments[2], const int32 InCollected[2], int32 InStashesOpened, const TArray<FName>& InOpenedStashIds)
+{
+	for (int32 I = 0; I < 2; ++I)
+	{
+		Units[I] = InUnits[I]; Fragments[I] = InFragments[I]; FragmentsCollected[I] = InCollected[I];
+	}
+	StashesOpened = InStashesOpened;
+	OpenedStashIds = TSet<FName>(InOpenedStashIds);
+	Broadcast();
+}
+
+void UAegisEconomySubsystem::CaptureState(int32 OutUnits[2], int32 OutFragments[2], int32 OutCollected[2], int32& OutStashesOpened) const
+{
+	for (int32 I = 0; I < 2; ++I)
+	{
+		OutUnits[I] = Units[I]; OutFragments[I] = Fragments[I]; OutCollected[I] = FragmentsCollected[I];
+	}
+	OutStashesOpened = StashesOpened;
 }
 
 void UAegisEconomySubsystem::Broadcast()

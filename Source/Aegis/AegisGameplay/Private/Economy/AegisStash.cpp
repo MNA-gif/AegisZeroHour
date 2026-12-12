@@ -48,6 +48,10 @@ void AAegisStash::OnConstruction(const FTransform& Transform)
 void AAegisStash::BeginPlay()
 {
 	Super::BeginPlay();
+	if (const UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this); E && E->IsStashOpened(GetFName()))
+	{
+		bOpened = true;   // a loaded save: this stash was emptied before
+	}
 	UpdateLook();
 }
 

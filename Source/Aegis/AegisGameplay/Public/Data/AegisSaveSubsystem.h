@@ -1,0 +1,74 @@
+// GDD §4.15 Save and checkpoints · UAegisSaveSubsystem: 3 manual slots + an auto slot, checkpoint respawn.
+// Saved: chapter, checkpoint, inventory (weapons, ammo), mods, resources, collectible ids, stats, difficulty.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Data/AegisSaveGame.h"
+#include "AegisSaveSubsystem.generated.h"
+
+class AAegisPlayerCharacter;
+
+USTRUCT(BlueprintType)
+struct FAegisSaveSlotInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) bool bExists = false;
+	UPROPERTY(BlueprintReadOnly) FString Label;
+	UPROPERTY(BlueprintReadOnly) FName CheckpointId;
+	UPROPERTY(BlueprintReadOnly) FDateTime SavedAt;
+	UPROPERTY(BlueprintReadOnly) float PlaySeconds = 0.f;
+};
+
+UCLASS()
+class AEGISGAMEPLAY_API UAegisSaveSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save", meta = (WorldContext = "WorldContext"))
+	static UAegisSaveSubsystem* Get(const UObject* WorldContext);
+
+	static constexpr int32 ManualSlots = 3;
+	static constexpr int32 AutoSlot = 3;   // slot 3 = the automatic save
+	static FString SlotName(int32 Slot) { return Slot == AutoSlot ? TEXT("AegisAuto") : FString::Printf(TEXT("AegisSlot%d"), Slot); }
+
+	/** Called by a checkpoint: remembers where to respawn and writes the auto save. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void ActivateCheckpoint(FName CheckpointId, const FTransform& Where, bool bChapterStart, AAegisPlayerCharacter* Player);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") FName GetCheckpointId() const { return CurrentCheckpoint; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") bool HasCheckpoint() const { return !CurrentCheckpoint.IsNone(); }
+
+	/** Writes the world state to a slot (0..2 manual, 3 auto). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool SaveToSlot(int32 Slot, AAegisPlayerCharacter* Player);
+	/** Reads a slot and applies it to the running game (mods, resources, difficulty, weapons) and puts the player at the checkpoint. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool LoadFromSlot(int32 Slot, AAegisPlayerCharacter* Player);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool DeleteSlot(int32 Slot);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") FAegisSaveSlotInfo GetSlotInfo(int32 Slot) const;
+
+	/** Death: back to the last checkpoint with full health, the state saved there. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool RespawnAtCheckpoint(AAegisPlayerCharacter* Player);
+	/** Wipes mods / economy for a new game. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void NewGame();
+
+	/** The chapter start is the only checkpoint on Zero Hour (GDD §4.15). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") bool IsCheckpointAllowed(bool bChapterStart) const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") int32 GetDeaths() const { return Deaths; }
+
+	/** Respawn automatically this long after death when a checkpoint exists (0 = never; tests and menus drive it). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float AutoRespawnDelay = 3.f;
+
+	UFUNCTION() void HandlePlayerDied();
+
+private:
+	UAegisSaveGame* Capture(AAegisPlayerCharacter* Player) const;
+	void Apply(const UAegisSaveGame* Data, AAegisPlayerCharacter* Player);
+	void BindPlayer(AAegisPlayerCharacter* Player);
+
+	FName CurrentCheckpoint;
+	FTransform CheckpointTransform;
+	TWeakObjectPtr<AAegisPlayerCharacter> BoundPlayer;
+	FTimerHandle RespawnTimer;
+	UPROPERTY() TObjectPtr<UAegisSaveGame> CheckpointState;   // the state at the checkpoint (respawn restores it)
+	int32 Deaths = 0;
+};

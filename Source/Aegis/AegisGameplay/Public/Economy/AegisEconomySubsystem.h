@@ -44,6 +44,14 @@ public:
 
 	void NotifyStashOpened(AAegisStash* Stash);
 
+	// ---- Save / load (GDD §4.15) ----
+	/** Stashes already opened: their names (level-unique), so a loaded level keeps them closed. */
+	const TSet<FName>& GetOpenedStashIds() const { return OpenedStashIds; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Economy") bool IsStashOpened(FName StashId) const { return OpenedStashIds.Contains(StashId); }
+	/** Sets everything at once from a save. */
+	void RestoreState(const int32 InUnits[2], const int32 InFragments[2], const int32 InCollected[2], int32 InStashesOpened, const TArray<FName>& InOpenedStashIds);
+	void CaptureState(int32 OutUnits[2], int32 OutFragments[2], int32 OutCollected[2], int32& OutStashesOpened) const;
+
 	/** aegis.Economy.Report text: every stash of the world, totals, GDD §4.12 budget of the chapter (1-based). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Economy", meta = (WorldContext = "WorldContext"))
 	static FString BuildReport(const UObject* WorldContext, int32 Chapter);
@@ -61,4 +69,5 @@ private:
 	int32 Fragments[2] = { 0, 0 };
 	int32 FragmentsCollected[2] = { 0, 0 };
 	int32 StashesOpened = 0;
+	TSet<FName> OpenedStashIds;
 };
