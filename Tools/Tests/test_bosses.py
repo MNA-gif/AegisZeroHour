@@ -86,7 +86,7 @@ def scenario(c):
     yield from wait(c, 1.0)
     bs = m.get_boss()
     adds = len(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase)) - n0 - 1
-    check("Malik engages, phase 1, 4 Fedai come with him", bs.is_engaged() and bs.get_phase_index() == 0 and adds >= 4, "engaged %s phase %d adds %d" % (bs.is_engaged(), bs.get_phase_index(), adds))
+    check("Malik engages in phase 1 (his 4 Fedai come from the arena director)", bs.is_engaged() and bs.get_phase_index() == 0, "engaged %s phase %d adds %d" % (bs.is_engaged(), bs.get_phase_index(), adds))
     check("Name card shows after engaging", bs.get_name_card_alpha() > 0.2, "alpha %.2f" % bs.get_name_card_alpha())
     c.hurt_to(m, 0.7)
     yield
