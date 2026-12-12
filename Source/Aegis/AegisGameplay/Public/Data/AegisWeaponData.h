@@ -198,6 +198,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "1"))
 	int32 MagazineSize = 30;
 
+	// ---------- Audio (Not in GDD: weapon sounds, Nebil 12.12.2026) ----------
+	/** One is picked at random for every shot (the "punch" of the shot). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio") TArray<TObjectPtr<USoundBase>> FireSounds;
+	/** Room / tail layer of the shot, random pick. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio") TArray<TObjectPtr<USoundBase>> FireTailSounds;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio", meta = (ClampMin = "0")) float FireVolume = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio", meta = (ClampMin = "0.1")) float FirePitch = 1.f;
+	/** Volume and pitch with the suppressor on. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio", meta = (ClampMin = "0")) float SuppressedVolume = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio", meta = (ClampMin = "0.1")) float SuppressedPitch = 1.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio") TObjectPtr<USoundBase> ReloadOutSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio") TObjectPtr<USoundBase> ReloadInSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio") TObjectPtr<USoundBase> DryFireSound;
+
 	/** This weapon's reserve limit (GDD §4.10). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0"))
 	int32 ReserveMax = 180;

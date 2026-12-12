@@ -34,7 +34,8 @@ class Ctx:
     def now(self): return unreal.GameplayStatics.get_time_seconds(self.world)
     def console(self, cmd): unreal.SystemLibrary.execute_console_command(self.world, cmd)
     def cam(self): return self.pc.player_camera_manager.get_camera_location()
-    def gibs(self): return list(unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib))
+    # limb pieces only (armor chips / shed plates are tagged ArmorPiece)
+    def gibs(self): return [g for g in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib) if "ArmorPiece" not in [str(t) for t in g.tags]]
 
     def fresh_enemy(self):
         """A new Rusher 350 cm in front of the player, facing it, health 5 (next Wraith hit kills)."""

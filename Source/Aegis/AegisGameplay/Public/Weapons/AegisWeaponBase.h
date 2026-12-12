@@ -64,6 +64,11 @@ public:
 	/** The combined stats of the mods owned for this weapon. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") FAegisModStats GetModStats() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetMagazineSize() const;
+	/** Upgrade feel: number of active mods (0..3). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetPowerLevel() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetPowerStripCount() const { return PowerStrips.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetShotSoundsPlayed() const { return ShotSoundsPlayed; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetLastShotPitch() const { return LastShotPitch; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAimZoom() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAimSpeedScale() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsThermalActive() const;
@@ -115,6 +120,13 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<UStaticMeshComponent> ViewMesh;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<class UPointLightComponent> MuzzleLight;
 	float Kick = 0.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PowerStrips;
+	int32 ShownPowerLevel = -1;
+	int32 ShotSoundsPlayed = 0;
+	double NextDryFireTime = 0.0;
+	float LastShotPitch = 1.f;
+	void UpdatePowerStrips();
+	void PlayFireSound(int32 Power);
 	double MuzzleLightOffTime = 0.0;
 	int32 EffectsSpawned = 0;
 

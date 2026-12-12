@@ -1,6 +1,7 @@
 // GDD §12 HUD, GDD §4.3 Armor feedback (helmet frame, PLATE LOST) · AAegisHUD, GDD §4.9 detection arcs, GDD §4.1 / §4.9 F / E prompts
 
 #include "AegisHUD.h"
+#include "Abilities/GA_GloryKill.h"
 #include "AegisHUDData.h"
 #include "AegisGameplayTags.h"
 #include "Data/AegisEnemyData.h"
@@ -27,6 +28,7 @@
 #include "Data/AegisBossData.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -285,7 +287,9 @@ void AAegisHUD::DrawHUD()
 	DrawBosses();
 	DrawObjectiveMarkers();
 	DrawRoleIcons();
+	DrawGloryIcons(Player);
 	DrawPrompts(Player);
+	DrawUpgradeBanner(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
 	const AAegisWeaponBase* Weapon = Inventory ? Inventory->GetCurrentWeapon() : nullptr;
@@ -329,7 +333,11 @@ void AAegisHUD::DrawPrompts(const AAegisPlayerCharacter* Player)
 	LastPromptText.Reset();
 	LastHoldFill = 0.f;
 	FText Prompt;
-	if (Player->GetFocusedInteractable())
+	if (UGA_GloryKill::FindTarget(Player))
+	{
+		Prompt = D.GloryKillPromptText;
+	}
+	else if (Player->GetFocusedInteractable())
 	{
 		Prompt = FText::Format(D.InteractPromptFormat, Player->GetInteractPrompt());
 		LastHoldFill = Player->GetInteractProgress();
@@ -353,6 +361,39 @@ void AAegisHUD::DrawPrompts(const AAegisPlayerCharacter* Player)
 	if (LastHoldFill > 0.f)
 	{
 		DrawArc(Centre, D.HoldArcRadius * S, 180.f - 360.f * LastHoldFill, 180.f, D.HoldArcThickness * S, D.TextColor, 32);
+	}
+}
+
+void AAegisHUD::DrawGloryIcons(const AAegisPlayerCharacter* Player)
+{
+	// GDD §4.8: a flickering orange diamond over every glory-staggered enemy; the one in reach is drawn bigger.
+	const UAegisHUDData& D = *HUDData;
+	LastGloryIconCount = 0;
+	const float S = UIScale();
+	const float T = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+	const AAegisEnemyBase* InReach = UGA_GloryKill::FindTarget(Player);
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsGloryKillable() || FVector::Dist(It->GetActorLocation(), Player->GetActorLocation()) > D.GloryIconMaxDistance) { continue; }
+		// Over the head bone when the model has one (a staggered enemy bends over, far below its capsule top).
+		const USkeletalMeshComponent* Body = It->GetMesh();
+		const bool bHead = Body && Body->DoesSocketExist(TEXT("head"));
+		const float Top = It->GetCapsuleComponent() ? It->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		const FVector Anchor = bHead ? Body->GetSocketLocation(TEXT("head")) : It->GetActorLocation() + FVector(0.f, 0.f, Top);
+		const FVector Screen = Project(Anchor + FVector(0.f, 0.f, D.GloryIconHeight), false);
+		if (Screen.Z <= 0.f) { continue; }
+		const float Flicker = 0.55f + 0.45f * FMath::Abs(FMath::Sin(T * D.GloryIconFlickerHz * PI));
+		const float R = D.GloryIconSize * S * (*It == InReach ? 1.4f : 1.f) * (0.9f + 0.1f * Flicker);
+		FLinearColor C = D.GloryIconColor;
+		C.A *= Flicker;
+		const float X = Screen.X, Y = Screen.Y;
+		for (int32 Ring = 0; Ring < 3; ++Ring)
+		{
+			const float RR = R - Ring * 2.f * S;
+			DrawLine(X, Y - RR, X + RR, Y, C, 2.5f * S); DrawLine(X + RR, Y, X, Y + RR, C, 2.5f * S);
+			DrawLine(X, Y + RR, X - RR, Y, C, 2.5f * S); DrawLine(X - RR, Y, X, Y - RR, C, 2.5f * S);
+		}
+		++LastGloryIconCount;
 	}
 }
 
@@ -732,6 +773,13 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const float Y = Canvas->ClipY - D.Margin * S;
 	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
 	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
+	// Upgrade power pips (one per active mod) left of the weapon name.
+	const int32 Power = Weapon->GetPowerLevel();
+	for (int32 i = 0; i < Power; ++i)
+	{
+		const float PS = 10.f * S;
+		DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 1.f), X - NW - (i + 1) * (PS + 5.f * S) - 6.f * S, Y - H - NH * 0.5f - PS * 0.5f, PS, PS);
+	}
 }
 
 void AAegisHUD::DrawWorkbench()
@@ -742,8 +790,9 @@ void AAegisHUD::DrawWorkbench()
 	const float S = FMath::Max(0.5f, Canvas->ClipY / 1080.f);
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.82f), 0.f, 0.f, W, H);
-	const float Left = W * 0.2f;
-	const float Right = W * 0.8f;
+	const float Left = W * 0.07f;
+	const float Right = W * 0.93f;
+	const float RowsRight = W * 0.56f;
 	float Y = H * 0.1f;
 	auto Text = [&](const FString& T, const FLinearColor& C, float X, float Yy, float Scale)
 	{
@@ -774,12 +823,12 @@ void AAegisHUD::DrawWorkbench()
 	{
 		const FAegisWorkbenchRow& R = Rows[i];
 		const bool bSel = i == Bench->GetSelection();
-		if (bSel) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.1f), Left - 12.f * S, Y - 6.f * S, Right - Left + 24.f * S, 92.f * S); }
+		if (bSel) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.1f), Left - 12.f * S, Y - 6.f * S, RowsRight - Left + 24.f * S, 92.f * S); }
 		FLinearColor C = R.bOwned ? (R.bActive ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.5f, 0.5f, 0.5f)) : (R.bAffordable ? FLinearColor::White : FLinearColor(0.6f, 0.4f, 0.4f));
 		Text(R.Name.ToString(), C, Left, Y, 1.3f);
 		const FString Cost = R.bOwned ? (R.bActive ? TEXT("ACTIVE") : TEXT("OFF")) : (R.bLocked ? TEXT("LOCKED") : FString::Printf(TEXT("%d %s"), R.Cost, R.bArmor ? TEXT("Bio-Polymer") : TEXT("Nano-Alloy")));
 		GetTextSize(Cost, TW, TH, Font, 1.1f * S);
-		Text(Cost, C, Right - TW, Y + 4.f * S, 1.1f);
+		Text(Cost, C, RowsRight - TW, Y + 4.f * S, 1.1f);
 		Text(R.Description.ToString(), FLinearColor(0.75f, 0.75f, 0.75f), Left, Y + 40.f * S, 0.95f);
 		Y += 104.f * S;
 	}
@@ -788,6 +837,81 @@ void AAegisHUD::DrawWorkbench()
 		Text(Bench->GetMessage().ToString(), FLinearColor(1.f, 0.8f, 0.2f), Left, H * 0.82f, 1.2f);
 	}
 	Text(TEXT("A/D tab   W/S select   Enter/E buy or switch   Esc close"), FLinearColor(0.6f, 0.6f, 0.6f), Left, H * 0.9f, 0.95f);
+	DrawStatPreview(Bench, W * 0.61f, Right, H * 0.1f + 130.f * S, S);
+	// Install flash: a short warm wash over the screen.
+	const float Flash = Bench->GetInstallFlash();
+	if (Flash >= 0.f && Flash < 0.45f)
+	{
+		DrawRect(FLinearColor(1.f, 0.6f, 0.15f, 0.22f * (1.f - Flash / 0.45f)), 0.f, 0.f, W, H);
+	}
+}
+
+void AAegisHUD::DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float S)
+{
+	const TArray<FAegisStatLine> Lines = Bench->GetStatPreview();
+	LastStatLineCount = Lines.Num();
+	if (Lines.IsEmpty()) { return; }
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	float Y = Y0;
+	// Power level pips of the weapon.
+	const int32 Power = Bench->GetTabPowerLevel();
+	if (Power >= 0)
+	{
+		DrawText(TEXT("POWER"), FLinearColor(1.f, 0.8f, 0.2f), X0, Y, Font, 1.1f * S);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float PX = X0 + 110.f * S + i * 34.f * S;
+			DrawRect(FLinearColor(0.25f, 0.25f, 0.25f, 0.9f), PX, Y + 4.f * S, 26.f * S, 18.f * S);
+			if (i < Power) { DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 1.f), PX + 2.f * S, Y + 6.f * S, 22.f * S, 14.f * S); }
+		}
+		Y += 44.f * S;
+	}
+	const float BarX = X0 + (X1 - X0) * 0.36f;
+	const float BarW = (X1 - X0) * 0.42f;
+	const float BarH = 14.f * S;
+	for (const FAegisStatLine& L : Lines)
+	{
+		DrawText(L.Label.ToString(), FLinearColor(0.8f, 0.8f, 0.8f), X0, Y, Font, 0.95f * S);
+		const float A = FMath::Clamp(L.Current / FMath::Max(L.Max, 0.001f), 0.f, 1.f);
+		const float B = FMath::Clamp(L.Preview / FMath::Max(L.Max, 0.001f), 0.f, 1.f);
+		const bool bChanged = !FMath::IsNearlyEqual(L.Current, L.Preview, 0.001f);
+		const bool bBetter = bChanged && ((L.Preview > L.Current) == L.bHigherIsBetter);
+		const float BY = Y + 6.f * S;
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.08f), BarX, BY, BarW, BarH);
+		DrawRect(FLinearColor(0.85f, 0.85f, 0.85f, 0.9f), BarX, BY, BarW * FMath::Min(A, B), BarH);
+		if (bChanged)
+		{
+			const FLinearColor Delta = bBetter ? FLinearColor(0.3f, 1.f, 0.4f, 0.95f) : FLinearColor(1.f, 0.3f, 0.25f, 0.95f);
+			DrawRect(Delta, BarX + BarW * FMath::Min(A, B), BY, BarW * FMath::Abs(B - A), BarH);
+		}
+		auto Fmt = [&L](float V)
+		{
+			const bool bOne = L.Format.Contains(TEXT("%.1f"));
+			const FString Num = bOne ? FString::Printf(TEXT("%.1f"), V) : FString::Printf(TEXT("%.0f"), V);
+			return L.Format.Replace(bOne ? TEXT("%.1f") : TEXT("%.0f"), *Num).Replace(TEXT("%%"), TEXT("%"));
+		};
+		FString Value = Fmt(L.Current);
+		if (bChanged) { Value += FString(TEXT(" > ")) + Fmt(L.Preview); }
+		DrawText(Value, bChanged ? (bBetter ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(1.f, 0.45f, 0.4f)) : FLinearColor(0.8f, 0.8f, 0.8f),
+			BarX + BarW + 14.f * S, Y, Font, 0.95f * S);
+		Y += 36.f * S;
+	}
+}
+
+void AAegisHUD::DrawUpgradeBanner(const AAegisPlayerCharacter* Player)
+{
+	const float A = Player->GetUpgradeBannerAlpha();
+	if (A <= 0.f) { LastBannerText.Reset(); return; }
+	LastBannerText = Player->GetUpgradeBanner().ToString();
+	UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
+	const float S = UIScale();
+	float W = 0.f, H = 0.f;
+	GetTextSize(LastBannerText, W, H, Big, 1.8f * S);
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = Canvas->ClipY * 0.3f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f * A), X - 24.f * S, Y - 10.f * S, W + 48.f * S, H + 20.f * S);
+	DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - 24.f * S, Y + H + 10.f * S, W + 48.f * S, 3.f * S);
+	DrawText(LastBannerText, FLinearColor(1.f, 0.75f, 0.25f, A), X, Y, Big, 1.8f * S);
 }
 
 void AAegisHUD::DrawBosses()

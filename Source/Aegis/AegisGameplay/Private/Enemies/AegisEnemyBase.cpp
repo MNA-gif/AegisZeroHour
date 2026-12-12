@@ -334,6 +334,15 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 	}
 	PendingHitKind = EAegisHitKind::Normal;
 	DropArmorShards(Result.ArmorDamage, GetActorLocation());
+	if (Result.ArmorDamage > 0.f && EnemyData)
+	{
+		// Feel: chips of the armor fly off where the shot landed; armored soldiers lose whole plates as the armor drops.
+		const bool bRecent = LocalTime - LastShotTime < 0.25;
+		const FVector Where = bRecent ? LastShotPoint : GetActorLocation() + FVector(0, 0, 40.f);
+		const FVector Dir = bRecent ? LastShotDir : (Result.Instigator ? (GetActorLocation() - Result.Instigator->GetActorLocation()).GetSafeNormal() : GetActorForwardVector());
+		SpawnArmorChips(Where, Dir, EnemyData->ArmorChipsPerHit);
+		if (EnemyData->bPlatesFollowArmor) { SyncPlatesToArmor(); }
+	}
 	if (!Result.bKilled)
 	{
 		ApplyHitReaction(Result);
@@ -507,7 +516,13 @@ namespace
 
 float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage)
 {
-	if (bDead || Plates.IsEmpty() || !EnemyData)
+	if (!bDead)
+	{
+		LastShotPoint = Hit.ImpactPoint;
+		LastShotDir = ShotDirection.GetSafeNormal();
+		LastShotTime = LocalTime;
+	}
+	if (bDead || Plates.IsEmpty() || !EnemyData || EnemyData->bPlatesFollowArmor)
 	{
 		return Damage;
 	}
@@ -558,6 +573,7 @@ float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& Sh
 	P.Health -= Damage;
 	HitFlashEnd = LocalTime + EnemyData->HitFlashTime;
 	DropArmorShards(Damage, Start + Dir * BestT);
+	SpawnArmorChips(Start + Dir * BestT, Dir, EnemyData->ArmorChipsPerHit);
 	if (P.Health <= 0.f)
 	{
 		BreakPlate(BestIndex, ShotDirection);
@@ -585,9 +601,11 @@ void AAegisEnemyBase::BreakPlate(int32 Index, FVector ShotDirection)
 	{
 		FVector Out = (T.GetLocation() - GetActorLocation()).GetSafeNormal2D();
 		const FVector Velocity = (ShotDirection.GetSafeNormal() * 0.5f + Out) * 380.f + FVector::UpVector * 280.f + GetVelocity();
-		Gib->Launch(P.Plate->GetStaticMesh(), T.GetScale3D(), Velocity, FMath::VRand() * 500.f, 8.f);
+		Gib->Launch(P.Plate->GetStaticMesh(), T.GetScale3D(), Velocity, FMath::VRand() * 500.f, EnemyData->ShedPlateLifeTime);
+		Gib->SetTint(EnemyData->PlateColor);
+		Gib->Tags.Add(TEXT("ArmorPiece"));
 	}
-	P.Weak->SetVisibility(true);
+	P.Weak->SetVisibility(!EnemyData->bPlatesFollowArmor);
 	if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(P.Weak->GetMaterial(0)))
 	{
 		M->SetVectorParameterValue(TEXT("Color"), EnemyData->WeakPointColor);
@@ -609,6 +627,53 @@ void AAegisEnemyBase::BreakPlate(int32 Index, FVector ShotDirection)
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s plate %s broke, weak point open (%d plates left)"), *GetName(), *Def.Id.ToString(), GetPlatesLeft());
 	OnPlateBroken.Broadcast(Index, T.GetLocation());
+}
+
+void AAegisEnemyBase::SyncPlatesToArmor()
+{
+	const float MaxArmor = AbilitySystem ? AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetMaxArmorAttribute()) : 0.f;
+	if (Plates.IsEmpty() || MaxArmor <= 0.f) { return; }
+	const float Lost = 1.f - FMath::Clamp(GetArmor() / MaxArmor, 0.f, 1.f);
+	const int32 Want = GetArmor() <= KINDA_SMALL_NUMBER ? Plates.Num() : FMath::FloorToInt(Lost * Plates.Num() + 0.001f);
+	int32 Broken = Plates.Num() - GetPlatesLeft();
+	const FVector From = LocalTime - LastShotTime < 0.25 ? LastShotPoint : GetActorLocation();
+	while (Broken < Want)
+	{
+		int32 Best = INDEX_NONE;
+		float BestD = TNumericLimits<float>::Max();
+		for (int32 i = 0; i < Plates.Num(); ++i)
+		{
+			if (Plates[i].bBroken || !Plates[i].Plate) { continue; }
+			const float D = FVector::DistSquared(Plates[i].Plate->GetComponentLocation(), From);
+			if (D < BestD) { BestD = D; Best = i; }
+		}
+		if (Best == INDEX_NONE) { break; }
+		BreakPlate(Best, LastShotDir);
+		++Broken;
+	}
+}
+
+void AAegisEnemyBase::SpawnArmorChips(const FVector& Where, const FVector& Dir, int32 Count)
+{
+	if (Count <= 0 || LocalTime < NextChipTime || !GetWorld()) { return; }
+	NextChipTime = LocalTime + 0.05;                               // a shotgun blast is one burst, not 8
+	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!Cube) { return; }
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Back = -Dir.GetSafeNormal();
+	for (int32 i = 0; i < Count; ++i)
+	{
+		if (AAegisGib* Gib = GetWorld()->SpawnActor<AAegisGib>(AAegisGib::StaticClass(), Where + Back * 6.f, FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0.f), Params))
+		{
+			const float S = EnemyData->ArmorChipSize * FMath::FRandRange(0.6f, 1.4f) / 100.f;
+			const FVector V = (Back + FMath::VRand() * 0.8f + FVector(0, 0, 0.6f)).GetSafeNormal() * FMath::FRandRange(250.f, 520.f);
+			Gib->Launch(Cube, FVector(S, S * 1.6f, S * 0.35f), V, FMath::VRand() * 900.f, EnemyData->ArmorChipLifeTime);
+			Gib->SetTint(EnemyData->PlateColor);
+			Gib->Tags.Add(TEXT("ArmorPiece"));
+			++ArmorChipsSpawned;
+		}
+	}
 }
 
 void AAegisEnemyBase::UpdateWeakPoints()

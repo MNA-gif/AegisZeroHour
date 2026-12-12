@@ -562,6 +562,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor WeakPointColor = FLinearColor(1.f, 0.85f, 0.05f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) float WeakPointGlow = 8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor PlateColor = FLinearColor(0.35f, 0.38f, 0.42f);
+	/** Armored soldiers (Rusher etc.): the plates show the armor bar. They take no hits of their own; when the armor value
+	 *  falls they break off one by one (the one nearest the shot first) and leave no weak point. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") bool bPlatesFollowArmor = false;
+	/** Small plate chips that fly off at the hit point on every armor hit (feel). 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) int32 ArmorChipsPerHit = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.5", Units = "cm")) float ArmorChipSize = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.1", Units = "s")) float ArmorChipLifeTime = 2.5f;
+	/** A shed plate stays on the floor this long. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.1", Units = "s")) float ShedPlateLifeTime = 6.f;
 	/** Armor shards (pickups, GDD §4.4) that fall off while the enemy loses plate or armor: one per this much damage. 0 = none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) float DamagePerArmorShard = 45.f;
 	/** At most this many shard pickups per enemy (the loot scarcity cap still applies). */

@@ -28,6 +28,21 @@ struct FAegisWorkbenchRow
 	UPROPERTY(BlueprintReadOnly) bool bLocked = false;  // needs another mod first
 };
 
+/** One stat line of the workbench preview: now, and with the selected mod. */
+USTRUCT(BlueprintType)
+struct FAegisStatLine
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) FText Label;
+	UPROPERTY(BlueprintReadOnly) float Current = 0.f;
+	UPROPERTY(BlueprintReadOnly) float Preview = 0.f;
+	/** Full bar. */
+	UPROPERTY(BlueprintReadOnly) float Max = 1.f;
+	UPROPERTY(BlueprintReadOnly) bool bHigherIsBetter = true;
+	/** printf format of the value, e.g. "%.0f" or "%.1f s". */
+	UPROPERTY(BlueprintReadOnly) FString Format = TEXT("%.0f");
+};
+
 UCLASS()
 class AEGISGAMEPLAY_API AAegisWorkbench : public AActor, public IAegisInteractable
 {
@@ -49,6 +64,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") int32 GetTabCount() const { return Tabs.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") TArray<FAegisWorkbenchRow> GetRows() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") FText GetMessage() const { return Message; }
+	/** Stats of the open tab now and with the selected (not yet owned) mod: damage, DPS, accuracy, recoil, magazine, reload... */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") TArray<FAegisStatLine> GetStatPreview() const;
+	/** Power level (active mods) of the open weapon tab, -1 on the armor tab. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") int32 GetTabPowerLevel() const;
+	/** Seconds since the last install (HUD flash). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") float GetInstallFlash() const;
 
 	/** The bench whose menu is open now (the HUD draws it). */
 	static AAegisWorkbench* GetOpenBench(const UObject* WorldContext);
@@ -72,6 +93,8 @@ protected:
 	int32 Selection = 0;
 	bool bOpen = false;
 	bool bWasPaused = false;
+	double InstalledAt = -100.0;
+	FName LastUpgradedWeapon;
 	TWeakObjectPtr<AAegisPlayerCharacter> User;
 	double OpenedAt = 0.0;
 	static TWeakObjectPtr<AAegisWorkbench> OpenBench;

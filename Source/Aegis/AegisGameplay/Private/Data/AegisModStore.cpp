@@ -156,6 +156,31 @@ FAegisModStats UAegisModSubsystem::GetWeaponStats(FName WeaponId) const
 	return Out;
 }
 
+FAegisModStats UAegisModSubsystem::GetStatsWith(FName WeaponIdOrArmor, FName ExtraModId) const
+{
+	const bool bArmor = WeaponIdOrArmor == FName("Armor");
+	FAegisModStats Out;
+	for (const UAegisModData* Mod : AllMods)
+	{
+		const bool bMine = bArmor ? Mod->Category == EAegisModCategory::Armor : (Mod->Category == EAegisModCategory::Weapon && Mod->WeaponId == WeaponIdOrArmor);
+		if (bMine && (IsActive(Mod->ModId) || Mod->ModId == ExtraModId))
+		{
+			Out.Combine(Mod->Stats);
+		}
+	}
+	return Out;
+}
+
+int32 UAegisModSubsystem::GetWeaponPowerLevel(FName WeaponId) const
+{
+	int32 N = 0;
+	for (const UAegisModData* Mod : AllMods)
+	{
+		N += (Mod->Category == EAegisModCategory::Weapon && Mod->WeaponId == WeaponId && IsActive(Mod->ModId)) ? 1 : 0;
+	}
+	return N;
+}
+
 FAegisModStats UAegisModSubsystem::GetArmorStats() const
 {
 	FAegisModStats Out;

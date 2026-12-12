@@ -57,6 +57,10 @@ public:
 	/** The combined stats of the owned (and active) mods of one weapon / of the armor. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Mods") FAegisModStats GetWeaponStats(FName WeaponId) const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Mods") FAegisModStats GetArmorStats() const;
+	/** The stats as they would be with one more mod (workbench preview). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Mods") FAegisModStats GetStatsWith(FName WeaponIdOrArmor, FName ExtraModId) const;
+	/** Upgrade feel: how many mods of this weapon are owned and on (0..3). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Mods") int32 GetWeaponPowerLevel(FName WeaponId) const;
 
 	/** For saves. */
 	TArray<FName> GetOwnedIds() const { return Owned.Array(); }

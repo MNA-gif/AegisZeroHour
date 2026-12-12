@@ -1,6 +1,7 @@
 // GDD §4.8 Gore rule · AAegisGib (limb piece)
 
 #include "Enemies/AegisGib.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
@@ -28,4 +29,14 @@ void AAegisGib::Launch(UStaticMesh* Mesh, const FVector& Scale, const FVector& V
 	Piece->SetPhysicsLinearVelocity(Velocity);
 	Piece->SetPhysicsAngularVelocityInDegrees(SpinDegrees);
 	SetLifeSpan(FMath::Max(0.1f, LifeTime));
+}
+
+void AAegisGib::SetTint(const FLinearColor& Color, float Glow)
+{
+	static UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
+	if (!Graybox || !Piece) { return; }
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Graybox, this);
+	M->SetVectorParameterValue(TEXT("Color"), Color);
+	M->SetScalarParameterValue(TEXT("Glow"), Glow);
+	Piece->SetMaterial(0, M);
 }

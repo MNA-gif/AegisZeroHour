@@ -321,6 +321,15 @@ for y in (3650, 4350):                 # along the parapets, so the view south-e
 marker(-14300, 4000, 1210, "Placeholder_SniperNest_Empty_CigaretteButts")
 ps = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(-17600, 4000, 1300), unreal.Rotator(0, 0, -12))
 tag(ps, "A1_Bridge_PlayerStart", "Gameplay")
+# Chapter-start workbench (Not in GDD: a bench at every chapter start, Nebil 12.12.2026) with a small start kit so the
+# player can install a first mod and feel it before the first fight.
+bench = eas.spawn_actor_from_class(unreal.AegisWorkbench, unreal.Vector(-17150, 3790, 1200), unreal.Rotator(0, 0, 90))
+tag(bench, "A1_Bridge_Workbench_ChapterStart", "Gameplay")
+kit = eas.spawn_actor_from_class(unreal.AegisStash, unreal.Vector(-16900, 3790, 1210))
+kit.set_editor_property("resource", unreal.AegisResourceType.NANO_ALLOY)
+kit.set_editor_property("units", 2)
+kit.set_editor_property("route", unreal.AegisStashRoute.EXPLORATION)
+tag(kit, "A1_Stash_Nano_BenchStartKit", "Gameplay")
 marker(-17400, 4000, 1210, "Placeholder_OpeningCinematic_Briefing_VuralRadio")
 main_light(-12000, 4000, 600, "Landing")          # the exit: a warm lamp on the landing below, visible on spawn
 

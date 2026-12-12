@@ -1,6 +1,8 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "AbilitySystemInterface.h"
 #include "GAS/AegisCombatant.h"
 #include "AegisPlayerCharacter.h"
@@ -90,6 +92,11 @@ void AAegisWeaponBase::UpdateView(float DeltaSeconds)
 	{
 		return;
 	}
+	UpdatePowerStrips();
+	for (UStaticMeshComponent* Strip : PowerStrips)
+	{
+		if (Strip && Strip->IsVisible() != ViewMesh->IsVisible()) { Strip->SetVisibility(ViewMesh->IsVisible()); }
+	}
 	Kick = FMath::FInterpTo(Kick, 0.f, DeltaSeconds, Data->ViewKickRecovery);
 	const FVector Offset = Data->ViewOffset - FVector(Data->ViewKickBack * Kick, 0.f, 0.f);
 	const FRotator Rot = (FRotator(Data->ViewKickPitch * Kick, 0.f, 0.f).Quaternion() * Data->ViewRotation.Quaternion()).Rotator();
@@ -106,9 +113,15 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	{
 		return;
 	}
-	Kick = FMath::Min(Kick + 1.f, 2.f);
+	const int32 Power = GetPowerLevel();
+	const AAegisPlayerCharacter* PowerOwner = Cast<AAegisPlayerCharacter>(GetOwner());
+	const UAegisFeelTuning* PowerFeel = PowerOwner ? PowerOwner->GetFeelTuning() : nullptr;
+	const float KickStep = 1.f + (PowerFeel ? PowerFeel->UpgradeViewKickPerLevel * Power : 0.f);
+	Kick = FMath::Min(Kick + KickStep, 2.f * KickStep);
+	PlayFireSound(Power);
 	if (Data->MuzzleLightIntensity > 0.f)
 	{
+		MuzzleLight->SetIntensity(Data->MuzzleLightIntensity * (1.f + (PowerFeel ? PowerFeel->UpgradeMuzzleLightPerLevel * Power : 0.f)));
 		MuzzleLight->SetVisibility(true);
 		MuzzleLightOffTime = LocalTime + Data->MuzzleLightTime;
 	}
@@ -202,6 +215,81 @@ FAegisModStats AAegisWeaponBase::GetModStats() const
 {
 	const UAegisModSubsystem* Mods = Data ? UAegisModSubsystem::Get(this) : nullptr;
 	return Mods ? Mods->GetWeaponStats(Data->WeaponId) : FAegisModStats();
+}
+
+int32 AAegisWeaponBase::GetPowerLevel() const
+{
+	const UAegisModSubsystem* Mods = Data ? UAegisModSubsystem::Get(this) : nullptr;
+	return Mods ? Mods->GetWeaponPowerLevel(Data->WeaponId) : 0;
+}
+
+void AAegisWeaponBase::UpdatePowerStrips()
+{
+	const int32 Level = GetPowerLevel();
+	if (Level == ShownPowerLevel || !ViewMesh || !ViewMesh->GetStaticMesh()) { return; }
+	ShownPowerLevel = Level;
+	for (UStaticMeshComponent* Old : PowerStrips) { if (Old) { Old->DestroyComponent(); } }
+	PowerStrips.Reset();
+	const AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(GetOwner());
+	const UAegisFeelTuning* Feel = Shooter ? Shooter->GetFeelTuning() : nullptr;
+	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
+	if (!Feel || !Cube || !Graybox) { return; }
+	// Glowing strips on the side of the weapon the camera sees, one per level, along the barrel axis.
+	const FBox B = ViewMesh->GetStaticMesh()->GetBoundingBox();
+	const FVector Ext = B.GetExtent();
+	const bool bAlongY = Ext.Y >= Ext.X;
+	const float Len = (bAlongY ? Ext.Y : Ext.X) * 2.f;
+	const float Seg = Len * Feel->UpgradeStripSize.X;
+	const FVector Anchor = B.Min + Feel->UpgradeStripAnchor * (B.Max - B.Min);
+	for (int32 i = 0; i < Level; ++i)
+	{
+		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
+		S->SetStaticMesh(Cube);
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetCastShadow(false);
+		S->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		S->RegisterComponent();
+		S->AttachToComponent(ViewMesh, FAttachmentTransformRules::KeepRelativeTransform);
+		const float Step = i * Feel->UpgradeStripStep * Len;
+		const FVector Pos = bAlongY ? Anchor + FVector(Feel->UpgradeStripSize.Y * 0.5f, Step, 0.f) : Anchor + FVector(Step, Feel->UpgradeStripSize.Y * 0.5f, 0.f);
+		const FVector Size = bAlongY ? FVector(Feel->UpgradeStripSize.Y, Seg, Feel->UpgradeStripSize.Z) : FVector(Seg, Feel->UpgradeStripSize.Y, Feel->UpgradeStripSize.Z);
+		S->SetRelativeLocation(Pos);
+		S->SetRelativeScale3D(Size / 100.f);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Graybox, this);
+		M->SetVectorParameterValue(TEXT("Color"), Feel->UpgradeStripColor);
+		M->SetScalarParameterValue(TEXT("Glow"), Feel->UpgradeStripGlow);
+		S->SetMaterial(0, M);
+		S->SetVisibility(ViewMesh->IsVisible());
+		PowerStrips.Add(S);
+	}
+}
+
+void AAegisWeaponBase::PlayFireSound(int32 Power)
+{
+	if (!Data) { return; }
+	const AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(GetOwner());
+	const UAegisFeelTuning* Feel = Shooter ? Shooter->GetFeelTuning() : nullptr;
+	const bool bQuiet = IsSuppressed();
+	float Volume = Data->FireVolume * (bQuiet ? Data->SuppressedVolume : 1.f);
+	float Pitch = Data->FirePitch * (bQuiet ? Data->SuppressedPitch : 1.f);
+	if (Feel)
+	{
+		Volume *= 1.f + Feel->UpgradeFireVolumePerLevel * Power;
+		Pitch = FMath::Max(0.3f, Pitch + Feel->UpgradeFirePitchPerLevel * Power);
+	}
+	Pitch *= FMath::FRandRange(0.97f, 1.03f);
+	LastShotPitch = Pitch;
+	auto Pick = [](const TArray<TObjectPtr<USoundBase>>& List) -> USoundBase* { return List.IsEmpty() ? nullptr : List[FMath::RandHelper(List.Num())].Get(); };
+	if (USoundBase* Punch = Pick(Data->FireSounds)) { UGameplayStatics::PlaySound2D(this, Punch, Volume, Pitch); ++ShotSoundsPlayed; }
+	if (!bQuiet)
+	{
+		if (USoundBase* Tail = Pick(Data->FireTailSounds)) { UGameplayStatics::PlaySound2D(this, Tail, Volume * 0.7f, Pitch); }
+	}
+	if (Feel && Power > 0)
+	{
+		if (USoundBase* Layer = Pick(Feel->UpgradeShotLayer)) { UGameplayStatics::PlaySound2D(this, Layer, Feel->UpgradeShotLayerVolumePerLevel * Power * (bQuiet ? 0.4f : 1.f), Pitch * 0.8f); }
+	}
 }
 
 int32 AAegisWeaponBase::GetMagazineSize() const
@@ -420,6 +508,7 @@ void AAegisWeaponBase::StartReload()
 		ReloadTime = Mods.FastReloadTime;       // Double Magazine: every second reload is quick
 	}
 	ReloadEndTime = LocalTime + ReloadTime;
+	if (Data->ReloadOutSound) { UGameplayStatics::PlaySound2D(this, Data->ReloadOutSound); }
 	if (CVarAegisWeaponDebug.GetValueOnGameThread() > 0)
 	{
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s: reload (%.2f s)"), *Data->WeaponId.ToString(), Data->ReloadTime);
@@ -440,6 +529,7 @@ void AAegisWeaponBase::FinishReload()
 	}
 
 	++ReloadsDone;
+	if (Data->ReloadInSound) { UGameplayStatics::PlaySound2D(this, Data->ReloadInSound); }
 	AmmoInMagazine += Inventory->ConsumeReserve(Data->AmmoPool, GetMagazineSize() - AmmoInMagazine);
 	ResyncFireClock();
 }
@@ -516,6 +606,11 @@ bool AAegisWeaponBase::FireShot()
 		else if (Inventory)
 		{
 			// GDD §4.10: dry-fire click, then switch to the next weapon that has ammo.
+			if (Data && Data->DryFireSound && LocalTime >= NextDryFireTime)
+			{
+				UGameplayStatics::PlaySound2D(this, Data->DryFireSound);
+				NextDryFireTime = LocalTime + 0.35;
+			}
 			Inventory->HandleOutOfAmmo(this);
 		}
 		return false;
@@ -702,7 +797,9 @@ bool AAegisWeaponBase::FireShot()
 	}
 	if (AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(OwnerPawn))
 	{
-		Shooter->AddCameraShake(Data->RecoilPitch * Mods.RecoilMultiplier * Shooter->GetFeelTuning()->ShotShakePerRecoil);
+		// Upgraded weapons kick the camera a little harder (feel only: aim recoil above stays as the mods set it).
+		Shooter->AddCameraShake(Data->RecoilPitch * Mods.RecoilMultiplier * Shooter->GetFeelTuning()->ShotShakePerRecoil
+			* (1.f + Shooter->GetFeelTuning()->UpgradeShotShakePerLevel * GetPowerLevel()));
 	}
 
 	PlayShotEffects(Aim, EffectHits, TraceEnds);

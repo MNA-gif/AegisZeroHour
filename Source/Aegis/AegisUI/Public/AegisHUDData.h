@@ -35,6 +35,15 @@ public:
 	/** {0} = the interactable's action ("Lights off"). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText InteractPromptFormat = NSLOCTEXT("Aegis", "HUDInteractPrompt", "[E] {0}");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText TakedownPromptText = NSLOCTEXT("Aegis", "HUDTakedownPrompt", "[F] Takedown");
+	/** GDD §4.8: shown when a glory-staggered enemy is in reach. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText GloryKillPromptText = NSLOCTEXT("Aegis", "HUDGloryPrompt", "[F] Glory Kill");
+	/** GDD §4.8: flickering diamond icon over a glory-staggered enemy. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill") FLinearColor GloryIconColor = FLinearColor(1.f, 0.45f, 0.05f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "1")) float GloryIconSize = 14.f;
+	/** Flicker speed (Hz) and how far above the head (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0")) float GloryIconFlickerHz = 9.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0")) float GloryIconHeight = 35.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0", Units = "cm")) float GloryIconMaxDistance = 4000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts", meta = (ClampMin = "0.1")) float PromptTextScale = 1.1f;
 	/** Distance of the prompt below the screen centre. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts", meta = (ClampMin = "0")) float PromptOffsetY = 70.f;

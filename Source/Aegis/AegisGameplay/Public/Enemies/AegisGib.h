@@ -22,6 +22,8 @@ public:
 	void Launch(UStaticMesh* Mesh, const FVector& Scale, const FVector& Velocity, const FVector& SpinDegrees, float LifeTime);
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gib") UStaticMeshComponent* GetPiece() const { return Piece; }
+	/** Gray-box colour (and glow) for plates and armor chips. */
+	void SetTint(const FLinearColor& Color, float Glow = 0.f);
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Gib") TObjectPtr<UStaticMeshComponent> Piece;

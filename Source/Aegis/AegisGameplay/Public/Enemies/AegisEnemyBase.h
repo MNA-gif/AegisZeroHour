@@ -109,6 +109,8 @@ public:
 	 *  goes on to the enemy (the weapon sums this per target). Also remembers the kind of hit for the hit marker. */
 	float ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetPlatesLeft() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetPlateCount() const { return Plates.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetArmorChipsSpawned() const { return ArmorChipsSpawned; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetWeakPointsOpen() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetShardsDropped() const { return ShardsDropped; }
 	/** World position of the weak point of plate Index (broken plates only), for tests / aiming. */
@@ -322,6 +324,13 @@ private:
 	void StartRagdoll();
 	void ApplyHitReaction(const FAegisDamageResult& Result);
 	bool bDead = false;
+	FVector LastShotPoint = FVector::ZeroVector;
+	FVector LastShotDir = FVector::ForwardVector;
+	double LastShotTime = -100.0;
+	int32 ArmorChipsSpawned = 0;
+	double NextChipTime = 0.0;
+	void SyncPlatesToArmor();
+	void SpawnArmorChips(const FVector& Where, const FVector& Dir, int32 Count);
 	bool bBuried = false;
 	bool bRevived = false;
 	bool bRevivePending = false;

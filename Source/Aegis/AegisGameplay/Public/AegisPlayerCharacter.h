@@ -97,6 +97,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void AddCameraShake(float Degrees);
 	/** FOV kick in degrees (added on top, decays). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void AddFovPunch(float Degrees);
+	/** Workbench: "WRAITH - POWER II" for a few seconds after an upgrade. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void ShowUpgradeBanner(const FText& Text);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") FText GetUpgradeBanner() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetUpgradeBannerAlpha() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetSlideSparksSpawned() const { return SlideSparksSpawned; }
 	/** Real-time freeze (skipped during Chrono-Reflex). */
 	/** GDD §4.12 armor mods: raises max armor (Extra Plate I / II). Called at start and when a mod is bought. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Mods") void ApplyArmorMods();
@@ -201,6 +206,11 @@ protected:
 	void Input_Chrono();
 	void Input_ChronoReleased();
 	UFUNCTION() void HandleChronoGain(float Gained, float NewEnergy);
+	FText UpgradeBanner;
+	double UpgradeBannerStart = -100.0;
+	double NextSlideSpark = 0.0;
+	int32 SlideSparksSpawned = 0;
+	void UpdateSlideSparks();
 	bool bValkyrieLowHealth = false;
 
 	/** GDD §4.2: sliding into an enemy -> damage + stagger, once per enemy per slide. */

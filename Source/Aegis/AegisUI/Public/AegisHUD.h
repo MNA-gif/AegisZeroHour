@@ -26,6 +26,8 @@ struct FAegisHUDPickupMessage
 	float StartTime = 0.f;
 };
 
+class AAegisWorkbench;
+
 UCLASS()
 class AEGISUI_API AAegisHUD : public AHUD
 {
@@ -73,13 +75,22 @@ protected:
 	void DrawAltFire(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
 	void DrawRoleIcons();
+	void DrawUpgradeBanner(const AAegisPlayerCharacter* Player);
+	void DrawGloryIcons(const AAegisPlayerCharacter* Player);
+	void DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float S);
 public:
 	/** Last drawn subtitle strings / role icon count (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FString> GetLastSubtitleTexts() const { return LastSubtitleTexts; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastRoleIconCount() const { return LastRoleIconCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastStatLineCount() const { return LastStatLineCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastGloryIconCount() const { return LastGloryIconCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastBannerText() const { return LastBannerText; }
 protected:
 	TArray<FString> LastSubtitleTexts;
 	int32 LastRoleIconCount = 0;
+	int32 LastStatLineCount = 0;
+	int32 LastGloryIconCount = 0;
+	FString LastBannerText;
 	void DrawBossBar(class UAegisBossComponent* B, float& Y);
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);

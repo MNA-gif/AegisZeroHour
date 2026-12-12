@@ -60,6 +60,34 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SlideStartFov = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float DoubleJumpFov = 4.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SlamShake = 2.f;
+	/** GDD §4.2 slide: sparks from the floor all through the slide (one burst every this many seconds). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.02", Units = "s")) float SlideSparkInterval = 0.07f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement") TObjectPtr<class UNiagaraSystem> SlideSparkFX;
+
+	// ---------- Upgrade feel (Not in GDD: "the upgraded weapon must feel stronger", Nebil 12.12.2026) ----------
+	// Power level = number of active mods on the weapon (0..3). Each level adds these on top of the base feel.
+	/** Shot pitch change per level (negative = deeper, heavier shot). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") float UpgradeFirePitchPerLevel = -0.05f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeFireVolumePerLevel = 0.12f;
+	/** Extra low "power" layer on every shot; its volume = level x this. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") TArray<TObjectPtr<USoundBase>> UpgradeShotLayer;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeShotLayerVolumePerLevel = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeShotShakePerLevel = 0.25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeViewKickPerLevel = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeMuzzleLightPerLevel = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeHitFovPerLevel = 0.3f;
+	/** Glowing power strips on top of the weapon, one per level. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") FLinearColor UpgradeStripColor = FLinearColor(1.f, 0.55f, 0.1f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0")) float UpgradeStripGlow = 12.f;
+	/** Strip size: X = share of the weapon mesh length, Y = thickness (cm), Z = height (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") FVector UpgradeStripSize = FVector(0.1f, 0.3f, 1.8f);
+	/** Where the first strip sits inside the weapon mesh bounds (0..1 per axis, barrel axis = Y for Lyra meshes; X 1 = the side the camera sees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") FVector UpgradeStripAnchor = FVector(1.f, 0.55f, 0.62f);
+	/** Step between strips along the barrel axis, as a share of the mesh length (negative = toward the stock). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") float UpgradeStripStep = -0.13f;
+	/** Workbench: the install moment. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade") TObjectPtr<USoundBase> ModInstallSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade", meta = (ClampMin = "0", Units = "s")) float UpgradeBannerTime = 2.5f;
 	/** Speed lines: overlay shows above this speed (cm/s) and is full at SpeedLinesFullSpeed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SpeedLinesStartSpeed = 900.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "1")) float SpeedLinesFullSpeed = 1500.f;

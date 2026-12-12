@@ -187,8 +187,47 @@ void AAegisPlayerCharacter::NotifyHitConfirmed(const FAegisDamageResult& Result,
 	}
 	else
 	{
-		AddFovPunch((Result.bHeadshot || Kind == EAegisHitKind::WeakPoint) ? Feel->HeadshotFovPunch : Feel->HitFovPunch);
+		// Upgraded weapons land harder.
+		const AAegisWeaponBase* W = WeaponInventory ? WeaponInventory->GetCurrentWeapon() : nullptr;
+		const float Power = 1.f + Feel->UpgradeHitFovPerLevel * (W ? W->GetPowerLevel() : 0);
+		AddFovPunch(((Result.bHeadshot || Kind == EAegisHitKind::WeakPoint) ? Feel->HeadshotFovPunch : Feel->HitFovPunch) * Power);
 	}
+}
+
+void AAegisPlayerCharacter::ShowUpgradeBanner(const FText& Text)
+{
+	UpgradeBanner = Text;
+	UpgradeBannerStart = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+	AddFovPunch(GetFeelTuning()->KillFovPunch);
+}
+
+FText AAegisPlayerCharacter::GetUpgradeBanner() const
+{
+	return GetUpgradeBannerAlpha() > 0.f ? UpgradeBanner : FText::GetEmpty();
+}
+
+float AAegisPlayerCharacter::GetUpgradeBannerAlpha() const
+{
+	if (!GetWorld()) { return 0.f; }
+	const float T = static_cast<float>(GetWorld()->GetRealTimeSeconds() - UpgradeBannerStart);
+	const float Life = GetFeelTuning()->UpgradeBannerTime;
+	if (T < 0.f || T > Life) { return 0.f; }
+	return FMath::Clamp(FMath::Min(T / 0.15f, (Life - T) / 0.5f), 0.f, 1.f);
+}
+
+void AAegisPlayerCharacter::UpdateSlideSparks()
+{
+	// GDD §4.2: sparks from the floor while sliding.
+	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	if (!Move || !Move->IsSliding() || !Feel->SlideSparkFX || !GetWorld()) { return; }
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextSlideSpark) { return; }
+	NextSlideSpark = Now + Feel->SlideSparkInterval;
+	const FVector Vel = GetVelocity().GetSafeNormal2D();
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 2.f) + Vel * 40.f;
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideSparkFX, Feet, (-Vel + FVector(0, 0, 0.6f)).Rotation());
+	++SlideSparksSpawned;
 }
 
 void AAegisPlayerCharacter::HandleDashStarted()
@@ -391,6 +430,7 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 	UpdateCameraTilt(DeltaSeconds);
 	UpdateAimZoom(DeltaSeconds);
 	UpdateSlideKick();
+	UpdateSlideSparks();
 	SyncMovementToAbilitySystem();
 	UpdateInteract(DeltaSeconds);
 }
