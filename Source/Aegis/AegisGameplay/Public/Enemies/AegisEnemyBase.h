@@ -44,6 +44,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisEnemyStaggerSignature, float,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisEnemyDiedSignature, AAegisEnemyBase*, Enemy, AActor*, Killer, EAegisKillType, KillType);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisEnemyAttackSignature, bool, bHit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisEnemyEventSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisPlateBrokenSignature, int32, PlateIndex, FVector, Location);
 UENUM(BlueprintType)
 enum class EAegisChainPhase : uint8
 {
@@ -96,6 +97,31 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") TArray<FName> GetDetachedLimbs() const { return DetachedLimbs; }
 	/** Which gib bone a hit belongs to (NAME_None = torso / no piece). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FName GetLimbForHit(const FHitResult& Hit) const;
+
+	// ---------- Armor plates + weak points (Not in GDD; Nebil 12.12.2026) ----------
+
+	/** One pellet / bullet reached this enemy: a plate absorbs it, a weak point turns it lethal. Returns the damage that
+	 *  goes on to the enemy (the weapon sums this per target). Also remembers the kind of hit for the hit marker. */
+	float ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetPlatesLeft() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetWeakPointsOpen() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetShardsDropped() const { return ShardsDropped; }
+	/** World position of the weak point of plate Index (broken plates only), for tests / aiming. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FVector GetWeakPointLocation(int32 Index) const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FVector GetPlateLocation(int32 Index) const;
+	/** Breaks a plate at once (tests, scripted events). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void BreakPlate(int32 Index, FVector ShotDirection);
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisPlateBrokenSignature OnPlateBroken;
+
+	// ---------- Effects from weapons (GDD §6.2) ----------
+
+	/** Dragon's Breath: damage per second for Duration (refreshes). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void ApplyBurn(float DPS, float Duration, AActor* InInstigator);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBurning() const { return LocalTime < BurnEnd; }
+	/** Vektor gravity wave: armor and plates off at once. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void StripArmor();
+	/** Vektor gravity wave: breaks the Support bond (both ways). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void BreakBonds();
 
 	// ---------- Stagger ----------
 
@@ -256,7 +282,36 @@ private:
 	bool bGloryStaggered = false;
 	bool bBeingExecuted = false;
 	bool bKilledByHeadshot = false;
+	double HitFlashEnd = -1.0;
+	bool bRagdolled = false;
+	double BurnEnd = -1.0;
+	float BurnDPS = 0.f;
+	float BurnAcc = 0.f;
+	TWeakObjectPtr<AActor> BurnInstigator;
+	FVector RagdollDirOverride = FVector::ZeroVector;
+	bool bHasRagdollDir = false;
+	float LastHitDamage = 0.f;
+	/** Turns the model into a ragdoll with the impulse of the last shot (GDD §4.8 feel). */
+	void StartRagdoll();
+	void ApplyHitReaction(const FAegisDamageResult& Result);
 	bool bDead = false;
+
+	// Armor plates (GDD armor shedding)
+	struct FPlateState
+	{
+		int32 Def = 0;
+		float Health = 0.f;
+		bool bBroken = false;
+		TObjectPtr<UStaticMeshComponent> Plate;
+		TObjectPtr<UStaticMeshComponent> Weak;
+	};
+	TArray<FPlateState> Plates;
+	EAegisHitKind PendingHitKind = EAegisHitKind::Normal;
+	int32 ShardsDropped = 0;
+	float ShardDamageBank = 0.f;
+	void InitArmorPlates();
+	void DropArmorShards(float Damage, const FVector& Location);
+	void UpdateWeakPoints();
 
 	/** Hits of the shot in progress (only hits from the current frame count). */
 	TArray<TPair<FHitResult, FVector>> ShotHits;

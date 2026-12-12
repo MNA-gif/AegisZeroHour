@@ -12,6 +12,9 @@
 #include "Data/AegisWeaponData.h"
 #include "Loot/AegisLootSubsystem.h"
 #include "Weapons/AegisWeaponBase.h"
+#include "Economy/AegisWorkbench.h"
+#include "Economy/AegisEconomySubsystem.h"
+#include "Data/AegisFeelTuning.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisDetectionComponent.h"
@@ -79,10 +82,12 @@ void AAegisHUD::BindEvents(AAegisPlayerCharacter* Player)
 		if (AAegisPlayerCharacter* Old = BoundPlayer.Get())
 		{
 			Old->OnArmorPlateLost.RemoveDynamic(this, &AAegisHUD::HandlePlateLost);
+			Old->OnHitConfirmed.RemoveDynamic(this, &AAegisHUD::HandleHitConfirmed);
 		}
 		if (Player)
 		{
 			Player->OnArmorPlateLost.AddUniqueDynamic(this, &AAegisHUD::HandlePlateLost);
+			Player->OnHitConfirmed.AddUniqueDynamic(this, &AAegisHUD::HandleHitConfirmed);
 		}
 		BoundPlayer = Player;
 	}
@@ -93,6 +98,95 @@ void AAegisHUD::BindEvents(AAegisPlayerCharacter* Player)
 			Loot->OnLootCollected.AddUniqueDynamic(this, &AAegisHUD::HandleLootCollected);
 			bLootBound = true;
 		}
+	}
+}
+
+void AAegisHUD::HandleHitConfirmed(const FAegisDamageResult& Result, AAegisEnemyBase* /*Enemy*/, EAegisHitKind HitKind)
+{
+	const AAegisPlayerCharacter* Player = BoundPlayer.Get();
+	const UAegisFeelTuning* Feel = Player ? Player->GetFeelTuning() : GetDefault<UAegisFeelTuning>();
+	// Marker kinds: 0 hit, 1 head, 2 kill, 3 weak point, 4 armor. A stronger marker is never replaced by a weaker one while it shows.
+	const int32 Kind = Result.bKilled ? 2 : HitKind == EAegisHitKind::WeakPoint ? 3 : Result.bHeadshot ? 1 : HitKind == EAegisHitKind::Armor ? 4 : 0;
+	static const int32 Rank[5] = { 1, 3, 5, 4, 2 };
+	if (Rank[Kind] < Rank[MarkerKind] && Now() - MarkerStart < MarkerDuration)
+	{
+		return;
+	}
+	MarkerKind = Kind;
+	MarkerStart = Now();
+	MarkerDuration = Result.bKilled ? Feel->KillMarkerTime : Feel->MarkerTime;
+}
+
+float AAegisHUD::GetHitMarkerAlpha() const
+{
+	if (MarkerDuration <= 0.f)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(1.f - (Now() - MarkerStart) / MarkerDuration, 0.f, 1.f);
+}
+
+void AAegisHUD::DrawHitMarker()
+{
+	const float Alpha = GetHitMarkerAlpha();
+	if (Alpha <= 0.f)
+	{
+		return;
+	}
+	const AAegisPlayerCharacter* Player = BoundPlayer.Get();
+	const UAegisFeelTuning* Feel = Player ? Player->GetFeelTuning() : GetDefault<UAegisFeelTuning>();
+	FLinearColor Color = Feel->MarkerColor;
+	float Size = 11.f;
+	switch (MarkerKind)
+	{
+	case 1: Color = Feel->HeadshotMarkerColor; Size = 13.f; break;
+	case 2: Color = Feel->KillMarkerColor; Size = 17.f; break;
+	case 3: Color = Feel->WeakPointMarkerColor; Size = 15.f; break;
+	case 4: Color = Feel->ArmorMarkerColor; Size = 10.f; break;
+	default: break;
+	}
+	Color.A *= Alpha;
+	const float S = UIScale();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	// Four diagonal ticks; they open a little as the marker fades (a pop).
+	const float Pop = 1.f + (1.f - Alpha) * 0.5f;
+	const float Inner = (LastCrosshairGap + 6.f * S) * Pop;
+	const float Outer = Inner + Size * S;
+	const FVector2D Dirs[4] = { {1, 1}, {-1, 1}, {1, -1}, {-1, -1} };
+	for (const FVector2D& D : Dirs)
+	{
+		const FVector2D N = D.GetSafeNormal();
+		DrawLine(Centre.X + N.X * Inner, Centre.Y + N.Y * Inner, Centre.X + N.X * Outer, Centre.Y + N.Y * Outer, Color, MarkerKind == 2 ? 3.f * S : 2.f * S);
+	}
+}
+
+void AAegisHUD::DrawMovementFx(const AAegisPlayerCharacter* Player)
+{
+	// Speed lines: streaks from the screen edge toward the centre; the dash adds a coloured streak sweep (GDD §4.2 feel).
+	const UAegisFeelTuning* Feel = Player->GetFeelTuning();
+	const float Lines = FMath::Max(Player->GetSpeedLines(), Player->GetDashStreak());
+	LastSpeedLines = Lines;
+	if (Lines < 0.02f)
+	{
+		return;
+	}
+	const float Dash = Player->GetDashStreak();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	const float Reach = FMath::Min(Canvas->ClipX, Canvas->ClipY) * 0.5f;
+	const int32 Count = 24;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		// Stable pseudo-random per line, re-rolled several times a second so the lines flicker.
+		const uint32 Seed = static_cast<uint32>(i * 7919 + FMath::FloorToInt(Now() * 24.f) * 104729);
+		FRandomStream Rand(Seed);
+		const float Angle = Rand.FRand() * 2.f * PI;
+		const float R0 = Reach * (1.0f - 0.18f * Lines * (0.4f + Rand.FRand()));
+		const float R1 = Reach * (1.55f + Rand.FRand() * 0.3f);
+		const FVector2D Dir(FMath::Cos(Angle), FMath::Sin(Angle) * (Canvas->ClipY / Canvas->ClipX));
+		FLinearColor C = FMath::Lerp(FLinearColor(1.f, 1.f, 1.f, 0.0f), Feel->DashStreakColor, Dash);
+		C.A = (0.10f + 0.30f * Rand.FRand()) * Lines;
+		if (Dash <= 0.f) { C = FLinearColor(0.85f, 0.95f, 1.f, C.A); }
+		DrawLine(Centre.X + Dir.X * R0, Centre.Y + Dir.Y * R0, Centre.X + Dir.X * R1, Centre.Y + Dir.Y * R1, C, 1.5f);
 	}
 }
 
@@ -167,7 +261,13 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
+	if (AAegisWorkbench::GetOpenBench(this))
+	{
+		DrawWorkbench();
+		return;
+	}
 	DrawOverdrive(Player);
+	DrawMovementFx(Player);
 	DrawDetectionArcs();
 	const float VitalsTop = DrawVitals(Player);
 	DrawPickups(VitalsTop);
@@ -179,6 +279,7 @@ void AAegisHUD::DrawHUD()
 	if (Weapon && Weapon->GetWeaponData())
 	{
 		DrawCrosshair(Weapon);
+		DrawHitMarker();
 		DrawAmmo(Weapon, Inventory);
 	}
 	else
@@ -501,4 +602,60 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const float Y = Canvas->ClipY - D.Margin * S;
 	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
 	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
+}
+
+void AAegisHUD::DrawWorkbench()
+{
+	AAegisWorkbench* Bench = AAegisWorkbench::GetOpenBench(this);
+	if (!Bench || !Canvas) { return; }
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float S = FMath::Max(0.5f, Canvas->ClipY / 1080.f);
+	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.82f), 0.f, 0.f, W, H);
+	const float Left = W * 0.2f;
+	const float Right = W * 0.8f;
+	float Y = H * 0.1f;
+	auto Text = [&](const FString& T, const FLinearColor& C, float X, float Yy, float Scale)
+	{
+		DrawText(T, C, X, Yy, Font, Scale * S);
+	};
+	Text(TEXT("WORKBENCH"), FLinearColor(1.f, 0.8f, 0.2f), Left, Y, 1.6f);
+	const UAegisEconomySubsystem* Economy = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAegisEconomySubsystem>() : nullptr;
+	const FString Wallet = FString::Printf(TEXT("Nano-Alloy %d    Bio-Polymer %d"), Economy ? Economy->GetUnits(EAegisResourceType::NanoAlloy) : 0, Economy ? Economy->GetUnits(EAegisResourceType::BioPolymer) : 0);
+	float TW, TH;
+	GetTextSize(Wallet, TW, TH, Font, 1.1f * S);
+	Text(Wallet, FLinearColor(0.7f, 0.9f, 1.f), Right - TW, Y + 6.f * S, 1.1f);
+	Y += 60.f * S;
+	// Tabs
+	float X = Left;
+	for (int32 i = 0; i < Bench->GetTabCount(); ++i)
+	{
+		const FString Name = Bench->GetTabName(i).ToString();
+		GetTextSize(Name, TW, TH, Font, 1.1f * S);
+		const bool bSel = i == Bench->GetTab();
+		if (bSel) { DrawRect(FLinearColor(1.f, 0.8f, 0.2f, 0.25f), X - 8.f * S, Y - 4.f * S, TW + 16.f * S, TH + 8.f * S); }
+		Text(Name, bSel ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.6f, 0.6f, 0.6f), X, Y, 1.1f);
+		X += TW + 40.f * S;
+	}
+	Y += 70.f * S;
+	// Rows
+	const TArray<FAegisWorkbenchRow> Rows = Bench->GetRows();
+	for (int32 i = 0; i < Rows.Num(); ++i)
+	{
+		const FAegisWorkbenchRow& R = Rows[i];
+		const bool bSel = i == Bench->GetSelection();
+		if (bSel) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.1f), Left - 12.f * S, Y - 6.f * S, Right - Left + 24.f * S, 92.f * S); }
+		FLinearColor C = R.bOwned ? (R.bActive ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.5f, 0.5f, 0.5f)) : (R.bAffordable ? FLinearColor::White : FLinearColor(0.6f, 0.4f, 0.4f));
+		Text(R.Name.ToString(), C, Left, Y, 1.3f);
+		const FString Cost = R.bOwned ? (R.bActive ? TEXT("ACTIVE") : TEXT("OFF")) : (R.bLocked ? TEXT("LOCKED") : FString::Printf(TEXT("%d %s"), R.Cost, R.bArmor ? TEXT("Bio-Polymer") : TEXT("Nano-Alloy")));
+		GetTextSize(Cost, TW, TH, Font, 1.1f * S);
+		Text(Cost, C, Right - TW, Y + 4.f * S, 1.1f);
+		Text(R.Description.ToString(), FLinearColor(0.75f, 0.75f, 0.75f), Left, Y + 40.f * S, 0.95f);
+		Y += 104.f * S;
+	}
+	if (!Bench->GetMessage().IsEmpty())
+	{
+		Text(Bench->GetMessage().ToString(), FLinearColor(1.f, 0.8f, 0.2f), Left, H * 0.82f, 1.2f);
+	}
+	Text(TEXT("A/D tab   W/S select   Enter/E buy or switch   Esc close"), FLinearColor(0.6f, 0.6f, 0.6f), Left, H * 0.9f, 0.95f);
 }

@@ -241,6 +241,9 @@ def scenario(c):
     c.pc.set_control_rotation(unreal.Rotator(0, 0, rot.yaw))
     c.pawn.add_armor(200.0)                             # full armor: shards stay on the floor
     unreal.AegisDamageLibrary.apply_damage(c.pawn, r1, 180.0, unreal.GameplayTag(), None)
+    yield
+    c.clear_pickups()                                   # shards shot off by the setup hit do not count
+    yield
     ok = c.pawn.try_glory_kill()
     yield from wait_until(c, lambda: r1.is_dead(), 2.0)
     yield

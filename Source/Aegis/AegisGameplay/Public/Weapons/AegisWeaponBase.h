@@ -6,10 +6,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisModData.h"
 #include "AegisWeaponBase.generated.h"
 
 class UAegisWeaponData;
 class UAegisWeaponInventoryComponent;
+struct FAegisModStats;
+class AAegisAltProjectile;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisShotFiredSignature, int32, PelletsHit, int32, Headshots);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisSuppressorChangedSignature, bool, bAttached);
@@ -55,6 +58,34 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") void SetHasSuppressor(bool bHas, bool bAttached);
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Weapon") FAegisSuppressorChangedSignature OnSuppressorChanged;
 
+	// ---------- Mods (GDD §6.2, DA_Mod_*) ----------
+	/** The combined stats of the mods owned for this weapon. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") FAegisModStats GetModStats() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetMagazineSize() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAimZoom() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAimSpeedScale() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsThermalActive() const;
+	/** Re-reads the mods (bought at the workbench): suppressor mod, magazine size. */
+	void RefreshMods();
+
+	// ---------- Alt fire (GDD §6.2) ----------
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetAltCharges() const { return FMath::FloorToInt(AltChargeCount); }
+	/** 0..1 how close the next charge / cooldown is to ready (HUD "secondary charge"). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAltReadyAlpha() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAltReady() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsHolding() const { return bHolding; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") AActor* GetHeldActor() const;
+	/** Under-barrel shock grenade (Kodiak). Used by the double tap; also for tests. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") bool ThrowShockGrenade();
+	/** Gravity wave cone (Vektor). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") bool FireGravityWave();
+	/** Singularity sphere (ARC-9). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") bool LaunchSingularity();
+	/** Hold: grab a physics object (or, with the hook mod, an enemy); release throws it. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") bool TryGrab();
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapon") void ReleaseGrab(bool bThrow);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetReloadsDone() const { return ReloadsDone; }
+
 	/** True if the magazine or the pool still has ammo for this weapon. */
 	bool HasAnyAmmo() const;
 
@@ -80,6 +111,28 @@ protected:
 	float Kick = 0.f;
 	double MuzzleLightOffTime = 0.0;
 	int32 EffectsSpawned = 0;
+
+	UFUNCTION() void HandleModBought(const UAegisModData* Mod);
+	void UpdateAlt(float DeltaSeconds);
+	void ApplyArcShot(const FVector& Start, const FVector& Dir, const FAegisModStats& Mods);
+	FVector GetAimDirection() const;
+
+	// Alt fire state
+	float AltChargeCount = 0.f;
+	double AltReadyTime = 0.0;
+	double LastAltPressTime = -100.0;
+	double AltPressTime = 0.0;
+	bool bAltHeld = false;
+	bool bHolding = false;
+	bool bHeldIsEnemy = false;
+	TWeakObjectPtr<UPrimitiveComponent> HeldComponent;
+	TWeakObjectPtr<class AAegisEnemyBase> HeldEnemy;
+	float HeldMass = 0.f;
+	TWeakObjectPtr<UPrimitiveComponent> ThrownComponent;
+	double ThrownEnd = 0.0;
+	float ThrownDamage = 0.f;
+	TSet<TWeakObjectPtr<AActor>> ThrownHit;
+	int32 ReloadsDone = 0;
 
 	UPROPERTY(Transient) TObjectPtr<const UAegisWeaponData> Data;
 	UPROPERTY(Transient) TObjectPtr<UAegisWeaponInventoryComponent> Inventory;

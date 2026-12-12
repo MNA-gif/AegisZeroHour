@@ -22,6 +22,11 @@
 #include "Weapons/AegisWeaponBase.h"
 #include "Data/AegisWeaponData.h"
 #include "Data/AegisWeaponRules.h"
+#include "Data/AegisFeelTuning.h"
+#include "Data/AegisModStore.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "AegisGameplayTags.h"
 #include "AbilitySystemComponent.h"
 #include "Camera/CameraComponent.h"
@@ -93,6 +98,238 @@ void AAegisPlayerCharacter::BeginPlay()
 	}
 
 	BaseFieldOfView = FirstPersonCamera->FieldOfView;
+
+	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
+	{
+		Move->OnDashStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleDashStarted);
+		Move->OnSlideStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleSlideStarted);
+		Move->OnJumped.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleJumped);
+		Move->OnGroundSlamStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleGroundSlam);
+		Move->OnLandingShockwave.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleShockwaveFeel);
+	}
+}
+
+// ---------------------------------------------------------------- Game feel
+
+const UAegisFeelTuning* AAegisPlayerCharacter::GetFeelTuning() const
+{
+	return FeelTuning ? FeelTuning.Get() : GetDefault<UAegisFeelTuning>();
+}
+
+void AAegisPlayerCharacter::AddCameraShake(float Degrees)
+{
+	CameraShake = FMath::Min(CameraShake + Degrees, GetFeelTuning()->MaxShake);
+}
+
+void AAegisPlayerCharacter::AddFovPunch(float Degrees)
+{
+	FovPunch += Degrees;
+}
+
+void AAegisPlayerCharacter::StartHitStop(float Seconds)
+{
+	if (Seconds <= 0.f || (Chrono && Chrono->IsChronoActive()) || HitStopRemaining > 0.f)
+	{
+		return;
+	}
+	const float Scale = GetFeelTuning()->HitStopTimeScale;
+	HitStopRemaining = Seconds;
+	++HitStopCount;
+	UGameplayStatics::SetGlobalTimeDilation(this, Scale);
+	// The player and what it owns stay at real time (same rule as Chrono-Reflex).
+	CustomTimeDilation = 1.f / Scale;
+	for (AActor* Child : Children)
+	{
+		if (Child)
+		{
+			Child->CustomTimeDilation = 1.f / Scale;
+		}
+	}
+}
+
+void AAegisPlayerCharacter::EndHitStop()
+{
+	HitStopRemaining = 0.f;
+	if (Chrono && Chrono->IsChronoActive())
+	{
+		return;   // Chrono owns the time dilation now
+	}
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	CustomTimeDilation = 1.f;
+	for (AActor* Child : Children)
+	{
+		if (Child)
+		{
+			Child->CustomTimeDilation = 1.f;
+		}
+	}
+}
+
+void AAegisPlayerCharacter::NotifyHitConfirmed(const FAegisDamageResult& Result, AAegisEnemyBase* Enemy, EAegisHitKind Kind)
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	OnHitConfirmed.Broadcast(Result, Enemy, Kind);
+	USoundBase* HitSnd = Result.bKilled ? Feel->KillSound.Get() : Kind == EAegisHitKind::WeakPoint ? Feel->WeakPointSound.Get()
+		: Result.bHeadshot ? Feel->HeadshotSound.Get() : Kind == EAegisHitKind::Armor ? Feel->ArmorHitSound.Get() : Feel->HitSound.Get();
+	if (HitSnd)
+	{
+		UGameplayStatics::PlaySound2D(this, HitSnd);
+	}
+	if (Result.bKilled)
+	{
+		AddFovPunch(Feel->KillFovPunch);
+		AddCameraShake(Feel->KillShake);
+		StartHitStop(Result.bHeadshot ? Feel->HeadshotKillHitStop : Feel->KillHitStop);
+	}
+	else
+	{
+		AddFovPunch((Result.bHeadshot || Kind == EAegisHitKind::WeakPoint) ? Feel->HeadshotFovPunch : Feel->HitFovPunch);
+	}
+}
+
+void AAegisPlayerCharacter::HandleDashStarted()
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	DashFovKick = Feel->DashFov;
+	DashStreak = 1.f;
+	AddCameraShake(Feel->DashShake);
+	// Roll toward the side of the dash (strafe dash leans into it).
+	const FVector Velocity = GetVelocity().GetSafeNormal2D();
+	DashStreakDir = Velocity.IsNearlyZero() ? GetActorForwardVector() : Velocity;
+	DashRollKick = FVector::DotProduct(DashStreakDir, GetActorRightVector()) * Feel->DashRoll;
+	if (Feel->DashSound) { UGameplayStatics::PlaySound2D(this, Feel->DashSound); }
+	if (Feel->DashFX)
+	{
+		// The burst sits at the feet and points against the dash (thruster flash).
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DashFX, GetActorLocation() - FVector(0.f, 0.f, 60.f), (-DashStreakDir).Rotation());
+	}
+}
+
+void AAegisPlayerCharacter::HandleSlideStarted()
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	AddFovPunch(Feel->SlideStartFov);
+	if (Feel->SlideSound) { UGameplayStatics::PlaySound2D(this, Feel->SlideSound); }
+	if (Feel->SlideFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), GetActorRotation()); }
+}
+
+void AAegisPlayerCharacter::HandleJumped(int32 JumpIndex)
+{
+	if (JumpIndex >= 1)
+	{
+		const UAegisFeelTuning* Feel = GetFeelTuning();
+		AddFovPunch(Feel->DoubleJumpFov);
+		if (Feel->DoubleJumpSound) { UGameplayStatics::PlaySound2D(this, Feel->DoubleJumpSound); }
+		if (Feel->DoubleJumpFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DoubleJumpFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), FRotator::ZeroRotator); }
+	}
+}
+
+void AAegisPlayerCharacter::HandleGroundSlam()
+{
+	AddCameraShake(GetFeelTuning()->SlamShake * 0.3f);
+}
+
+void AAegisPlayerCharacter::HandleShockwaveFeel(FVector Location, float /*Radius*/, bool bFromSlam)
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	AddCameraShake(Feel->SlamShake * (bFromSlam ? 1.f : 0.5f));
+	if (USoundBase* Snd = bFromSlam ? Feel->SlamSound.Get() : Feel->LandSound.Get()) { UGameplayStatics::PlaySoundAtLocation(this, Snd, Location); }
+	if (Feel->SlamFX && bFromSlam) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlamFX, Location, FRotator::ZeroRotator); }
+}
+
+void AAegisPlayerCharacter::StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant)
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	LastExecutionVariant = Variant;
+	const FVector2D DipRoll = Feel->GloryKillVariantDipRoll.IsValidIndex(Variant) ? Feel->GloryKillVariantDipRoll[Variant] : FVector2D::ZeroVector;
+	ExecDip = DipRoll.X;
+	ExecRoll = DipRoll.Y;
+	ExecFrom = GetActorLocation();
+	ExecTo = To;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		ExecLookFrom = PC->GetControlRotation();
+	}
+	ExecLookTo = Look;
+	ExecMoveDuration = FMath::Max(0.01f, LungeTime);
+	ExecMoveTime = 0.f;
+}
+
+void AAegisPlayerCharacter::ExecutionStrike()
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	AddFovPunch(Feel->GloryKillFovPunch);
+	AddCameraShake(Feel->GloryKillShake);
+	StartHitStop(Feel->GloryKillHitStop);
+	ExecCamRoll = ExecRoll;
+}
+
+void AAegisPlayerCharacter::StartControlBlend(const FRotator& To, float Time)
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		BlendFrom = PC->GetControlRotation();
+	}
+	BlendTo = To;
+	BlendDuration = FMath::Max(0.001f, Time);
+	BlendTime = 0.f;
+}
+
+void AAegisPlayerCharacter::UpdateExecutionMotion(float DeltaSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (ExecMoveTime < ExecMoveDuration)
+	{
+		ExecMoveTime = FMath::Min(ExecMoveDuration, ExecMoveTime + DeltaSeconds);
+		const float A = ExecMoveTime / ExecMoveDuration;
+		const float Ease = 1.f - FMath::Square(1.f - A);   // ease out: fast start, soft landing next to the enemy
+		SetActorLocation(FMath::Lerp(ExecFrom, ExecTo, Ease), false, nullptr, ETeleportType::TeleportPhysics);
+		if (PC)
+		{
+			FRotator R = FMath::Lerp(ExecLookFrom, ExecLookTo, Ease);
+			R.Normalize();
+			// Shortest way round.
+			R = FQuat::Slerp(ExecLookFrom.Quaternion(), ExecLookTo.Quaternion(), Ease).Rotator();
+			R.Pitch += ExecDip * FMath::Sin(A * PI);
+			PC->SetControlRotation(R);
+		}
+	}
+	if (BlendTime < BlendDuration && PC)
+	{
+		BlendTime = FMath::Min(BlendDuration, BlendTime + DeltaSeconds);
+		const float A = BlendTime / BlendDuration;
+		PC->SetControlRotation(FQuat::Slerp(BlendFrom.Quaternion(), BlendTo.Quaternion(), A * A * (3.f - 2.f * A)).Rotator());
+	}
+	// The roll of the blow eases out.
+	ExecCamRoll = FMath::Lerp(ExecCamRoll, 0.f, 1.f - FMath::Exp(-8.f * DeltaSeconds));
+}
+
+void AAegisPlayerCharacter::UpdateFeel(float DeltaSeconds)
+{
+	UpdateExecutionMotion(DeltaSeconds);
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	// DeltaSeconds is the actor's own time (real time for the player during Chrono and hit-stop).
+	if (HitStopRemaining > 0.f)
+	{
+		HitStopRemaining -= DeltaSeconds;
+		if (HitStopRemaining <= 0.f || (Chrono && Chrono->IsChronoActive()))
+		{
+			EndHitStop();
+		}
+	}
+	const float Decay = 1.f - FMath::Exp(-Feel->FovPunchRecovery * DeltaSeconds);
+	FovPunch = FMath::Lerp(FovPunch, 0.f, Decay);
+	DashFovKick = FMath::Lerp(DashFovKick, 0.f, 1.f - FMath::Exp(-6.f * DeltaSeconds));
+	DashRollKick = FMath::Lerp(DashRollKick, 0.f, 1.f - FMath::Exp(-7.f * DeltaSeconds));
+	CameraShake = FMath::Lerp(CameraShake, 0.f, 1.f - FMath::Exp(-Feel->ShakeDecay * DeltaSeconds));
+	if (Feel->DashStreakTime > 0.f)
+	{
+		DashStreak = FMath::Max(0.f, DashStreak - DeltaSeconds / Feel->DashStreakTime);
+	}
+	const float Speed = GetVelocity().Size2D();
+	const float Span = FMath::Max(1.f, Feel->SpeedLinesFullSpeed - Feel->SpeedLinesStartSpeed);
+	const float TargetLines = FMath::Clamp((Speed - Feel->SpeedLinesStartSpeed) / Span, 0.f, 1.f);
+	SpeedLines = FMath::FInterpTo(SpeedLines, TargetLines, DeltaSeconds, 6.f);
 }
 
 void AAegisPlayerCharacter::InitAttributes()
@@ -112,14 +349,41 @@ void AAegisPlayerCharacter::InitAttributes()
 	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Combat::GetStyleScoreAttribute(), 0.f);
 	SyncMovementToAbilitySystem();
 	bDiedBroadcast = false;
+	AppliedExtraArmor = 0.f;
+	ApplyArmorMods();
+	if (UAegisModSubsystem* Mods = UAegisModSubsystem::Get(this))
+	{
+		Mods->OnModBought.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleModBought);
+	}
 
 	UE_LOG(LogAegisGameplay, Log, TEXT("Vitals from %s: Health=%.0f Armor=%.0f (%d plates, armor takes %.0f%%)"),
 		*VitalsTuning->GetName(), GetHealth(), GetArmor(), VitalsTuning->ArmorPlateCount, VitalsTuning->ArmorAbsorbShare * 100.f);
 }
 
+void AAegisPlayerCharacter::HandleModBought(const UAegisModData* Mod)
+{
+	if (Mod && Mod->Category == EAegisModCategory::Armor)
+	{
+		ApplyArmorMods();
+	}
+}
+
+void AAegisPlayerCharacter::ApplyArmorMods()
+{
+	if (!VitalsTuning || !AbilitySystem) { return; }
+	const float Extra = UAegisModSubsystem::GetArmorStatsFor(this).ExtraArmor;
+	const float Delta = Extra - AppliedExtraArmor;
+	if (FMath::IsNearlyZero(Delta)) { return; }
+	AppliedExtraArmor = Extra;
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetMaxArmorAttribute(), VitalsTuning->MaxArmor + Extra);
+	if (Delta > 0.f) { AddArmor(Delta); }   // a new plate arrives full
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Mods] Max armor %.0f (+%.0f from mods)"), VitalsTuning->MaxArmor + Extra, Extra);
+}
+
 void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateFeel(DeltaSeconds);
 	UpdateCameraTilt(DeltaSeconds);
 	UpdateAimZoom(DeltaSeconds);
 	UpdateSlideKick();
@@ -188,6 +452,8 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 	{
 		return;
 	}
+	const FAegisModStats ArmorMods = UAegisModSubsystem::GetArmorStatsFor(this);
+	Radius *= ArmorMods.ShockwaveRadiusMultiplier;   // Hydraulic Shockwave
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisShockwave), false, this);
 	TArray<FOverlapResult> Overlaps;
@@ -205,7 +471,7 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 
 		// 40 in the centre -> 15 at the edge (horizontal distance).
 		const float Alpha = FMath::Clamp(FVector::Dist2D(Enemy->GetActorLocation(), Location) / Radius, 0.f, 1.f);
-		const float Damage = FMath::Lerp(MovementTuning->ShockwaveDamageCenter, MovementTuning->ShockwaveDamageEdge, Alpha);
+		const float Damage = FMath::Lerp(MovementTuning->ShockwaveDamageCenter, MovementTuning->ShockwaveDamageEdge, Alpha) * ArmorMods.ShockwaveDamageMultiplier;
 		UAegisDamageLibrary::ApplyDamage(this, Enemy, Damage, AegisTags::Damage_Type_Kinetic);
 		Enemy->ApplyStagger(MovementTuning->ShockwaveStaggerTime);
 	}
@@ -215,11 +481,13 @@ void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
 {
 	const AAegisWeaponBase* Weapon = WeaponInventory ? WeaponInventory->GetCurrentWeapon() : nullptr;
 	const UAegisWeaponData* WeaponData = Weapon ? Weapon->GetWeaponData() : nullptr;
-	const float Zoom = (Weapon && Weapon->IsAiming() && WeaponData) ? FMath::Max(1.f, WeaponData->AimZoom) : 1.f;
+	const float Zoom = (Weapon && Weapon->IsAiming() && WeaponData) ? Weapon->GetAimZoom() : 1.f;
 
 	const UAegisWeaponRules* Rules = WeaponInventory ? WeaponInventory->GetRules() : nullptr;
-	const float Speed = Rules ? Rules->AimZoomInterpSpeed : GetDefault<UAegisWeaponRules>()->AimZoomInterpSpeed;
-	FirstPersonCamera->SetFieldOfView(FMath::FInterpTo(FirstPersonCamera->FieldOfView, BaseFieldOfView / Zoom, DeltaSeconds, Speed));
+	const float Speed = (Rules ? Rules->AimZoomInterpSpeed : GetDefault<UAegisWeaponRules>()->AimZoomInterpSpeed) * (Weapon ? Weapon->GetAimSpeedScale() : 1.f);
+	// Base FOV (aim zoom interpolated) + feel kicks; the interpolated part is kept without the kicks.
+	AimFov = FMath::FInterpTo(AimFov > 0.f ? AimFov : BaseFieldOfView, BaseFieldOfView / Zoom, DeltaSeconds, Speed);
+	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick) * (Zoom > 1.f ? 0.3f : 1.f));
 }
 
 void AAegisPlayerCharacter::SyncMovementToAbilitySystem()
@@ -262,6 +530,7 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 		GetHealth(), GetArmor(), Result.PlatesLeft);
 
 	OnDamaged.Broadcast(Result);
+	AddCameraShake(FMath::Min(Result.IncomingDamage * GetFeelTuning()->DamageShakePerPoint, GetFeelTuning()->MaxShake));
 
 	if (Result.PlatesLost > 0)
 	{
@@ -289,9 +558,17 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 
 	// The camera follows the control rotation, so the tilt is added as an additive offset.
 	FirstPersonCamera->ClearAdditiveOffset();
-	if (!FMath::IsNearlyZero(CameraRoll, 0.01f))
+	const float Roll = CameraRoll + DashRollKick + ExecCamRoll;
+	FRotator Offset(0.f, 0.f, Roll);
+	if (CameraShake > 0.01f)
 	{
-		FirstPersonCamera->AddAdditiveOffset(FTransform(FRotator(0.f, 0.f, CameraRoll)), 0.f);
+		Offset.Pitch += FMath::FRandRange(-1.f, 1.f) * CameraShake;
+		Offset.Yaw += FMath::FRandRange(-1.f, 1.f) * CameraShake;
+		Offset.Roll += FMath::FRandRange(-1.f, 1.f) * CameraShake * 0.5f;
+	}
+	if (!Offset.IsNearlyZero(0.01f))
+	{
+		FirstPersonCamera->AddAdditiveOffset(FTransform(Offset), 0.f);
 	}
 }
 

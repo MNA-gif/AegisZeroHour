@@ -53,6 +53,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetDashCharges() const { return DashCharges; }
 	/** 0..1 progress of the charge that is filling (for the HUD notches). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetDashRechargeAlpha() const;
+	/** Tuning dash charges + Dash Cell mod (GDD §4.12). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetMaxDashCharges() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetJumpsUsed() const { return JumpsUsed; }
 
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisJumpedSignature OnJumped;

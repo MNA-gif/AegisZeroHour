@@ -35,6 +35,11 @@
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "AegisPlayerCharacter.h"
+#include "Data/AegisFeelTuning.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "Loot/AegisLootSubsystem.h"
+#include "Loot/AegisPickup.h"
 
 // GDD §4.8 / §13: violence level. 1 = full (limbs come off), 0 = reduced. GDD §14.6: every system has a console command.
 static TAutoConsoleVariable<int32> CVarAegisGore(TEXT("aegis.Gore"), 1,
@@ -117,6 +122,7 @@ void AAegisEnemyBase::BeginPlay()
 	BodyMaterial = Body->CreateDynamicMaterialInstance(0, Graybox);
 	HeadMaterial = Head->CreateDynamicMaterialInstance(0, Graybox);
 	InitCharacterMesh();
+	InitArmorPlates();
 	UpdateLook();
 }
 
@@ -288,6 +294,22 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 	}
 
 	OnDamaged.Broadcast(Result);
+	LastHitDamage = Result.IncomingDamage;
+	if (AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(Result.Instigator))
+	{
+		EAegisHitKind Kind = PendingHitKind;
+		if (Kind == EAegisHitKind::Normal && Result.bHeadshot)
+		{
+			Kind = EAegisHitKind::Head;
+		}
+		Player->NotifyHitConfirmed(Result, this, Kind);
+	}
+	PendingHitKind = EAegisHitKind::Normal;
+	DropArmorShards(Result.ArmorDamage, GetActorLocation());
+	if (!Result.bKilled)
+	{
+		ApplyHitReaction(Result);
+	}
 
 	if (Result.bKilled)
 	{
@@ -304,6 +326,302 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 		if (GetHealth() <= Threshold * GetMaxHealth())
 		{
 			BeginGloryStagger();
+		}
+	}
+}
+
+// ---------------------------------------------------------------- Weapon effects
+
+void AAegisEnemyBase::ApplyBurn(float DPS, float Duration, AActor* InInstigator)
+{
+	if (bDead) { return; }
+	BurnDPS = DPS;
+	BurnEnd = LocalTime + Duration;
+	BurnInstigator = InInstigator;
+}
+
+void AAegisEnemyBase::StripArmor()
+{
+	if (bDead) { return; }
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetArmorAttribute(), 0.f);
+	for (int32 i = 0; i < Plates.Num(); ++i)
+	{
+		BreakPlate(i, GetActorForwardVector());
+	}
+}
+
+void AAegisEnemyBase::BreakBonds()
+{
+	ClearBonds();
+	if (AAegisEnemyBase* Source = BondSource.Get())
+	{
+		Source->BondTargets.Remove(this);
+	}
+	BondSource.Reset();
+}
+
+// ---------------------------------------------------------------- Armor plates + weak points
+
+void AAegisEnemyBase::InitArmorPlates()
+{
+	if (!EnemyData || EnemyData->ArmorPlates.IsEmpty())
+	{
+		return;
+	}
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* Graybox = EnemyData->GrayboxMaterial.Get();
+	if (!Graybox) { Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox")); }
+	USceneComponent* Root = bUsesCharacterMesh ? static_cast<USceneComponent*>(GetMesh()) : GetRootComponent();
+
+	auto MakePart = [&](UStaticMesh* PartMesh, const FName& Bone, const FTransform& Local, const TCHAR* Tag) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(PartMesh);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // found by the shot's ray (ProcessPelletHit), not by collision
+		C->SetCastShadow(false);
+		C->ComponentTags.Add(Tag);
+		C->RegisterComponent();
+		const bool bSocket = bUsesCharacterMesh && Bone != NAME_None && GetMesh()->DoesSocketExist(Bone);
+		C->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform, bSocket ? Bone : NAME_None);
+		C->SetRelativeTransform(Local);
+		if (Graybox)
+		{
+			C->SetMaterial(0, UMaterialInstanceDynamic::Create(Graybox, this));
+		}
+		return C;
+	};
+
+	for (int32 i = 0; i < EnemyData->ArmorPlates.Num(); ++i)
+	{
+		const FAegisArmorPlateDef& Def = EnemyData->ArmorPlates[i];
+		FPlateState State;
+		State.Def = i;
+		State.Health = Def.Health;
+		UStaticMesh* PlateMesh = Def.Mesh ? Def.Mesh.Get() : Cube;
+		const FVector MeshSize = PlateMesh ? PlateMesh->GetBounds().BoxExtent * 2.f : FVector(100.f);
+		const FVector Scale = Def.Size / MeshSize.ComponentMax(FVector(1.f));
+		State.Plate = MakePart(PlateMesh, Def.Bone, FTransform(Def.Rotation, Def.Offset, Def.Size / FVector(FMath::Max(MeshSize.X, 1.f), FMath::Max(MeshSize.Y, 1.f), FMath::Max(MeshSize.Z, 1.f))), TEXT("ArmorPlate"));
+		State.Weak = MakePart(Sphere, Def.Bone, FTransform(FRotator::ZeroRotator, Def.Offset, FVector(EnemyData->WeakPointRadius * 2.f / 100.f)), TEXT("WeakPoint"));
+		State.Weak->SetVisibility(false);
+		(void)Scale;
+		for (UStaticMeshComponent* Part : { State.Plate.Get() })
+		{
+			if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0)))
+			{
+				M->SetVectorParameterValue(TEXT("Color"), EnemyData->PlateColor);
+			}
+		}
+		Plates.Add(State);
+	}
+}
+
+int32 AAegisEnemyBase::GetPlatesLeft() const
+{
+	int32 N = 0;
+	for (const FPlateState& P : Plates) { N += P.bBroken ? 0 : 1; }
+	return N;
+}
+
+int32 AAegisEnemyBase::GetWeakPointsOpen() const
+{
+	int32 N = 0;
+	for (const FPlateState& P : Plates) { N += (P.bBroken && P.Weak && P.Weak->IsVisible()) ? 1 : 0; }
+	return N;
+}
+
+FVector AAegisEnemyBase::GetWeakPointLocation(int32 Index) const
+{
+	return Plates.IsValidIndex(Index) && Plates[Index].Weak ? Plates[Index].Weak->GetComponentLocation() : FVector::ZeroVector;
+}
+
+FVector AAegisEnemyBase::GetPlateLocation(int32 Index) const
+{
+	return Plates.IsValidIndex(Index) && Plates[Index].Plate ? Plates[Index].Plate->GetComponentLocation() : FVector::ZeroVector;
+}
+
+namespace
+{
+	/** Ray (Start + t * Dir) against the box [-Extent, Extent] (slab method); returns the entry t or -1. */
+	float RayBox(const FVector& Start, const FVector& Dir, const FVector& Extent)
+	{
+		float TMin = 0.f, TMax = TNumericLimits<float>::Max();
+		for (int32 Axis = 0; Axis < 3; ++Axis)
+		{
+			if (FMath::IsNearlyZero(Dir[Axis]))
+			{
+				if (FMath::Abs(Start[Axis]) > Extent[Axis]) { return -1.f; }
+				continue;
+			}
+			float T1 = (-Extent[Axis] - Start[Axis]) / Dir[Axis];
+			float T2 = (Extent[Axis] - Start[Axis]) / Dir[Axis];
+			if (T1 > T2) { Swap(T1, T2); }
+			TMin = FMath::Max(TMin, T1);
+			TMax = FMath::Min(TMax, T2);
+			if (TMin > TMax) { return -1.f; }
+		}
+		return TMin;
+	}
+
+	float RaySphere(const FVector& Start, const FVector& Dir, const FVector& Centre, float Radius)
+	{
+		const FVector M = Start - Centre;
+		const float B = FVector::DotProduct(M, Dir);
+		const float C = M.SizeSquared() - Radius * Radius;
+		const float Disc = B * B - C;
+		if (Disc < 0.f) { return -1.f; }
+		const float T = -B - FMath::Sqrt(Disc);
+		return T >= 0.f ? T : (C <= 0.f ? 0.f : -1.f);
+	}
+}
+
+float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage)
+{
+	if (bDead || Plates.IsEmpty() || !EnemyData)
+	{
+		return Damage;
+	}
+	// Plates and weak points are found by the shot's ray, not by collision: they sit on / in the hit volumes of the body.
+	// The first one the ray enters in front of the surface it hit takes the shot.
+	const FVector Dir = ShotDirection.GetSafeNormal();
+	const FVector Start = Hit.TraceStart;
+	const float MaxT = Hit.Distance + 60.f;   // plates sit inside the body hit volume: allow for its depth
+	int32 BestIndex = INDEX_NONE;
+	float BestT = TNumericLimits<float>::Max();
+	bool bBestWeak = false;
+	for (int32 i = 0; i < Plates.Num(); ++i)
+	{
+		const FPlateState& P = Plates[i];
+		float T = -1.f;
+		bool bWeak = false;
+		if (!P.bBroken && P.Plate)
+		{
+			const FTransform& Tr = P.Plate->GetComponentTransform();
+			const FVector Extent = P.Plate->GetStaticMesh() ? P.Plate->GetStaticMesh()->GetBounds().BoxExtent : FVector(50.f);
+			T = RayBox(Tr.InverseTransformPosition(Start), Tr.InverseTransformVector(Dir), Extent);
+		}
+		else if (P.bBroken && P.Weak && P.Weak->IsVisible())
+		{
+			T = RaySphere(Start, Dir, P.Weak->GetComponentLocation(), EnemyData->WeakPointRadius);
+			bWeak = true;
+		}
+		if (T >= 0.f && T <= MaxT && T < BestT)
+		{
+			BestT = T;
+			BestIndex = i;
+			bBestWeak = bWeak;
+		}
+	}
+	if (BestIndex == INDEX_NONE)
+	{
+		return Damage;
+	}
+	FPlateState& P = Plates[BestIndex];
+	if (bBestWeak)
+	{
+		PendingHitKind = EAegisHitKind::WeakPoint;
+		// One hit kills: enough damage to pass armor and health.
+		return EnemyData->bWeakPointKills ? (GetHealth() + GetArmor() * 4.f + 1000.f) : Damage * 2.f;
+	}
+	// The plate takes the hit; a little of it still reaches the body.
+	if (PendingHitKind < EAegisHitKind::Armor) { PendingHitKind = EAegisHitKind::Armor; }
+	P.Health -= Damage;
+	HitFlashEnd = LocalTime + EnemyData->HitFlashTime;
+	DropArmorShards(Damage, Start + Dir * BestT);
+	if (P.Health <= 0.f)
+	{
+		BreakPlate(BestIndex, ShotDirection);
+	}
+	return Damage * EnemyData->PlateDamagePassThrough;
+}
+
+void AAegisEnemyBase::BreakPlate(int32 Index, FVector ShotDirection)
+{
+	if (!Plates.IsValidIndex(Index) || Plates[Index].bBroken || !EnemyData)
+	{
+		return;
+	}
+	FPlateState& P = Plates[Index];
+	P.bBroken = true;
+	const FTransform T = P.Plate->GetComponentTransform();
+	const FAegisArmorPlateDef& Def = EnemyData->ArmorPlates[P.Def];
+	P.Plate->SetVisibility(false);
+	P.Plate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	// The plate falls off as a physics piece, thrown out along the shot; its spot glows yellow (weak point).
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AAegisGib* Gib = GetWorld()->SpawnActor<AAegisGib>(AAegisGib::StaticClass(), T.GetLocation(), T.Rotator(), Params))
+	{
+		FVector Out = (T.GetLocation() - GetActorLocation()).GetSafeNormal2D();
+		const FVector Velocity = (ShotDirection.GetSafeNormal() * 0.5f + Out) * 380.f + FVector::UpVector * 280.f + GetVelocity();
+		Gib->Launch(P.Plate->GetStaticMesh(), T.GetScale3D(), Velocity, FMath::VRand() * 500.f, 8.f);
+	}
+	P.Weak->SetVisibility(true);
+	if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(P.Weak->GetMaterial(0)))
+	{
+		M->SetVectorParameterValue(TEXT("Color"), EnemyData->WeakPointColor);
+		M->SetScalarParameterValue(TEXT("Glow"), EnemyData->WeakPointGlow);
+	}
+	(void)Def;
+	// A shed plate always gives one armor shard (blue pickup).
+	if (ShardsDropped < EnemyData->MaxArmorShards)
+	{
+		if (UAegisLootSubsystem* Loot = GetWorld()->GetSubsystem<UAegisLootSubsystem>())
+		{
+			Loot->SpawnDrops({ EAegisLootType::ArmorShard }, T.GetLocation());
+			++ShardsDropped;
+		}
+	}
+	if (AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		if (USoundBase* Snd = Player->GetFeelTuning()->PlateBreakSound.Get()) { UGameplayStatics::PlaySoundAtLocation(this, Snd, T.GetLocation()); }
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s plate %s broke, weak point open (%d plates left)"), *GetName(), *Def.Id.ToString(), GetPlatesLeft());
+	OnPlateBroken.Broadcast(Index, T.GetLocation());
+}
+
+void AAegisEnemyBase::UpdateWeakPoints()
+{
+	if (Plates.IsEmpty() || !EnemyData)
+	{
+		return;
+	}
+	// Weak points pulse (GDD feel: the glowing yellow spot reads at a glance).
+	const float Pulse = 0.7f + 0.3f * FMath::Sin(static_cast<float>(LocalTime) * 9.f);
+	for (FPlateState& P : Plates)
+	{
+		if (P.bBroken && P.Weak && P.Weak->IsVisible())
+		{
+			if (bDead)
+			{
+				P.Weak->SetVisibility(false);
+				continue;
+			}
+			if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(P.Weak->GetMaterial(0)))
+			{
+				M->SetScalarParameterValue(TEXT("Glow"), EnemyData->WeakPointGlow * Pulse);
+			}
+		}
+	}
+}
+
+void AAegisEnemyBase::DropArmorShards(float Damage, const FVector& Location)
+{
+	if (!EnemyData || EnemyData->DamagePerArmorShard <= 0.f || Damage <= 0.f || ShardsDropped >= EnemyData->MaxArmorShards)
+	{
+		return;
+	}
+	// Shards fall off while the armor / plate is shot (GDD §4.4 shards): one per DamagePerArmorShard of damage.
+	ShardDamageBank += Damage;
+	while (ShardDamageBank >= EnemyData->DamagePerArmorShard && ShardsDropped < EnemyData->MaxArmorShards)
+	{
+		ShardDamageBank -= EnemyData->DamagePerArmorShard;
+		if (UAegisLootSubsystem* Loot = GetWorld()->GetSubsystem<UAegisLootSubsystem>())
+		{
+			Loot->SpawnDrops({ EAegisLootType::ArmorShard }, Location);
+			++ShardsDropped;
 		}
 	}
 }
@@ -1229,6 +1547,76 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 	if (KillType == EAegisKillType::Normal)
 	{
 		DetachHitLimbs();
+		StartRagdoll();
+	}
+	else if (KillType == EAegisKillType::GloryKill)
+	{
+		// GDD §4.8: the blow throws the body away from the player in a burst (blood + hydraulic fluid + sparks).
+		FVector Away = Killer ? (GetActorLocation() - Killer->GetActorLocation()).GetSafeNormal() : -GetActorForwardVector();
+		RagdollDirOverride = Away;
+		bHasRagdollDir = true;
+		if (EnemyData && EnemyData->GibFX)
+		{
+			const FVector Wound = GetActorLocation() + FVector(0.f, 0.f, 30.f);
+			if (UNiagaraComponent* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, EnemyData->GibFX, Wound, (-Away).Rotation(),
+				FVector(1.f), true, false))
+			{
+				UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(FX, TEXT("User.ImpactPositions"), { Wound });
+				UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector(FX, TEXT("User.ImpactNormals"), { -Away });
+				FX->SetVariableInt(TEXT("User.NumberOfHits"), 1);
+				FX->SetVariablePosition(TEXT("User.MuzzlePosition"), Wound - Away * 100.f);
+				FX->Activate(true);
+			}
+		}
+		StartRagdoll();
+	}
+}
+
+void AAegisEnemyBase::StartRagdoll()
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!EnemyData || !EnemyData->bRagdollOnDeath || !bUsesCharacterMesh || !SkelMesh || !SkelMesh->GetPhysicsAsset())
+	{
+		return;
+	}
+	// Direction of the killing shot (the last shot that hit this enemy in this frame), else straight back.
+	FVector Dir = bHasRagdollDir ? RagdollDirOverride : -GetActorForwardVector();
+	FName HitBone = NAME_None;
+	if (!bHasRagdollDir && ShotHitsFrame == GFrameCounter && ShotHits.Num() > 0)
+	{
+		Dir = ShotHits.Last().Value.GetSafeNormal();
+		HitBone = ShotHits.Last().Key.BoneName;
+	}
+	SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	SkelMesh->SetCollisionObjectType(ECC_PhysicsBody);
+	SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	SkelMesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	SkelMesh->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	SkelMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+	SkelMesh->SetAllBodiesSimulatePhysics(true);
+	SkelMesh->SetSimulatePhysics(true);
+	SkelMesh->SetAllBodiesPhysicsBlendWeight(1.f);
+	SkelMesh->WakeAllRigidBodies();
+	const float Scale = 1.f + (GetMaxHealth() > 0.f ? LastHitDamage / GetMaxHealth() : 0.f);
+	const FVector Impulse = Dir * EnemyData->RagdollImpulse * Scale + FVector::UpVector * EnemyData->RagdollUpImpulse;
+	SkelMesh->AddImpulse(Impulse, HitBone, /*bVelChange*/ true);
+	bRagdolled = true;
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s ragdoll (impulse %.0f cm/s)"), *GetName(), Impulse.Size());
+}
+
+void AAegisEnemyBase::ApplyHitReaction(const FAegisDamageResult& /*Result*/)
+{
+	if (!EnemyData)
+	{
+		return;
+	}
+	HitFlashEnd = LocalTime + EnemyData->HitFlashTime;
+	// A flinch push away from the shot, only for light enemies and not while staggered / executed.
+	if (EnemyData->HitKnockback > 0.f && !bGloryStaggered && !bBeingExecuted && ShotHitsFrame == GFrameCounter && ShotHits.Num() > 0)
+	{
+		FVector Dir = ShotHits.Last().Value;
+		Dir.Z = 0.f;
+		GetCharacterMovement()->AddImpulse(Dir.GetSafeNormal() * EnemyData->HitKnockback, /*bVelChange*/ true);
 	}
 }
 
@@ -1246,6 +1634,17 @@ void AAegisEnemyBase::Tick(float DeltaSeconds)
 		{
 			EndStagger();
 		}
+		if (LocalTime < BurnEnd)
+		{
+			// Dragon's Breath: burn damage every 0.25 s.
+			BurnAcc += DeltaSeconds;
+			if (BurnAcc >= 0.25f)
+			{
+				const float Damage = BurnDPS * BurnAcc;
+				BurnAcc = 0.f;
+				UAegisDamageLibrary::ApplyDamage(BurnInstigator.Get(), this, Damage, AegisTags::Damage_Type_Fire, nullptr, false);
+			}
+		}
 		UpdateAim();
 		UpdateAttack();
 		UpdateChain(DeltaSeconds);
@@ -1254,6 +1653,7 @@ void AAegisEnemyBase::Tick(float DeltaSeconds)
 	UpdateChainLine();
 	UpdateBonds();
 	UpdateBondBeams();
+	UpdateWeakPoints();
 	UpdateLook();
 	UpdateActionMontage();
 	FitBodyToMesh();
@@ -1271,6 +1671,17 @@ void AAegisEnemyBase::UpdateLook()
 	if (bDead)
 	{
 		Color = EnemyData->BodyColor * 0.3f;
+	}
+	else if (LocalTime < BurnEnd)
+	{
+		const float Flicker = 0.6f + 0.4f * FMath::Sin(static_cast<float>(LocalTime) * 25.f);
+		Color = FLinearColor(1.f, 0.35f, 0.05f);
+		Glow = 3.f * Flicker;
+	}
+	else if (LocalTime < HitFlashEnd)
+	{
+		Color = EnemyData->HitFlashColor;
+		Glow = EnemyData->HitFlashGlow;
 	}
 	else if (bGloryStaggered || bBeingExecuted)
 	{

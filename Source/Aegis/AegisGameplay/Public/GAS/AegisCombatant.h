@@ -10,6 +10,16 @@
 
 class UAegisVitalsTuning;
 
+/** What a player hit landed on (marker colour, feel). Higher value = stronger marker. */
+UENUM(BlueprintType)
+enum class EAegisHitKind : uint8
+{
+	Normal,
+	Armor,       // an armor plate absorbed the hit
+	Head,
+	WeakPoint,   // the glowing spot of a shed plate
+};
+
 /** What one damage hit did. Sent to the target after the attribute set resolved it. */
 USTRUCT(BlueprintType)
 struct AEGISGAMEPLAY_API FAegisDamageResult

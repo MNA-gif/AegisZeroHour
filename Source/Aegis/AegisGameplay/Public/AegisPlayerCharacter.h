@@ -30,12 +30,15 @@ class UAegisCombatTuning;
 class UAegisChronoComponent;
 class UGameplayAbility;
 class AAegisEnemyBase;
+class UAegisFeelTuning;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisDamagedSignature, const FAegisDamageResult&, Result);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisPlateLostSignature, int32, PlatesLeft);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisDiedSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisGloryKillSignature, AAegisEnemyBase*, Enemy);
+/** GDD §4.3 feel: a hit of the player landed on an enemy (damage result, enemy, hit a weak point / armor plate). */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisHitConfirmSignature, const FAegisDamageResult&, Result, AAegisEnemyBase*, Enemy, EAegisHitKind, Kind);
 
 UCLASS()
 class AEGISGAMEPLAY_API AAegisPlayerCharacter : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant
@@ -86,6 +89,41 @@ public:
 	/** E pressed / released (input, tests). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Interact") void StartInteract();
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Interact") void StopInteract();
+
+	// ---------- Game feel (DA_FeelTuning) ----------
+	/** Called by enemies when this player damaged them: marker, FOV punch, hit-stop, shake. */
+	void NotifyHitConfirmed(const FAegisDamageResult& Result, AAegisEnemyBase* Enemy, EAegisHitKind Kind = EAegisHitKind::Normal);
+	/** Camera shake in degrees (decays). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void AddCameraShake(float Degrees);
+	/** FOV kick in degrees (added on top, decays). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void AddFovPunch(float Degrees);
+	/** Real-time freeze (skipped during Chrono-Reflex). */
+	/** GDD §4.12 armor mods: raises max armor (Extra Plate I / II). Called at start and when a mod is bought. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Mods") void ApplyArmorMods();
+	UFUNCTION() void HandleModBought(const class UAegisModData* Mod);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void StartHitStop(float Seconds);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") const UAegisFeelTuning* GetFeelTuning() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") bool IsInHitStop() const { return HitStopRemaining > 0.f; }
+	/** How many hit-stops have started (tests and HUD read this; a stop can be shorter than a frame). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetHitStopCount() const { return HitStopCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetFovPunch() const { return FovPunch; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetCameraShake() const { return CameraShake; }
+	/** 0..1 how strong the speed lines are now (HUD). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetSpeedLines() const { return SpeedLines; }
+	/** 0..1 dash streak (HUD): jumps to 1 when a dash starts and fades. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetDashStreak() const { return DashStreak; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") FVector GetDashStreakDirection() const { return DashStreakDir; }
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Feel") FAegisHitConfirmSignature OnHitConfirmed;
+
+	// ---------- Glory kill motion (GDD §4.8) ----------
+	/** Slides the player to To and turns the view to Look in LungeTime; Variant 0..5 picks the camera style. */
+	void StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant);
+	/** The killing blow of an execution: FOV punch, shake, hit-stop. */
+	void ExecutionStrike();
+	/** Turns the control rotation to To in Time seconds (back from the execution). */
+	void StartControlBlend(const FRotator& To, float Time);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetLastExecutionVariant() const { return LastExecutionVariant; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") bool IsExecutionMoving() const { return ExecMoveTime < ExecMoveDuration; }
 
 	// IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
@@ -235,6 +273,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
 	TObjectPtr<UAegisCombatTuning> CombatTuning;
 
+	/** DA_FeelTuning; the class defaults are used when empty. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Aegis|Tuning")
+	TObjectPtr<UAegisFeelTuning> FeelTuning;
+
+	UFUNCTION() void HandleDashStarted();
+	UFUNCTION() void HandleSlideStarted();
+	UFUNCTION() void HandleJumped(int32 JumpIndex);
+	UFUNCTION() void HandleGroundSlam();
+	UFUNCTION() void HandleShockwaveFeel(FVector Location, float Radius, bool bFromSlam);
+	void UpdateFeel(float DeltaSeconds);
+	void EndHitStop();
+
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|GAS")
 	TSubclassOf<UGameplayAbility> GloryKillAbilityClass;
 
@@ -250,6 +300,26 @@ protected:
 
 private:
 	float CameraRoll = 0.f;
+	float FovPunch = 0.f;
+	// Execution motion / control blend
+	FVector ExecFrom = FVector::ZeroVector, ExecTo = FVector::ZeroVector;
+	FRotator ExecLookFrom = FRotator::ZeroRotator, ExecLookTo = FRotator::ZeroRotator;
+	float ExecMoveTime = 1.f, ExecMoveDuration = 1.f;
+	float ExecDip = 0.f, ExecRoll = 0.f, ExecCamRoll = 0.f;
+	int32 LastExecutionVariant = -1;
+	FRotator BlendFrom = FRotator::ZeroRotator, BlendTo = FRotator::ZeroRotator;
+	float BlendTime = 1.f, BlendDuration = 1.f;
+	void UpdateExecutionMotion(float DeltaSeconds);
+	float AimFov = 0.f;
+	float DashFovKick = 0.f;
+	float CameraShake = 0.f;
+	float DashRollKick = 0.f;
+	float SpeedLines = 0.f;
+	float DashStreak = 0.f;
+	FVector DashStreakDir = FVector::ForwardVector;
+	int32 HitStopCount = 0;
+	float AppliedExtraArmor = 0.f;
+	float HitStopRemaining = 0.f;
 	TSet<TWeakObjectPtr<AActor>> SlideKickedThisSlide;
 	float BaseFieldOfView = 90.f;
 	bool bDiedBroadcast = false;

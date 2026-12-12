@@ -1,6 +1,7 @@
 // GDD §4.5 Chrono-Reflex
 
 #include "Combat/AegisChronoComponent.h"
+#include "Data/AegisModStore.h"
 #include "Combat/AegisCombatEventsSubsystem.h"
 #include "AegisPlayerCharacter.h"
 #include "AegisGameplay.h"
@@ -89,7 +90,7 @@ void UAegisChronoComponent::GainEnergy(float Percent)
 	}
 
 	// GDD §4.6: Overdrive fills the bar twice as fast.
-	const float Gain = Percent * (ASC->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active) ? Tuning->ChronoGainMultiplierOverdrive : 1.f);
+	const float Gain = Percent * (1.f + UAegisModSubsystem::GetArmorStatsFor(this).ChronoGainBonus) * (ASC->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active) ? Tuning->ChronoGainMultiplierOverdrive : 1.f);
 	SetEnergy(GetEnergy() + Gain);
 	UE_LOG(LogAegisGameplay, Verbose, TEXT("Chrono +%.1f%% -> %.1f%%"), Gain, GetEnergy());
 	OnEnergyGained.Broadcast(Gain, GetEnergy());
@@ -195,7 +196,7 @@ void UAegisChronoComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	{
 		if (!bInfiniteEnergy)
 		{
-			SetEnergy(GetEnergy() - RealDelta * 100.f / Tuning->ChronoFullBarDuration);
+			SetEnergy(GetEnergy() - RealDelta * 100.f / (Tuning->ChronoFullBarDuration + UAegisModSubsystem::GetArmorStatsFor(this).ChronoDurationBonus));
 		}
 		// New weapons picked up during Chrono also run at real time.
 		ApplyTimeDilation(true);

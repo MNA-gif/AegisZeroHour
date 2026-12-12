@@ -35,6 +35,7 @@ public:
 
 private:
 	UFUNCTION() void HandleFinished();
+	UFUNCTION() void HandleStrike();
 
 	TWeakObjectPtr<AAegisEnemyBase> Target;
 	TWeakObjectPtr<AAegisPlayerCharacter> Player;

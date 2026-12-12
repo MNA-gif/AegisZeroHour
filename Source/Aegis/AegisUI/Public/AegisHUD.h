@@ -8,12 +8,15 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "Data/AegisLootTuning.h"
+#include "GAS/AegisCombatant.h"
 #include "AegisHUD.generated.h"
 
 class UUserWidget;
 class UAegisHUDData;
 class AAegisPlayerCharacter;
 class AAegisPickup;
+class AAegisEnemyBase;
+struct FAegisDamageResult;
 
 /** One line of the pickup list. */
 struct FAegisHUDPickupMessage
@@ -48,6 +51,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetPromptText() const { return LastPromptText; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetHoldFill() const { return LastHoldFill; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<float> GetDetectionArcFills() const;
+	/** Hit marker alpha now (0 = none) and its kind: 0 hit, 1 head, 2 kill, 3 weak point (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetHitMarkerAlpha() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetHitMarkerKind() const { return MarkerKind; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetSpeedLinesShown() const { return LastSpeedLines; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FLinearColor> GetDetectionArcColors() const;
 
 protected:
@@ -72,6 +79,11 @@ protected:
 	float UIScale() const;
 
 	UFUNCTION() void HandlePlateLost(int32 PlatesLeft);
+	UFUNCTION() void HandleHitConfirmed(const FAegisDamageResult& Result, AAegisEnemyBase* Enemy, EAegisHitKind Kind);
+	void DrawHitMarker();
+	/** GDD §4.11 workbench menu (while a bench is open). */
+	void DrawWorkbench();
+	void DrawMovementFx(const AAegisPlayerCharacter* Player);
 	UFUNCTION() void HandleLootCollected(EAegisLootType Type, AAegisPickup* Pickup);
 
 	/** DA_HUD: all sizes, colours, times and texts. */
@@ -100,6 +112,10 @@ private:
 	FString LastAmmoText;
 	FString LastVitalsText;
 	float LastCrosshairGap = 0.f;
+	float MarkerStart = -100.f;
+	float MarkerDuration = 0.f;
+	int32 MarkerKind = 0;
+	float LastSpeedLines = 0.f;
 	float LastChronoFill = 0.f;
 	int32 LastPlatesShown = 0;
 	int32 LastDashShown = 0;

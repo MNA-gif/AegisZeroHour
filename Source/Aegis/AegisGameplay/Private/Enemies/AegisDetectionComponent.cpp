@@ -1,6 +1,7 @@
 // GDD §4.9 Stealth · UAegisDetectionComponent (detection meter + alarm states)
 
 #include "Enemies/AegisDetectionComponent.h"
+#include "Data/AegisModStore.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisLightVolume.h"
 #include "Enemies/AegisAlarmZone.h"
@@ -478,7 +479,13 @@ void UAegisDetectionComponent::HearNoise(FVector Location, EAegisNoiseType Type,
 		return;
 	}
 	const UAegisDetectionTuning* T = GetTuning();
-	if (FVector::Dist(Location, Enemy->GetActorLocation()) > T->GetNoiseRadius(Type))
+	float NoiseScale = 1.f;
+	const APawn* NoisePawn = Cast<APawn>(NoiseInstigator);
+	if (NoisePawn && NoisePawn->IsPlayerControlled() && (Type == EAegisNoiseType::Dash || Type == EAegisNoiseType::GroundSlam))
+	{
+		NoiseScale = UAegisModSubsystem::GetArmorStatsFor(this).MovementNoiseMultiplier;   // Silent Servos
+	}
+	if (FVector::Dist(Location, Enemy->GetActorLocation()) > T->GetNoiseRadius(Type) * NoiseScale)
 	{
 		return;
 	}

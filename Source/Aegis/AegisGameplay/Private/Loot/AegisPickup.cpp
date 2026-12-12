@@ -1,6 +1,7 @@
 // GDD §4.7 / §4.4 pickups
 
 #include "Loot/AegisPickup.h"
+#include "Data/AegisModStore.h"
 #include "Economy/AegisEconomySubsystem.h"
 #include "Loot/AegisLootSubsystem.h"
 #include "AegisPlayerCharacter.h"
@@ -113,8 +114,8 @@ bool AAegisPickup::Collect(AAegisPlayerCharacter* Player)
 
 	switch (LootType)
 	{
-	case EAegisLootType::BioGelSmall:   Player->Heal(Tuning->BioGelSmallHealth); break;
-	case EAegisLootType::BioGelLarge:   Player->Heal(Tuning->BioGelLargeHealth); break;
+	case EAegisLootType::BioGelSmall:   Player->Heal(Tuning->BioGelSmallHealth * UAegisModSubsystem::GetArmorStatsFor(this).BioGelMultiplier); break;
+	case EAegisLootType::BioGelLarge:   Player->Heal(Tuning->BioGelLargeHealth * UAegisModSubsystem::GetArmorStatsFor(this).BioGelMultiplier); break;
 	case EAegisLootType::ArmorShard:    Player->AddArmor(Tuning->ArmorShardArmor); break;
 	case EAegisLootType::AmmoSmall:     Player->GetWeaponInventory()->AddUniversalAmmo(Tuning->SmallAmmo); break;
 	case EAegisLootType::AmmoUniversal: Player->GetWeaponInventory()->AddUniversalAmmo(Tuning->UniversalMagAmmo); break;

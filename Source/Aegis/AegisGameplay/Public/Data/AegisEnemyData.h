@@ -25,6 +25,26 @@ struct FAegisGibPiece
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore") TObjectPtr<class UStaticMesh> Mesh;
 };
 
+/** One armor plate on an enemy (Not in GDD; Nebil 12.12.2026): it takes the hits, breaks off and leaves a glowing yellow weak point. */
+USTRUCT(BlueprintType)
+struct FAegisArmorPlateDef
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") FName Id;
+	/** Bone (model) the plate sits on. With a gray box body: the actor root. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") FName Bone;
+	/** In the bone's space (cm / degrees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") FVector Offset = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") FRotator Rotation = FRotator::ZeroRotator;
+	/** Size of the plate in cm (X, Y, Z of the cube mesh). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") FVector Size = FVector(30.f, 30.f, 30.f);
+	/** Damage the plate takes before it breaks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate", meta = (ClampMin = "1")) float Health = 60.f;
+	/** Own mesh; empty = the engine cube. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") TObjectPtr<class UStaticMesh> Mesh;
+};
+
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisEnemyData : public UPrimaryDataAsset
 {
@@ -416,4 +436,36 @@ public:
 	/** Burst at the wound (GDD §4.8: blood + hydraulic fluid + sparks). Niagara with User.ImpactPositions / ImpactNormals / NumberOfHits. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore")
 	TObjectPtr<class UNiagaraSystem> GibFX;
+
+	// ---------- Hit feel + ragdoll (Not in GDD: feel values) ----------
+
+	/** A shot kill turns the model into a physics ragdoll (glory kills and takedowns keep their animation). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") bool bRagdollOnDeath = true;
+	/** Speed given to the ragdoll along the killing shot (cm/s), scaled by 1 + damage / max health. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollImpulse = 520.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollUpImpulse = 160.f;
+	/** Push (cm/s) a normal hit gives while alive; 0 = heavy enemy, no flinch. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitKnockback = 90.f;
+	/** Body flash on every hit. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "s")) float HitFlashTime = 0.07f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") FLinearColor HitFlashColor = FLinearColor(1.f, 1.f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0")) float HitFlashGlow = 3.f;
+
+	// ---------- Armor plates and weak points (Not in GDD; Nebil 12.12.2026) ----------
+
+	/** Plates on the body. Shots on a plate hurt the plate (and only PlateDamagePassThrough of it the enemy); a broken plate
+	 *  falls off and its spot glows yellow: one hit on it kills. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") TArray<FAegisArmorPlateDef> ArmorPlates;
+	/** Share of a plate hit that still reaches the enemy's own health / armor. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0", ClampMax = "1")) float PlateDamagePassThrough = 0.1f;
+	/** A weak point hit kills the enemy in one hit. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") bool bWeakPointKills = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "1", Units = "cm")) float WeakPointRadius = 16.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor WeakPointColor = FLinearColor(1.f, 0.85f, 0.05f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) float WeakPointGlow = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor PlateColor = FLinearColor(0.35f, 0.38f, 0.42f);
+	/** Armor shards (pickups, GDD §4.4) that fall off while the enemy loses plate or armor: one per this much damage. 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) float DamagePerArmorShard = 45.f;
+	/** At most this many shard pickups per enemy (the loot scarcity cap still applies). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) int32 MaxArmorShards = 3;
 };

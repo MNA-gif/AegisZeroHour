@@ -32,7 +32,23 @@ enum class EAegisAltFire : uint8
 	/** Light zoom (Wraith 1.3x). */
 	AimZoom,
 	/** Switch semi <-> full auto (Breacher). */
-	ToggleFullAuto
+	ToggleFullAuto,
+	/** Hold = aim (zoom), double tap while aiming = under-barrel shock grenade (Kodiak, GDD §6.2). */
+	AimGrenade,
+	/** Tap = gravity wave cone, hold = grab a physics object / enemy (Vektor, GDD §6.2). */
+	GravityWave,
+	/** Throws a singularity sphere (ARC-9, GDD §6.2). */
+	Singularity
+};
+
+/** How the primary fire finds its targets. */
+UENUM(BlueprintType)
+enum class EAegisWeaponKind : uint8
+{
+	/** One trace per bullet / pellet. */
+	Hitscan,
+	/** Chain arc: the first target takes full damage, the arc jumps on (ARC-9, GDD §6.2). */
+	Arc
 };
 
 UCLASS(BlueprintType)
@@ -82,6 +98,73 @@ public:
 	/** Zoom factor while aiming (AltFire = AimZoom). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Firing", meta = (ClampMin = "1", EditCondition = "AltFire == EAegisAltFire::AimZoom"))
 	float AimZoom = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Firing")
+	EAegisWeaponKind Kind = EAegisWeaponKind::Hitscan;
+
+	/** Energy used per shot from the magazine (ARC-9: 1 unit per pulse). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Firing", meta = (ClampMin = "1"))
+	int32 AmmoPerShot = 1;
+
+	// ---------- Alt fire: Kodiak shock grenade / Vektor wave / ARC-9 sphere (GDD §6.2; values from the GDD) ----------
+
+	/** Second tap within this time (while aiming) throws the grenade. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float AltDoubleTapWindow = 0.3f;
+	/** Charges (Kodiak 3) and the time one charge takes to come back (8 s). 0 charges = cooldown based alt fire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
+	int32 AltCharges = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float AltRechargeTime = 8.f;
+	/** Vektor 4 s, ARC-9 12 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float AltCooldown = 0.f;
+	/** ARC-9: 25 energy units. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
+	int32 AltEnergyCost = 0;
+	/** Grenade / explosion radius and damage (Kodiak 400 cm / 60, ARC-9 explosion 600 cm / 250). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "cm"))
+	float AltRadius = 400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
+	float AltDamage = 60.f;
+	/** Knock back speed (cm/s) for enemies in the radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "cm/s"))
+	float AltKnockback = 900.f;
+	/** Thrown projectile speed (cm/s) and fuse (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "cm/s"))
+	float AltProjectileSpeed = 2200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float AltFuseTime = 1.2f;
+	/** Vektor gravity wave: cone length (1200 cm), half angle, throw speed of light enemies, held object mass limit (150 kg), hold time before it grabs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "cm"))
+	float WaveRange = 1200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "1", ClampMax = "90", Units = "deg"))
+	float WaveHalfAngle = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "kg"))
+	float HoldMaxMass = 150.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float HoldDelay = 0.3f;
+	/** A thrown object deals 80 (light) .. 300 (heavy) damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
+	float ThrowDamageMin = 80.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
+	float ThrowDamageMax = 300.f;
+	/** ARC-9 singularity: pull radius (1000 cm) and time (3 s). The explosion uses AltRadius / AltDamage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "cm"))
+	float SingularityPullRadius = 1000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
+	float SingularityDuration = 3.f;
+
+	// ---------- Arc chain (Kind = Arc; ARC-9: 800 cm, 3 more targets, -20 % per jump) ----------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arc", meta = (ClampMin = "0", Units = "cm"))
+	float ChainRange = 800.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arc", meta = (ClampMin = "0"))
+	int32 ChainTargets = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arc", meta = (ClampMin = "0", ClampMax = "1"))
+	float ChainFalloffPerJump = 0.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arc")
+	FLinearColor ArcColor = FLinearColor(0.35f, 0.7f, 1.f);
 
 	// ---------- Damage ----------
 

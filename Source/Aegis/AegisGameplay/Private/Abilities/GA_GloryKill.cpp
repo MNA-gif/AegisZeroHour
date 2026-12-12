@@ -6,6 +6,7 @@
 #include "Data/AegisCombatTuning.h"
 #include "AegisGameplay.h"
 #include "AegisGameplayTags.h"
+#include "Data/AegisFeelTuning.h"
 #include "Abilities/AbilityTask_WaitOwnerTime.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
@@ -93,12 +94,17 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	const float Gap = Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Tuning->GloryKillStandOff;
 	FVector Dest = Enemy->GetActorLocation() + Away * Gap;
 	Dest.Z = Player->GetActorLocation().Z;
-	Player->SetActorLocation(Dest, false, nullptr, ETeleportType::TeleportPhysics);
-	if (PC)
+	// GDD §4.8 variants: front / back (player behind the enemy) / air (player in the air), two each, never the same twice in a row.
+	const bool bAir = Player->GetCharacterMovement()->IsFalling();
+	const bool bBehind = FVector::DotProduct(Enemy->GetActorForwardVector(), Away) < -0.3f;
+	const int32 Base = bAir ? 2 : bBehind ? 1 : 0;
+	int32 Variant = Base * 2;
+	if (Player->GetLastExecutionVariant() == Variant)
 	{
-		const FRotator Look = (Enemy->GetActorLocation() - Dest).Rotation();
-		PC->SetControlRotation(FRotator(-10.f, Look.Yaw, 0.f));
+		Variant += 1;
 	}
+	const FRotator Look = (Enemy->GetActorLocation() - Dest).Rotation();
+	Player->StartExecutionMotion(Dest, FRotator(-10.f, Look.Yaw, 0.f), Player->GetFeelTuning()->GloryKillLungeTime, Variant);
 
 	Player->OnGloryKillStarted.Broadcast(Enemy);
 
@@ -106,6 +112,19 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	UAbilityTask_WaitOwnerTime* Wait = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Tuning->GloryKillDuration);
 	Wait->OnFinish.AddDynamic(this, &UGA_GloryKill::HandleFinished);
 	Wait->ReadyForActivation();
+
+	// The killing blow lands a bit before the end (hit-stop, FOV punch, shake).
+	UAbilityTask_WaitOwnerTime* Strike = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Tuning->GloryKillDuration * Player->GetFeelTuning()->GloryKillStrikeAt);
+	Strike->OnFinish.AddDynamic(this, &UGA_GloryKill::HandleStrike);
+	Strike->ReadyForActivation();
+}
+
+void UGA_GloryKill::HandleStrike()
+{
+	if (Player.IsValid() && !bKilled)
+	{
+		Player->ExecutionStrike();
+	}
 }
 
 void UGA_GloryKill::HandleFinished()
@@ -138,7 +157,7 @@ void UGA_GloryKill::EndAbility(const FGameplayAbilitySpecHandle Handle, const FG
 			PC->SetIgnoreMoveInput(false);
 			PC->SetIgnoreLookInput(false);
 			// GDD §4.8: back to the direction the player looked before (0.15 s blend arrives with the animations).
-			PC->SetControlRotation(SavedControlRotation);
+			if (Player.IsValid()) { Player->StartControlBlend(SavedControlRotation, Player->GetFeelTuning()->GloryKillBlendBack); }
 		}
 		bInputLocked = false;
 	}

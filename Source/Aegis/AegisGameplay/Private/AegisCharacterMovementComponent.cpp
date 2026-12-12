@@ -1,6 +1,7 @@
 // GDD §4.2 Movement system · UAegisCharacterMovementComponent
 
 #include "AegisCharacterMovementComponent.h"
+#include "Data/AegisModStore.h"
 #include "AegisGameplay.h"
 #include "Data/AegisMovementTuning.h"
 #include "Components/CapsuleComponent.h"
@@ -40,7 +41,7 @@ void UAegisCharacterMovementComponent::SetTuning(const UAegisMovementTuning* InT
 	MaxAcceleration = Tuning->GroundAcceleration;
 	AirControl = Tuning->AirControl;
 	JumpZVelocity = Tuning->FirstJumpZVelocity;
-	DashCharges = Tuning->DashCharges;
+	DashCharges = GetMaxDashCharges();
 
 	// GDD §4.2: the camera drops 40 cm while sliding. The camera hangs on the capsule center,
 	// so a crouched capsule that is 40 cm shorter (half height) lowers it by exactly that much.
@@ -88,10 +89,15 @@ float UAegisCharacterMovementComponent::GetDashRechargeTime() const
 	return bOverdrive ? Tuning->DashRechargeTimeOverdrive : Tuning->DashRechargeTime;
 }
 
+int32 UAegisCharacterMovementComponent::GetMaxDashCharges() const
+{
+	return Tuning ? Tuning->DashCharges + UAegisModSubsystem::GetArmorStatsFor(this).ExtraDashCharges : 0;   // Dash Cell
+}
+
 float UAegisCharacterMovementComponent::GetDashRechargeAlpha() const
 {
 	const float RechargeTime = GetDashRechargeTime();
-	if (!Tuning || DashCharges >= Tuning->DashCharges || RechargeTime <= 0.f)
+	if (!Tuning || DashCharges >= GetMaxDashCharges() || RechargeTime <= 0.f)
 	{
 		return 1.f;
 	}
@@ -126,7 +132,7 @@ void UAegisCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick
 	LocalTime += DeltaTime;
 
 	// Dash charges refill one at a time.
-	if (Tuning && DashCharges < Tuning->DashCharges)
+	if (Tuning && DashCharges < GetMaxDashCharges())
 	{
 		DashRechargeProgress += DeltaTime;
 		if (DashRechargeProgress >= GetDashRechargeTime())

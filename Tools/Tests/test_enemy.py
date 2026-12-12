@@ -193,7 +193,7 @@ def scenario(c):
           "healthy: %s, 4 m: %s, killable now %s (health %.1f)" % (ok_not_staggered, ok_far, r1.is_glory_killable(), r1.get_health()))
     c.put_player(0, -2220, r1)                          # 220 cm away
     rot_before = c.pc.get_control_rotation()
-    t0 = c.now()
+    t0 = unreal.GameplayStatics.get_real_time_seconds(c.world)
     ok = c.pawn.try_glory_kill()
     yield
     blocked = c.pawn.is_in_glory_kill()
@@ -201,8 +201,9 @@ def scenario(c):
     unreal.AegisDamageLibrary.apply_damage(r2, c.pawn, 30.0, unreal.GameplayTag(), None)
     inv = len(c.player_hits) > n and c.player_hits[-1][2]
     yield from wait_until(c, lambda: len(c.glory_kills) > 0, 3.0)
-    dt = c.now() - t0
+    dt = unreal.GameplayStatics.get_real_time_seconds(c.world) - t0
     deaths = c.t(r1).deaths
+    yield from wait(c, 0.3)   # the look direction blends back in 0.15 s (GDD §4.8)
     rot_after = c.pc.get_control_rotation()
     check("F at 2.2 m: glory kill runs 0.8 s, player invulnerable", ok and blocked and inv and near(dt, 0.8, 0.05),
           "started %s, in progress %s, 30 dmg blocked %s, %.3f s" % (ok, blocked, inv, dt))

@@ -1,6 +1,10 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
+#include "AbilitySystemInterface.h"
+#include "GAS/AegisCombatant.h"
+#include "AegisPlayerCharacter.h"
+#include "Data/AegisFeelTuning.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Data/AegisWeaponData.h"
 #include "Data/AegisWeaponRules.h"
@@ -18,6 +22,7 @@
 #include "Engine/StaticMesh.h"
 #include "NiagaraComponent.h"
 #include "Enemies/AegisEnemyBase.h"
+#include "Data/AegisModStore.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
@@ -172,10 +177,74 @@ void AAegisWeaponBase::InitWeapon(const UAegisWeaponData* InData, UAegisWeaponIn
 {
 	Data = InData;
 	Inventory = InInventory;
-	AmmoInMagazine = Data ? Data->MagazineSize : 0;
 	bHasSuppressor = Data && Data->bStartsWithSuppressor;
 	bSuppressorAttached = bHasSuppressor;
+	AltChargeCount = Data ? static_cast<float>(Data->AltCharges) : 0.f;
+	AmmoInMagazine = Data ? GetMagazineSize() : 0;
+	RefreshMods();
+	AmmoInMagazine = Data ? GetMagazineSize() : 0;
+	if (UAegisModSubsystem* Mods = UAegisModSubsystem::Get(this))
+	{
+		Mods->OnModBought.AddUniqueDynamic(this, &AAegisWeaponBase::HandleModBought);
+	}
 	InitView();
+}
+
+void AAegisWeaponBase::HandleModBought(const UAegisModData* Mod)
+{
+	if (Mod && Data && Mod->Category == EAegisModCategory::Weapon && Mod->WeaponId == Data->WeaponId)
+	{
+		RefreshMods();
+	}
+}
+
+FAegisModStats AAegisWeaponBase::GetModStats() const
+{
+	const UAegisModSubsystem* Mods = Data ? UAegisModSubsystem::Get(this) : nullptr;
+	return Mods ? Mods->GetWeaponStats(Data->WeaponId) : FAegisModStats();
+}
+
+int32 AAegisWeaponBase::GetMagazineSize() const
+{
+	if (!Data) { return 0; }
+	const int32 Override = GetModStats().MagazineSizeOverride;
+	return Override > 0 ? Override : Data->MagazineSize;
+}
+
+float AAegisWeaponBase::GetAimZoom() const
+{
+	if (!Data) { return 1.f; }
+	const float Override = GetModStats().AimZoomOverride;
+	return FMath::Max(1.f, Override > 0.f ? Override : Data->AimZoom);
+}
+
+float AAegisWeaponBase::GetAimSpeedScale() const
+{
+	const float T = GetModStats().AimTimeMultiplier;
+	return T > 0.f ? 1.f / T : 1.f;
+}
+
+bool AAegisWeaponBase::IsThermalActive() const
+{
+	return bAiming && GetModStats().bThermalVision;
+}
+
+void AAegisWeaponBase::RefreshMods()
+{
+	if (!Data) { return; }
+	// A removable mod (the Wraith suppressor) is the one the weapon can put on and off with V.
+	if (const UAegisModSubsystem* Mods = UAegisModSubsystem::Get(this))
+	{
+		for (const UAegisModData* Mod : Mods->GetModsForWeapon(Data->WeaponId))
+		{
+			if (Mod->bRemovable && Mods->IsOwned(Mod->ModId) && !bHasSuppressor)
+			{
+				bHasSuppressor = true;
+				bSuppressorAttached = true;
+				OnSuppressorChanged.Broadcast(true);
+			}
+		}
+	}
 }
 
 bool AAegisWeaponBase::IsSuppressed() const
@@ -283,6 +352,29 @@ void AAegisWeaponBase::AltFirePressed()
 		bFullAuto = !bFullAuto;
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s: %s"), *Data->WeaponId.ToString(), bFullAuto ? TEXT("full auto") : TEXT("semi auto"));
 		break;
+	case EAegisAltFire::AimGrenade:
+	{
+		// Hold = aim; a second tap right after the first throws the shock grenade (GDD §6.2, [ZORUNLU] double tap).
+		const bool bDoubleTap = LocalTime - LastAltPressTime <= Data->AltDoubleTapWindow;
+		bAiming = true;
+		if (bDoubleTap)
+		{
+			ThrowShockGrenade();
+			LastAltPressTime = -100.0;
+		}
+		else
+		{
+			LastAltPressTime = LocalTime;
+		}
+		break;
+	}
+	case EAegisAltFire::GravityWave:
+		bAltHeld = true;
+		AltPressTime = LocalTime;
+		break;
+	case EAegisAltFire::Singularity:
+		LaunchSingularity();
+		break;
 	default:
 		break;
 	}
@@ -290,21 +382,44 @@ void AAegisWeaponBase::AltFirePressed()
 
 void AAegisWeaponBase::AltFireReleased()
 {
-	if (Data && Data->AltFire == EAegisAltFire::AimZoom)
+	if (!Data) { return; }
+	if (Data->AltFire == EAegisAltFire::AimZoom || Data->AltFire == EAegisAltFire::AimGrenade)
 	{
 		bAiming = false;
+	}
+	else if (Data->AltFire == EAegisAltFire::GravityWave && bAltHeld)
+	{
+		bAltHeld = false;
+		if (bHolding)
+		{
+			ReleaseGrab(true);   // let go = throw
+		}
+		else if (LocalTime - AltPressTime < Data->HoldDelay)
+		{
+			FireGravityWave();   // quick tap = wave
+		}
 	}
 }
 
 void AAegisWeaponBase::StartReload()
 {
-	if (!Data || !Inventory || bReloading || AmmoInMagazine >= Data->MagazineSize || Inventory->GetReserve(Data->AmmoPool) <= 0)
+	if (!Data || !Inventory || bReloading || AmmoInMagazine >= GetMagazineSize() || Inventory->GetReserve(Data->AmmoPool) <= 0)
 	{
 		return;
 	}
 
 	bReloading = true;
-	ReloadEndTime = LocalTime + Data->ReloadTime;
+	const FAegisModStats Mods = GetModStats();
+	float ReloadTime = Data->ReloadTime * Mods.ReloadTimeMultiplier;
+	if (Mods.ReloadTimeOverride > 0.f)
+	{
+		ReloadTime = Mods.ReloadTimeOverride;   // Automatic Feed Drum: the drum swap
+	}
+	if (Mods.FastReloadEvery > 0 && (ReloadsDone + 1) % Mods.FastReloadEvery == 0)
+	{
+		ReloadTime = Mods.FastReloadTime;       // Double Magazine: every second reload is quick
+	}
+	ReloadEndTime = LocalTime + ReloadTime;
 	if (CVarAegisWeaponDebug.GetValueOnGameThread() > 0)
 	{
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s: reload (%.2f s)"), *Data->WeaponId.ToString(), Data->ReloadTime);
@@ -324,7 +439,8 @@ void AAegisWeaponBase::FinishReload()
 		return;
 	}
 
-	AmmoInMagazine += Inventory->ConsumeReserve(Data->AmmoPool, Data->MagazineSize - AmmoInMagazine);
+	++ReloadsDone;
+	AmmoInMagazine += Inventory->ConsumeReserve(Data->AmmoPool, GetMagazineSize() - AmmoInMagazine);
 	ResyncFireClock();
 }
 
@@ -335,6 +451,7 @@ void AAegisWeaponBase::Tick(float DeltaSeconds)
 	// Own clock: DeltaSeconds already carries this actor's time dilation (Chrono Reflex, M0 step 7).
 	LocalTime += DeltaSeconds;
 	UpdateView(DeltaSeconds);
+	UpdateAlt(DeltaSeconds);
 
 	if (bReloading && LocalTime >= ReloadEndTime)
 	{
@@ -411,7 +528,7 @@ bool AAegisWeaponBase::FireShot()
 		return false;
 	}
 
-	--AmmoInMagazine;
+	AmmoInMagazine = FMath::Max(0, AmmoInMagazine - FMath::Max(1, Data->AmmoPerShot));
 	++ShotsFired;
 	if (OwnerPawn->IsPlayerControlled())
 	{
@@ -423,10 +540,13 @@ bool AAegisWeaponBase::FireShot()
 	FVector ViewLocation;
 	FRotator ViewRotation;
 	OwnerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	// The aim is the control rotation: camera shake / tilt / FOV kicks (game feel) never move where the shot goes.
+	ViewRotation = OwnerController->GetControlRotation();
 	const FVector Aim = ViewRotation.Vector();
 
 	// GDD §4.2: sliding makes the weapon more accurate.
-	float SpreadDeg = Data->SpreadDegrees;
+	const FAegisModStats Mods = GetModStats();
+	float SpreadDeg = Data->SpreadDegrees * Mods.SpreadMultiplier;
 	const UAegisCharacterMovementComponent* Move = OwnerPawn->FindComponentByClass<UAegisCharacterMovementComponent>();
 	const UAegisWeaponRules* Rules = Inventory ? Inventory->GetRules() : nullptr;
 	if (Move && Move->IsSliding() && Rules)
@@ -448,46 +568,102 @@ bool AAegisWeaponBase::FireShot()
 	TArray<FHitResult> EffectHits;
 	TArray<FVector> TraceEnds;
 
-	for (int32 Pellet = 0; Pellet < Data->PelletsPerShot; ++Pellet)
+	TMap<TObjectPtr<AActor>, int32> PelletCounts;
+
+	if (Data->Kind == EAegisWeaponKind::Arc)
 	{
-		const FVector Dir = SpreadRad > 0.f ? FMath::VRandCone(Aim, SpreadRad) : Aim;
-		const FVector End = ViewLocation + Dir * Data->MaxRange;
+		// Chain arc (ARC-9): one ray finds the first target, the arc jumps on from there.
+		ApplyArcShot(ViewLocation, Aim, Mods);
+		PelletsHit = 1;
+	}
+	else for (int32 Pellet = 0; Pellet < Data->PelletsPerShot; ++Pellet)
+	{
+		const FVector FirstDir = SpreadRad > 0.f ? FMath::VRandCone(Aim, SpreadRad) : Aim;
+		FVector SegStart = ViewLocation;
+		FVector SegDir = FirstDir;
+		float Travelled = 0.f;
+		int32 PierceLeft = Mods.PierceEnemies;
+		int32 BouncesLeft = Mods.Ricochets;
+		FCollisionQueryParams PelletParams = Params;
+		bool bFirstSegment = true;
 
-		FHitResult Hit;
-		const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, End, ECC_Visibility, Params);
-
-		if (bDebug)
+		// A bullet can go through enemies (Armor Piercing Core / Tungsten Round), thin cover and bounce (Dense Current).
+		for (int32 Segment = 0; Segment < 8; ++Segment)
 		{
-			DrawDebugLine(GetWorld(), ViewLocation, bHit ? Hit.ImpactPoint : End, bHit ? FColor::Red : FColor::Silver, false, 1.f, 0, 0.5f);
-		}
-		TraceEnds.Add(bHit ? FVector(Hit.ImpactPoint) : End);
-		if (bHit)
-		{
-			EffectHits.Add(Hit);
-		}
+			const FVector End = SegStart + SegDir * FMath::Max(1.f, Data->MaxRange - Travelled);
+			FHitResult Hit;
+			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, SegStart, End, ECC_Visibility, PelletParams);
+			if (bDebug)
+			{
+				DrawDebugLine(GetWorld(), SegStart, bHit ? Hit.ImpactPoint : End, bHit ? FColor::Red : FColor::Silver, false, 1.f, 0, 0.5f);
+			}
+			if (bFirstSegment)
+			{
+				TraceEnds.Add(bHit ? FVector(Hit.ImpactPoint) : End);
+				if (bHit) { EffectHits.Add(Hit); }
+				bFirstSegment = false;
+			}
+			if (!bHit)
+			{
+				break;
+			}
+			Travelled += Hit.Distance;
 
-		AActor* HitActor = bHit ? Hit.GetActor() : nullptr;
-		if (!HitActor)
-		{
-			continue;
-		}
+			AActor* HitActor = Hit.GetActor();
+			AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(HitActor);
+			const bool bDamageable = HitActor && (HitActor->GetClass()->ImplementsInterface(UAegisCombatant::StaticClass()) || Cast<IAbilitySystemInterface>(HitActor)) && !(Enemy && Enemy->IsDead());
+			if (bDamageable)
+			{
+				const bool bHead = (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Head")))
+					|| Hit.BoneName.ToString().Contains(TEXT("head"));
 
-		const bool bHead = (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Head")))
-			|| Hit.BoneName.ToString().Contains(TEXT("head"));
-
-		float PelletDamage = Data->Damage * DamageFalloff(Hit.Distance) * (IsSuppressorAttached() ? Data->SuppressorDamageMultiplier : 1.f);
-		if (bHead)
-		{
-			PelletDamage *= Data->HeadshotMultiplier;
-			++Headshots;
-			HeadshotTargets.Add(HitActor);
-		}
-
-		++PelletsHit;
-		DamageByTarget.FindOrAdd(HitActor) += PelletDamage;
-		if (AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(HitActor))
-		{
-			Enemy->NoteBulletHit(Hit, Dir);   // the limbs this shot hit come off if it kills
+				float PelletDamage = Data->Damage * DamageFalloff(Travelled) * (IsSuppressorAttached() ? Data->SuppressorDamageMultiplier : 1.f) * Mods.DamageMultiplier;
+				if (Enemy && Mods.ArmoredDamageMultiplier != 1.f && (Enemy->GetArmor() > 0.f || Enemy->GetPlatesLeft() > 0))
+				{
+					PelletDamage *= Mods.ArmoredDamageMultiplier;   // Armor Piercing Core: +60 % against armor
+				}
+				if (bHead)
+				{
+					PelletDamage *= Data->HeadshotMultiplier;
+					++Headshots;
+					HeadshotTargets.Add(HitActor);
+				}
+				++PelletsHit;
+				PelletCounts.FindOrAdd(HitActor) += 1;
+				if (Enemy)
+				{
+					Enemy->NoteBulletHit(Hit, SegDir);   // the limbs this shot hit come off if it kills
+					// Armor plates take the hit, a weak point turns it lethal (damage that goes on to the body).
+					PelletDamage = Enemy->ProcessPelletHit(Hit, SegDir, PelletDamage);
+				}
+				DamageByTarget.FindOrAdd(HitActor) += PelletDamage;
+				if (PierceLeft > 0)
+				{
+					--PierceLeft;
+					PelletParams.AddIgnoredActor(HitActor);
+					SegStart = Hit.ImpactPoint + SegDir;
+					continue;
+				}
+				break;
+			}
+			// World hit.
+			if (HitActor)
+			{
+				if (Mods.bPierceThinCover && Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Thin")))
+				{
+					PelletParams.AddIgnoredComponent(Hit.GetComponent());
+					SegStart = Hit.ImpactPoint + SegDir;
+					continue;
+				}
+				if (!Enemy && BouncesLeft > 0)
+				{
+					--BouncesLeft;
+					SegDir = (SegDir - 2.f * FVector::DotProduct(SegDir, Hit.ImpactNormal) * FVector(Hit.ImpactNormal)).GetSafeNormal();
+					SegStart = Hit.ImpactPoint + Hit.ImpactNormal * 2.f;
+					continue;
+				}
+			}
+			break;
 		}
 	}
 
@@ -495,6 +671,19 @@ bool AAegisWeaponBase::FireShot()
 	for (const TPair<TObjectPtr<AActor>, float>& Pair : DamageByTarget)
 	{
 		UAegisDamageLibrary::ApplyDamage(OwnerPawn, Pair.Key, Pair.Value, Data->DamageType, nullptr, HeadshotTargets.Contains(Pair.Key));
+		if (AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(Pair.Key.Get()); Enemy && !Enemy->IsDead())
+		{
+			// Dragon's Breath: the target burns. Shock Choke: enough pellets in one shot stagger it.
+			if (Mods.BurnDPS > 0.f && Mods.BurnDuration > 0.f)
+			{
+				Enemy->ApplyBurn(Mods.BurnDPS, Mods.BurnDuration, OwnerPawn);
+			}
+			const int32* Count = PelletCounts.Find(Pair.Key);
+			if (Mods.StaggerPelletThreshold > 0 && Count && *Count >= Mods.StaggerPelletThreshold)
+			{
+				Enemy->ApplyStagger(Mods.StaggerTime);
+			}
+		}
 	}
 
 	if (bDebug)
@@ -508,8 +697,12 @@ bool AAegisWeaponBase::FireShot()
 	if (APlayerController* PC = Cast<APlayerController>(OwnerController))
 	{
 		FRotator Control = PC->GetControlRotation();
-		Control.Pitch = FRotator::NormalizeAxis(Control.Pitch) + Data->RecoilPitch;
+		Control.Pitch = FRotator::NormalizeAxis(Control.Pitch) + Data->RecoilPitch * Mods.RecoilMultiplier;
 		PC->SetControlRotation(Control);
+	}
+	if (AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(OwnerPawn))
+	{
+		Shooter->AddCameraShake(Data->RecoilPitch * Mods.RecoilMultiplier * Shooter->GetFeelTuning()->ShotShakePerRecoil);
 	}
 
 	PlayShotEffects(Aim, EffectHits, TraceEnds);

@@ -199,7 +199,7 @@ def scenario(c):
     # ---- aegis.GiveAllWeapons + slot switch ----
     c.console("aegis.GiveAllWeapons"); yield
     c.bind_current()
-    check("aegis.GiveAllWeapons: Breacher in slot 2, pool full", c.inv.get_weapon_count() == 2 and c.inv.get_reserve(KIN) == 240
+    check("aegis.GiveAllWeapons: Breacher in slot 2, pool full", c.inv.get_weapon_count() == 5 and c.inv.get_reserve(KIN) == 240
           and str(c.inv.get_weapon_in_slot(1).get_weapon_data().get_editor_property("weapon_id")) == "Breacher",
           "count %d pool %d" % (c.inv.get_weapon_count(), c.inv.get_reserve(KIN)))
 
@@ -256,9 +256,10 @@ def scenario(c):
 
     # ---- Universal ammo 60 / 40 and pool cap ----
     k0 = c.inv.get_reserve(KIN)
+    e0 = c.inv.get_reserve(ENE)
     c.inv.add_universal_ammo(20)
-    check("Universal ammo 20: 12 to the held pool (Kinetic), 8 to Energy (no Energy weapon -> cap 0)",
-          c.inv.get_reserve(KIN) == min(240, k0 + 12) and c.inv.get_reserve(ENE) == 0,
+    check("Universal ammo 20: 12 to the held pool (Kinetic), 8 to Energy (up to its 300 cap)",
+          c.inv.get_reserve(KIN) == min(240, k0 + 12) and c.inv.get_reserve(ENE) == min(300, e0 + 8),
           "kinetic %d -> %d, energy %d" % (k0, c.inv.get_reserve(KIN), c.inv.get_reserve(ENE)))
     added = c.inv.add_ammo(KIN, 1000)
     check("Pool is capped at the largest ReserveMax (240)", c.inv.get_reserve(KIN) == 240, "added %d, pool %d" % (added, c.inv.get_reserve(KIN)))
