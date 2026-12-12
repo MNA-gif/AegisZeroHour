@@ -146,6 +146,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") void BeginOverdrive();
 	/** GDD §4.6: Vural is dead - visor turns blue, VALKYRIE speaks. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") void EndOverdrive();
+	/** GDD §4.3: a VALKYRIE line by key (DA_CombatTuning ValkyrieLines), never the same within 30 s. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool SayValkyrie(FName Key);
+	/** GDD §6 Ch1 end: the temporary suppressor shorts out and falls off ("Suppressor module failure"). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") void BreakTemporarySuppressor();
 	/** True for a moment after Overdrive ended (the HUD tints blue). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") float GetOverdriveEndAlpha() const;
 
@@ -196,6 +200,8 @@ protected:
 	void UpdateInteract(float DeltaSeconds);
 	void Input_Chrono();
 	void Input_ChronoReleased();
+	UFUNCTION() void HandleChronoGain(float Gained, float NewEnergy);
+	bool bValkyrieLowHealth = false;
 
 	/** GDD §4.2: sliding into an enemy -> damage + stagger, once per enemy per slide. */
 	void UpdateSlideKick();

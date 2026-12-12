@@ -7,6 +7,7 @@
 #include "Enemies/AegisAlarmZone.h"
 #include "Data/AegisEnemyData.h"
 #include "Data/AegisCombatTuning.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "GAS/AegisCombatant.h"
 #include "AegisCharacterMovementComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -198,6 +199,10 @@ void UAegisDetectionComponent::SetAlarmState(EAegisAlarmState NewState)
 	const EAegisAlarmState Old = AlarmState;
 	AlarmState = NewState;
 	AlarmClock = LocalTime;
+	if (NewState == EAegisAlarmState::Combat)
+	{
+		if (const AAegisEnemyBase* Me = Cast<AAegisEnemyBase>(GetOwner())) { UAegisSubtitleSubsystem::CaptionSound(Me, Me->GetCombatTuning(), TEXT("Alarm")); }
+	}
 	if (Old == EAegisAlarmState::Combat)
 	{
 		// Contact lost: the meter starts again from empty (the player can be detected again).

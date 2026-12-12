@@ -72,6 +72,7 @@ void AAegisPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	UAegisAccessibilityLibrary::ApplyColorblind();
+	if (Chrono) { Chrono->OnEnergyGained.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleChronoGain); }
 
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
 	{
@@ -538,6 +539,13 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 	if (Result.PlatesLost > 0)
 	{
 		OnArmorPlateLost.Broadcast(Result.PlatesLeft);
+		SayValkyrie(Result.PlatesLeft <= 0 ? FName(TEXT("ArmorDepleted")) : FName(TEXT("ArmorPlateLost")));
+	}
+	if (CombatTuning && GetMaxHealth() > 0.f)
+	{
+		const bool bLow = GetHealth() > 0.f && GetHealth() / GetMaxHealth() < CombatTuning->ValkyrieLowHealthFraction;
+		if (bLow && !bValkyrieLowHealth) { SayValkyrie(TEXT("VitalsCritical")); }
+		bValkyrieLowHealth = bLow;
 	}
 
 	if (Result.bKilled && !bDiedBroadcast)
@@ -930,3 +938,28 @@ float AAegisPlayerCharacter::AddArmor(float Amount)
 	return GetArmor() - Old;
 }
 
+
+bool AAegisPlayerCharacter::SayValkyrie(FName Key)
+{
+	const UAegisCombatTuning* T = CombatTuning;
+	UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this);
+	const FText* Line = T ? T->ValkyrieLines.Find(Key) : nullptr;
+	if (!Sub || !Line || Line->IsEmpty()) { return false; }
+	return Sub->SayOnce(TEXT("Valkyrie"), Key, *Line, T->ValkyrieLineSeconds, T->ValkyrieRepeatSeconds);
+}
+
+void AAegisPlayerCharacter::HandleChronoGain(float Gained, float NewEnergy)
+{
+	if (NewEnergy >= 99.9f && NewEnergy - Gained < 99.9f) { SayValkyrie(TEXT("ChronoFull")); }
+}
+
+void AAegisPlayerCharacter::BreakTemporarySuppressor()
+{
+	if (!WeaponInventory) { return; }
+	for (int32 i = 0; i < WeaponInventory->GetWeaponCount(); ++i)
+	{
+		AAegisWeaponBase* W = WeaponInventory->GetWeaponInSlot(i);
+		if (W && W->HasRemovableSuppressor()) { W->SetHasSuppressor(false, false); }
+	}
+	SayValkyrie(TEXT("SuppressorFailed"));
+}

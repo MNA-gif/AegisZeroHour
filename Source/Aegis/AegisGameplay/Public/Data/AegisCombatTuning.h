@@ -26,6 +26,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0", ClampMax = "1"))
 	float GloryKillHealthThresholdOverdrive = 0.35f;
 
+	// ---------- VALKYRIE voice lines (GDD §4.3) ----------
+
+	/** Key -> line. Keys used by code: ArmorPlateLost, ArmorDepleted, VitalsCritical, ChronoFull, BondDetected, SuppressorFailed. Turkish text set in DA_CombatTuning. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Valkyrie") TMap<FName, FText> ValkyrieLines;
+	/** GDD §4.3: the same line is not repeated within 30 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Valkyrie", meta = (ClampMin = "0", Units = "s")) float ValkyrieRepeatSeconds = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Valkyrie", meta = (ClampMin = "0.5", Units = "s")) float ValkyrieLineSeconds = 3.f;
+	/** "Vitals critical" under this health share (GDD §4.3 feedback table: health under 25 %). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Valkyrie", meta = (ClampMin = "0", ClampMax = "1")) float ValkyrieLowHealthFraction = 0.25f;
+	/** A bond is announced when it forms this close to the player. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Valkyrie", meta = (Units = "cm")) float ValkyrieBondRange = 3500.f;
+
+	// ---------- SFX captions (GDD §13) ----------
+
+	/** Key -> caption. Keys: AttackTelegraph, ChainWindup, OffScreenShot, Explosion, Alarm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Captions") TMap<FName, FText> SfxCaptions;
+	/** Sounds farther than this from the player get no caption. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Captions", meta = (Units = "cm")) float SfxCaptionRange = 3500.f;
+
 	// ---------- Overdrive (GDD §4.6) ----------
 
 	/** Visor warning when Overdrive starts (GDD §4.6; the Turkish text is set in DA_CombatTuning). */

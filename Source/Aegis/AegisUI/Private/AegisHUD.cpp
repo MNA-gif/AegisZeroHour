@@ -2,6 +2,8 @@
 
 #include "AegisHUD.h"
 #include "AegisHUDData.h"
+#include "AegisGameplayTags.h"
+#include "Data/AegisEnemyData.h"
 #include "AegisUI.h"
 #include "Blueprint/UserWidget.h"
 #include "AegisPlayerCharacter.h"
@@ -282,6 +284,7 @@ void AAegisHUD::DrawHUD()
 	DrawSubtitles();
 	DrawBosses();
 	DrawObjectiveMarkers();
+	DrawRoleIcons();
 	DrawPrompts(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
@@ -445,21 +448,93 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 
 void AAegisHUD::DrawSubtitles()
 {
-	// GDD §13: subtitles at the bottom centre; speaker name first.
+	// GDD §13: subtitles at the bottom centre; size, background and speaker name are options; SFX captions get a direction arrow.
 	const UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this);
 	if (!Sub) { return; }
 	const TArray<FAegisSubtitleLine> Lines = Sub->GetActiveLines();
+	const UAegisAccessibilitySettings* A = UAegisAccessibilityLibrary::Get();
 	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float S = UIScale();
-	float Y = Canvas->ClipY - 170.f * S;
+	const float S = UIScale() * A->SubtitleScale;
+	APlayerController* PC = GetOwningPlayerController();
+	float Y = Canvas->ClipY - 170.f * UIScale() - 20.f * (S - UIScale());
+	LastSubtitleTexts.Reset();
 	for (int32 i = Lines.Num() - 1; i >= 0; --i)
 	{
-		const FString Text = FString::Printf(TEXT("%s: %s"), *Lines[i].Speaker.ToString(), *Lines[i].Text.ToString());
+		const FAegisSubtitleLine& L = Lines[i];
+		FString Text;
+		if (L.bSfx)
+		{
+			// left / right / behind arrow from the view direction to the sound
+			FString Arrow;
+			if (PC && PC->GetPawn())
+			{
+				const FVector To = (L.Location - PC->GetPawn()->GetActorLocation()).GetSafeNormal2D();
+				const FVector Fwd = PC->GetControlRotation().Vector().GetSafeNormal2D();
+				const float Side = FVector::CrossProduct(Fwd, To).Z;
+				const float Front = FVector::DotProduct(Fwd, To);
+				Arrow = Front < -0.5f ? TEXT("v ") : (Side > 0.25f ? TEXT("> ") : (Side < -0.25f ? TEXT("< ") : TEXT("^ ")));
+			}
+			Text = FString::Printf(TEXT("%s[%s]"), *Arrow, *L.Text.ToString());
+		}
+		else
+		{
+			Text = A->bSubtitleSpeakerNames ? FString::Printf(TEXT("%s: %s"), *L.Speaker.ToString(), *L.Text.ToString()) : L.Text.ToString();
+		}
+		LastSubtitleTexts.Add(Text);
 		float W = 0.f, H = 0.f;
 		GetTextSize(Text, W, H, Font, S);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Canvas->ClipX * 0.5f - W * 0.5f - 8.f * S, Y - 3.f * S, W + 16.f * S, H + 6.f * S);
-		DrawText(Text, Lines[i].Speaker == TEXT("Valkyrie") ? HUDData->ArmorColor : HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
+		if (A->SubtitleBackgroundOpacity > 0.01f)
+		{
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, A->SubtitleBackgroundOpacity), Canvas->ClipX * 0.5f - W * 0.5f - 8.f * S, Y - 3.f * S, W + 16.f * S, H + 6.f * S);
+		}
+		const FLinearColor C = L.bSfx ? FLinearColor(0.8f, 0.8f, 0.8f, 1.f) : (L.Speaker == TEXT("Valkyrie") ? HUDData->ArmorColor : HUDData->TextColor);
+		DrawText(Text, C, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
 		Y -= H + 10.f * S;
+	}
+}
+
+void AAegisHUD::DrawRoleIcons()
+{
+	// GDD §13: role colours are also told apart by shape: Rusher triangle, Support cross, Glass Cannon diamond, Elite square, boss none (bar).
+	const UAegisAccessibilitySettings* A = UAegisAccessibilityLibrary::Get();
+	if (!(A->bRoleIcons || A->Colorblind != EAegisColorblindMode::Off) || !Canvas) { return; }
+	APlayerController* PC = GetOwningPlayerController();
+	const APawn* Me = PC ? PC->GetPawn() : nullptr;
+	if (!Me) { return; }
+	const float S = UIScale();
+	LastRoleIconCount = 0;
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const AAegisEnemyBase* E = *It;
+		if (E->IsDead() || E->IsBuried() || E->GetBoss() || !E->GetEnemyData()) { continue; }
+		if (FVector::Dist(E->GetActorLocation(), Me->GetActorLocation()) > 4000.f) { continue; }
+		if (!PC->LineOfSightTo(E)) { continue; }
+		FVector2D P;
+		const float HH = E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation() + FVector(0, 0, HH + 40.f), P)) { continue; }
+		const float R = 7.f * S;
+		const FLinearColor C(1.f, 1.f, 1.f, 0.9f);
+		const UAegisEnemyData* D = E->GetEnemyData();
+		const FGameplayTag EnemyRole = D->GetDirectorRole();
+		if (EnemyRole == AegisTags::Enemy_Role_Elite)
+		{
+			DrawRect(C, P.X - R, P.Y - R, 2.f * R, 2.f * R);                                                   // square
+		}
+		else if (EnemyRole == AegisTags::Enemy_Role_Support)
+		{
+			DrawRect(C, P.X - R, P.Y - R * 0.3f, 2.f * R, R * 0.6f); DrawRect(C, P.X - R * 0.3f, P.Y - R, R * 0.6f, 2.f * R);   // cross
+		}
+		else if (EnemyRole == AegisTags::Enemy_Role_GlassCannon)
+		{
+			DrawLine(P.X, P.Y - R, P.X + R, P.Y, C, 2.f * S); DrawLine(P.X + R, P.Y, P.X, P.Y + R, C, 2.f * S);          // diamond
+			DrawLine(P.X, P.Y + R, P.X - R, P.Y, C, 2.f * S); DrawLine(P.X - R, P.Y, P.X, P.Y - R, C, 2.f * S);
+		}
+		else
+		{
+			DrawLine(P.X - R, P.Y + R, P.X + R, P.Y + R, C, 2.f * S); DrawLine(P.X + R, P.Y + R, P.X, P.Y - R, C, 2.f * S);   // triangle
+			DrawLine(P.X, P.Y - R, P.X - R, P.Y + R, C, 2.f * S);
+		}
+		++LastRoleIconCount;
 	}
 }
 

@@ -29,6 +29,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bProfanityFilter = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") EAegisColorblindMode Colorblind = EAegisColorblindMode::Off;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSubtitles = true;
+	/** GDD §13 subtitle size, background and speaker name; SFX captions with a direction arrow. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0.75", ClampMax = "2")) float SubtitleScale = 1.f;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0", ClampMax = "1")) float SubtitleBackgroundOpacity = 0.55f;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSubtitleSpeakerNames = true;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSfxCaptions = false;
+	/** GDD §13: role colours are also told apart by shape icons over enemies (always on in a colourblind mode). */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bRoleIcons = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleAim = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleSlide = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bHoldChrono = false;   // Chrono only while Q is held

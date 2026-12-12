@@ -3,6 +3,8 @@
 #include "Enemies/AegisMortarShell.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "AegisPlayerCharacter.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "AegisGameplay.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -55,6 +57,7 @@ void AAegisMortarShell::Tick(float Dt)
 	Fill->SetRelativeScale3D(FVector(FMath::Max(0.01f, A * Radius / 50.f), FMath::Max(0.01f, A * Radius / 50.f), 0.03f));
 	if (Age < Delay) { return; }
 	bExploded = true;
+	if (const AAegisEnemyBase* Src = Cast<AAegisEnemyBase>(Source.Get())) { UAegisSubtitleSubsystem::CaptionSound(this, Src->GetCombatTuning(), TEXT("Explosion")); }
 	if (const AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
 		const FVector D = P->GetActorLocation() - GetActorLocation();

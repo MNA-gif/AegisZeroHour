@@ -4,6 +4,7 @@
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisEnemyAbilityComponent.h"
 #include "Enemies/AegisBossComponent.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "Enemies/AegisMortarShell.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
@@ -768,6 +769,7 @@ bool AAegisEnemyBase::StartAttack(AActor* Target)
 				TelegraphAudio->Stop();
 			}
 			TelegraphAudio = UGameplayStatics::SpawnSoundAttached(EnemyData->TelegraphSound, GetRootComponent());
+			UAegisSubtitleSubsystem::CaptionSound(this, CombatTuning, TEXT("AttackTelegraph"));
 		}
 		// GDD §5.2: the warning comes before the first off-screen shot, so give it while aiming.
 		if (IsOnScreenFor(Target))
@@ -831,6 +833,7 @@ bool AAegisEnemyBase::StartChain(AActor* Target)
 			ChainAudio->Stop();
 		}
 		ChainAudio = UGameplayStatics::SpawnSoundAttached(EnemyData->ChainWindupSound, GetRootComponent());
+		UAegisSubtitleSubsystem::CaptionSound(this, CombatTuning, TEXT("ChainWindup"));
 	}
 	OnChainWindup.Broadcast();
 	return true;
@@ -1061,6 +1064,7 @@ void AAegisEnemyBase::WarnOffScreen()
 {
 	bOffScreenWarned = true;
 	++OffScreenWarnings;
+	UAegisSubtitleSubsystem::CaptionSound(this, CombatTuning, TEXT("OffScreenShot"));
 	if (CombatTuning && CombatTuning->OffScreenWarningSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, CombatTuning->OffScreenWarningSound, GetActorLocation());
@@ -1490,6 +1494,11 @@ void AAegisEnemyBase::UpdateBonds()
 		}
 		Enemy->BondSource = this;
 		BondTargets.Add(Enemy);
+		// GDD §6 Ch1: VALKYRIE warns about the energy bond ("Energy bond detected. Neutralise the source.").
+		if (AAegisPlayerCharacter* Pl = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			if (CombatTuning && FVector::Dist(Pl->GetActorLocation(), MyLocation) <= CombatTuning->ValkyrieBondRange) { Pl->SayValkyrie(TEXT("BondDetected")); }
+		}
 	}
 }
 

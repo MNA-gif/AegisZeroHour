@@ -72,6 +72,14 @@ protected:
 	void DrawThermal(const class AAegisWeaponBase* Weapon);
 	void DrawAltFire(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
+	void DrawRoleIcons();
+public:
+	/** Last drawn subtitle strings / role icon count (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FString> GetLastSubtitleTexts() const { return LastSubtitleTexts; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastRoleIconCount() const { return LastRoleIconCount; }
+protected:
+	TArray<FString> LastSubtitleTexts;
+	int32 LastRoleIconCount = 0;
 	void DrawBossBar(class UAegisBossComponent* B, float& Y);
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);

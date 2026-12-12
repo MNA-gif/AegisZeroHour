@@ -13,6 +13,10 @@ struct FAegisSubtitleLine
 	UPROPERTY(BlueprintReadOnly) FName Speaker;
 	UPROPERTY(BlueprintReadOnly) FText Text;
 	UPROPERTY(BlueprintReadOnly) double EndTime = 0.0;
+	/** A sound caption ("[Chain rattle]"), drawn with a direction arrow (GDD §13 SFX subtitles). */
+	UPROPERTY(BlueprintReadOnly) bool bSfx = false;
+	UPROPERTY(BlueprintReadOnly) FVector Location = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly) FName Key;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisSubtitleSignature, const FAegisSubtitleLine&, Line);
@@ -28,6 +32,12 @@ public:
 
 	/** Shows a line (also when subtitles are off: the event still fires, audio hooks listen to it). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") void Push(FName Speaker, const FText& Text, float Duration = 3.f);
+	/** Says a line unless the same Key was said less than RepeatSeconds ago (GDD §4.3: VALKYRIE never repeats a line within 30 s). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool SayOnce(FName Speaker, FName Key, const FText& Text, float Duration, float RepeatSeconds);
+	/** A sound caption at a world location (shown only with the SFX captions option). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool PushSfx(FName Key, const FText& Text, FVector Where, float Duration = 2.f, float RepeatSeconds = 2.f);
+	/** How many times a key was said (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") int32 GetSaidCount(FName Key) const;
 	/** Lines that are still on screen (the HUD reads this; empty when the Subtitles option is off). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") TArray<FAegisSubtitleLine> GetActiveLines() const;
 	/** Every line spoken since the world began (tests). */
@@ -36,6 +46,11 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Subtitles") FAegisSubtitleSignature OnSubtitle;
 
+	/** Caption for a sound made by Source (key from UAegisCombatTuning::SfxCaptions), if the player is in range. */
+	static void CaptionSound(const AActor* Source, const class UAegisCombatTuning* Tuning, FName Key);
+
 private:
 	TArray<FAegisSubtitleLine> History;
+	TMap<FName, double> LastSaid;
+	TMap<FName, int32> SaidCount;
 };
