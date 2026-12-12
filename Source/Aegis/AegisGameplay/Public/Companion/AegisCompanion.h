@@ -25,9 +25,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") TObjectPtr<UAegisCompanionTuning> Tuning;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") FName Speaker = TEXT("Emre");
 	/** Scripted tasks (hack) switch following off. */
-	UPROPERTY(BlueprintReadWrite, Category = "Aegis|Companion") bool bFollowing = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") bool bFollowing = true;
 	/** Combat help off (cutscenes). */
-	UPROPERTY(BlueprintReadWrite, Category = "Aegis|Companion") bool bHelpInCombat = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") bool bHelpInCombat = true;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") const UAegisCompanionTuning* GetTuning() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") bool IsCrouching() const { return bStealthCrouch; }

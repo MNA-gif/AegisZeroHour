@@ -70,9 +70,14 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual bool IsMovingOnGround() const override;
 	virtual float GetMaxSpeed() const override;
+	/** Slows from outside (GDD §5.3 Cryo Juggernaut aura: x0.7). The strongest slow counts. */
+	void SetSpeedMultiplier(FName Source, float Mult) { SpeedMultipliers.Add(Source, Mult); }
+	void ClearSpeedMultiplier(FName Source) { SpeedMultipliers.Remove(Source); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetExternalSpeedMultiplier() const;
 	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
 
 protected:
+	TMap<FName, float> SpeedMultipliers;
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 	virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;

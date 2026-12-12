@@ -20,6 +20,7 @@ class UAegisEnemyData;
 class UAegisCombatTuning;
 class UAudioComponent;
 class UAegisDetectionComponent;
+class UAegisEnemyAbilityComponent;
 
 UENUM(BlueprintType)
 enum class EAegisKillType : uint8
@@ -204,6 +205,26 @@ public:
 	/** 1 normally; 1 + BondFireRateBonus while bonded (the pause after an attack is divided by it). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetAttackRateMultiplier() const;
 
+	// ---------- Chapter variants (GDD §5.3) ----------
+
+	/** Damage multiplier for a hit from Source: bond, dome, front shield, buried / invulnerable. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetDamageTakenMultiplierFrom(const AActor* Source) const;
+	void SetExternalDamageMultiplier(const UObject* Key, float Mult);
+	void ClearExternalDamageMultiplier(const UObject* Key);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") float HealHealth(float Amount);
+	/** Buried: hidden, cannot be hit or attack, does not move (Sand Hunter ambush, Sand Claw tunnel). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBuried() const { return bBuried; }
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void SetBuried(bool bInBuried);
+	/** Brings a dead enemy back with a fraction of its health (once). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") bool Revive(float HealthFraction);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool WasRevived() const { return bRevived; }
+	/** A Medic is bringing this corpse back: the corpse stays and the arena still counts it. */
+	void SetRevivePending(bool bPending, float KeepSeconds);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsRevivePending() const { return bRevivePending; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FVector GetMuzzleLocationPublic() const { return GetMuzzleLocation(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisEnemyAbilityComponent* GetAbilities() const { return Abilities; }
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisEnemyEventSignature OnRevived;
+
 	// ---------- Alert (arena spawns, GDD §5.2) ----------
 
 	/** Tells the enemy where its target is without perception (the AI controller listens). */
@@ -299,6 +320,17 @@ private:
 	void StartRagdoll();
 	void ApplyHitReaction(const FAegisDamageResult& Result);
 	bool bDead = false;
+	bool bBuried = false;
+	bool bRevived = false;
+	bool bRevivePending = false;
+	float RevivePendingLife = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UAegisEnemyAbilityComponent> Abilities;
+	TMap<TWeakObjectPtr<const UObject>, float> ExternalMultipliers;
+	ECollisionEnabled::Type SavedCapsuleColl = ECollisionEnabled::QueryAndPhysics;
+	ECollisionEnabled::Type SavedBodyColl = ECollisionEnabled::QueryAndPhysics;
+	ECollisionEnabled::Type SavedHeadColl = ECollisionEnabled::QueryAndPhysics;
+	ECollisionResponse SavedCapsuleVis = ECR_Block;
+	ECollisionResponse SavedCapsulePawn = ECR_Block;
 
 	// Armor plates (GDD armor shedding)
 	struct FPlateState

@@ -2,6 +2,8 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Enemies/AegisEnemyAbilityComponent.h"
+#include "Enemies/AegisMortarShell.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Data/AegisEnemyData.h"
@@ -126,6 +128,16 @@ void AAegisEnemyBase::BeginPlay()
 	InitCharacterMesh();
 	InitArmorPlates();
 	UpdateLook();
+	SavedCapsuleColl = GetCapsuleComponent()->GetCollisionEnabled();
+	SavedBodyColl = Body->GetCollisionEnabled();
+	SavedHeadColl = Head->GetCollisionEnabled();
+	SavedCapsuleVis = GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Visibility);
+	SavedCapsulePawn = GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn);
+	if (EnemyData && EnemyData->Special.HasAny())
+	{
+		Abilities = NewObject<UAegisEnemyAbilityComponent>(this, TEXT("Abilities"));
+		Abilities->RegisterComponent();
+	}
 }
 
 void AAegisEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -730,6 +742,7 @@ void AAegisEnemyBase::AbortGloryKill()
 
 bool AAegisEnemyBase::StartAttack(AActor* Target)
 {
+	if (bBuried) { return false; }
 	if (bDead || !EnemyData || !Target || IsStaggered() || IsAttacking() || IsChaining())
 	{
 		return false;
@@ -1209,6 +1222,28 @@ void AAegisEnemyBase::FireRangedShot(AActor* Target, float DamageMultiplier)
 
 	const UAegisEnemyData* D = EnemyData;
 	const FVector Muzzle = GetMuzzleLocation();
+	if (D->Special.RangedMode == EAegisRangedMode::Mortar)
+	{
+		// GDD §5.3: a marked ground strike where the target is about to be.
+		const FAegisEnemySpecial& S = D->Special;
+		FVector Where = Target->GetActorLocation() + Target->GetVelocity() * S.MortarFlightTime * S.MortarLead;
+		FHitResult Ground;
+		if (GetWorld()->LineTraceSingleByChannel(Ground, Where + FVector(0, 0, 200), Where - FVector(0, 0, 800), ECC_Visibility)) { Where = Ground.ImpactPoint; }
+		if (AAegisMortarShell* Shell = GetWorld()->SpawnActor<AAegisMortarShell>(AAegisMortarShell::StaticClass(), Where, FRotator::ZeroRotator))
+		{
+			Shell->Init(this, Where, S.MortarFlightTime, S.MortarRadius, D->RangedDamage * DamageMultiplier, D->RangedDamageType, S.MortarColor);
+		}
+		if (D->ShotSound) { UGameplayStatics::PlaySoundAtLocation(this, D->ShotSound, Muzzle); }
+		OnAttackStrike.Broadcast(false);
+		return;
+	}
+	if (D->Special.RangedMode == EAegisRangedMode::Beam && Abilities)
+	{
+		Abilities->StartBeam(Target);
+		if (D->ShotSound) { UGameplayStatics::PlaySoundAtLocation(this, D->ShotSound, Muzzle); }
+		OnAttackStrike.Broadcast(false);
+		return;
+	}
 	const FVector AimDir = (AimPoint - Muzzle).GetSafeNormal();
 	const FVector ShotDir = FMath::VRandCone(AimDir, FMath::DegreesToRadians(D->RangedSpreadDegrees));
 	FVector End;
@@ -1251,6 +1286,121 @@ TArray<AAegisEnemyBase*> AAegisEnemyBase::GetBondTargets() const
 		}
 	}
 	return Out;
+}
+
+float AAegisEnemyBase::GetDamageTakenMultiplierFrom(const AActor* Source) const
+{
+	if (bBuried) { return 0.f; }
+	float M = GetDamageTakenMultiplier();
+	for (const TPair<TWeakObjectPtr<const UObject>, float>& P : ExternalMultipliers)
+	{
+		if (P.Key.IsValid()) { M = FMath::Min(M, P.Value); }   // a dome and a bond do not stack: the stronger one counts
+	}
+	if (EnemyData && EnemyData->Special.FrontShieldHalfAngle > 0.f && Source)
+	{
+		const FVector To = (Source->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		const float Cos = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), To);
+		if (Cos >= FMath::Cos(FMath::DegreesToRadians(EnemyData->Special.FrontShieldHalfAngle)))
+		{
+			M *= EnemyData->Special.FrontShieldDamageMultiplier;
+		}
+	}
+	return M;
+}
+
+void AAegisEnemyBase::SetExternalDamageMultiplier(const UObject* Key, float Mult) { ExternalMultipliers.Add(Key, Mult); }
+void AAegisEnemyBase::ClearExternalDamageMultiplier(const UObject* Key) { ExternalMultipliers.Remove(Key); }
+
+float AAegisEnemyBase::HealHealth(float Amount)
+{
+	if (bDead || Amount <= 0.f) { return 0.f; }
+	const float Old = GetHealth();
+	const float New = FMath::Min(GetMaxHealth(), Old + Amount);
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), New);
+	return New - Old;
+}
+
+void AAegisEnemyBase::SetBuried(bool bInBuried)
+{
+	if (bBuried == bInBuried || bDead) { return; }
+	bBuried = bInBuried;
+	UCapsuleComponent* Cap = GetCapsuleComponent();
+	if (bBuried)
+	{
+		CancelAttack();
+		CancelChain();
+		GetMesh()->SetVisibility(false, true);
+		Body->SetVisibility(false);
+		Head->SetVisibility(false);
+		Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+		Cap->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCharacterMovement()->DisableMovement();
+	}
+	else
+	{
+		GetMesh()->SetVisibility(true, true);
+		if (!bUsesCharacterMesh) { Body->SetVisibility(true); Head->SetVisibility(true); }
+		Cap->SetCollisionResponseToChannel(ECC_Visibility, SavedCapsuleVis);
+		Cap->SetCollisionResponseToChannel(ECC_Pawn, SavedCapsulePawn);
+		Body->SetCollisionEnabled(SavedBodyColl);
+		Head->SetCollisionEnabled(SavedHeadColl);
+		if (bUsesCharacterMesh) { GetMesh()->SetCollisionEnabled(ECollisionEnabled::QueryOnly); }
+		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	}
+}
+
+void AAegisEnemyBase::SetRevivePending(bool bPending, float KeepSeconds)
+{
+	bRevivePending = bPending;
+	RevivePendingLife = KeepSeconds;
+	if (bDead) { SetLifeSpan(FMath::Max(0.1f, KeepSeconds)); }
+}
+
+bool AAegisEnemyBase::Revive(float HealthFraction)
+{
+	if (!bDead || bRevived || !EnemyData) { return false; }
+	bDead = false;
+	bRevived = true;
+	bRevivePending = false;
+	SetLifeSpan(0.f);
+	UCapsuleComponent* Cap = GetCapsuleComponent();
+	Cap->SetCollisionEnabled(SavedCapsuleColl);
+	Body->SetCollisionEnabled(SavedBodyColl);
+	Head->SetCollisionEnabled(SavedHeadColl);
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (bUsesCharacterMesh && SkelMesh)
+	{
+		SkelMesh->SetAllBodiesSimulatePhysics(false);
+		SkelMesh->SetSimulatePhysics(false);
+		SkelMesh->AttachToComponent(Cap, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		SkelMesh->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f));
+		SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		SkelMesh->SetCollisionObjectType(ECC_Pawn);
+		SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+		SkelMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		for (const FName Bone : DetachedLimbs) { SkelMesh->UnHideBoneByName(Bone); }
+		DetachedLimbs.Reset();
+	}
+	else
+	{
+		Body->SetRelativeRotation(FRotator::ZeroRotator);
+		Head->SetVisibility(true);
+	}
+	bRagdolled = false;
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), FMath::Max(1.f, GetMaxHealth() * HealthFraction));
+	ShownAnimAction = 0;
+	SpawnDefaultController();
+	UpdateLook();
+	UpdateActionMontage();
+	if (AActor* P = UGameplayStatics::GetPlayerPawn(this, 0)) { Alert(P); }
+	OnRevived.Broadcast();
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s revived with %.0f health"), *GetName(), GetHealth());
+	return true;
 }
 
 float AAegisEnemyBase::GetDamageTakenMultiplier() const
@@ -1549,7 +1699,7 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 		// GDD §4.9: a body killed in stealth stays so other enemies can find it (-> Search).
 		CorpseTime = FMath::Max(CorpseTime, Detection->GetTuning()->StealthCorpseLifeSpan);
 	}
-	SetLifeSpan(CorpseTime);
+	SetLifeSpan(bRevivePending ? FMath::Max(CorpseTime, RevivePendingLife) : CorpseTime);
 	UpdateLook();
 	UpdateActionMontage();
 

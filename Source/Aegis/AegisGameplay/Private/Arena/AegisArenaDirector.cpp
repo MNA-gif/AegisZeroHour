@@ -203,7 +203,7 @@ void AAegisArenaDirector::PruneDead()
 {
 	Alive.RemoveAll([](const TWeakObjectPtr<AAegisEnemyBase>& Weak)
 	{
-		return !Weak.IsValid() || Weak->IsDead();
+		return !Weak.IsValid() || (Weak->IsDead() && !Weak->IsRevivePending());
 	});
 }
 

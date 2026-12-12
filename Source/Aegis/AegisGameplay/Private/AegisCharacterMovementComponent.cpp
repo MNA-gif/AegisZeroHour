@@ -122,7 +122,14 @@ float UAegisCharacterMovementComponent::GetMaxSpeed() const
 			return Tuning->DashDistance / FMath::Max(Tuning->DashDuration, KINDA_SMALL_NUMBER);
 		}
 	}
-	return Super::GetMaxSpeed();
+	return Super::GetMaxSpeed() * GetExternalSpeedMultiplier();
+}
+
+float UAegisCharacterMovementComponent::GetExternalSpeedMultiplier() const
+{
+	float M = 1.f;
+	for (const TPair<FName, float>& P : SpeedMultipliers) { M = FMath::Min(M, P.Value); }
+	return M;
 }
 
 // ---------------------------------------------------------------- tick

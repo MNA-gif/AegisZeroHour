@@ -50,7 +50,7 @@ bool UAegisDamageLibrary::ApplyDamage(AActor* Instigator, AActor* Target, float 
 	// GDD §5.1: an enemy bonded by a Support takes 30 % less damage.
 	if (const AAegisEnemyBase* EnemyTarget = Cast<AAegisEnemyBase>(Target))
 	{
-		Amount *= EnemyTarget->GetDamageTakenMultiplier();
+		Amount *= EnemyTarget->GetDamageTakenMultiplierFrom(Instigator);
 	}
 
 	Spec.Data->SetSetByCallerMagnitude(AegisTags::SetByCaller_Damage, Amount);

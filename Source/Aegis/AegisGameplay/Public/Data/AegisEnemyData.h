@@ -45,6 +45,96 @@ struct FAegisArmorPlateDef
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate") TObjectPtr<class UStaticMesh> Mesh;
 };
 
+UENUM(BlueprintType)
+enum class EAegisRangedMode : uint8
+{
+	/** One hitscan shot (Glass Cannon, Support). */
+	Hitscan,
+	/** GDD §5.3 Plasma Mortar Gunner / Arc Bomber: a shell with a ground marker, explodes after the flight time. */
+	Mortar,
+	/** GDD §5.3 Solar Spear Gunner: a beam that tracks the target for BeamDuration. */
+	Beam
+};
+
+/** GDD §5.3 chapter variants and elites: special abilities, all off by default. Every number here is Not in GDD (play-test guesses). */
+USTRUCT(BlueprintType)
+struct FAegisEnemySpecial
+{
+	GENERATED_BODY()
+
+	// ---- Ranged modes ----
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode") EAegisRangedMode RangedMode = EAegisRangedMode::Hitscan;
+	/** Mortar: time from the shot to the explosion (the ground marker shows where). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "0.1", Units = "s")) float MortarFlightTime = 1.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "0", Units = "cm")) float MortarRadius = 320.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode") FLinearColor MortarColor = FLinearColor(0.2f, 0.6f, 1.f);
+	/** Mortar aims where the player will be: velocity x this fraction of the flight time (0 = at the player's feet). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "0", ClampMax = "1")) float MortarLead = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "0.1", Units = "s")) float BeamDuration = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "0")) float BeamDamagePerSecond = 40.f;
+	/** How fast the beam turns towards the target, deg/s (slow = the player can strafe out of it). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged Mode", meta = (ClampMin = "1", Units = "deg/s")) float BeamTurnSpeed = 45.f;
+
+	// ---- Buried ambush (Sand Hunter) and burrowing (Sand Claw) ----
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow") bool bBuriedStart = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "cm")) float EmergeRadius = 700.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "cm/s")) float EmergeLungeSpeed = 900.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow") bool bBurrows = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "s")) float BurrowInterval = 9.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "s")) float BurrowTravelTime = 1.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "cm")) float BurrowMinPlayerDistance = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0", Units = "cm")) float EmergeSlamRadius = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burrow", meta = (ClampMin = "0")) float EmergeSlamDamage = 25.f;
+
+	// ---- Support abilities ----
+	/** Thermal Shield Medic: brings a dead ally back once with ReviveHealthFraction health. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support") bool bReviveAllies = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", Units = "cm")) float ReviveRadius = 1500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", Units = "s")) float ReviveCastTime = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", ClampMax = "1")) float ReviveHealthFraction = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0")) int32 ReviveCharges = 1;
+	/** Techno-Priest / Angel Relay: allies inside the dome take DomeDamageMultiplier damage (instead of the bond). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support") bool bShieldDome = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", Units = "cm")) float DomeRadius = 650.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", ClampMax = "1")) float DomeDamageMultiplier = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support") FLinearColor DomeColor = FLinearColor(0.3f, 0.8f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support") TObjectPtr<class UMaterialInterface> DomeMaterial;
+	/** Nano-Repair Drone: heals allies around it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support") bool bHealAllies = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", Units = "cm")) float HealRadius = 800.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0")) float HealPerSecond = 25.f;
+	/** Drones and relays hover: the model floats this high (collision stays on the ground). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Support", meta = (ClampMin = "0", Units = "cm")) float HoverHeight = 0.f;
+
+	// ---- Elite / rusher specials ----
+	/** Cryo Juggernaut: slows the player inside AuraRadius to AuraSpeedMultiplier (GDD: -30 %). 0 radius = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aura", meta = (ClampMin = "0", Units = "cm")) float AuraRadius = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aura", meta = (ClampMin = "0", ClampMax = "1")) float AuraSpeedMultiplier = 0.7f;
+	/** Ice Breaker: shield on the front. Shots inside this half angle do FrontShieldDamageMultiplier. 0 = no shield. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shield", meta = (ClampMin = "0", ClampMax = "180", Units = "deg")) float FrontShieldHalfAngle = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shield", meta = (ClampMin = "0", ClampMax = "1")) float FrontShieldDamageMultiplier = 0.25f;
+	/** Shield rush: faster inside ChargeMin..ChargeMax range of the target (1 = none). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shield", meta = (ClampMin = "1")) float ChargeSpeedMultiplier = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shield", meta = (ClampMin = "0", Units = "cm")) float ChargeMinRange = 400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shield", meta = (ClampMin = "0", Units = "cm")) float ChargeMaxRange = 1800.f;
+	/** Faulty Seraphim Prototype: blinks next to the player. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Teleport") bool bTeleports = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Teleport", meta = (ClampMin = "0", Units = "s")) float TeleportInterval = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Teleport", meta = (ClampMin = "0", Units = "cm")) float TeleportMinRange = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Teleport", meta = (ClampMin = "0", Units = "cm")) float TeleportMaxRange = 1400.f;
+	/** Adrenaline Mutant: after death a blast goes off at the corpse after this delay (0 = none); the ground ring shows it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Blast", meta = (ClampMin = "0", Units = "s")) float DeathBlastDelay = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Blast", meta = (ClampMin = "0", Units = "cm")) float DeathBlastRadius = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Blast", meta = (ClampMin = "0")) float DeathBlastDamage = 35.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Blast") FLinearColor DeathBlastColor = FLinearColor(1.f, 0.2f, 0.05f);
+
+	bool HasAny() const
+	{
+		return bBuriedStart || bBurrows || bReviveAllies || bShieldDome || bHealAllies || HoverHeight > 0.f || AuraRadius > 0.f || FrontShieldHalfAngle > 0.f
+			|| ChargeSpeedMultiplier > 1.f || bTeleports || DeathBlastDelay > 0.f || RangedMode == EAegisRangedMode::Beam;
+	}
+};
+
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisEnemyData : public UPrimaryDataAsset
 {
@@ -63,6 +153,10 @@ public:
 	/** The tag the AI Director and the loot table look up: Enemy.Role.Elite for an Elite, otherwise Role. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy")
 	FGameplayTag GetDirectorRole() const { return bElite ? AegisTags::Enemy_Role_Elite.GetTag() : Role; }
+
+	/** GDD §5.3 chapter variants and elite specials. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
+	FAegisEnemySpecial Special;
 
 	/** Health and armor (Rusher 150 / 50). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy")
