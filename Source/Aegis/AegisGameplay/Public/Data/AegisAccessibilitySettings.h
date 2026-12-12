@@ -31,9 +31,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSubtitles = true;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleAim = false;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleSlide = false;
-	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bToggleChrono = false;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bHoldChrono = false;   // Chrono only while Q is held
 	/** An objective marker on the HUD (on by default). */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bObjectiveMarker = true;
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bObjectiveMarker = false;   // GDD §13: off by default
 };
 
 UCLASS()
@@ -49,4 +49,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static float GetEffectiveGameSpeed(const UObject* WorldContext);
 	/** Applies the effective game speed to the world (call after changing the option or the difficulty). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static void ApplyGameSpeed(const UObject* WorldContext);
+	/** GDD §13: protanopia / deuteranopia / tritanopia correction on the whole picture (engine colour vision filter). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility") static void ApplyColorblind();
+	/** The mode last handed to the renderer (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Accessibility") static int32 GetAppliedColorblind();
 };

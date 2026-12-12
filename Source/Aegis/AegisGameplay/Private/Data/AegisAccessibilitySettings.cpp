@@ -3,6 +3,8 @@
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 
 const UAegisAccessibilitySettings* UAegisAccessibilityLibrary::Get()
 {
@@ -24,3 +26,23 @@ void UAegisAccessibilityLibrary::ApplyGameSpeed(const UObject* WorldContext)
 {
 	UGameplayStatics::SetGlobalTimeDilation(WorldContext, GetEffectiveGameSpeed(WorldContext));
 }
+
+static int32 GAppliedColorblind = 0;
+
+void UAegisAccessibilityLibrary::ApplyColorblind()
+{
+	const EAegisColorblindMode M = Get()->Colorblind;
+	GAppliedColorblind = (int32)M;
+	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) { return; }
+	EColorVisionDeficiency Type = EColorVisionDeficiency::NormalVision;
+	switch (M)
+	{
+	case EAegisColorblindMode::Protanopia: Type = EColorVisionDeficiency::Protanope; break;
+	case EAegisColorblindMode::Deuteranopia: Type = EColorVisionDeficiency::Deuteranope; break;
+	case EAegisColorblindMode::Tritanopia: Type = EColorVisionDeficiency::Tritanope; break;
+	default: break;
+	}
+	FSlateApplication::Get().GetRenderer()->SetColorVisionDeficiencyType(Type, 10, M != EAegisColorblindMode::Off, false);
+}
+
+int32 UAegisAccessibilityLibrary::GetAppliedColorblind() { return GAppliedColorblind; }

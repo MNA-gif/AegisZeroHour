@@ -26,6 +26,16 @@ FVector AAegisWeaponBase::GetAimDirection() const
 	return C ? C->GetControlRotation().Vector() : GetActorForwardVector();
 }
 
+bool AAegisWeaponBase::UsesAimAlt() const
+{
+	return Data && (Data->AltFire == EAegisAltFire::AimZoom || Data->AltFire == EAegisAltFire::AimGrenade);
+}
+
+bool AAegisWeaponBase::WouldDoubleTap() const
+{
+	return Data && Data->AltFire == EAegisAltFire::AimGrenade && LocalTime - LastAltPressTime <= Data->AltDoubleTapWindow;
+}
+
 bool AAegisWeaponBase::IsAltReady() const
 {
 	if (!Data) { return false; }

@@ -75,6 +75,10 @@ public:
 	/** 0..1 how close the next charge / cooldown is to ready (HUD "secondary charge"). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAltReadyAlpha() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAltReady() const;
+	/** The alt fire is an aim (zoom / zoom + grenade): the toggle-aim option applies. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool UsesAimAlt() const;
+	/** A press now would be the second tap of the shock grenade. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool WouldDoubleTap() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsHolding() const { return bHolding; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") AActor* GetHeldActor() const;
 	/** Under-barrel shock grenade (Kodiak). Used by the double tap; also for tests. */

@@ -20,6 +20,8 @@
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisBossComponent.h"
+#include "Interaction/AegisObjectiveMarker.h"
+#include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisBossData.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -279,6 +281,7 @@ void AAegisHUD::DrawHUD()
 	DrawStyle();
 	DrawSubtitles();
 	DrawBosses();
+	DrawObjectiveMarkers();
 	DrawPrompts(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
@@ -288,6 +291,8 @@ void AAegisHUD::DrawHUD()
 		DrawCrosshair(Weapon);
 		DrawHitMarker();
 		DrawAmmo(Weapon, Inventory);
+		DrawAltFire(Weapon);
+		DrawThermal(Weapon);
 	}
 	else
 	{
@@ -550,7 +555,7 @@ float AAegisHUD::DrawVitals(const AAegisPlayerCharacter* Player)
 	FLinearColor HealthColor = D.HealthColor;
 	if (bLastLowHealth)
 	{
-		const float Pulse = 0.5f + 0.5f * FMath::Sin(T * D.LowHealthPulseRate * 2.f * PI);
+		const float Pulse = UAegisAccessibilityLibrary::Get()->bReduceFlicker ? 1.f : 0.5f + 0.5f * FMath::Sin(T * D.LowHealthPulseRate * 2.f * PI);   // GDD §13 flicker reduction: steady
 		HealthColor = FLinearColor::LerpUsingHSV(D.WarningColor, D.HealthColor, Pulse * 0.6f);
 	}
 	const float HealthH = D.HealthBarHeight * S;
@@ -574,7 +579,7 @@ float AAegisHUD::DrawVitals(const AAegisPlayerCharacter* Player)
 		const float PlateFill = FMath::Clamp((Armor - i * PerPlate) / PerPlate, 0.f, 1.f);
 		DrawRect(D.EmptyColor, PX, PlateY, PlateW, PlateH);
 		DrawRect(D.ArmorColor, PX, PlateY, PlateW * PlateFill, PlateH);
-		if (bLastPlateLostShown && i == PlateLostIndex && FMath::Frac(T * 6.f) < 0.5f)
+		if (bLastPlateLostShown && i == PlateLostIndex && (UAegisAccessibilityLibrary::Get()->bReduceFlicker || FMath::Frac(T * 6.f) < 0.5f))
 		{
 			DrawRect(D.WarningColor, PX, PlateY, PlateW, PlateH);
 		}
@@ -787,5 +792,95 @@ void AAegisHUD::DrawBossBar(UAegisBossComponent* B, float& Y)
 			DrawText(L, HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y - 4.f * S, Font, 0.8f * S);
 			Y += H;
 		}
+	}
+}
+
+void AAegisHUD::DrawAltFire(const AAegisWeaponBase* Weapon)
+{
+	// GDD §6.2: secondary fire state next to the ammo: shock grenade / gravity wave / singularity charge, full-auto switch.
+	const UAegisWeaponData* Data = Weapon->GetWeaponData();
+	if (!Data || Data->AltFire == EAegisAltFire::None || Data->AltFire == EAegisAltFire::AimZoom) { return; }
+	const UAegisHUDData& D = *HUDData;
+	const float S = UIScale();
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	FString Label;
+	float Alpha = 1.f;
+	bool bReady = true;
+	switch (Data->AltFire)
+	{
+	case EAegisAltFire::ToggleFullAuto: Label = Weapon->IsFullAuto() ? TEXT("FULL AUTO") : TEXT("SEMI"); break;
+	case EAegisAltFire::AimGrenade: Label = TEXT("SHOCK x2"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
+	case EAegisAltFire::GravityWave: Label = TEXT("GRAVITY"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
+	case EAegisAltFire::Singularity: Label = TEXT("SINGULARITY"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
+	default: return;
+	}
+	float W = 0.f, H = 0.f;
+	GetTextSize(Label, W, H, Font, S);
+	const float BarW = FMath::Max(W, 110.f * S);
+	const float X = Canvas->ClipX - D.Margin * S - BarW;
+	const float Y = Canvas->ClipY - D.Margin * S - 120.f * S;
+	DrawText(Label, bReady ? D.TextColor : D.EmptyColor, Canvas->ClipX - D.Margin * S - W, Y - H - 2.f * S, Font, S);
+	DrawRect(D.EmptyColor, X, Y, BarW, 5.f * S);
+	DrawRect(bReady ? D.HealthColor : D.WarningColor, X, Y, BarW * FMath::Clamp(Alpha, 0.f, 1.f), 5.f * S);
+}
+
+void AAegisHUD::DrawThermal(const AAegisWeaponBase* Weapon)
+{
+	// GDD §6.2 Kodiak thermal scope mod: aiming shows warm bodies through walls and dust.
+	if (!Weapon->IsThermalActive() || !Canvas) { return; }
+	DrawRect(FLinearColor(0.02f, 0.08f, 0.25f, 0.32f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC) { return; }
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const AAegisEnemyBase* E = *It;
+		if (E->IsDead() || E->IsBuried()) { continue; }
+		const UCapsuleComponent* Cap = E->GetCapsuleComponent();
+		const float HH = Cap->GetScaledCapsuleHalfHeight();
+		FVector2D Top, Bottom;
+		if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation() + FVector(0, 0, HH), Top) || !PC->ProjectWorldLocationToScreen(E->GetActorLocation() - FVector(0, 0, HH), Bottom)) { continue; }
+		const float Hgt = FMath::Abs(Bottom.Y - Top.Y);
+		const float Wd = Hgt * 0.38f;
+		DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 0.55f), Top.X - Wd * 0.5f, FMath::Min(Top.Y, Bottom.Y), Wd, Hgt);
+		DrawRect(FLinearColor(1.f, 0.95f, 0.6f, 0.65f), Top.X - Wd * 0.25f, FMath::Min(Top.Y, Bottom.Y), Wd * 0.5f, Hgt * 0.35f);
+	}
+}
+
+void AAegisHUD::DrawObjectiveMarkers()
+{
+	// GDD §13: target marker + wayfinding (off by default): a diamond with the distance, or an edge arrow when it is off screen.
+	if (!UAegisAccessibilityLibrary::Get()->bObjectiveMarker || !Canvas) { return; }
+	APlayerController* PC = GetOwningPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn) { return; }
+	const float S = UIScale();
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	for (TActorIterator<AAegisObjectiveMarker> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsMarkerActive()) { continue; }
+		const FVector Loc = It->GetActorLocation();
+		const float Dist = FVector::Dist(Pawn->GetActorLocation(), Loc) / 100.f;
+		FVector2D Screen;
+		bool bOn = PC->ProjectWorldLocationToScreen(Loc, Screen) && Screen.X > 0.f && Screen.X < Canvas->ClipX && Screen.Y > 0.f && Screen.Y < Canvas->ClipY;
+		if (!bOn)
+		{
+			// clamp to the edge in the direction of the target
+			FVector Dir = (Loc - Pawn->GetActorLocation()).GetSafeNormal2D();
+			const FVector Fwd = PC->GetControlRotation().Vector().GetSafeNormal2D();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+			const float X = FVector::DotProduct(Dir, Right), Y = -FVector::DotProduct(Dir, Fwd);
+			const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+			FVector2D V(X, Y);
+			V = V.GetSafeNormal();
+			const float Scale = FMath::Min((C.X - 40.f * S) / FMath::Max(0.01f, FMath::Abs(V.X)), (C.Y - 40.f * S) / FMath::Max(0.01f, FMath::Abs(V.Y)));
+			Screen = C + V * Scale;
+		}
+		const FLinearColor Col(1.f, 0.85f, 0.2f, 1.f);
+		const float R = 9.f * S;
+		DrawRect(Col, Screen.X - R * 0.5f, Screen.Y - R * 0.5f, R, R);
+		const FString Txt = FString::Printf(TEXT("%s  %.0f m"), *It->Label.ToString(), Dist);
+		float W = 0.f, H = 0.f;
+		GetTextSize(Txt, W, H, Font, 0.9f * S);
+		DrawText(Txt, Col, FMath::Clamp(Screen.X - W * 0.5f, 4.f, Canvas->ClipX - W - 4.f), Screen.Y + R, Font, 0.9f * S);
 	}
 }

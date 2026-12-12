@@ -69,6 +69,9 @@ protected:
 	void DrawStyle();
 	void DrawSubtitles();
 	void DrawBosses();
+	void DrawThermal(const class AAegisWeaponBase* Weapon);
+	void DrawAltFire(const class AAegisWeaponBase* Weapon);
+	void DrawObjectiveMarkers();
 	void DrawBossBar(class UAegisBossComponent* B, float& Y);
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);

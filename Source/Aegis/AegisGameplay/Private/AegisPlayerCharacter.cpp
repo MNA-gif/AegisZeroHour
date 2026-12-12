@@ -71,6 +71,7 @@ UAegisCharacterMovementComponent* AAegisPlayerCharacter::GetAegisMovement() cons
 void AAegisPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	UAegisAccessibilityLibrary::ApplyColorblind();
 
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
 	{
@@ -624,7 +625,11 @@ void AAegisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 		Input->BindAction(InteractAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_InteractCompleted);
 		Input->BindAction(InteractAction, ETriggerEvent::Canceled, this, &AAegisPlayerCharacter::Input_InteractCompleted);
 	}
-	if (ChronoAction) { Input->BindAction(ChronoAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_Chrono); }
+	if (ChronoAction)
+	{
+		Input->BindAction(ChronoAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_Chrono);
+		Input->BindAction(ChronoAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_ChronoReleased);
+	}
 	if (ToggleSuppressorAction)
 	{
 		Input->BindAction(ToggleSuppressorAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_ToggleSuppressor);
@@ -669,11 +674,17 @@ void AAegisPlayerCharacter::Input_JumpPressed()
 void AAegisPlayerCharacter::Input_SlidePressed()
 {
 	if (IsInGloryKill()) { return; }
-	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->SlidePressed(); }
+	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
+	{
+		// GDD §13 toggle option: one press starts the slide, the next one ends it.
+		if (UAegisAccessibilityLibrary::Get()->bToggleSlide && Move->IsSliding()) { Move->SlideReleased(); return; }
+		Move->SlidePressed();
+	}
 }
 
 void AAegisPlayerCharacter::Input_SlideReleased()
 {
+	if (UAegisAccessibilityLibrary::Get()->bToggleSlide) { return; }
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->SlideReleased(); }
 }
 
@@ -685,8 +696,26 @@ void AAegisPlayerCharacter::Input_DashPressed()
 
 void AAegisPlayerCharacter::Input_FirePressed()      { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->StartFire(); } }
 void AAegisPlayerCharacter::Input_FireReleased()     { if (WeaponInventory) { WeaponInventory->StopFire(); } }
-void AAegisPlayerCharacter::Input_AltFirePressed()   { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->AltFirePressed(); } }
-void AAegisPlayerCharacter::Input_AltFireReleased()  { if (WeaponInventory) { WeaponInventory->AltFireReleased(); } }
+void AAegisPlayerCharacter::Input_AltFirePressed()
+{
+	if (!WeaponInventory || IsInGloryKill()) { return; }
+	const AAegisWeaponBase* W = WeaponInventory->GetCurrentWeapon();
+	// GDD §13 toggle option for aiming: the second press leaves the aim (unless it is the shock grenade's double tap).
+	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt() && W->IsAiming() && !W->WouldDoubleTap())
+	{
+		WeaponInventory->AltFireReleased();
+		return;
+	}
+	WeaponInventory->AltFirePressed();
+}
+
+void AAegisPlayerCharacter::Input_AltFireReleased()
+{
+	if (!WeaponInventory) { return; }
+	const AAegisWeaponBase* W = WeaponInventory->GetCurrentWeapon();
+	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt()) { return; }
+	WeaponInventory->AltFireReleased();
+}
 void AAegisPlayerCharacter::Input_Reload()           { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->Reload(); } }
 
 void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)
@@ -809,6 +838,12 @@ void AAegisPlayerCharacter::Input_Chrono()
 {
 	if (IsInGloryKill()) { return; }
 	ToggleChrono();
+}
+
+void AAegisPlayerCharacter::Input_ChronoReleased()
+{
+	// GDD §13 hold option: Chrono only runs while Q is held.
+	if (UAegisAccessibilityLibrary::Get()->bHoldChrono && Chrono && Chrono->IsChronoActive()) { Chrono->StopChrono(); }
 }
 
 float AAegisPlayerCharacter::GetMaxHealth() const

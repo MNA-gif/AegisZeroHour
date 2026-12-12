@@ -195,6 +195,7 @@ protected:
 	void Input_InteractCompleted() { StopInteract(); }
 	void UpdateInteract(float DeltaSeconds);
 	void Input_Chrono();
+	void Input_ChronoReleased();
 
 	/** GDD §4.2: sliding into an enemy -> damage + stagger, once per enemy per slide. */
 	void UpdateSlideKick();
