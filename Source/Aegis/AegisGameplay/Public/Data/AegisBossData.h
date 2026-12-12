@@ -80,6 +80,8 @@ public:
 	/** GDD §8: 2-3 s name card at the start. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss", meta = (ClampMin = "1")) float NameCardSeconds = 2.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") TArray<FAegisBossPhase> Phases;
+	/** The fight begins by itself when the player comes this close (0 = only when the boss notices the player). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss", meta = (ClampMin = "0")) float EngageRadius = 2600.f;
 	/** Damage multiplier while a weak window is open (GDD: x2). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") float WeakMultiplier = 2.f;
 	/** The boss sends its reinforcements at the player, never anyone else. Max adds alive at the same time. */

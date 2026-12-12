@@ -54,7 +54,7 @@ DA_MAZE = arena_data("DA_Arena_Ch1_Maze", [([SUPPORT, R, R, R, R, R, R], 9),    
                                             ([ELITE, R, R, R, R], 16)])                                          # Chained Bouncer + 4
 DA_CUSTOMS = arena_data("DA_Arena_Ch1_Customs", [([R, R, R, R], 8)])                                             # 4 behind the glass
 DA_DOCK = arena_data("DA_Arena_Ch1_Drydock", [([GLASS, R, R, R], 9)])                                            # short Storm layer
-DA_PIER = arena_data("DA_Arena_Ch1_Pier_StandIn", [([ELITE, R, R, R, R], 16)])                                   # Malik stand-in
+DA_PIER = arena_data("DA_Arena_Ch1_Pier_StandIn", [([R, R, R, R], 8)])                                              # GDD 6 Ch1: the 4 Fedai who help Malik (max 4)
 
 # --- Level ---------------------------------------------------------------------------------------
 if EAL.does_asset_exist(LEVEL):
@@ -267,8 +267,12 @@ def arena(da, start_center, start_extent, spawns, label="Arena", entry=None, fal
     return d
 
 
-def checkpoint(x, y, z, n):              # placeholder until the checkpoint system exists (M1 row 10)
-    return marker(x, y, z, "Checkpoint_Placeholder_%02d" % n)
+def checkpoint(x, y, z, n, boss=False):  # GDD 4.15: real checkpoint actors
+    a = eas.spawn_actor_from_class(unreal.AegisCheckpoint, unreal.Vector(x, y, z + 100))
+    a.set_editor_property("checkpoint_id", "Ch1_CP%02d" % n)
+    a.set_editor_property("chapter_start", n == 1)
+    a.set_editor_property("boss_start", boss)
+    return tag(a, "Ch1_Checkpoint_%02d" % n, "Gameplay")
 
 
 def stash(x, y, z, resource, units, route, label):
@@ -744,7 +748,9 @@ light(22600, 900, 400, ORANGE, 120, 2200, "Boat_Orange")
 light(23100, 900, 250, ORANGE, 60, 1200, "Boat_DeckLight")
 for (sx, sy) in [(21000, -2725), (21000, 525)]:
     mesh("Container20", sx, sy, -320, 0, "Container_Green", "SeaStep")
-marker(21400, -1100, 100, "Placeholder_Boss_Malik_2500HP_HookThrow_Breacher")
+checkpoint(19350, -1100, 10, 6, boss=True)           # start of the Malik fight (GDD 4.15: every boss fight)
+malik = eas.spawn_actor_from_class(unreal.load_asset("/Game/Aegis/Characters/Bosses/Malik/BP_Boss_Malik").generated_class(), unreal.Vector(21800, -1100, 120), unreal.Rotator(0, 0, 180))
+tag(malik, "F1_Pier_Boss_Malik", "Gameplay")
 main_light(19000, -1100, 700, "PierEntrance")
 light(21200, -1100, 800, RED, 120, 2200, "Pier_Red")
 arena(DA_PIER, (19700, -1100, 200), (300, 1400, 300),

@@ -453,6 +453,13 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Time += DeltaTime;
 	AAegisEnemyBase* O = Owner();
 	if (!O || !Data) { return; }
+	if (!bEngaged && !O->IsDead() && Data->EngageRadius > 0.f)
+	{
+		if (const AActor* P = GetPlayer())
+		{
+			if (FVector::Dist(P->GetActorLocation(), O->GetActorLocation()) <= Data->EngageRadius) { O->Alert(const_cast<AActor*>(P)); }
+		}
+	}
 	if (!bEngaged && !O->IsDead())
 	{
 		const bool bCombat = O->GetDetection() && O->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat;

@@ -36,7 +36,7 @@ ACID = LC(0.3, 1.0, 0.2, 1); ICE = LC(0.4, 0.8, 1.0, 1); RED = LC(1, 0.1, 0.05, 
 # key, folder, base BP (folder/name under Enemies), name, title, health, base overrides, boss fields, phases
 B = [
  ("Malik", "Elite/BP_Enemy_Elite", "Elite", 2500, "KAPTAN 'KANCA' MALIK", "LIMANIN SAHIBI", {}, {"max_adds": 4}, [
-   phase(1.0, "FAZ 1", [atk(T.SHOTGUN_BURST, 0.4, 34, rng=800, cnt=3, cd=3.5), atk(T.HOOK, 0.8, cd=6.0, weak=1.5)], interval=2.0, adds=4, add_cls=RUSHER),
+   phase(1.0, "FAZ 1", [atk(T.SHOTGUN_BURST, 0.4, 34, rng=800, cnt=3, cd=3.5), atk(T.HOOK, 0.8, cd=6.0, weak=1.5)], interval=2.0, adds=0),
    phase(0.6, "FAZ 2 - KACIS TEKNESI PATLADI", [atk(T.HOOK, 0.8, cd=4.0, weak=1.5), atk(T.FUEL_THROW, 1.1, 14, rad=430, cd=6.0), atk(T.SHOTGUN_BURST, 0.35, 34, rng=800, cnt=4, cd=3.0)], speed=1.1, dmg=1.2, interval=1.6)]),
  ("Frost", "Tank/BP_Enemy_Tank", "Tank", 4000, "WARDEN FROST", "KRIYO TESIS SEFI", {}, {"max_adds": 4}, [
    phase(1.0, "FAZ 1 - LAZER IZGARASI", [atk(T.MORTAR_RAIN, 1.3, 22, rad=300, cnt=3, rng=700, cd=5.0, col=ICE), atk(T.SUMMON_ADDS, 1.0, cnt=2, cd=14.0, add=RUSHER)], interval=2.2),
