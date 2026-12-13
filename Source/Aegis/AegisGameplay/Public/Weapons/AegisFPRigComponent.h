@@ -77,6 +77,8 @@ private:
 		FVector HingeLower = FVector::UpVector;      // elbow axis in lower-arm space
 		float Sign = 1.f;
 		float L1 = 1.f, L2 = 1.f;
+		/** Elbow direction of the grip pose, in the hand bone's frame: keeps forearm roll and hand angle matched. */
+		FVector PoleInHand = FVector::ZeroVector;
 		TArray<FFinger> Fingers;
 		TArray<int32> TwistBones;
 	};
@@ -107,6 +109,9 @@ private:
 	TArray<FTransform> RefLocal;
 	TArray<int32> Parents;
 	TArray<int32> HiddenBones;
+	/** Bones under the hands that are not fingers (held props, glove plates skinned to them): kept at the grip pose. */
+	TArray<int32> HandProps;
+	TArray<FTransform> HandPropLocal;
 	TArray<int32> CollapseBones;
 	TArray<int32> KeepBones;
 	FArm Right, Left;

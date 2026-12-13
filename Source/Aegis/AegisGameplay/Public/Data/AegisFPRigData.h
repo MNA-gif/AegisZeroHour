@@ -138,6 +138,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FName> HiddenBones;
 	/** Torso bones shrunk to almost nothing (the chest would fill the view); KeepBones under them keep their place. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FName> CollapseBones;
+	/** Material slots not drawn (the source character's guns, legs, face): hiding by slot leaves no torn skin, unlike
+	 *  scaling a bone that part of the glove is also weighted to. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FName> HiddenMaterialSlots;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FName> KeepBones;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FName RightUpperArm = TEXT("upperarm_r");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FName RightLowerArm = TEXT("lowerarm_r");
@@ -148,6 +151,9 @@ public:
 	/** Elbow direction hints (camera space): out to the side and down. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FVector RightElbowPole = FVector(-0.3f, 1.f, -1.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FVector LeftElbowPole = FVector(-0.3f, -1.f, -1.f);
+	/** How much the elbow follows the grip pose's elbow (taken relative to the hand) instead of the fixed poles above:
+	 *  1 = the forearm rolls exactly as in the grip animation, so the glove cuff never twists apart. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ElbowFromGripPose = 0.85f;
 	/** Share of the hand's roll given to the forearm twist bones (smooth wrists). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ForearmTwistShare = 0.5f;
 	/** The support hand closes its fingers like the grip hand (mirrored), with the index finger wrapped like the middle

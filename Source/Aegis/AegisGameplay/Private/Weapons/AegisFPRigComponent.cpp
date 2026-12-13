@@ -15,6 +15,10 @@
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "ReferenceSkeleton.h"
+#include "BonePose.h"
+#include "Animation/AnimationPoseData.h"
+#include "Animation/AttributesRuntime.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Sound/SoundBase.h"
 
 namespace
@@ -154,6 +158,20 @@ void UAegisFPRigComponent::InitRig()
 	Arms->SetSkinnedAssetAndUpdate(RigData->ArmsMesh);
 	Arms->SetRelativeRotation(RigData->MeshRotation);
 	Arms->SetRelativeScale3D(FVector(RigData->MeshScale));
+	if (const FSkeletalMeshRenderData* RenderData = RigData->ArmsMesh->GetResourceForRendering())
+	{
+		const TArray<FSkeletalMaterial>& Mats = RigData->ArmsMesh->GetMaterials();
+		for (int32 Lod = 0; Lod < RenderData->LODRenderData.Num(); ++Lod)
+		{
+			const TArray<FSkelMeshRenderSection>& Sections = RenderData->LODRenderData[Lod].RenderSections;
+			for (int32 S = 0; S < Sections.Num(); ++S)
+			{
+				const int32 MatIndex = Sections[S].MaterialIndex;
+				const bool bHide = Mats.IsValidIndex(MatIndex) && RigData->HiddenMaterialSlots.Contains(Mats[MatIndex].MaterialSlotName);
+				Arms->ShowMaterialSection(MatIndex, S, !bHide, Lod);
+			}
+		}
+	}
 
 	const FReferenceSkeleton& Ref = RigData->ArmsMesh->GetRefSkeleton();
 	const int32 Num = Ref.GetNum();
@@ -183,17 +201,31 @@ void UAegisFPRigComponent::InitRig()
 	TArray<FTransform> GripLocal = RefLocal;
 	if (UAnimSequence* Anim = RigData->GripPoseAnim)
 	{
-		const USkeleton* Skel = Anim->GetSkeleton();
-		if (Skel)
+		// Full pose evaluation: bones without a track keep the reference pose (a single-bone read returns identity
+		// for them, which straightened every finger).
+		FMemMark Mark(FMemStack::Get());
+		TArray<FBoneIndexType> Required;
+		Required.SetNum(Num);
+		for (int32 B = 0; B < Num; ++B)
 		{
-			const FAnimExtractContext Ctx(static_cast<double>(RigData->GripPoseTime));
-			for (int32 B = 0; B < Num; ++B)
+			Required[B] = static_cast<FBoneIndexType>(B);
+		}
+		FBoneContainer Bones(Required, UE::Anim::FCurveFilterSettings(), *RigData->ArmsMesh);
+		FCompactPose Pose;
+		Pose.SetBoneContainer(&Bones);
+		FBlendedCurve Curve;
+		Curve.InitFrom(Bones);
+		UE::Anim::FStackAttributeContainer Attributes;
+		FAnimationPoseData PoseData(Pose, Curve, Attributes);
+		Pose.ResetToRefPose();
+		// Raw data in the editor: the compressed data of an asset is not always ready when PIE starts (identity pose).
+		Anim->GetBonePose(PoseData, FAnimExtractContext(static_cast<double>(RigData->GripPoseTime)), WITH_EDITOR != 0);
+		for (int32 B = 0; B < Num; ++B)
+		{
+			const FCompactPoseBoneIndex CI = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(B));
+			if (CI != INDEX_NONE)
 			{
-				const int32 SkelIndex = Skel->GetReferenceSkeleton().FindBoneIndex(Ref.GetBoneName(B));
-				if (SkelIndex != INDEX_NONE)
-				{
-					Anim->GetBoneTransform(GripLocal[B], FSkeletonPoseBoneIndex(SkelIndex), Ctx, false);
-				}
+				GripLocal[B] = Pose[CI];
 			}
 		}
 	}
@@ -223,6 +255,42 @@ void UAegisFPRigComponent::InitRig()
 		}
 	}
 	bReady = Right.Hand != INDEX_NONE && Left.Hand != INDEX_NONE;
+	HandProps.Reset();
+	HandPropLocal.Reset();
+	if (bReady)
+	{
+		TSet<int32> FingerBones;
+		for (const FFinger& F : Right.Fingers) { FingerBones.Add(F.Bone); }
+		for (const FFinger& F : Left.Fingers) { FingerBones.Add(F.Bone); }
+		for (int32 B = 0; B < Num; ++B)
+		{
+			if (FingerBones.Contains(B))
+			{
+				continue;
+			}
+			for (int32 P = Parents[B]; P != INDEX_NONE; P = Parents[P])
+			{
+				if (P == Right.Hand || P == Left.Hand)
+				{
+					HandProps.Add(B);
+					HandPropLocal.Add(GripLocal[B]);
+					break;
+				}
+			}
+		}
+	}
+	{
+		auto Avg = [](const FArm& A)
+		{
+			float Sum = 0.f;
+			for (const FFinger& F : A.Fingers)
+			{
+				Sum += FMath::Abs(FMath::RadiansToDegrees(F.Angle));
+			}
+			return A.Fingers.Num() > 0 ? Sum / A.Fingers.Num() : 0.f;
+		};
+		UE_LOG(LogAegisGameplay, Log, TEXT("FP rig fingers: R %d (%.0f deg) L %d (%.0f deg), bend sign R %.0f L %.0f"), Right.Fingers.Num(), Avg(Right), Left.Fingers.Num(), Avg(Left), Right.Sign, Left.Sign);
+	}
 
 	if (RigData->BladeMesh)
 	{
@@ -266,6 +334,32 @@ void UAegisFPRigComponent::InitArm(FArm& Arm, FName Upper, FName Lower, FName Ha
 	Delta.ToAxisAndAngle(Axis, Angle);
 	Arm.Sign = (Axis.Z * Angle) >= 0.f ? 1.f : -1.f;
 
+	// Grip-pose elbow seen from the hand.
+	auto GripCS = [&](int32 Bone)
+	{
+		FTransform T = GripLocal[Bone];
+		for (int32 P = Parents[Bone]; P != INDEX_NONE; P = Parents[P])
+		{
+			T = T * GripLocal[P];
+		}
+		return T;
+	};
+	const FTransform UpperG = GripCS(Arm.Upper), LowerG = GripCS(Arm.Lower), HandG = GripCS(Arm.Hand);
+	// Bend sign from the grip pose's geometry: the hinge (upper x lower direction) against the forearm's local Z.
+	{
+		const FVector GU = (LowerG.GetLocation() - UpperG.GetLocation()).GetSafeNormal();
+		const FVector GL = (HandG.GetLocation() - LowerG.GetLocation()).GetSafeNormal();
+		const FVector GHinge = FVector::CrossProduct(GU, GL);
+		if (GHinge.SizeSquared() > 1e-4f)
+		{
+			Arm.Sign = FVector::DotProduct(GHinge, LowerG.GetRotation().RotateVector(FVector::UpVector)) >= 0.f ? 1.f : -1.f;
+		}
+	}
+	const FVector Line = (HandG.GetLocation() - UpperG.GetLocation()).GetSafeNormal();
+	FVector ElbowOut = LowerG.GetLocation() - UpperG.GetLocation();
+	ElbowOut -= Line * FVector::DotProduct(ElbowOut, Line);
+	Arm.PoleInHand = HandG.GetRotation().UnrotateVector(ElbowOut.GetSafeNormal());
+
 	const FString SideStr(Side);
 	for (int32 B = 0; B < Ref.GetNum(); ++B)
 	{
@@ -290,6 +384,10 @@ void UAegisFPRigComponent::InitArm(FArm& Arm, FName Upper, FName Lower, FName Ha
 				F.Angle -= 2.f * PI;
 			}
 			Arm.Fingers.Add(F);
+			if (Name.StartsWith(TEXT("middle_02")))
+			{
+				UE_LOG(LogAegisGameplay, Log, TEXT("FP rig %s ref %s grip %s angle %.0f"), *Name, *F.Ref.Rotator().ToString(), *GripLocal[B].GetRotation().Rotator().ToString(), FMath::RadiansToDegrees(F.Angle));
+			}
 		}
 	}
 }
@@ -621,7 +719,12 @@ void UAegisFPRigComponent::SolveArm(const FArm& Arm, const FTransform& TargetMes
 	Dist = FMath::Clamp(Dist, FMath::Abs(Arm.L1 - Arm.L2) + 0.1f, Reach * 0.9995f);
 	const float A = (Arm.L1 * Arm.L1 - Arm.L2 * Arm.L2 + Dist * Dist) / (2.f * Dist);
 	const float H = FMath::Sqrt(FMath::Max(0.f, Arm.L1 * Arm.L1 - A * A));
-	FVector PoleDir = (PoleMesh - Dir * FVector::DotProduct(PoleMesh, Dir)).GetSafeNormal();
+	FVector Pole = PoleMesh.GetSafeNormal();
+	if (RigData && !Arm.PoleInHand.IsNearlyZero())
+	{
+		Pole = FMath::Lerp(Pole, TargetMesh.GetRotation().RotateVector(Arm.PoleInHand), RigData->ElbowFromGripPose);
+	}
+	FVector PoleDir = (Pole - Dir * FVector::DotProduct(Pole, Dir)).GetSafeNormal();
 	if (PoleDir.IsNearlyZero())
 	{
 		PoleDir = FVector::CrossProduct(Dir, FVector::RightVector).GetSafeNormal();
@@ -672,6 +775,10 @@ void UAegisFPRigComponent::UpdateArms()
 	if (!bHandFromMoveL) { HandCamL = GripInCamera(false, false); }
 
 	TArray<FTransform> Local = RefLocal;
+	for (int32 I = 0; I < HandProps.Num(); ++I)
+	{
+		Local[HandProps[I]] = HandPropLocal[I];
+	}
 	for (int32 B : HiddenBones)
 	{
 		Local[B].SetScale3D(FVector::ZeroVector);

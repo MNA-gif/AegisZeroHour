@@ -32,7 +32,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0"))
 	float AimZoomInterpSpeed = 15.f;
 
-	/** Not in GDD: first-person depth scale of the held weapon (smaller = drawn closer to the eye, so it does not sink into walls). */
+	/** Not in GDD: first-person depth scale of the held weapon and arms (smaller = drawn closer to the eye, so it does
+	 *  not sink into walls). Times the nearest visible forearm part (~25 cm) it must stay above the 5 cm near plane. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
-	float ViewModelDepthScale = 0.25f;
+	float ViewModelDepthScale = 0.45f;
 };

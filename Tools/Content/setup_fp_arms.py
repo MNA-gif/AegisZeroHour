@@ -9,37 +9,33 @@ import unreal, math
 
 # Arms: Belica's heavy-armour suit (two armoured human hands; Murdock's right hand is a machine fused to his gun and
 # breaks apart once the gun is hidden). Finger curl comes from her rifle idle; the grip-hand angle from Murdock's
-# rifle hold (same Paragon bone frames).
+# rifle hold.
 ARMS = "/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/HeavyArmor/Meshes/Belica_HeavyArmor"
 GRIP_ANIM = "/Game/ParagonLtBelica/Characters/Heroes/Belica/Animations/Idle"
-IDLE = "/Game/ParagonMurdock/Characters/Heroes/Murdock/Animations/Idle"
 
 # Knuckle-line centre targets on each model (model space, cm; X = model left, Y = barrel, Z = up) and the left hand's
 # finger direction (wrist -> knuckles). The right hand keeps Murdock's own pistol-grip rotation; the left hand is laid
 # under the handguard: palm up, fingers wrapping the far (right) side, index finger toward the muzzle.
 # Measured from the meshes (4 cm slices): rifle grip y -24..-12, magazine -8..3 (z to -18), handguard 3..23 (z -4.3
 # bottom); shotgun grip -14..-6, drum -2..13 (x +-9.4, z to -22), pump 13..29 (z -4.5); pistol grip -12..-4 (z -12.8).
+# "grip" = pistol-grip centre (Belica's weapon bone sits there), "left" = support-hand knuckle centre.
 PROFILES = {
-    "SM_Rifle": {"right": (-1.5, -16.5, -8.0), "left": (-2.5, 14.0, -5.5), "left_dir": (-0.75, 0.3, 0.45), "mag": (1.0, -3.0, -16.0), "pistol": False},
-    "SM_Shotgun": {"right": (-1.5, -8.0, -8.0), "left": (-3.0, 26.0, -5.5), "left_dir": (-0.75, 0.3, 0.45), "mag": (9.0, 6.0, -14.0), "pistol": False},
-    "SM_Pistol": {"right": (-1.5, -5.5, -6.5), "left": (3.0, -3.5, -9.5), "left_dir": (-0.1, 0.9, -0.4), "left_up": (0, 0, -1), "mag": (0.5, -9.0, -15.0), "pistol": True},
+    "SM_Rifle": {"grip": (0.0, -18.0, -7.0), "left": (0.0, 14.0, -6.0), "mag": (1.0, -3.0, -16.0), "pistol": False},
+    "SM_Shotgun": {"grip": (0.0, -10.0, -7.0), "left": (0.0, 18.5, -6.5), "mag": (9.0, 6.0, -14.0), "pistol": False},
+    "SM_Pistol": {"grip": (0.0, -8.0, -5.0), "left": (1.5, -5.0, -10.0), "mag": (0.5, -9.0, -15.0), "pistol": True},
 }
 
-HIDDEN = ["head", "neck_01", "thigh_l", "thigh_r", "weapon", "weapon_l", "binoculars", "pistol", "pistol_holster",
-          "smg_butt", "smg_clip", "hologram", "datapad", "hair_ponytail_01", "collar_mid", "collar_l", "collar_r"]
+HIDDEN = ["head", "neck_01", "binoculars", "hair_ponytail_01", "collar_mid", "collar_l", "collar_r"]
+HIDDEN_SLOTS = ["M00_upperbody", "M01_lowerbody", "M02_guns", "M03_facemask"]   # only M04_arms (sleeves + gloves) is drawn
 MESH_SCALE = 1.0
 
 # Where each model sits in front of the camera (cm; yaw -90 = barrel forward). High enough that the grip hand shows in
 # the bottom-right corner, the support hand under the handguard.
-VIEW = {
-    "SM_Rifle": ((62, 13, -11), -94),
-    "SM_Shotgun": ((54, 14, -12), -97),
-    "SM_Pistol": ((48, 10, -10), -94),
+VIEW = {   # (offset, yaw, roll): roll < 0 lifts the muzzle so the stock runs down to the shoulder, off screen
+    "SM_Rifle": ((63, 12, -12), -94, -10),
+    "SM_Shotgun": ((57, 13, -13), -95, -12),
+    "SM_Pistol": ((48, 10, -10), -94, 0),
 }
-
-
-def gun_to_model(v):
-    return unreal.Vector(-v.x, -v.z, -v.y)
 
 
 def hand_knuckles(side):
@@ -52,43 +48,40 @@ def hand_knuckles(side):
     return unreal.Vector(sum(k.x for k in ks) / 3, sum(k.y for k in ks) / 3, sum(k.z for k in ks) / 3)
 
 
-def murdock_hold_rotation():
-    idle = unreal.load_asset(IDLE)
+def belica_hold():
+    """Belica's rifle idle, hands relative to her weapon bone (= the pistol grip). Her weapon space is our model space
+    (+X left, +Y barrel, +Z up), so the hand rotations carry over as they are."""
+    idle = unreal.load_asset(GRIP_ANIM)
     pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(idle, 0.0, unreal.AnimPoseEvaluationOptions())
     W = unreal.AnimPoseSpaces.WORLD
-    gun = unreal.AnimPoseExtensions.get_bone_pose(pose, "gun", W)
-    r = unreal.AnimPoseExtensions.get_bone_pose(pose, "hand_r", W).make_relative(gun).rotation.rotator()
-    return unreal.MathLibrary.make_rot_from_xz(gun_to_model(r.get_forward_vector()), gun_to_model(r.get_up_vector()))
+    gun = unreal.AnimPoseExtensions.get_bone_pose(pose, "weapon", W)
+    out = {}
+    for side in ("r", "l"):
+        hand = unreal.AnimPoseExtensions.get_bone_pose(pose, "hand_" + side, W).make_relative(gun)
+        ks = [gun.inverse_transform_location(unreal.AnimPoseExtensions.get_bone_pose(pose, f + "_01_" + side, W).translation)
+              for f in ("index", "middle", "pinky")]
+        out["rot_" + side] = hand.rotation.rotator()
+        out["knuckles_" + side] = unreal.Vector(sum(k.x for k in ks) / 3, sum(k.y for k in ks) / 3, sum(k.z for k in ks) / 3)
+    return out
 
 
 def hand_at(knuckles_target, rot, k_local):
     """Hand bone transform whose knuckle centre lands on the target (the rig draws the arms MESH_SCALE larger)."""
     off = unreal.MathLibrary.greater_greater_vector_rotator(k_local, rot) * MESH_SCALE
-    return unreal.Transform(unreal.Vector(*knuckles_target) - off, rot, unreal.Vector(1, 1, 1))
-
-
-def left_rotation(finger_dir, up=(0, -1, 0)):
-    # left hand bone: X = fingers, -Z = index side, -Y = palm. Rifles: index toward the muzzle (+Y) -> local Z = -Y
-    # model, palm up under the handguard. Pistol: index side up (local Z = -Z), palm on the grip's left side.
-    f = unreal.Vector(*finger_dir)
-    f.normalize()
-    return unreal.MathLibrary.make_rot_from_xz(f, unreal.Vector(*up))
+    t = knuckles_target if isinstance(knuckles_target, unreal.Vector) else unreal.Vector(*knuckles_target)
+    return unreal.Transform(t - off, rot, unreal.Vector(1, 1, 1))
 
 
 def grips_for(mesh_name, hold):
     prof = PROFILES.get(mesh_name)
     if not prof:
         return None
-    kr, kl = hold["kr"], hold["kl"]
-    right = hand_at(prof["right"], hold["rr"], kr)
-    lrot = left_rotation(prof["left_dir"], prof.get("left_up", (0, -1, 0)))
-    left = hand_at(prof["left"], lrot, kl)
-    mag = hand_at(prof["mag"], left_rotation((-0.2, 0.2, 0.95)), kl)   # fingers up into the magazine well
+    kr, kl = hand_knuckles("r"), hand_knuckles("l")
+    grip = unreal.Vector(*prof["grip"])
+    right = hand_at(grip + hold["knuckles_r"], hold["rot_r"], kr)
+    left = hand_at(prof["left"], hold["rot_l"], kl)
+    mag = hand_at(prof["mag"], hold["rot_l"], kl)
     return right, left, mag, prof["pistol"]
-
-
-def murdock_hold():
-    return {"rr": murdock_hold_rotation(), "kr": hand_knuckles("r"), "kl": hand_knuckles("l")}
 
 
 def pk(t, loc=(0, 0, 0), rot=(0, 0, 0), hide=0.0):
@@ -144,12 +137,13 @@ def move(name, duration, weapon=(), camera=(), right=(), left=(), events=(), bla
 
 
 def melee_move():
-    # Stock bash: weapon pulled back-right, then turned sideways and driven forward-left so the stock leads, hold, recover.
-    return move("Melee", 0.52,
-                weapon=[pk(0.0), pk(0.09, (-6, 6, -3), (-6, -18, 20)), pk(0.16, (22, -9, 5), (8, 72, -25)), pk(0.24, (20, -8, 4), (6, 68, -22)),
-                        pk(0.52)],
-                camera=[pk(0.0), pk(0.09, (0, 0, 0), (0.6, 1.2, 1.5)), pk(0.17, (3, 0, 0), (-1.8, -2.4, -3.5)), pk(0.52)],
-                events=[ek(0.16, "Strike")])
+    # Stock jab: wind up back-right (stock swings out), then the weapon turns ~50 deg so the butt drives in from the
+    # right to the crosshair (Strike), short hold, recover. Butt end = 44 cm behind the grip.
+    return move("Melee", 0.5,
+                weapon=[pk(0.0), pk(0.08, (-6, 8, -4), (-4, -20, 15)), pk(0.15, (14, 20, 13), (0, 50, 16)),
+                        pk(0.24, (12, 18, 11), (0, 46, 14)), pk(0.5)],
+                camera=[pk(0.0), pk(0.08, (0, 0, 0), (0.6, 1.0, 1.5)), pk(0.16, (3, 0, 0), (-1.6, -1.8, -3.0)), pk(0.5)],
+                events=[ek(0.15, "Strike")])
 
 
 def reload_move(pistol):
@@ -167,7 +161,7 @@ def reload_move(pistol):
 
 
 def run():
-    hold = murdock_hold()
+    hold = belica_hold()
     rig_path = "/Game/Aegis/Data/DA_FPRig"
     rig = unreal.load_asset(rig_path)
     if not rig:
@@ -181,6 +175,8 @@ def run():
     rig.set_editor_property("shoulder_center", unreal.Vector(16, 0, -27))
     rig.set_editor_property("body_yaw", 38.0)
     rig.set_editor_property("hidden_bones", HIDDEN)
+    rig.set_editor_property("hidden_material_slots", HIDDEN_SLOTS)
+    rig.set_editor_property("left_fingers_from_right", False)   # her rifle idle closes the support hand itself
     rig.set_editor_property("collapse_bones", ["spine_01"])
     rig.set_editor_property("keep_bones", ["clavicle_l", "clavicle_r"])
     rig.set_editor_property("melee_move", melee_move())
@@ -203,9 +199,9 @@ def run():
         d.set_editor_property("left_hand_grip", g[1])
         d.set_editor_property("left_hand_magazine", g[2])
         d.set_editor_property("pistol_grip", g[3])
-        vo, yaw = VIEW[mesh.get_name()]
+        vo, yaw, roll = VIEW[mesh.get_name()]
         d.set_editor_property("view_offset", unreal.Vector(*vo))
-        d.set_editor_property("view_rotation", unreal.Rotator(roll=0, pitch=0, yaw=yaw))
+        d.set_editor_property("view_rotation", unreal.Rotator(roll=roll, pitch=0, yaw=yaw))
         unreal.EditorAssetLibrary.save_loaded_asset(d)
         print("MODIFIED:", a.package_name, mesh.get_name())
 
@@ -218,3 +214,13 @@ def run():
 
 
 run()
+
+
+def depth_scale():
+    rules = unreal.load_asset("/Game/Aegis/Data/DA_WeaponRules")
+    rules.set_editor_property("view_model_depth_scale", 0.45)
+    unreal.EditorAssetLibrary.save_loaded_asset(rules)
+    print("MODIFIED: DA_WeaponRules view_model_depth_scale 0.45")
+
+
+depth_scale()
