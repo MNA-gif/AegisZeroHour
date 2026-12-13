@@ -10,6 +10,9 @@ AAegisCheckpoint::AAegisCheckpoint()
 	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
 	Trigger->SetBoxExtent(FVector(150.f, 150.f, 120.f));
 	Trigger->SetCollisionProfileName(TEXT("OverlapOnlyPawn"));
+	// The engine profile still blocks Visibility: the box stopped bullets, AI sight and aim traces at checkpoints.
+	Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	Trigger->SetGenerateOverlapEvents(true);
 	RootComponent = Trigger;
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AAegisCheckpoint::HandleOverlap);

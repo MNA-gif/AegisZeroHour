@@ -103,6 +103,11 @@ struct FAegisFPMove
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") FName Name;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (ClampMin = "0.05", Units = "s")) float Duration = 0.8f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") FName TargetBone = TEXT("head");
+	/** Glory kills: flat distance from the target bone to the player's eye at the end of the lunge (cm); 0 = the
+	 *  DA_CombatTuning rule (both capsule radii + GloryKillStandOff). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (ClampMin = "0", Units = "cm")) float StandOff = 0.f;
+	/** Glory kills: view pitch at the end of the lunge (deg, - = down). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") float LookPitch = -8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPPoseKey> Weapon;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPPoseKey> Camera;
 	/** Empty = the hand stays on its grip. */
@@ -165,8 +170,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") TObjectPtr<UStaticMesh> BladeMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") TObjectPtr<UMaterialInterface> BladeMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") FName BladeBone = TEXT("hand_r");
-	/** Blade placement on the bone when fully out (the X scale grows from 0). */
+	/** Housing on the wrist (always shown), placed by BladeTransform like the blade. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") TObjectPtr<UStaticMesh> BladeHousingMesh;
+	/** Blade and housing placement on the bone (blade fully out). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") FTransform BladeTransform;
+	/** How far the blade slides back along its X into the arm when in (cm); 0 = it grows (X scale) instead. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade", meta = (ClampMin = "0", Units = "cm")) float BladeTravel = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blade") TObjectPtr<USoundBase> BladeOutSound;
 
 	// ---------- Walk bob (camera space; scaled by speed / run speed) ----------

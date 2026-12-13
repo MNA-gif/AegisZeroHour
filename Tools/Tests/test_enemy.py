@@ -193,7 +193,7 @@ def scenario(c):
           "healthy: %s, 4 m: %s, killable now %s (health %.1f)" % (ok_not_staggered, ok_far, r1.is_glory_killable(), r1.get_health()))
     c.put_player(0, -2220, r1)                          # 220 cm away
     rot_before = c.pc.get_control_rotation()
-    t0 = unreal.GameplayStatics.get_real_time_seconds(c.world)
+    t0 = unreal.GameplayStatics.get_real_time_seconds(c.world)   # player clock = real time (hit-stops slow only the world)
     ok = c.pawn.try_glory_kill()
     yield
     blocked = c.pawn.is_in_glory_kill()
@@ -205,7 +205,7 @@ def scenario(c):
     deaths = c.t(r1).deaths
     yield from wait(c, 0.3)   # the look direction blends back in 0.15 s (GDD §4.8)
     rot_after = c.pc.get_control_rotation()
-    check("F at 2.2 m: glory kill runs 0.8 s, player invulnerable", ok and blocked and inv and near(dt, 0.8, 0.05),
+    check("F at 2.2 m: glory kill runs 0.8 s, player invulnerable", ok and blocked and inv and near(dt, 0.8, 0.07),   # + up to two polling frames
           "started %s, in progress %s, 30 dmg blocked %s, %.3f s" % (ok, blocked, inv, dt))
     check("Glory kill kills the enemy (kill type GloryKill), look direction restored",
           len(deaths) == 1 and deaths[0][1] == unreal.AegisKillType.GLORY_KILL and r1.is_dead()
@@ -252,11 +252,17 @@ def scenario(c):
     d2 = t2.damage[n2] if len(t2.damage) > n2 else None
     d3 = t3.damage[n3] if len(t3.damage) > n3 else None
     p = c.pawn.get_actor_location()
-    a2 = min(1.0, ((r2.get_actor_location().x - p.x) ** 2 + (r2.get_actor_location().y - p.y) ** 2) ** 0.5 / 400.0)
-    a3 = min(1.0, ((r3.get_actor_location().x - p.x) ** 2 + (r3.get_actor_location().y - p.y) ** 2) ** 0.5 / 400.0)
-    e2, e3 = 40 + (15 - 40) * a2, 40 + (15 - 40) * a3
-    check("Shock wave damage falls from 40 (centre) to 15 (edge)", d2 is not None and d3 is not None and near(d2, e2, 1.0) and near(d3, e3, 1.0) and d2 > d3,
-          "near %.1f (expected %.1f), far %.1f (expected %.1f)" % (d2 or -1, e2, d3 or -1, e3))
+    # Not in GDD (Karahan 13.12.2026): the wave grows with the fall height - 900 cm gives power (900-600)/1800,
+    # radius x lerp(1, 1.75, power), damage x lerp(1, 2, power). At 600 cm it is exactly the GDD 400 cm / 40 -> 15.
+    cmc = c.pawn.get_movement_component()
+    pw, rad = cmc.get_last_shockwave_power(), cmc.get_last_shockwave_radius()
+    a2 = min(1.0, ((r2.get_actor_location().x - p.x) ** 2 + (r2.get_actor_location().y - p.y) ** 2) ** 0.5 / rad)
+    a3 = min(1.0, ((r3.get_actor_location().x - p.x) ** 2 + (r3.get_actor_location().y - p.y) ** 2) ** 0.5 / rad)
+    k = 1.0 + pw
+    e2, e3 = (40 + (15 - 40) * a2) * k, (40 + (15 - 40) * a3) * k
+    check("Shock wave damage falls from 40 (centre) to 15 (edge), scaled by the fall height (9 m)",
+          d2 is not None and d3 is not None and near(d2, e2, 1.0) and near(d3, e3, 1.0) and d2 > d3 and abs(pw - 300.0 / 1800.0) < 0.02,
+          "power %.3f radius %.0f, near %.1f (expected %.1f), far %.1f (expected %.1f)" % (pw, rad, d2 or -1, e2, d3 or -1, e3))
     check("Shock wave staggers 0.8 s", len(t2.staggers) > 0 and near(t2.staggers[-1][1], 0.8, 0.001), "stagger %s" % (t2.staggers[-1][1] if t2.staggers else None))
     c.console("aegis.AI.Freeze 0")
     c.console("aegis.God 0")
@@ -266,10 +272,12 @@ def scenario(c):
     yield
     d = c.t(r3).deaths
     dead_ok = len(d) == 1 and d[0][1] == unreal.AegisKillType.NORMAL and r3.is_dead()
-    yield from wait(c, 2.2)
-    gone = not unreal.SystemLibrary.is_valid(r3) or r3.is_actor_being_destroyed()
-    check("Normal kill: died once, kill type Normal, body removed after 2 s", dead_ok and gone,
-          "deaths %s, removed %s" % ([str(x[1]) for x in d], gone))
+    yield
+    # Not in GDD (Karahan 13.12.2026): bodies stay CorpseLifeSpan (25 s) as ragdolls with gore; check the timer, not a 25 s wait.
+    want = r3.get_enemy_data().corpse_life_span   # (a stealth kill may keep it longer)
+    life = r3.get_life_span() if unreal.SystemLibrary.is_valid(r3) else -1
+    check("Normal kill: died once, kill type Normal, body removed after CorpseLifeSpan", dead_ok and life > want - 0.5,
+          "deaths %s, life span %.1f (want %.1f)" % ([str(x[1]) for x in d], life, want))
 
 
 def run():

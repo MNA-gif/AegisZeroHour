@@ -1,20 +1,19 @@
 import unreal, math
 # GDD §4.8 Glory Kill animations · first-person arms (Karahan 13.12.2026: the main character's arms must be visible,
-# the weapon must move, melee = stock bash). Builds /Game/Aegis/Data/DA_FPRig (UAegisFPRigData), sets hand grips on
-# every weapon data and puts DA_FPRig on BP_AegisPlayer. Safe to run again.
+# the weapon must move, melee = stock bash). Builds /Game/Aegis/Data/DA_FPRig (UAegisFPRigData): arms, wrist blade,
+# melee / reload moves and the 9 glory kills (Tools/Content/fp_glory_moves.py); sets hand grips and hip-carry view
+# offsets on every weapon data and puts DA_FPRig on BP_AegisPlayer. Imports the glory SFX (make_gore_sfx.py).
+# Safe to run again (PIE stopped).
 #
-# Hand grips come from Murdock's own Idle hold: the hand pose relative to his gun bone, carried over to our weapon
-# models (gun -Z = barrel -> model +Y, gun -Y = up -> model +Z, gun X -> model -X), then moved so the knuckles sit on
-# each model's pistol grip / handguard.
-
-# Arms: Belica's heavy-armour suit (two armoured human hands; Murdock's right hand is a machine fused to his gun and
-# breaks apart once the gun is hidden). Finger curl comes from her rifle idle; the grip-hand angle from Murdock's
-# rifle hold.
+# Arms: Belica's heavy-armour suit, only its sleeves + gloves (material slot M04_arms) drawn. Hand angles and knuckle
+# centres come from her rifle Idle relative to her `weapon` bone (its space equals our weapon model space: +X left,
+# +Y barrel, +Z up); the knuckle centres are then put on each model's pistol grip / handguard (PROFILES, measured from
+# mesh slices).
 ARMS = "/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/HeavyArmor/Meshes/Belica_HeavyArmor"
 GRIP_ANIM = "/Game/ParagonLtBelica/Characters/Heroes/Belica/Animations/Idle"
 
 # Knuckle-line centre targets on each model (model space, cm; X = model left, Y = barrel, Z = up) and the left hand's
-# finger direction (wrist -> knuckles). The right hand keeps Murdock's own pistol-grip rotation; the left hand is laid
+# finger direction (wrist -> knuckles). Both hands keep Belica's idle hold rotation; the left hand is laid
 # under the handguard: palm up, fingers wrapping the far (right) side, index finger toward the muzzle.
 # Measured from the meshes (4 cm slices): rifle grip y -24..-12, magazine -8..3 (z to -18), handguard 3..23 (z -4.3
 # bottom); shotgun grip -14..-6, drum -2..13 (x +-9.4, z to -22), pump 13..29 (z -4.5); pistol grip -12..-4 (z -12.8).
@@ -160,7 +159,59 @@ def reload_move(pistol):
                       hk(0.84, loc=(-2, 0, -4)), hk(1.0)])
 
 
+GLORY_SFX = ("SFX_Glory_BladeOut", "SFX_Glory_Stab", "SFX_Glory_Punch", "SFX_Glory_StockHit", "SFX_Glory_Rip", "SFX_Glory_HeadPop")
+
+
+def import_glory_sounds():
+    """Procedural execution SFX from make_gore_sfx.py -> /Game/Aegis/Audio/SFX (SC_Player)."""
+    import os
+    audio = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Content", "Audio")
+    tasks = []
+    for name in GLORY_SFX:
+        t = unreal.AssetImportTask()
+        t.filename = os.path.join(audio, name + ".wav")
+        t.destination_path = "/Game/Aegis/Audio/SFX"
+        t.replace_existing = True
+        t.automated = True
+        t.save = False
+        tasks.append(t)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+    sc = unreal.load_asset("/Game/Aegis/Audio/Mix/SC_Player")
+    for name in GLORY_SFX:
+        snd = unreal.load_asset("/Game/Aegis/Audio/SFX/" + name)
+        if sc:
+            snd.set_editor_property("sound_class_object", sc)
+        snd.set_editor_property("volume", 0.85 if name.endswith("BladeOut") else 1.0)
+        unreal.EditorAssetLibrary.save_loaded_asset(snd)
+    print("IMPORTED: glory SFX", len(GLORY_SFX))
+
+
+def blade_setup(rig):
+    """Wrist blade on hand_r: housing on the back of the wrist, blade along the fist (hand -X), edge toward the palm
+    side, sliding 30 cm back into the arm when in."""
+    x = unreal.Vector(-1, 0, 0)     # mesh +X (blade) -> fingers
+    z = unreal.Vector(0, -1, 0)     # mesh +Z (top panel) -> back of the hand
+    rot = unreal.MathLibrary.make_rot_from_xz(x, z)
+    rig.set_editor_property("blade_mesh", unreal.load_asset("/Game/Aegis/Meshes/Props/SM_WristBlade_Blade"))
+    rig.set_editor_property("blade_housing_mesh", unreal.load_asset("/Game/Aegis/Meshes/Props/SM_WristBlade_Housing"))
+    rig.set_editor_property("blade_bone", "hand_r")
+    rig.set_editor_property("blade_transform", unreal.Transform(unreal.Vector(7.0, -5.0, 0.0), rot, unreal.Vector(1, 1, 1)))
+    rig.set_editor_property("blade_travel", 30.0)
+    rig.set_editor_property("blade_out_sound", unreal.load_asset("/Game/Aegis/Audio/SFX/SFX_Glory_BladeOut"))
+
+
+def build_glory_kills(rig):
+    import os
+    src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Content", "fp_glory_moves.py")
+    ns = {}
+    exec(open(src, encoding="utf-8").read(), ns)
+    moves = ns["build"](ns["sounds"]())
+    rig.set_editor_property("glory_kills", moves)
+    print("glory kills:", len(moves), [str(m.get_editor_property("name")) for m in moves])
+
+
 def run():
+    import_glory_sounds()
     hold = belica_hold()
     rig_path = "/Game/Aegis/Data/DA_FPRig"
     rig = unreal.load_asset(rig_path)
@@ -182,6 +233,8 @@ def run():
     rig.set_editor_property("melee_move", melee_move())
     rig.set_editor_property("reload_move", reload_move(False))
     rig.set_editor_property("pistol_reload_move", reload_move(True))
+    blade_setup(rig)
+    build_glory_kills(rig)
     unreal.EditorAssetLibrary.save_loaded_asset(rig)
     print("MODIFIED:", rig_path)
 

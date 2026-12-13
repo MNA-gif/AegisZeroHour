@@ -229,6 +229,38 @@ def scenario(c):
     alive_first = sum(1 for p in first if unreal.SystemLibrary.is_valid(p) and not p.is_actor_being_destroyed())
     check("15 drops -> 12 on the ground, the 3 oldest removed", c.loot.get_pickup_count() == 12 and alive_first == 0 and len(c.pickups()) == 12,
           "count %d, actors %d, oldest alive %d" % (c.loot.get_pickup_count(), len(c.pickups()), alive_first))
+    # ---- 4b. Models (Not in GDD, Karahan 13.12.2026): every type shows its Blender model, glow in its colour, light, float + spin ----
+    c.clear_pickups()
+    yield
+    allt = [L.BIO_GEL_SMALL, L.BIO_GEL_LARGE, L.AMMO_SMALL, L.AMMO_UNIVERSAL, L.ARMOR_SHARD, L.NANO_FRAGMENT, L.BIO_POLYMER_FRAGMENT]
+    ps = [c.loot.spawn_drops([t], V(2000, 2000, 0))[0] for t in allt]
+    yield
+    bad = []
+    for p in ps:
+        m = p.get_mesh()
+        look = c.loot.get_tuning().get_editor_property("looks")[p.get_loot_type()]
+        mesh_ok = p.uses_model() and m.static_mesh is not None and m.static_mesh.get_name().startswith("SM_Loot_")
+        glow = [x for x in m.get_materials() if isinstance(x, unreal.MaterialInstanceDynamic)]
+        col = glow[0].get_vector_parameter_value("EmissiveColor") if glow else None
+        col_ok = col is not None and abs(col.r - look.color.r) < 0.01 and abs(col.g - look.color.g) < 0.01 and abs(col.b - look.color.b) < 0.01
+        light = p.get_components_by_class(unreal.PointLightComponent)
+        light_ok = len(light) == 1 and light[0].is_visible() and light[0].intensity > 0
+        if not (mesh_ok and col_ok and light_ok):
+            bad.append((str(p.get_loot_type()), mesh_ok, col_ok, light_ok))
+    check("Every pickup type shows its SM_Loot_* model with the type colour on the glow slot and a coloured light", not bad, "bad %s" % bad)
+    # Bob range over a second (two samples can sit either side of a sine peak and read the same height).
+    zs = [[] for _ in ps]
+    y0 = [p.get_actor_rotation().yaw for p in ps]
+    t0 = c.now()
+    while c.now() - t0 < 1.0:
+        for i, p in enumerate(ps):
+            zs[i].append(p.get_mesh().get_world_location().z)
+        yield
+    moved = sum(1 for z in zs if max(z) - min(z) > 1.0)
+    spun = sum(1 for i, p in enumerate(ps) if abs(p.get_actor_rotation().yaw - y0[i]) > 5)
+    floor_ok = all(10 < p.get_actor_location().z < 40 for p in ps)
+    check("Model pickups hover above the floor, bob and spin", moved == len(ps) and spun == len(ps) and floor_ok,
+          "bobbing %d, spinning %d of %d, z %s" % (moved, spun, len(ps), [round(p.get_actor_location().z) for p in ps]))
     c.clear_pickups()
     yield
 

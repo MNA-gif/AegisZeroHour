@@ -23,6 +23,7 @@ enum class EAegisMoveMode : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisJumpedSignature, int32, JumpIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisMoveEventSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisShockwaveSignature, FVector, Location, float, Radius, bool, bFromSlam);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisLandedSignature, float, FallHeight, bool, bShockwave);
 
 UCLASS()
 class AEGISGAMEPLAY_API UAegisCharacterMovementComponent : public UCharacterMovementComponent
@@ -65,6 +66,14 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisMoveEventSignature OnMantleStarted;
 	/** Landing from 600+ cm or after a ground slam. Damage is applied by the damage system (M0 step 4). */
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisShockwaveSignature OnLandingShockwave;
+	/** Every landing (fall height from the apex, cm; true when it made a shock wave). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisLandedSignature OnLandedFrom;
+	/** The last shock wave: power 0..1 by fall height, radius (before armor mods) and fall height. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetLastShockwavePower() const { return LastShockwavePower; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetLastShockwaveRadius() const { return LastShockwaveRadius; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetLastFallHeight() const { return LastFallHeight; }
+	/** Power 0..1 a landing from this height would have. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetShockwavePowerForHeight(float FallHeight) const;
 
 	// UCharacterMovementComponent
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -124,6 +133,9 @@ private:
 
 	// Slam
 	bool bSlamming = false;
+	float LastShockwavePower = 0.f;
+	float LastShockwaveRadius = 0.f;
+	float LastFallHeight = 0.f;
 
 	// Dash
 	int32 DashCharges = 0;

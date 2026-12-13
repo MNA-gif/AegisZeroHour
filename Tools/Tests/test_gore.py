@@ -1,5 +1,7 @@
 # GDD §4.8 Gore rule · PIE regression test for dismemberment on the killing shot (Not in GDD; decided by Nebil 09.12.2026:
-# only the killing shot, arms / legs / head, enemy behaviour unchanged; aegis.Gore 0 = reduced violence, nothing comes off).
+# only the killing shot, arms / legs / head, enemy behaviour unchanged; aegis.Gore 0 = reduced violence, nothing comes off)
+# and for the blood + cybernetic fluid (Karahan 13.12.2026): wound sprays, splats, stump caps, pumping streams, chunks,
+# pools under corpses, the droplet budget, sparks only with reduced violence.
 #
 # How to run (PIE must be running on L_Test_Movement, which has Rusher_1..3):
 #   exec(open(r"<project>/Tools/Tests/test_gore.py", encoding="utf-8").read())
@@ -34,8 +36,11 @@ class Ctx:
     def now(self): return unreal.GameplayStatics.get_time_seconds(self.world)
     def console(self, cmd): unreal.SystemLibrary.execute_console_command(self.world, cmd)
     def cam(self): return self.pc.player_camera_manager.get_camera_location()
-    # limb pieces only (armor chips / shed plates are tagged ArmorPiece)
-    def gibs(self): return [g for g in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib) if "ArmorPiece" not in [str(t) for t in g.tags]]
+    # limb pieces only (armor chips / shed plates are tagged ArmorPiece, meat / machine bits GoreChunk)
+    def gibs(self): return [g for g in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib)
+                            if not ({"ArmorPiece", "GoreChunk"} & {str(t) for t in g.tags})]
+    def chunks(self): return [g for g in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.AegisGib) if "GoreChunk" in [str(t) for t in g.tags]]
+    def gore(self): return unreal.find_object(None, self.world.get_path_name() + ":AegisGoreSubsystem_0")
 
     def fresh_enemy(self):
         """A new Rusher 350 cm in front of the player, facing it, health 5 (next Wraith hit kills)."""
@@ -65,12 +70,16 @@ class Ctx:
             hit = unreal.SystemLibrary.line_trace_single(self.world, cam, end, unreal.TraceTypeQuery.ECC_VISIBILITY, False,
                                                         [self.pawn], unreal.DrawDebugTrace.NONE, True)
             if hit is None:
+                self.aim_debug = "%s: no hit" % b
                 continue
             parts = hit.to_tuple()
             actor = next((p for p in parts if isinstance(p, unreal.Actor)), None)
             if actor != e:
+                comp = next((p for p in parts if isinstance(p, unreal.PrimitiveComponent)), None)
+                self.aim_debug = "%s: hit %s/%s" % (b, actor.get_name() if actor else None, comp.get_name() if comp else None)
                 continue
             limb = str(e.get_limb_for_hit(hit))
+            self.aim_debug = "%s: limb %s" % (b, limb)
             if limb == (want or "None"):
                 self.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, target))
                 return b
@@ -111,7 +120,7 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
     c.weaken(e)
     yield from wait(c, 0.6)   # the weakening hits knock it back: let it settle before aiming
     aimed = c.aim_at_limb(e, bones, want)
-    for yaw in (90, -90, 135, -135):   # a limb hidden behind the other one: turn the enemy and try again
+    for yaw in (90, -90, 135, -135, 45, -45, 160, -160):   # a limb hidden behind the other one: turn the enemy and try again
         if aimed is not None:
             break
         e.set_actor_rotation(unreal.Rotator(0, 0, yaw), True)
@@ -124,7 +133,8 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
         aimed = c.aim_at_limb(e, [aimed], want)
     yield
     if aimed is None:
-        check(label, False, "no aim point on %s hits limb '%s'" % (bones, want))
+        check(label, False, "no aim point on %s hits limb '%s' (%s)" % (bones, want, getattr(c, "aim_debug", "")))
+        c.remove(e)   # a weak enemy left standing here would take the next case's shot
         return e
     gibs0 = {g.get_name() for g in c.gibs()}
     yield from tap_fire(c)
@@ -150,6 +160,8 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
         # The ragdoll corpse would block the next case at the same spot: take its body out of the line of fire.
         e.mesh.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         e.set_actor_location(V(-2800, -2500, -3000), False, True)
+    elif unreal.SystemLibrary.is_valid(e):
+        c.remove(e)   # a survivor at the same spot would take the next case's second round
     return e
 
 
@@ -196,7 +208,79 @@ def scenario(c):
           "aimed %s, hp %.1f, limbs %s" % (aimed, e.get_health(), [str(x) for x in e.get_detached_limbs()]))
     c.remove(e)
 
+    # ---- Armor hits: chips are SM_ArmorFrag_Shard_* models, shed plates SM_ArmorFrag_Plate_* (Blender props) ----
+    e = c.fresh_enemy()
+    for _ in range(5):
+        yield
+    def armor_pieces():
+        return [g for g in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisGib) if "ArmorPiece" in [str(t) for t in g.tags]]
+    old = {g.get_name() for g in armor_pieces()}
+    taps = 0
+    while e.get_armor() > 0 and not e.is_dead() and taps < 10:
+        c.aim_at_limb(e, ["spine_03", "spine_02"], "")
+        yield
+        yield from tap_fire(c)
+        yield from wait(c, 0.12)
+        taps += 1
+    new = [g for g in armor_pieces() if g.get_name() not in old]
+    names = sorted({g.get_piece().static_mesh.get_name() for g in new if g.get_piece().static_mesh})
+    ext = [max(g.get_actor_bounds(False)[1].x, g.get_actor_bounds(False)[1].y, g.get_actor_bounds(False)[1].z) * 2 for g in new]
+    check("Armor hits: chips and shed plates are the Blender armor fragments (shards + plates), at a sane size, physics",
+          e.get_armor() <= 0 and any("Shard" in n for n in names) and any("Plate" in n for n in names)
+          and all(n.startswith("SM_ArmorFrag_") for n in names) and all(1.5 < x < 45 for x in ext)
+          and all(g.get_piece().is_simulating_physics() for g in new),
+          "armor %.0f after %d taps, %d pieces %s, sizes %s" % (e.get_armor(), taps, len(new), names, [round(x) for x in ext][:8]))
+    c.remove(e)
+
+    # ---- Blood + cybernetic fluid ----
+    g = c.gore()
+    gs = unreal.load_asset("/Game/Aegis/Data/DA_Gore")
+    e = c.fresh_enemy()
+    for _ in range(5):
+        yield
+    aimed = c.aim_at_limb(e, ["lowerarm_l", "hand_l"], "upperarm_l")
+    for _ in range(3):
+        yield
+    b0, d0, s0 = g.get_burst_count(), g.get_droplets_spawned(), g.get_splats_made()
+    yield from tap_fire(c)
+    yield from wait(c, 0.05)
+    check("Bullet hit on flesh: a wound spray (blood + fluid droplets)", aimed is not None and g.get_burst_count() > b0 and g.get_droplets_spawned() > d0,
+          "aimed %s, bursts +%d, droplets +%d" % (aimed, g.get_burst_count() - b0, g.get_droplets_spawned() - d0))
+    yield from wait(c, 1.2)
+    check("Droplets land: splats on the floor", g.get_splats_made() > s0, "splats +%d" % (g.get_splats_made() - s0))
+    k0 = len(c.chunks())
+    cut = e.sever_limb("upperarm_r", V(0, -1, 0.4), 1.0)
+    yield
+    yield
+    check("Cut: stump cap on the body, the wound keeps pumping, chunks fly", cut and e.get_gore_cap_count() >= 1 and g.get_active_streams() >= 1 and len(c.chunks()) > k0,
+          "cut %s, caps %d, streams %d, chunks +%d" % (cut, e.get_gore_cap_count(), g.get_active_streams(), len(c.chunks()) - k0))
+    p0 = g.get_pool_count()
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, e, 99999.0, unreal.GameplayTag(), None)
+    yield from wait(c, gs.get_editor_property("pool_delay") + 0.5)
+    check("A corpse bleeds out into a pool", g.get_pool_count() > p0, "pools %d -> %d" % (p0, g.get_pool_count()))
+    check("Droplet budget kept (%d max)" % gs.get_editor_property("max_droplets"), g.get_live_droplets() <= gs.get_editor_property("max_droplets"),
+          "%d live" % g.get_live_droplets())
+    e.get_editor_property("mesh").set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    e.set_actor_location(V(-2800, -2500, -3000), False, True)
+
     # ---- aegis.Gore 0 (reduced violence) ----
+    c.console("aegis.Gore 0")
+    for _ in range(400):   # the cut above still pumps: let its streams end before counting
+        if g.get_active_streams() == 0:
+            break
+        yield
+    e = c.fresh_enemy()
+    for _ in range(5):
+        yield
+    aimed = c.aim_at_limb(e, ["lowerarm_l", "hand_l"], "upperarm_l")
+    for _ in range(3):
+        yield
+    d0, k0 = g.get_droplets_spawned(), g.get_sparks_spawned()
+    yield from tap_fire(c)
+    yield from wait(c, 0.05)
+    dd, dk = g.get_droplets_spawned() - d0, g.get_sparks_spawned() - k0
+    check("aegis.Gore 0: a hit only sparks (no blood, no fluid)", aimed is not None and dk > 0 and dd == dk, "droplets +%d, sparks +%d" % (dd, dk))
+    c.remove(e)
     c.console("aegis.Gore 0")
     yield from kill_case(c, "aegis.Gore 0: killing arm shot -> nothing comes off",
                          ["lowerarm_l", "hand_l", "upperarm_l"], "upperarm_l", [], "")

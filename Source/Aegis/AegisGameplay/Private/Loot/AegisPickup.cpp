@@ -8,6 +8,7 @@
 #include "AegisGameplayTags.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -18,8 +19,15 @@ AAegisPickup::AAegisPickup()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
+	Mesh->SetupAttachment(Root);
+	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+	Light->SetupAttachment(Root);
+	Light->SetCastShadows(false);
+	Light->SetIntensity(0.f);
+	Light->SetVisibility(false);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // collected by distance, never blocks anything
 	Mesh->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -59,7 +67,36 @@ void AAegisPickup::InitPickup(EAegisLootType InType, const UAegisLootTuning* InT
 	}
 
 	const FAegisPickupLook Look = Tuning->GetLook(LootType);
-	Mesh->SetWorldScale3D(FVector(Look.Scale));
+	Phase = FMath::FRandRange(0.f, 2.f * PI);
+	SetActorRotation(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f));
+	if (Look.Mesh)
+	{
+		// Blender model: own materials, the glow slots in the type colour, a small light of the same colour.
+		bModel = true;
+		Mesh->SetStaticMesh(Look.Mesh);
+		Mesh->SetRelativeScale3D(FVector(Look.MeshScale));
+		for (int32 i = 0; i < Mesh->GetNumMaterials(); ++i)
+		{
+			const FName Slot = Look.Mesh->GetStaticMaterials().IsValidIndex(i) ? Look.Mesh->GetStaticMaterials()[i].MaterialSlotName : NAME_None;
+			if (!Look.GlowSlotMatch.IsEmpty() && Slot.ToString().Contains(Look.GlowSlotMatch))
+			{
+				if (UMaterialInstanceDynamic* MID = Mesh->CreateDynamicMaterialInstance(i))
+				{
+					MID->SetVectorParameterValue(TEXT("EmissiveColor"), Look.Color);
+					MID->SetScalarParameterValue(TEXT("EmissiveStrength"), Look.MeshGlow);
+					MID->SetVectorParameterValue(TEXT("BaseColor"), Look.Color * 0.25f);
+				}
+			}
+		}
+		const float Height = Look.Mesh->GetBounds().BoxExtent.Z * 2.f * Look.MeshScale;
+		Light->SetRelativeLocation(FVector(0.f, 0.f, Height * 0.5f));
+		Light->SetLightColor(Look.Color);
+		Light->SetAttenuationRadius(Tuning->LightRadius);
+		Light->SetIntensity(Tuning->LightIntensity);
+		Light->SetVisibility(Tuning->LightIntensity > 0.f);
+		return;
+	}
+	Mesh->SetRelativeScale3D(FVector(Look.Scale));
 	if (Tuning->GrayboxMaterial)
 	{
 		if (UMaterialInstanceDynamic* MID = Mesh->CreateDynamicMaterialInstance(0, Tuning->GrayboxMaterial))
@@ -139,6 +176,14 @@ bool AAegisPickup::Collect(AAegisPlayerCharacter* Player)
 void AAegisPickup::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	Age += DeltaSeconds;
+	if (bModel && Tuning)
+	{
+		// Float and turn (Not in GDD: readability).
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, FMath::Sin(Age * Tuning->BobSpeed + Phase) * Tuning->BobHeight));
+		AddActorLocalRotation(FRotator(0.f, Tuning->SpinSpeed * DeltaSeconds, 0.f));
+	}
 
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AAegisPlayerCharacter* Player = PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;

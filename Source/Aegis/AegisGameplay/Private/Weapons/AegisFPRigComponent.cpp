@@ -150,6 +150,7 @@ void UAegisFPRigComponent::InitRig()
 		Arms->RegisterComponent();
 		Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Arms->SetCastShadow(false);
+		Arms->SetReceivesDecals(false);   // blood splats near the camera must not paint the arms
 		Arms->SetCanEverAffectNavigation(false);
 		Arms->bOnlyOwnerSee = false;
 		Arms->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
@@ -300,6 +301,7 @@ void UAegisFPRigComponent::InitRig()
 			Blade->RegisterComponent();
 			Blade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Blade->SetCastShadow(false);
+			Blade->SetReceivesDecals(false);
 			Blade->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		}
 		Blade->SetStaticMesh(RigData->BladeMesh);
@@ -309,6 +311,21 @@ void UAegisFPRigComponent::InitRig()
 		}
 		Blade->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, RigData->BladeBone);
 		Blade->SetVisibility(false);
+	}
+	if (RigData->BladeHousingMesh)
+	{
+		if (!BladeHousing)
+		{
+			BladeHousing = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("FPWristBladeHousing"));
+			BladeHousing->RegisterComponent();
+			BladeHousing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			BladeHousing->SetCastShadow(false);
+			BladeHousing->SetReceivesDecals(false);
+			BladeHousing->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		}
+		BladeHousing->SetStaticMesh(RigData->BladeHousingMesh);
+		BladeHousing->AttachToComponent(Arms, FAttachmentTransformRules::SnapToTargetNotIncludingScale, RigData->BladeBone);
+		BladeHousing->SetRelativeTransform(RigData->BladeTransform);
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("FP rig %s: %d bones, arms %s (L %.1f/%.1f)"), bReady ? TEXT("ready") : TEXT("FAILED"), Num, *RigData->ArmsMesh->GetName(), Right.L1, Right.L2);
 }
@@ -384,10 +401,6 @@ void UAegisFPRigComponent::InitArm(FArm& Arm, FName Upper, FName Lower, FName Ha
 				F.Angle -= 2.f * PI;
 			}
 			Arm.Fingers.Add(F);
-			if (Name.StartsWith(TEXT("middle_02")))
-			{
-				UE_LOG(LogAegisGameplay, Log, TEXT("FP rig %s ref %s grip %s angle %.0f"), *Name, *F.Ref.Rotator().ToString(), *GripLocal[B].GetRotation().Rotator().ToString(), FMath::RadiansToDegrees(F.Angle));
-			}
 		}
 	}
 }
@@ -400,7 +413,7 @@ void UAegisFPRigComponent::NotifyDash()
 	}
 }
 
-bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target)
+bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, float ReachExtra)
 {
 	if (!bReady)
 	{
@@ -411,6 +424,7 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target)
 	MoveTime = 0.f;
 	NextEvent = 0;
 	MoveTarget = Target;
+	MoveReach = ReachExtra;
 	Move.Events.Sort([](const FAegisFPEventKey& A, const FAegisFPEventKey& B) { return A.Time < B.Time; });
 	return true;
 }
@@ -495,6 +509,14 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	HandCamL = Playing && Playing->LeftHand.Num() > 0 ? EvalHand(Playing->LeftHand, T, false, CurlL) : FTransform::Identity;
 	bHandFromMoveR = Playing && Playing->RightHand.Num() > 0;
 	bHandFromMoveL = Playing && Playing->LeftHand.Num() > 0;
+	// A body that needs more room than the move was keyed for: the hands and weapon reach further forward (eased in/out).
+	if (bMoveActive && Playing == &Move && MoveReach != 0.f)
+	{
+		const float R = MoveReach * FMath::Clamp(T / 0.12f, 0.f, 1.f) * FMath::Clamp((Move.Duration - T) / 0.18f, 0.f, 1.f);
+		MoveWeaponLoc.X += R;
+		if (bHandFromMoveR) { HandCamR.AddToTranslation(FVector(R, 0.f, 0.f)); }
+		if (bHandFromMoveL) { HandCamL.AddToTranslation(FVector(R, 0.f, 0.f)); }
+	}
 
 	CameraLoc = CamMove.GetLocation();
 	CameraRot = CamMove.Rotator();
@@ -511,7 +533,15 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 			}
 		}
 		FTransform BT = RigData->BladeTransform;
-		BT.SetScale3D(BT.GetScale3D() * FVector(FMath::Max(0.01f, BladeOut), 1.f, 1.f));
+		if (RigData->BladeTravel > 0.f)
+		{
+			// Slides out of the housing along its own X.
+			BT.SetLocation(BT.GetLocation() + BT.GetRotation().RotateVector(FVector(-(1.f - BladeOut) * RigData->BladeTravel, 0.f, 0.f)));
+		}
+		else
+		{
+			BT.SetScale3D(BT.GetScale3D() * FVector(FMath::Max(0.01f, BladeOut), 1.f, 1.f));
+		}
 		Blade->SetRelativeTransform(BT);
 	}
 }

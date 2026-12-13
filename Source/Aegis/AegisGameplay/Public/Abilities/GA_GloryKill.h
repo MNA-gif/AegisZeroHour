@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Data/AegisFPRigData.h"
 #include "GA_GloryKill.generated.h"
 
 class AAegisEnemyBase;
@@ -36,10 +37,17 @@ public:
 private:
 	UFUNCTION() void HandleFinished();
 	UFUNCTION() void HandleStrike();
+	/** Events of the animated move (FP rig): Strike = a blow, Gore = a limb / the head comes off, Kill = the enemy dies. */
+	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* EventTarget);
+	void KillTarget();
+	void UnbindRig();
 
 	TWeakObjectPtr<AAegisEnemyBase> Target;
 	TWeakObjectPtr<AAegisPlayerCharacter> Player;
 	FRotator SavedControlRotation;
 	bool bInputLocked = false;
 	bool bKilled = false;
+	bool bRigBound = false;
+	/** Direction the blows travel (player -> enemy, flat). */
+	FVector BlowDir = FVector::ForwardVector;
 };

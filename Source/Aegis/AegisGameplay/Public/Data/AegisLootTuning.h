@@ -52,8 +52,16 @@ struct AEGISGAMEPLAY_API FAegisPickupLook
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot") FLinearColor Color = FLinearColor::White;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0")) float Glow = 4.f;
-	/** Mesh scale (the gray box sphere is 100 cm). */
+	/** Mesh scale (the gray box sphere is 100 cm). Used without a Mesh. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0.01")) float Scale = 0.25f;
+	/** Not in GDD (Karahan 13.12.2026): the Blender pickup model (SM_Loot_*). Its pivot sits at the bottom centre. Empty = gray box sphere. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot") TObjectPtr<UStaticMesh> Mesh;
+	/** Scale of the model (it is built at real size; pickups read bigger). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0.01")) float MeshScale = 2.f;
+	/** Material slots whose name contains this get the type colour as glow (GDD §4.7 colour code). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot") FString GlowSlotMatch = TEXT("Glow");
+	/** Strength of that glow on the model (EmissiveStrength). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0")) float MeshGlow = 25.f;
 };
 
 UCLASS(BlueprintType)
@@ -144,6 +152,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UMaterialInterface> GrayboxMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TMap<EAegisLootType, FAegisPickupLook> Looks;
+
+	// Not in GDD (Karahan 13.12.2026): model pickups float, turn and light the floor in their colour so they read in a fight.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (Units = "cm")) float HoverHeight = 22.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (Units = "cm")) float BobHeight = 4.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) float BobSpeed = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (Units = "deg")) float SpinSpeed = 75.f;
+	/** Small coloured light under each model pickup (no shadows). 0 = off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) float LightIntensity = 900.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (Units = "cm")) float LightRadius = 160.f;
 
 	/** Look for a type (white sphere if missing). */
 	FAegisPickupLook GetLook(EAegisLootType Type) const

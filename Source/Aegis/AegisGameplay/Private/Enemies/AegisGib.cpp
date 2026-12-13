@@ -13,10 +13,12 @@ AAegisGib::AAegisGib()
 	Piece = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Piece"));
 	RootComponent = Piece;
 	Piece->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
-	// Bounces off the level, never blocks the player, enemies, the camera or bullets.
+	// Bounces off the level, never blocks the player, enemies, the camera or bullets ...
 	Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	Piece->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	Piece->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	// ... nor ragdolls: a piece spawned inside the corpse at the cut would blast it away (depenetration).
+	Piece->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
 	Piece->SetCanEverAffectNavigation(false);
 	Piece->SetGenerateOverlapEvents(false);
 }

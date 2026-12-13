@@ -124,13 +124,20 @@ def ammo(c):
 def grab_loot(c, radius=1500.0):
     """A player walks over the drops near him (ammo, health): returns True if it moved toward one."""
     near = [p for p in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisPickup)
-            if (p.get_actor_location() - c.loc()).length() < radius]
+            if (p.get_actor_location() - c.loc()).length() < radius and p.can_be_collected_by(c.pawn)]
     if not near:
         return False
-    t = min(near, key=lambda p: (p.get_actor_location() - c.loc()).length()).get_actor_location()
+    # Low on ammo: a player goes for the ammo boxes first, not the nearest shard.
+    ammo_types = (unreal.AegisLootType.AMMO_SMALL, unreal.AegisLootType.AMMO_UNIVERSAL)
+    am = [p for p in near if p.get_loot_type() in ammo_types]
+    pool = am if am and sum(ammo(c)) < 30 else near
+    t = min(pool, key=lambda p: (p.get_actor_location() - c.loc()).length()).get_actor_location()
     c.face(t.x, t.y)
     c.move()
     return True
+
+
+LAST_F = [-10.0]
 
 
 def shoot_nearest(c, max_dist=2500.0):
@@ -138,17 +145,35 @@ def shoot_nearest(c, max_dist=2500.0):
     mag, res = ammo(c)
     w = c.pawn.get_weapon_inventory().get_current_weapon()
     if mag == 0 and res > 0 and not w.is_reloading():
-        c.tap("IA_Reload")
+        if int(c.now() * 5) % 2 == 0:   # press and release like a player (a held key gives one press; a glory kill can cancel it)
+            c.tap("IA_Reload")
         return False
     best, bd = None, max_dist
     for e in enemies(c):
         d = (e.get_actor_location() - c.loc()).length()
-        if d < bd and c.sees(e):
+        # Point blank counts as seen: the camera can sit inside a neighbour's capsule, which blocks the sight trace.
+        # (only on the same level: an enemy on the steps above the pit is behind the wall, not in your face)
+        near_same_level = d < 300 and abs(e.get_actor_location().z - c.loc().z) < 120
+        if d < bd and (near_same_level or c.sees(e)):
             best, bd = e, d
     if not best:
         return False
+    # Like a player (GDD §4.1 F): glory kill a staggered enemy in reach, stock bash only when dry (a bash cancels a reload).
+    if bd < 220 and c.now() - LAST_F[0] > 1.0 and (best.is_glory_killable() or (mag + res == 0 and not w.is_reloading())):
+        LAST_F[0] = c.now()   # one F a second at most: a missed glory kill becomes a bash, then keep shooting
+        cam = c.pc.player_camera_manager.get_camera_location()
+        c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, best.get_actor_location()))
+        c.tap("IA_Execute")
+        return True
     cam = c.pc.player_camera_manager.get_camera_location()
     r = unreal.MathLibrary.find_look_at_rotation(cam, best.get_actor_location())
+    if abs(r.pitch) > 65.0:
+        # Straight above or below (an enemy on the pit edge over you): the view pitch is clamped, so back off for an angle.
+        t = best.get_actor_location()
+        l = c.loc()
+        c.face(2 * l.x - t.x, 2 * l.y - t.y)
+        c.move()
+        return True
     c.pc.set_control_rotation(r)
     c.tap("IA_Fire")
     return True
@@ -204,6 +229,23 @@ def fight(c, d, name):
         if c.now() - side[1] > 1.5:
             side[0], side[1] = -side[0], c.now()
         mag, res = ammo(c)
+        # GDD §4.8 loop: a glory-staggered enemy nearby is worth running to (armor shards, need drops x1.5).
+        al = d.get_alive_enemies()
+        gk = [e for e in al if e.is_glory_killable() and (e.get_actor_location() - c.loc()).length() < 900]
+        close = [e for e in al if not e.is_glory_killable() and (e.get_actor_location() - c.loc()).length() < 500]
+        if gk and not close:   # never run past enemies in your face: shoot them first
+            t = min(gk, key=lambda e: (e.get_actor_location() - c.loc()).length())
+            if (t.get_actor_location() - c.loc()).length() > 200:
+                c.face(t.get_actor_location().x, t.get_actor_location().y)
+                c.move()
+                return
+        if mag + res == 0:
+            # Dry: switch to the next weapon that has ammo, like a player would (GDD §4.6 weapon wheel / number keys).
+            inv = c.pawn.get_weapon_inventory()
+            for slot in range(1, 6):
+                IS.inject_action(I + "IA_WeaponSlot", float(slot))
+                if sum(ammo(c)) > 0:
+                    break
         if mag + res < 30 and grab_loot(c):
             return
         l = c.loc()
@@ -234,8 +276,25 @@ def fight(c, d, name):
                     EVENTS.append("%6.1f s  %-8s (%d, %d, %d)  %s %s did not move for 10 s, out of sight, %.0f m from the player" % (
                         c.now(), "ENEMY", p.x, p.y, p.z, name, e.get_class().get_name().replace("_C", ""),
                         (p - c.loc()).length() / 100))
+    diag = [c.now()]   # a DIAG line every 3 s: what the bot aims at, ammo, the nearest enemy (read it when an arena is not finished)
     while d.get_state() == AS.ACTIVE and c.now() - t0 < FIGHT_LIMIT:
         step()
+        if c.now() - diag[0] > 3.0:
+            diag[0] = c.now()
+            cam = c.pc.player_camera_manager.get_camera_location()
+            fwd = c.pc.get_control_rotation().get_forward_vector()
+            h = unreal.SystemLibrary.line_trace_single(c.world, cam, cam + fwd * 3000, unreal.TraceTypeQuery.ECC_VISIBILITY, False, [c.pawn],
+                                                       unreal.DrawDebugTrace.NONE, True)
+            t = h.to_tuple() if h else None
+            act = next((x for x in t if isinstance(x, unreal.Actor)), None) if t and t[0] else None
+            comp = next((x for x in t if isinstance(x, unreal.PrimitiveComponent)), None) if t and t[0] else None
+            al = d.get_alive_enemies()
+            near_e = min(al, key=lambda e: (e.get_actor_location() - c.loc()).length()) if al else None
+            ev(c, "DIAG", "ammo %s, aim hits %s/%s at %.0f cm, nearest %s %.0f cm hp %.0f sees %s, glory %s" % (
+                ammo(c), act.get_name() if act else None, comp.get_name() if comp else None,
+                (t[5] - cam).length() if t and t[0] else -1, near_e.get_name() if near_e else None,
+                (near_e.get_actor_location() - c.loc()).length() if near_e else -1, near_e.get_health() if near_e else -1,
+                c.sees(near_e) if near_e else None, c.pawn.is_in_glory_kill()))
         yield
     if d.get_state() == AS.ACTIVE:
         al = d.get_alive_enemies()

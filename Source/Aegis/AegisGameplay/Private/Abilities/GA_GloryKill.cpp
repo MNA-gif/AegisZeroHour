@@ -3,6 +3,7 @@
 #include "Abilities/GA_GloryKill.h"
 #include "AegisPlayerCharacter.h"
 #include "Enemies/AegisEnemyBase.h"
+#include "Data/AegisEnemyData.h"
 #include "Data/AegisCombatTuning.h"
 #include "AegisGameplay.h"
 #include "AegisGameplayTags.h"
@@ -12,6 +13,15 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Weapons/AegisFPRigComponent.h"
+#include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+
+// Testing / screenshots: always play this animation (0..8 = direction * 3 + variation), -1 = choose.
+static TAutoConsoleVariable<int32> CVarAegisGloryForce(TEXT("aegis.GloryKill.Force"), -1,
+	TEXT("Glory kill animation to play: -1 = best for the approach, 0..8 = direction (0 front, 1 back, 2 air) * 3 + variation (0 blade, 1 fist, 2 stock)."));
 
 UGA_GloryKill::UGA_GloryKill()
 {
@@ -85,38 +95,184 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	}
 	Player->GetCharacterMovement()->StopMovementImmediately();
 
-	// Placeholder animation: step in front of the enemy (from the side the player came from) and face it.
+	// The player stays on the side it came from; the enemy turns to face it (front / air) or away (back).
 	FVector Away = (Player->GetActorLocation() - Enemy->GetActorLocation()).GetSafeNormal2D();
 	if (Away.IsNearlyZero())
 	{
 		Away = Enemy->GetActorForwardVector();
 	}
-	const float Gap = Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Tuning->GloryKillStandOff;
-	FVector Dest = Enemy->GetActorLocation() + Away * Gap;
-	Dest.Z = Player->GetActorLocation().Z;
-	// GDD §4.8 variants: front / back (player behind the enemy) / air (player in the air), two each, never the same twice in a row.
+	BlowDir = -Away;
+
+	// GDD §4.8: 3 directions (front / back = player behind the enemy / air = player in the air) x 3 variations (wrist
+	// blade, hydraulic fist, weapon stock); the best direction for the approach, a variation that is not the one just played.
 	const bool bAir = Player->GetCharacterMovement()->IsFalling();
 	const bool bBehind = FVector::DotProduct(Enemy->GetActorForwardVector(), Away) < -0.3f;
-	const int32 Base = bAir ? 2 : bBehind ? 1 : 0;
-	int32 Variant = Base * 2;
-	if (Player->GetLastExecutionVariant() == Variant)
+	int32 Dir = bAir ? 2 : bBehind ? 1 : 0;
+	UAegisFPRigComponent* Rig = Player->GetFPRig();
+	const UAegisFPRigData* RigData = Rig ? Rig->GetRigData() : nullptr;
+	const FAegisFPMove* Move = nullptr;
+	int32 Index = INDEX_NONE;
+	if (RigData && Rig->IsRigReady())
 	{
-		Variant += 1;
+		const int32 Forced = CVarAegisGloryForce.GetValueOnGameThread();
+		if (RigData->GloryKills.IsValidIndex(Forced))
+		{
+			Index = Forced;
+			Dir = Forced / 3;
+		}
+		else
+		{
+			TArray<int32> Options;
+			for (int32 V = 0; V < 3; ++V)
+			{
+				const int32 I = Dir * 3 + V;
+				if (RigData->GloryKills.IsValidIndex(I) && I != Player->GetLastExecutionVariant())
+				{
+					Options.Add(I);
+				}
+			}
+			Index = Options.Num() > 0 ? Options[FMath::RandRange(0, Options.Num() - 1)] : INDEX_NONE;
+		}
+		Move = RigData->GloryKills.IsValidIndex(Index) ? &RigData->GloryKills[Index] : nullptr;
+	}
+	Enemy->SetExecutionFacing(Dir == 1 ? -Away : Away);
+
+	FVector Dest;
+	const USkeletalMeshComponent* EnemyMesh = Enemy->GetMesh();
+	if (Move && Move->StandOff > 0.f && EnemyMesh && EnemyMesh->GetBoneIndex(Move->TargetBone) != INDEX_NONE)
+	{
+		// The move is keyed for its target bone at StandOff from the eye: place the player from where that bone will be
+		// once the body has turned to its execution facing (bodies lean differently: Kallari's head is far forward).
+		const FVector BoneLocal = Enemy->GetActorTransform().InverseTransformPosition(EnemyMesh->GetBoneLocation(Move->TargetBone));
+		const FVector Facing = Dir == 1 ? -Away : Away;
+		const FVector Bone = Enemy->GetActorLocation() + FRotator(0.f, Facing.Rotation().Yaw, 0.f).RotateVector(BoneLocal);
+		Dest = FVector(Bone.X, Bone.Y, Enemy->GetActorLocation().Z) + Away * Move->StandOff;
+	}
+	else
+	{
+		const float Gap = Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Tuning->GloryKillStandOff;
+		Dest = Enemy->GetActorLocation() + Away * Gap;
+	}
+	// Never inside the body: keep the eye clear of the enemy's centre, the hands reach further instead.
+	float ReachExtra = 0.f;
+	if (Move && Enemy->GetEnemyData())
+	{
+		const FVector Center = Enemy->GetActorLocation();
+		const float Flat = FVector::DotProduct(FVector(Dest.X - Center.X, Dest.Y - Center.Y, 0.f), Away.GetSafeNormal2D());
+		const float Need = Enemy->GetEnemyData()->ExecutionEyeClearance;
+		if (Flat < Need)
+		{
+			ReachExtra = Need - Flat;
+			Dest += Away.GetSafeNormal2D() * ReachExtra;
+		}
+	}
+	Dest.Z = Player->GetActorLocation().Z;
+	if (bAir || Dir == 2)
+	{
+		// From the air the player comes down onto the enemy and ends on its floor.
+		Dest.Z = Enemy->GetActorLocation().Z - Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+			+ Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f;
 	}
 	const FRotator Look = (Enemy->GetActorLocation() - Dest).Rotation();
-	Player->StartExecutionMotion(Dest, FRotator(-10.f, Look.Yaw, 0.f), Player->GetFeelTuning()->GloryKillLungeTime, Variant);
+	const float Pitch = Move ? Move->LookPitch : -10.f;
+	float Duration = Tuning->GloryKillDuration;
+	if (Move)
+	{
+		Player->StartExecutionMotion(Dest, FRotator(Pitch, Look.Yaw, 0.f), Player->GetFeelTuning()->GloryKillLungeTime, Index, true);
+		if (AAegisWeaponBase* Weapon = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr)
+		{
+			Weapon->CancelReload();
+		}
+		Rig->PlayMove(*Move, Enemy, ReachExtra);
+		Rig->OnMoveEvent.AddUniqueDynamic(this, &UGA_GloryKill::HandleRigEvent);
+		bRigBound = true;
+		Duration = Move->Duration;
+	}
+	else
+	{
+		// No arms rig: the old camera-only execution (two camera styles per direction).
+		int32 Variant = Dir * 2;
+		if (Player->GetLastExecutionVariant() == Variant)
+		{
+			Variant += 1;
+		}
+		Player->StartExecutionMotion(Dest, FRotator(Pitch, Look.Yaw, 0.f), Player->GetFeelTuning()->GloryKillLungeTime, Variant);
+	}
 
 	Player->OnGloryKillStarted.Broadcast(Enemy);
 
 	// Player clock: 0.8 real seconds also under Chrono-Reflex (GDD §4.5).
-	UAbilityTask_WaitOwnerTime* Wait = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Tuning->GloryKillDuration);
+	UAbilityTask_WaitOwnerTime* Wait = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Duration);
 	Wait->OnFinish.AddDynamic(this, &UGA_GloryKill::HandleFinished);
 	Wait->ReadyForActivation();
 
-	// The killing blow lands a bit before the end (hit-stop, FOV punch, shake).
-	UAbilityTask_WaitOwnerTime* Strike = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Tuning->GloryKillDuration * Player->GetFeelTuning()->GloryKillStrikeAt);
-	Strike->OnFinish.AddDynamic(this, &UGA_GloryKill::HandleStrike);
-	Strike->ReadyForActivation();
+	if (!Move)
+	{
+		// The killing blow lands a bit before the end (hit-stop, FOV punch, shake).
+		UAbilityTask_WaitOwnerTime* Strike = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Duration * Player->GetFeelTuning()->GloryKillStrikeAt);
+		Strike->OnFinish.AddDynamic(this, &UGA_GloryKill::HandleStrike);
+		Strike->ReadyForActivation();
+	}
+}
+
+void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* /*EventTarget*/)
+{
+	AAegisEnemyBase* Enemy = Target.Get();
+	if (!Player.IsValid() || !Enemy)
+	{
+		return;
+	}
+	switch (Event)
+	{
+	case EAegisFPEvent::Strike:
+		if (!bKilled)
+		{
+			Enemy->ReactToBlow(Bone, BlowDir, Strength);
+		}
+		Player->ExecutionBlow(Strength);
+		break;
+	case EAegisFPEvent::Gore:
+	{
+		// The piece flies away from the player and up (a head pops up, an arm is torn off to the side).
+		const FVector Fling = (BlowDir + FVector(0.f, 0.f, 0.6f)).GetSafeNormal();
+		if (!Enemy->SeverLimb(Bone, Fling, Strength))
+		{
+			// Gore off / no piece: still a burst at the bone.
+			const USkeletalMeshComponent* Mesh = Enemy->GetMesh();
+			Enemy->SpawnWoundFX(Mesh && Mesh->GetBoneIndex(Bone) != INDEX_NONE ? Mesh->GetBoneLocation(Bone) : Enemy->GetActorLocation(), -BlowDir, Strength);
+		}
+		Player->ExecutionBlow(Strength);
+		break;
+	}
+	case EAegisFPEvent::Kill:
+		Player->ExecutionStrike();
+		KillTarget();
+		break;
+	default:
+		break;
+	}
+}
+
+void UGA_GloryKill::KillTarget()
+{
+	AAegisEnemyBase* Enemy = Target.Get();
+	if (Enemy && Player.IsValid() && !bKilled)
+	{
+		Enemy->FinishGloryKill(Player.Get());
+		bKilled = true;
+	}
+}
+
+void UGA_GloryKill::UnbindRig()
+{
+	if (bRigBound && Player.IsValid())
+	{
+		if (UAegisFPRigComponent* Rig = Player->GetFPRig())
+		{
+			Rig->OnMoveEvent.RemoveDynamic(this, &UGA_GloryKill::HandleRigEvent);
+		}
+	}
+	bRigBound = false;
 }
 
 void UGA_GloryKill::HandleStrike()
@@ -132,8 +288,7 @@ void UGA_GloryKill::HandleFinished()
 	AAegisEnemyBase* Enemy = Target.Get();
 	if (Enemy && Player.IsValid())
 	{
-		Enemy->FinishGloryKill(Player.Get());
-		bKilled = true;
+		KillTarget();   // a move without a Kill event: the enemy dies at the end
 		Player->OnGloryKill.Broadcast(Enemy);
 	}
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
@@ -142,8 +297,13 @@ void UGA_GloryKill::HandleFinished()
 void UGA_GloryKill::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
 {
+	UnbindRig();
 	if (!bKilled)
 	{
+		if (Player.IsValid() && Player->GetFPRig())
+		{
+			Player->GetFPRig()->StopMove();
+		}
 		if (AAegisEnemyBase* Enemy = Target.Get())
 		{
 			Enemy->AbortGloryKill();

@@ -233,7 +233,7 @@ TArray<AAegisPickup*> UAegisLootSubsystem::SpawnDrops(const TArray<EAegisLootTyp
 		{
 			Spot = Hit.ImpactPoint;
 		}
-		Spot.Z += Tuning->GetLook(Type).Scale * 50.f + 5.f;
+		Spot.Z += Tuning->GetLook(Type).Mesh ? Tuning->HoverHeight : Tuning->GetLook(Type).Scale * 50.f + 5.f;
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

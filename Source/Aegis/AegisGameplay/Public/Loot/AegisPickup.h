@@ -10,6 +10,7 @@
 #include "AegisPickup.generated.h"
 
 class UStaticMeshComponent;
+class UPointLightComponent;
 class UAegisLootTuning;
 class AAegisPlayerCharacter;
 
@@ -35,13 +36,22 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	UFUNCTION(BlueprintPure, Category = "Aegis|Loot") UStaticMeshComponent* GetMesh() const { return Mesh; }
+	/** True when the pickup shows its Blender model (not the gray box sphere). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Loot") bool UsesModel() const { return bModel; }
+
 	static FGameplayTag TagFor(EAegisLootType Type);
 
 protected:
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<UPointLightComponent> Light;
 
 private:
 	UPROPERTY() TObjectPtr<const UAegisLootTuning> Tuning;
 	EAegisLootType LootType = EAegisLootType::BioGelSmall;
 	bool bPulled = false;
+	bool bModel = false;
+	float Age = 0.f;
+	float Phase = 0.f;
 };

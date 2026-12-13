@@ -52,6 +52,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") int32 GetWeaponCount() const { return Weapons.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") AAegisWeaponBase* GetWeaponInSlot(int32 SlotIndex) const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") bool IsSwitching() const { return bSwitching; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") bool IsFireHeld() const { return bFireHeld; }
 
 	// ---------- Ammo pools ----------
 

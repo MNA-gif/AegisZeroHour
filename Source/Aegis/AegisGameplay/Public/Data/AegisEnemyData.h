@@ -466,6 +466,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	TObjectPtr<class UAnimMontage> DeathMontage;
 
+	/** GDD §4.8: flinch on every blow of a glory kill - hit from the front / from behind (the stagger loop resumes after). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
+	TObjectPtr<class UAnimMontage> GloryHitFrontMontage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
+	TObjectPtr<class UAnimMontage> GloryHitBackMontage;
+
+	/** Turn speed of the body to the execution facing (deg/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character", meta = (ClampMin = "0"))
+	float ExecutionTurnSpeed = 900.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	FName HeadBone = TEXT("head");
 
@@ -558,6 +569,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float CyberFluidShare = 0.3f;
 	/** Blood amount scale for this enemy (bigger bodies bleed more). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0")) float BloodScale = 1.f;
+	/** Limb roots a shot may still take after entering the Body hit volume (it covers the legs; arms stay torso hits). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore") TArray<FName> LimbsThroughBodyVolume = { TEXT("thigh_l"), TEXT("thigh_r") };
+	/** Glory kill: the executioner's eye stays at least this far (flat) from the body's centre, so the camera never ends
+	 *  up inside a crouched / leaning body or its back armour; the move's hands reach further to make up for it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (Units = "cm")) float ExecutionEyeClearance = 54.f;
+	/** Blood / fluid droplets, splats, stump caps and chunks (DA_Gore). Without it the GibFX burst is used. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore") TObjectPtr<class UAegisGoreSettings> Gore;
 	/** Push (cm/s) a normal hit gives while alive; 0 = heavy enemy, no flinch. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitKnockback = 90.f;
 	/** Body flash on every hit. */
@@ -585,6 +603,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) int32 ArmorChipsPerHit = 3;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.5", Units = "cm")) float ArmorChipSize = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.1", Units = "s")) float ArmorChipLifeTime = 2.5f;
+	/** Not in GDD (Karahan 13.12.2026): Blender chip models (SM_ArmorFrag_Shard_*), longest side scaled to ArmorChipSize; empty = cubes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") TArray<TObjectPtr<UStaticMesh>> ArmorChipMeshes;
+	/** Blender models for a shed plate that has no own Mesh (SM_ArmorFrag_Plate_*), sized to the plate; empty = the plate cube. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") TArray<TObjectPtr<UStaticMesh>> ShedPlateMeshes;
 	/** A shed plate stays on the floor this long. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0.1", Units = "s")) float ShedPlateLifeTime = 6.f;
 	/** Armor shards (pickups, GDD §4.4) that fall off while the enemy loses plate or armor: one per this much damage. 0 = none. */

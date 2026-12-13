@@ -1,0 +1,50 @@
+// GDD §4.2 Movement system · AAegisBreakableProp: a crate / barrier / panel that shock waves and bullets break apart
+// (Not in GDD: destruction by fall height, Karahan 13.12.2026). Values come from UAegisBreakableData.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "AegisBreakableProp.generated.h"
+
+class UAegisBreakableData;
+class UStaticMeshComponent;
+class AAegisBreakableProp;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisBrokenSignature, AAegisBreakableProp*, Prop);
+
+UCLASS()
+class AEGISGAMEPLAY_API AAegisBreakableProp : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AAegisBreakableProp();
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Breakable") TObjectPtr<UAegisBreakableData> Data;
+
+	/** Takes damage (already scaled by the caller's kind). Force pushes the pieces (1 = data speed). Returns true if it broke now. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Breakable") bool ApplyBreakDamage(float Damage, FVector From, float Force = 1.f);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Breakable") void Break(FVector From, float Force = 1.f);
+	/** Back to whole (tests, checkpoint reload). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Breakable") void Restore();
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Breakable") bool IsBroken() const { return bBroken; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Breakable") float GetHealth() const { return Health; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Breakable") int32 GetPiecesSpawned() const { return PiecesSpawned; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Breakable") UStaticMeshComponent* GetMesh() const { return Mesh; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Breakable") FAegisBrokenSignature OnBroken;
+
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Breakable") TObjectPtr<UStaticMeshComponent> Mesh;
+
+private:
+	float Health = 0.f;
+	bool bBroken = false;
+	int32 PiecesSpawned = 0;
+};

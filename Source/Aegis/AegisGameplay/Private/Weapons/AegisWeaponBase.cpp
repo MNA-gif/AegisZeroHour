@@ -1,6 +1,8 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
+#include "Environment/AegisBreakableProp.h"
+#include "Data/AegisBreakableData.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "AbilitySystemInterface.h"
@@ -45,6 +47,7 @@ AAegisWeaponBase::AAegisWeaponBase()
 	ViewMesh->SetupAttachment(RootComponent);
 	ViewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ViewMesh->SetCastShadow(false);
+	ViewMesh->SetReceivesDecals(false);
 	ViewMesh->SetCanEverAffectNavigation(false);
 	// Drawn with the camera's first-person depth scale, so it does not sink into walls.
 	ViewMesh->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
@@ -765,6 +768,12 @@ bool AAegisWeaponBase::FireShot()
 				break;
 			}
 			// World hit.
+			if (AAegisBreakableProp* Prop = Cast<AAegisBreakableProp>(HitActor))
+			{
+				// Not in GDD (Karahan 13.12.2026): bullets chip props apart too.
+				const float Scale = Prop->Data ? Prop->Data->BulletDamageScale : 1.f;
+				Prop->ApplyBreakDamage(Data->Damage * DamageFalloff(Travelled) * Mods.DamageMultiplier * Scale, FVector(Hit.ImpactPoint) - SegDir * 60.f, 0.7f);
+			}
 			if (HitActor)
 			{
 				if (Mods.bPierceThinCover && Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Thin")))

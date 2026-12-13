@@ -129,9 +129,11 @@ public:
 
 	// ---------- Glory kill motion (GDD §4.8) ----------
 	/** Slides the player to To and turns the view to Look in LungeTime; Variant 0..5 picks the camera style. */
-	void StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant);
+	void StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant, bool bCameraFromMove = false);
 	/** The killing blow of an execution: FOV punch, shake, hit-stop. */
 	void ExecutionStrike();
+	/** One blow of an animated execution (Strength 1 = a full ExecutionStrike's punch). */
+	void ExecutionBlow(float Strength);
 	/** Turns the control rotation to To in Time seconds (back from the execution). */
 	void StartControlBlend(const FRotator& To, float Time);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetLastExecutionVariant() const { return LastExecutionVariant; }
@@ -200,6 +202,8 @@ protected:
 	void Input_SlideReleased();
 	void Input_DashPressed();
 	void Input_FirePressed();
+	/** Fire still held after a glory kill / execution that swallowed the press: start shooting again. */
+	void Input_FireHeld();
 	void Input_FireReleased();
 	void Input_AltFirePressed();
 	void Input_AltFireReleased();
@@ -326,6 +330,16 @@ protected:
 	UFUNCTION() void HandleJumped(int32 JumpIndex);
 	UFUNCTION() void HandleGroundSlam();
 	UFUNCTION() void HandleShockwaveFeel(FVector Location, float Radius, bool bFromSlam);
+	UFUNCTION() void HandleLandedFrom(float FallHeight, bool bShockwave);
+	TWeakObjectPtr<class AAegisShockwaveFX> LastShockwaveFX;
+	int32 LastShockwaveBreaks = 0;
+	int32 LastShockwaveEnemies = 0;
+public:
+	/** Test hooks: the look of the last shock wave, and how many props / enemies it hit. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") class AAegisShockwaveFX* GetLastShockwaveFX() const { return LastShockwaveFX.Get(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetLastShockwaveBreaks() const { return LastShockwaveBreaks; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetLastShockwaveEnemies() const { return LastShockwaveEnemies; }
+private:
 	void UpdateFeel(float DeltaSeconds);
 	void EndHitStop();
 

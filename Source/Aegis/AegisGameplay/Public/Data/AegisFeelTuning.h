@@ -60,6 +60,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SlideStartFov = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float DoubleJumpFov = 4.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0")) float SlamShake = 2.f;
+	/** GDD §4.2: landings under the shock wave height give a metallic step (LandSound) from this fall height, full volume at LandSoundFullHeight. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0", Units = "cm")) float LandSoundMinHeight = 90.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "1", Units = "cm")) float LandSoundFullHeight = 500.f;
+	/** Look of the landing shock wave (crack, ring, debris, flash, hydraulic puff). Empty = SlamFX / SlamSound only. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement") TObjectPtr<class UAegisSlamFXSettings> SlamFXSettings;
 	/** GDD §4.2 slide: sparks from the floor all through the slide (one burst every this many seconds). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.02", Units = "s")) float SlideSparkInterval = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement") TObjectPtr<class UNiagaraSystem> SlideSparkFX;

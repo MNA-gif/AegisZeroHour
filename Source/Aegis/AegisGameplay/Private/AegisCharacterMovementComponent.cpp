@@ -456,10 +456,13 @@ void UAegisCharacterMovementComponent::ProcessLanded(const FHitResult& Hit, floa
 	Super::ProcessLanded(Hit, RemainingTime, Iterations);
 
 	// GDD §4.2: no fall damage; 600+ cm or a slam makes a shock wave.
-	if (Tuning && (bWasSlam || FallHeight >= Tuning->ShockwaveMinFallHeight))
+	LastFallHeight = FallHeight;
+	const bool bShockwave = Tuning && (bWasSlam || FallHeight >= Tuning->ShockwaveMinFallHeight);
+	if (bShockwave)
 	{
 		TriggerShockwave(bWasSlam, FallHeight);
 	}
+	OnLandedFrom.Broadcast(FallHeight, bShockwave);
 
 	// Holding the slide key on landing: slide if fast enough, else crouch.
 	if (Tuning && bSlideHeld && IsMovingOnGround() && !IsSliding())
@@ -472,17 +475,29 @@ void UAegisCharacterMovementComponent::ProcessLanded(const FHitResult& Hit, floa
 	}
 }
 
+float UAegisCharacterMovementComponent::GetShockwavePowerForHeight(float FallHeight) const
+{
+	if (!Tuning || Tuning->ShockwaveFullPowerHeight <= Tuning->ShockwaveMinFallHeight)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp((FallHeight - Tuning->ShockwaveMinFallHeight) / (Tuning->ShockwaveFullPowerHeight - Tuning->ShockwaveMinFallHeight), 0.f, 1.f);
+}
+
 void UAegisCharacterMovementComponent::TriggerShockwave(bool bFromSlam, float FallHeight)
 {
 	const float HalfHeight = CharacterOwner ? CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
 	const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector(0.f, 0.f, HalfHeight);
+	// Not in GDD (Karahan 13.12.2026): stronger and wider with the fall height.
+	LastShockwavePower = GetShockwavePowerForHeight(FallHeight);
+	LastShockwaveRadius = Tuning->ShockwaveRadius * FMath::Lerp(1.f, Tuning->ShockwaveMaxRadiusScale, LastShockwavePower);
 
 	if (AegisMoveDebug())
 	{
-		UE_LOG(LogAegisGameplay, Log, TEXT("[Move] Shock wave %s fall=%.0f radius=%.0f"), bFromSlam ? TEXT("(slam)") : TEXT("(fall)"), FallHeight, Tuning->ShockwaveRadius);
-		DrawDebugSphere(GetWorld(), Feet, Tuning->ShockwaveRadius, 24, FColor::Orange, false, 2.f);
+		UE_LOG(LogAegisGameplay, Log, TEXT("[Move] Shock wave %s fall=%.0f power=%.2f radius=%.0f"), bFromSlam ? TEXT("(slam)") : TEXT("(fall)"), FallHeight, LastShockwavePower, LastShockwaveRadius);
+		DrawDebugSphere(GetWorld(), Feet, LastShockwaveRadius, 24, FColor::Orange, false, 2.f);
 	}
-	OnLandingShockwave.Broadcast(Feet, Tuning->ShockwaveRadius, bFromSlam);
+	OnLandingShockwave.Broadcast(Feet, LastShockwaveRadius, bFromSlam);
 	if (bFromSlam && CharacterOwner && CharacterOwner->IsPlayerControlled())
 	{
 		UAegisDetectionComponent::ReportNoise(this, Feet, EAegisNoiseType::GroundSlam, CharacterOwner);   // GDD §4.9: 2000 cm

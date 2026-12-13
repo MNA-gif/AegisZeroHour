@@ -29,7 +29,9 @@ public:
 	const UAegisFPRigData* GetRigData() const { return RigData; }
 
 	/** Plays a move (melee, glory kill). Target is used by Target-space keys and passed to events. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") bool PlayMove(const FAegisFPMove& Move, AActor* Target);
+	/** ReachExtra (cm): the move's hands and weapon reach this much further forward (the player stands further back than
+	 *  the move was keyed for, e.g. behind a crouched, leaning body). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") bool PlayMove(const FAegisFPMove& Move, AActor* Target, float ReachExtra = 0.f);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") void StopMove();
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsPlayingMove() const { return bMoveActive; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") FName GetMoveName() const { return bMoveActive ? Move.Name : NAME_None; }
@@ -101,8 +103,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<const UAegisFPRigData> RigData;
 	UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Arms;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Blade;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BladeHousing;
 	UPROPERTY(Transient) TObjectPtr<UCameraComponent> Camera;
 	TWeakObjectPtr<AActor> MoveTarget;
+	float MoveReach = 0.f;
 	TWeakObjectPtr<AAegisWeaponBase> LastWeapon;
 
 	bool bReady = false;

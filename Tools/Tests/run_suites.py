@@ -32,6 +32,7 @@ def log(s):
 def tick(dt):
     try:
         if st["i"] >= len(SUITES):
+            unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 0")
             log("ALL DONE")
             unreal.unregister_slate_post_tick_callback(builtins.suite_handle)
             return
@@ -64,6 +65,8 @@ def tick(dt):
             if os.path.exists(out(name)):
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
+            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0"):   # cvars outlive PIE: never inherit one from a hand-run script
+                unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {
                     "bSimulate": False, "playMode": "PlayMode_InViewPort", "startTransform": STARTS[name]}})
@@ -97,6 +100,7 @@ def tick(dt):
 
 
 unreal.PerformanceService.set_background_throttling(False)
+unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 1")   # only the 3 test Rushers (see AegisEnemyBase.cpp)
 if os.path.exists(LOG):
     os.remove(LOG)
 builtins.suite_handle = unreal.register_slate_post_tick_callback(tick)

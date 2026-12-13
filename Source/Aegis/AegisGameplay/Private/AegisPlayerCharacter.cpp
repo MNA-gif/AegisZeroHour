@@ -27,6 +27,11 @@
 #include "Data/AegisWeaponData.h"
 #include "Data/AegisWeaponRules.h"
 #include "Data/AegisFeelTuning.h"
+#include "Data/AegisSlamFXSettings.h"
+#include "Data/AegisBreakableData.h"
+#include "Environment/AegisBreakableProp.h"
+#include "Environment/AegisShockwaveFX.h"
+#include "Enemies/AegisBossComponent.h"
 #include "Data/AegisModStore.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
@@ -119,6 +124,7 @@ void AAegisPlayerCharacter::BeginPlay()
 		Move->OnJumped.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleJumped);
 		Move->OnGroundSlamStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleGroundSlam);
 		Move->OnLandingShockwave.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleShockwaveFeel);
+		Move->OnLandedFrom.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleLandedFrom);
 	}
 }
 
@@ -281,19 +287,46 @@ void AAegisPlayerCharacter::HandleGroundSlam()
 	AddCameraShake(GetFeelTuning()->SlamShake * 0.3f);
 }
 
-void AAegisPlayerCharacter::HandleShockwaveFeel(FVector Location, float /*Radius*/, bool bFromSlam)
+void AAegisPlayerCharacter::HandleShockwaveFeel(FVector Location, float Radius, bool bFromSlam)
 {
 	const UAegisFeelTuning* Feel = GetFeelTuning();
+	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
+	const float Power = Move ? Move->GetLastShockwavePower() : 0.f;
+	if (const UAegisSlamFXSettings* Fx = Feel->SlamFXSettings)
+	{
+		// GDD §4.2: crack decal, dust / water ring, short camera shake, hydraulic "puff" - all stronger with the fall height.
+		const FAegisModStats ArmorMods = UAegisModSubsystem::GetArmorStatsFor(this);
+		LastShockwaveFX = AAegisShockwaveFX::SpawnShockwave(GetWorld(), Fx, Location, Radius * ArmorMods.ShockwaveRadiusMultiplier, Power, this);
+		AddCameraShake(Feel->SlamShake * FMath::Lerp(Fx->ShakeScaleMin, Fx->ShakeScaleMax, Power) * (bFromSlam ? 1.f : 0.8f));
+		if (USoundBase* Snd = Fx->ShockSound ? Fx->ShockSound.Get() : Feel->SlamSound.Get())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Snd, Location, FMath::Lerp(Fx->VolumeMin, Fx->VolumeMax, Power), FMath::Lerp(Fx->PitchMin, Fx->PitchMax, Power));
+		}
+		return;
+	}
 	AddCameraShake(Feel->SlamShake * (bFromSlam ? 1.f : 0.5f));
 	if (USoundBase* Snd = bFromSlam ? Feel->SlamSound.Get() : Feel->LandSound.Get()) { UGameplayStatics::PlaySoundAtLocation(this, Snd, Location); }
 	if (Feel->SlamFX && bFromSlam) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlamFX, Location, FRotator::ZeroRotator); }
 }
 
-void AAegisPlayerCharacter::StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant)
+void AAegisPlayerCharacter::HandleLandedFrom(float FallHeight, bool bShockwave)
+{
+	// GDD §4.2: under 600 cm only a light camera dip (FP rig spring) and a metallic step.
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	if (bShockwave || !Feel->LandSound || FallHeight < Feel->LandSoundMinHeight)
+	{
+		return;
+	}
+	const float A = FMath::Clamp((FallHeight - Feel->LandSoundMinHeight) / FMath::Max(1.f, Feel->LandSoundFullHeight - Feel->LandSoundMinHeight), 0.f, 1.f);
+	UGameplayStatics::PlaySoundAtLocation(this, Feel->LandSound, GetActorLocation() - FVector(0.f, 0.f, 90.f), FMath::Lerp(0.35f, 0.9f, A), FMath::Lerp(1.1f, 0.95f, A));
+}
+
+void AAegisPlayerCharacter::StartExecutionMotion(const FVector& To, const FRotator& Look, float LungeTime, int32 Variant, bool bCameraFromMove)
 {
 	const UAegisFeelTuning* Feel = GetFeelTuning();
 	LastExecutionVariant = Variant;
-	const FVector2D DipRoll = Feel->GloryKillVariantDipRoll.IsValidIndex(Variant) ? Feel->GloryKillVariantDipRoll[Variant] : FVector2D::ZeroVector;
+	// An animated move brings its own camera keys; the old dip / roll is for the rig-less fallback.
+	const FVector2D DipRoll = (!bCameraFromMove && Feel->GloryKillVariantDipRoll.IsValidIndex(Variant)) ? Feel->GloryKillVariantDipRoll[Variant] : FVector2D::ZeroVector;
 	ExecDip = DipRoll.X;
 	ExecRoll = DipRoll.Y;
 	ExecFrom = GetActorLocation();
@@ -314,6 +347,15 @@ void AAegisPlayerCharacter::ExecutionStrike()
 	AddCameraShake(Feel->GloryKillShake);
 	StartHitStop(Feel->GloryKillHitStop);
 	ExecCamRoll = ExecRoll;
+}
+
+void AAegisPlayerCharacter::ExecutionBlow(float Strength)
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	Strength = FMath::Max(0.f, Strength);
+	AddFovPunch(Feel->GloryKillFovPunch * FMath::Min(1.f, 0.45f * Strength));
+	AddCameraShake(Feel->GloryKillShake * FMath::Min(1.5f, 0.6f * Strength));
+	StartHitStop(Feel->GloryKillHitStop * FMath::Min(1.f, 0.5f * Strength));
 }
 
 void AAegisPlayerCharacter::StartControlBlend(const FRotator& To, float Time)
@@ -507,6 +549,16 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 	}
 	const FAegisModStats ArmorMods = UAegisModSubsystem::GetArmorStatsFor(this);
 	Radius *= ArmorMods.ShockwaveRadiusMultiplier;   // Hydraulic Shockwave
+	// Not in GDD (Karahan 13.12.2026): the fall height scales the damage too (GDD values at 600 cm).
+	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
+	const float Power = Move ? Move->GetLastShockwavePower() : 0.f;
+	const float DamageScale = FMath::Lerp(1.f, MovementTuning->ShockwaveMaxDamageScale, Power) * ArmorMods.ShockwaveDamageMultiplier;
+	auto DamageAt = [&](const FVector& Where)
+	{
+		// 40 in the centre -> 15 at the edge (horizontal distance).
+		const float Alpha = FMath::Clamp(FVector::Dist2D(Where, Location) / Radius, 0.f, 1.f);
+		return FMath::Lerp(MovementTuning->ShockwaveDamageCenter, MovementTuning->ShockwaveDamageEdge, Alpha) * DamageScale;
+	};
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisShockwave), false, this);
 	TArray<FOverlapResult> Overlaps;
@@ -521,13 +573,68 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 			continue;
 		}
 		Hit.Add(Enemy);
-
-		// 40 in the centre -> 15 at the edge (horizontal distance).
 		const float Alpha = FMath::Clamp(FVector::Dist2D(Enemy->GetActorLocation(), Location) / Radius, 0.f, 1.f);
-		const float Damage = FMath::Lerp(MovementTuning->ShockwaveDamageCenter, MovementTuning->ShockwaveDamageEdge, Alpha) * ArmorMods.ShockwaveDamageMultiplier;
-		UAegisDamageLibrary::ApplyDamage(this, Enemy, Damage, AegisTags::Damage_Type_Kinetic);
+		FVector Out = (Enemy->GetActorLocation() - Location).GetSafeNormal2D();
+		if (Out.IsNearlyZero())
+		{
+			Out = GetActorForwardVector().GetSafeNormal2D();
+		}
+		Enemy->SetRagdollDirection(Out + FVector(0.f, 0.f, 0.6f));   // a kill throws the corpse away from the impact
+		UAegisDamageLibrary::ApplyDamage(this, Enemy, DamageAt(Enemy->GetActorLocation()), AegisTags::Damage_Type_Kinetic);
+		if (Enemy->IsDead())
+		{
+			continue;
+		}
 		Enemy->ApplyStagger(MovementTuning->ShockwaveStaggerTime);
+		if (!Enemy->GetBoss())
+		{
+			const float Launch = FMath::Lerp(MovementTuning->ShockwaveLaunchMin, MovementTuning->ShockwaveLaunchMax, Power) * (1.f - 0.6f * Alpha);
+			Enemy->LaunchCharacter(Out * Launch * 0.6f + FVector(0.f, 0.f, Launch), true, true);
+		}
 	}
+	LastShockwaveEnemies = Hit.Num();
+
+	// Breakable props break by the same damage (x their own scale): the higher the fall, the more comes apart.
+	// Loose physics objects, gibs and fresh corpses are thrown.
+	LastShockwaveBreaks = 0;
+	TArray<FOverlapResult> WorldOverlaps;
+	FCollisionObjectQueryParams WorldObjects;
+	WorldObjects.AddObjectTypesToQuery(ECC_WorldStatic);
+	WorldObjects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	WorldObjects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	GetWorld()->OverlapMultiByObjectType(WorldOverlaps, Location, FQuat::Identity, WorldObjects, FCollisionShape::MakeSphere(Radius), Params);
+	TSet<AActor*> Done;
+	for (const FOverlapResult& Overlap : WorldOverlaps)
+	{
+		AAegisBreakableProp* Prop = Cast<AAegisBreakableProp>(Overlap.GetActor());
+		if (!Prop || Done.Contains(Prop) || Prop->IsBroken())
+		{
+			continue;
+		}
+		Done.Add(Prop);
+		const FVector Centre = Prop->GetMesh()->Bounds.Origin;
+		const float Scale = Prop->Data ? Prop->Data->ShockwaveDamageScale : 1.f;
+		const float Alpha = FMath::Clamp(FVector::Dist2D(Centre, Location) / Radius, 0.f, 1.f);
+		if (Prop->ApplyBreakDamage(DamageAt(Centre) * Scale, Location - FVector(0.f, 0.f, 60.f), (1.f + Power) * (1.f - 0.5f * Alpha)))
+		{
+			++LastShockwaveBreaks;
+		}
+	}
+	// Second query: the pieces of props that just broke are in the world now and fly as well.
+	WorldOverlaps.Reset();
+	GetWorld()->OverlapMultiByObjectType(WorldOverlaps, Location, FQuat::Identity, FCollisionObjectQueryParams(ECC_PhysicsBody), FCollisionShape::MakeSphere(Radius), Params);
+	TSet<UPrimitiveComponent*> Pushed;
+	for (const FOverlapResult& Overlap : WorldOverlaps)
+	{
+		UPrimitiveComponent* Comp = Overlap.GetComponent();
+		if (!Comp || Pushed.Contains(Comp) || !Comp->IsSimulatingPhysics())
+		{
+			continue;
+		}
+		Pushed.Add(Comp);
+		Comp->AddRadialImpulse(Location - FVector(0.f, 0.f, 40.f), Radius, MovementTuning->ShockwavePhysicsImpulse * (1.f + Power), RIF_Linear, true);
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("Shock wave: radius %.0f power %.2f damage x%.2f, %d enemies, %d props broken"), Radius, Power, DamageScale, LastShockwaveEnemies, LastShockwaveBreaks);
 }
 
 void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
@@ -673,6 +780,7 @@ void AAegisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 	if (FireAction)
 	{
 		Input->BindAction(FireAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_FirePressed);
+		Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AAegisPlayerCharacter::Input_FireHeld);
 		Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_FireReleased);
 	}
 	if (AltFireAction)
@@ -760,6 +868,14 @@ void AAegisPlayerCharacter::Input_DashPressed()
 
 void AAegisPlayerCharacter::Input_FirePressed()      { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->StartFire(); } }
 void AAegisPlayerCharacter::Input_FireReleased()     { if (WeaponInventory) { WeaponInventory->StopFire(); } }
+void AAegisPlayerCharacter::Input_FireHeld()
+{
+	// A press during a glory kill is ignored; holding the trigger through it must not leave the weapon silent afterwards.
+	if (WeaponInventory && !WeaponInventory->IsFireHeld() && !IsInGloryKill())
+	{
+		WeaponInventory->StartFire();
+	}
+}
 void AAegisPlayerCharacter::Input_AltFirePressed()
 {
 	if (!WeaponInventory || IsInGloryKill()) { return; }

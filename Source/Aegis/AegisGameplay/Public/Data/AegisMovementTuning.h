@@ -186,4 +186,27 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "s"))
 	float ShockwaveStaggerTime = 0.8f;
+
+	// Not in GDD (Karahan 13.12.2026): the shock wave grows with the fall height. At ShockwaveMinFallHeight (and for a
+	// slam started low) the GDD values hold (power 0); at ShockwaveFullPowerHeight and above, power 1.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0", Units = "cm"))
+	float ShockwaveFullPowerHeight = 2400.f;
+
+	/** Radius and damage multipliers at power 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "1"))
+	float ShockwaveMaxRadiusScale = 1.75f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "1"))
+	float ShockwaveMaxDamageScale = 2.f;
+
+	/** Enemies near the centre are thrown up and out (cm/s at power 0 / 1, less toward the edge; bosses are not). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0"))
+	float ShockwaveLaunchMin = 260.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0"))
+	float ShockwaveLaunchMax = 820.f;
+
+	/** Loose physics objects, gibs and corpses get this velocity change at the centre (cm/s, x (1 + power)). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Slam", meta = (ClampMin = "0"))
+	float ShockwavePhysicsImpulse = 700.f;
 };

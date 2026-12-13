@@ -1,0 +1,108 @@
+// GDD §4.8 Gore rule · UAegisGoreSubsystem: blood + cybernetic (hydraulic) fluid + sparks.
+// Not in GDD (Karahan 13.12.2026): realistic but optimized - droplets are simple ballistic points (gravity, drag, one
+// line trace per frame against world geometry only) drawn with one instanced mesh per kind; a droplet that hits a wall
+// or floor may leave a splat from a fixed pool of decals (the oldest is reused, runs down walls). Wounds can keep
+// pumping (streams), bodies leave a growing pool. Everything runs on world time, so Chrono-Reflex slows the blood too.
+// aegis.Gore 0 / the violence filter: the caller sends nothing here (reduced violence = sparks only).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "AegisGoreSubsystem.generated.h"
+
+class UAegisGoreSettings;
+class UInstancedStaticMeshComponent;
+class UDecalComponent;
+class USceneComponent;
+
+UCLASS()
+class AEGISGAMEPLAY_API UAegisGoreSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** The subsystem of WorldContext's world, set up with Settings on first use (null settings: nothing happens). */
+	static UAegisGoreSubsystem* Get(const UObject* WorldContext, const UAegisGoreSettings* Settings);
+
+	/** A spray of droplets from Location along Dir (Strength 1 = BurstDroplets). CyberShare 0 = all blood, 1 = all
+	 *  cybernetic fluid (+ sparks). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnBurst(FVector Location, FVector Dir, float Strength, float CyberShare);
+	/** Sparks only (reduced violence: machines spark, nothing bleeds). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnSparks(FVector Location, FVector Dir, float Strength);
+	/** A wound that keeps pumping for Duration (s; 0 = settings) from Bone of Comp (or Comp's origin), along LocalDir
+	 *  (component space of the bone, or world when bWorldDir). */
+	void StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float CyberShare);
+	/** A pool that grows under a body. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnPool(FVector Location, float Scale, float CyberShare);
+
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetLiveDroplets() const { return Drops.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetDropletsSpawned() const { return DropsSpawned; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSplatsMade() const { return SplatsMade; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSplatPoolSize() const { return Splats.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetActiveStreams() const { return Streams.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetBurstCount() const { return Bursts; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSparksSpawned() const { return SparksSpawned; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetPoolCount() const { return PoolDecals.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") const UAegisGoreSettings* GetSettings() const { return Settings; }
+
+	// UTickableWorldSubsystem
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	virtual void Deinitialize() override;
+
+private:
+	enum EKind : uint8 { Blood, Fluid, Spark, Mist, KindCount };
+
+	struct FDrop
+	{
+		FVector P;
+		FVector V;
+		float Size;
+		float Age;
+		float Life;
+		uint8 Kind;
+	};
+	struct FStream
+	{
+		TWeakObjectPtr<USceneComponent> Comp;
+		FName Bone;
+		FVector Dir;
+		bool bWorldDir;
+		float Left;
+		float Total;
+		float Acc;
+		float Strength;
+		float Cyber;
+	};
+	struct FPool
+	{
+		TWeakObjectPtr<UDecalComponent> Decal;
+		float Age;
+		float Size;
+	};
+
+	void EnsureHost();
+	void AddDrop(const FVector& P, const FVector& V, float Size, float Life, uint8 Kind);
+	void Splat(const FHitResult& Hit, const FVector& Velocity, float Size, uint8 Kind);
+	UDecalComponent* NextSplat();
+	void Draw();
+
+	UPROPERTY(Transient) TObjectPtr<const UAegisGoreSettings> Settings;
+	UPROPERTY(Transient) TObjectPtr<AActor> Host;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDecalComponent>> Splats;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDecalComponent>> PoolDecals;
+	int32 NextPoolIndex = 0;
+	UDecalComponent* NewDecal();
+
+	TArray<FDrop> Drops;
+	TArray<FStream> Streams;
+	TArray<FPool> Pools;
+	TArray<int32> InstanceCounts;
+	int32 NextSplatIndex = 0;
+	int32 DropsSpawned = 0;
+	int32 SplatsMade = 0;
+	int32 Bursts = 0;
+	int32 SparksSpawned = 0;
+};

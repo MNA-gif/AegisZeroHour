@@ -102,6 +102,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") TArray<FName> GetDetachedLimbs() const { return DetachedLimbs; }
 	/** Which gib bone a hit belongs to (NAME_None = torso / no piece). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FName GetLimbForHit(const FHitResult& Hit) const;
+	/** Not in GDD (Karahan 13.12.2026): the limb at Bone (or the nearest limb above it) comes off and flies along Dir
+	 *  with a wound burst. False when gore is off (aegis.Gore 0 / violence filter), there is no piece or it is gone. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") bool SeverLimb(FName Bone, FVector Dir, float SpeedScale = 1.f);
+	/** Blood + cybernetic fluid + sparks burst at Location, spraying along Dir (gore subsystem; sparks only with the
+	 *  violence filter / aegis.Gore 0). */
+	void SpawnWoundFX(const FVector& Location, const FVector& Dir, float Strength, float CyberShareOverride = -1.f) const;
+	/** Gore is on for this enemy (aegis.Gore > 0, no violence filter, a character model). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsGoreAllowed() const;
+	/** Stump / neck caps put on the body (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetGoreCapCount() const { return GoreCaps; }
 
 	// ---------- Armor plates + weak points (Not in GDD; Nebil 12.12.2026) ----------
 
@@ -145,6 +155,12 @@ public:
 	void BeginGloryKill(AActor* Executor);
 	void FinishGloryKill(AActor* Executor);
 	void AbortGloryKill();
+	/** GDD §4.8: the body turns (ExecutionTurnSpeed) to face Dir (world) while it is executed. */
+	void SetExecutionFacing(const FVector& Dir);
+	/** GDD §4.8: one blow of the execution lands at Bone travelling along Dir: flinch montage (front / back), wound
+	 *  burst, hit flash. */
+	void ReactToBlow(FName Bone, const FVector& Dir, float Strength);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetBlowsTaken() const { return BlowsTaken; }
 	/** GDD §4.9: alive, not in Combat, not staggered or already being executed. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool CanBeTakenDown() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBeingExecuted() const { return bBeingExecuted; }
@@ -309,6 +325,11 @@ private:
 	EAegisAttackPhase AttackPhase = EAegisAttackPhase::None;
 	bool bGloryStaggered = false;
 	bool bBeingExecuted = false;
+	/** Execution facing (yaw) the body turns to; flinch montage end (the stagger loop waits until then). */
+	bool bHasExecFacing = false;
+	float ExecFacingYaw = 0.f;
+	double ReactEndTime = -1.0;
+	int32 BlowsTaken = 0;
 	bool bKilledByHeadshot = false;
 	bool bKilledByWeakPoint = false;
 	double HitFlashEnd = -1.0;
@@ -322,6 +343,10 @@ private:
 	float LastHitDamage = 0.f;
 	/** Turns the model into a ragdoll with the impulse of the last shot (GDD §4.8 feel). */
 	void StartRagdoll();
+public:
+	/** The corpse falls this way if the enemy dies this frame (shock wave, blast). */
+	void SetRagdollDirection(const FVector& Dir) { RagdollDirOverride = Dir.GetSafeNormal(); bHasRagdollDir = !RagdollDirOverride.IsNearlyZero(); }
+private:
 	void ApplyHitReaction(const FAegisDamageResult& Result);
 	bool bDead = false;
 	FVector LastShotPoint = FVector::ZeroVector;
@@ -363,8 +388,14 @@ private:
 
 	/** Hits of the shot in progress (only hits from the current frame count). */
 	TArray<TPair<FHitResult, FVector>> ShotHits;
+	/** The limb each of this frame's shot hits would take, found when the hit lands (Die turns the collision off). */
+	TArray<FName> ShotLimbs;
 	uint64 ShotHitsFrame = 0;
 	TArray<FName> DetachedLimbs;
+	int32 GoreCaps = 0;
+	FTimerHandle PoolTimer;
+	/** Wound cap on the body and on the piece, stump stream, chunks, sound (after a limb came off). */
+	void DressCut(FName Limb, const FTransform& BoneTransform, const FVector& Dir, class AAegisGib* Gib);
 	FLinearColor CurrentColor = FLinearColor::Transparent;
 	float CurrentGlow = -1.f;
 

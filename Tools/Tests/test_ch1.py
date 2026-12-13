@@ -90,10 +90,12 @@ def s_content(c):
     zones = c.of(unreal.AegisAlarmZone)
     stashes = c.of(unreal.AegisStash)
     fuses = c.of(unreal.AegisFuseBox)
-    enemies = c.of(unreal.AegisEnemyBase)
-    check("5 arenas, 2 alarm zones, 12 placed enemies",
+    enemies = [e for e in c.of(unreal.AegisEnemyBase) if not e.get_actor_label().startswith("F1_Pier_Boss_")]   # + Captain Malik (boss)
+    check("5 arenas, 2 alarm zones, 12 placed enemies (+ the boss)",
           len(dirs) == 5 and len(zones) == 2 and len(enemies) == 12,
           "arenas %d, zones %d (members %s), enemies %d" % (len(dirs), len(zones), [len(z.get_members()) for z in zones], len(enemies)))
+    kit = [s for s in stashes if "StartKit" in s.get_actor_label()]   # chapter-start bench kit (Nebil 12.12.2026), outside the GDD stash budget
+    stashes = [s for s in stashes if s not in kit]
     nano = sum(s.get_editor_property("units") for s in stashes if s.get_editor_property("resource") == unreal.AegisResourceType.NANO_ALLOY)
     bio = sum(s.get_editor_property("units") for s in stashes if s.get_editor_property("resource") == unreal.AegisResourceType.BIO_POLYMER)
     hidden = sum(1 for s in stashes if s.get_editor_property("route") != unreal.AegisStashRoute.STORM)
