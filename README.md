@@ -2,6 +2,16 @@
 
 First-person action game (Unreal Engine 5.8, C++). Design: `docs/GDD.md`. Progress and next steps: `docs/PROGRESS.md` (newest on top). Milestone plan: `docs/M1_PLAN.md`. Chapter 1 level design: `docs/levels/L_Ch1_RustyRain_LDD.md`.
 
+## Team
+
+| Member | Area | Main documents |
+|---|---|---|
+| Muhammed Nebil Arslan | Gameplay systems, integration, Chapter 1 level design | `docs/PROGRESS.md`, `docs/M1_PLAN.md`, `docs/MECHANICS_PLAN.md`, `docs/levels/` |
+| Karahan Yüce | Gameplay feel (ground slam, glory kills, gore, ragdolls), Blender props | `docs/PROGRESS.md` |
+| Emrecan Garip | Character and environment art (Tripo pipeline, models, import) | `docs/art/ART_DIRECTION.md`, `docs/art/ART_PIPELINE.md`, `docs/art/ASSET_LIST.md` |
+
+Every `docs/PROGRESS.md` entry and commit message starts with the author's name (`[Name] area: what changed`).
+
 ## Setup
 
 1. **Unreal Engine 5.8** (Epic Games Launcher) and **Visual Studio 2022** with "Game development with C++".

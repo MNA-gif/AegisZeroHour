@@ -44,3 +44,7 @@ Content/Effects/
 Content/Developers/
 Content/Collections/
 Content/Audio/
+
+# Tripo source exports: large, reproducible from Tripo Studio (IDs in docs/art/ASSET_LIST.md); only the imported .uasset files are committed
+Tools/Content/Models/Tripo/**/*.fbx
+Tools/Content/Models/Tripo/**/*.fbm/

@@ -9,7 +9,7 @@
 - Answer the user (Nebil) in Turkish; code, asset names, commit messages and docs stay in English.
 - Read `docs/PROGRESS.md` first (newest on top). Start a session with 2 lines: what was done last, what is next.
 - One step at a time. After a step works (build + PIE), say what was tested, then commit `[Karahan] area: what changed` and push it to `origin main`.
-- Git author for our work is Karahan Yüce (set in this repo's local git config; do not pass another identity with `-c`).
+- Git author for our work is Karahan Yüce (set in this repo's local git config; do not pass another identity with `-c`). Exception: character / environment art (`docs/art/`, `Tools/Content/Models/Tripo/`, `Tools/Content/import_tripo_assets.py`) is committed by Emrecan Garip with his own git identity and `[Emrecan]` messages.
 - Every C++ file that implements a GDD system starts with `// GDD §x.y Name`.
 - At the end of a session: add Done / Next / Problems on top of `docs/PROGRESS.md`.
 - Engine: `D:/UE_5.8` (5.8.3). Build the editor target with
