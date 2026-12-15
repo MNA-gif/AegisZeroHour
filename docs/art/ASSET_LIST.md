@@ -104,9 +104,22 @@ Generated ahead of the Ch1 vertical slice so the whole cast exists for blockouts
 | `SM_Tower_DonationKiosk` | Ch5 "happy refugee" holograms | imported | `01a273b5-fa55-7f1b-8148-4701a50d7ad7` | `01a273b7-d72b-7e22-a485-80d5543b3f1a` |
 | `SM_Tower_GardenBench` | Ch5 botanical garden (Emre scene, T5) | imported | `01a273b6-7691-7dff-b343-144637dfe0b0` | `01a273b7-f191-7a97-970d-09dd1bfd25f1` |
 
-## 4. Change log
+## 4. Weapons (GDD §6.1)
+
+Tripo HD `v3.5-20261108`, geometry `detailed`, 4K PBR, static meshes for `/Game/Aegis/Weapons/<Name>/`.
+
+| Asset | GDD | Status | Tripo model | Export ID |
+|---|---|---|---|---|
+| `SM_Wpn_Wraith` | VX-9 SMG | imported (Emrecan's PC) | `01a27952-7cd5-7894-b549-4a2b81d555d1` | `01a27954-a6e5-7215-91b5-5746132a3fb6` |
+| `SM_Wpn_Breacher` | M1014-X shotgun | imported (Emrecan's PC) | `01a27952-04c9-7578-8cd8-0a03e671c386` | `01a27954-b7c4-741e-b36c-8a11f96f665f` |
+| `SM_Wpn_Kodiak` | AK-74M rifle | imported (Emrecan's PC) | `01a27951-f4bf-7d3d-bbcd-9c136ef23152` | `01a27955-0459-790e-9d8d-a57fcfaa2a67` |
+| `SM_Wpn_Vektor` | HL-07 pulse / gravity rifle | imported (Emrecan's PC) | `01a27952-78f7-7e4a-b1a6-dc4c5e2f00ec` | `01a27954-cf88-73ec-ba01-4f5bd46320e0` |
+| `SM_Wpn_ARC9` | ARC-9 arc cannon | planned (no Tripo credits) | | |
+
+## 5. Change log
 
 | Date | Who | Change |
 |---|---|---|
 | 14.12.2026 | Emrecan | Art direction, pipeline and this list written. Ch1 characters (Malik + 4 cartel roles), Emre, Kaelen/Valkyrie and 9 Ch1 props generated, rigged (characters) and exported as FBX. Import script `Tools/Content/import_tripo_assets.py`. |
 | 14.12.2026 | Emrecan | Chapters 2–5: 24 rigged characters (15 enemies incl. 4 elites; 8 boss meshes incl. Drill-Colossus, Seraphim-01 and Sterling; Lantern) and 2 static drones exported; 19 environment props exported. Import script discovers every FBX by folder. |
+| 15.12.2026 | Emrecan | Material fix (`fix_tripo_materials.py`, master `M_TripoPBR_v2`); 4 weapons generated at v3.5 / 4K. |

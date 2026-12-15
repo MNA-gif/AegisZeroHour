@@ -1,6 +1,7 @@
 # Art pipeline (Emrecan 14.12.2026) · docs/art/ART_PIPELINE.md §2-3
 # Imports the Tripo Studio exports listed in MANIFEST into the GDD §14.5 folders.
 #   Characters: Tools/Content/Models/Tripo/Characters/<file>.fbx -> SK_<Name> + Skeleton + PhysicsAsset
+#   Weapons:     Tools/Content/Models/Tripo/Weapons/SM_Wpn_<Name>.fbx -> /Game/Aegis/Weapons/<Name>/ (view mesh candidates)
 #   Drones:      Tools/Content/Models/Tripo/Drones/SM_<Name>.fbx -> static mesh in the enemy folder
 #   Environment: Tools/Content/Models/Tripo/Environment/<Chapter>/SM_<Name>.fbx -> SM_<Name> (Nanite for big props, simple collision)
 # Embedded textures are imported next to the mesh. Re-runnable: existing assets are re-imported in place.
@@ -62,6 +63,8 @@ def _manifest():
                 if not dest:
                     dest = next(fn(name) for pre, fn in DEST_RULES if name.startswith(pre))
                 items.append((rel, dest, name, "skeletal", False))
+            elif rel.startswith("Weapons/"):
+                items.append((rel, "/Game/Aegis/Weapons/" + name[len("SM_Wpn_"):], name, "static", False))
             elif rel.startswith("Drones/"):
                 items.append((rel, DEST_OVERRIDES.get(name, "/Game/Aegis/Characters/Enemies"), name, "static", False))
             elif rel.startswith("Environment/"):
@@ -132,7 +135,8 @@ def _finish_static(mesh, nanite):
         sub.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.BOX)
 
 
-MASTER = "/Game/Aegis/Materials/Tripo/M_TripoPBR"
+MASTER = "/Game/Aegis/Materials/Tripo/M_TripoPBR_v2"
+LINEAR_DEFAULT = "/Game/Aegis/Materials/Tripo/T_TripoLinearDefault"
 MEL = unreal.MaterialEditingLibrary
 
 
@@ -142,9 +146,23 @@ def _master():
         return unreal.load_asset(MASTER)
     folder, name = MASTER.rsplit("/", 1)
     m = AT.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+    # Each parameter's default texture must match its sampler type, or the whole master fails to compile
+    # (then every instance renders as the grey default material).
+    lin = unreal.load_asset(LINEAR_DEFAULT) if EAL.does_asset_exist(LINEAR_DEFAULT) else None
+    if lin is None:
+        src = next(p for p in EAL.list_assets("/Game/Aegis/Environment/Port/Tripo", recursive=False) if p.split(".")[0].endswith("_metallic"))
+        lin = EAL.duplicate_asset(src.split(".")[0], LINEAR_DEFAULT)
+        lin.set_editor_property("srgb", False)
+        EAL.save_loaded_asset(lin, False)
+    defaults = {
+        unreal.MaterialSamplerType.SAMPLERTYPE_COLOR: unreal.load_asset("/Engine/EngineMaterials/DefaultDiffuse"),
+        unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL: unreal.load_asset("/Engine/EngineMaterials/DefaultNormal"),
+        unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: lin,
+    }
     def tex(param, y, sampler, prop):
         n = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -500, y)
         n.set_editor_property("parameter_name", param)
+        n.set_editor_property("texture", defaults[sampler])
         n.set_editor_property("sampler_type", sampler)
         MEL.connect_material_property(n, "R" if prop in (unreal.MaterialProperty.MP_METALLIC, unreal.MaterialProperty.MP_ROUGHNESS) else "RGB", prop)
     tex("BaseColor", -300, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, unreal.MaterialProperty.MP_BASE_COLOR)
@@ -169,45 +187,65 @@ def _own_materials(asset, name, dest):
         tp = "%s/%s_%s" % (dest, name, suffix)
         if EAL.does_asset_exist(tp):
             t = unreal.load_asset(tp)
-            if suffix in ("metallic", "roughness"):
+            if suffix in ("metallic", "roughness") and t.get_editor_property("srgb"):
                 t.set_editor_property("srgb", False)
+                EAL.save_loaded_asset(t, False)
+            if suffix == "normal" and t.get_editor_property("compression_settings") != unreal.TextureCompressionSettings.TC_NORMALMAP:
+                t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+                t.set_editor_property("srgb", False)
+                EAL.save_loaded_asset(t, False)
             MEL.set_material_instance_texture_parameter_value(mi, param, t)
     MEL.update_material_instance(mi)
+    # Array elements come back as copies, so set slots through the mesh API / rebuild the array.
     if isinstance(asset, unreal.StaticMesh):
-        mats = asset.get_editor_property("static_materials")
-        for sm in mats:
-            sm.set_editor_property("material_interface", mi)
-        asset.set_editor_property("static_materials", mats)
+        for i in range(len(asset.get_editor_property("static_materials"))):
+            asset.set_material(i, mi)
     else:
-        mats = asset.get_editor_property("materials")
-        for sm in mats:
-            sm.set_editor_property("material_interface", mi)
+        mats = []
+        for sm in asset.get_editor_property("materials"):
+            mats.append(unreal.SkeletalMaterial(material_interface=mi,
+                                                material_slot_name=sm.get_editor_property("material_slot_name")))
         asset.set_editor_property("materials", mats)
     EAL.save_loaded_asset(mi, False)
     EAL.save_loaded_asset(asset, False)
     # Drop the shared importer materials in this folder (they belong to no mesh now).
     for path in EAL.list_assets(dest, recursive=False):
         short = path.split("/")[-1].split(".")[0]
-        if short.startswith("tripo_mat") or (short.startswith("M_") and short != "M_TripoPBR"):
+        if short.startswith("tripo_mat") or (short == "M_" + name[3:]):
             if not unreal.EditorAssetLibrary.find_package_referencers_for_asset(path.split(".")[0]):
                 EAL.delete_asset(path.split(".")[0])
 
 
 def fix_all():
-    """Re-assign materials on everything already imported, without importing again."""
-    for rel, dest, name, kind, nanite in MANIFEST:
-        p = dest + "/" + name
-        if EAL.does_asset_exist(p):
-            _own_materials(unreal.load_asset(p), name, dest)
-            EAL.save_directory(dest, only_if_is_dirty=True, recursive=False)
-    print("TRIPO materials fixed")
+    """Re-assign materials on every Tripo mesh already in the project (found by its <Name>_basecolor texture
+    next to it), without the source FBX files and without importing again."""
+    n = 0
+    for path in EAL.list_assets("/Game/Aegis", recursive=True):
+        obj = path.split(".")[0]
+        name = obj.split("/")[-1]
+        if not (name.startswith("SK_") or name.startswith("SM_")) or "_" in name[3:] and name.rsplit("_", 1)[-1] in ("basecolor", "metallic", "normal", "roughness", "Skeleton", "PhysicsAsset"):
+            continue
+        dest = obj.rsplit("/", 1)[0]
+        if not EAL.does_asset_exist("%s/%s_basecolor" % (dest, name)):
+            continue
+        asset = unreal.load_asset(obj)
+        if isinstance(asset, (unreal.StaticMesh, unreal.SkeletalMesh)):
+            _own_materials(asset, name, dest)
+            n += 1
+    old = "/Game/Aegis/Materials/Tripo/M_TripoPBR"
+    if EAL.does_asset_exist(old) and not EAL.find_package_referencers_for_asset(old):
+        EAL.delete_asset(old)
+    print("TRIPO materials fixed on %d meshes" % n)
 
 
 def run():
     report = []
     with unreal.ScopedSlowTask(len(MANIFEST), "Importing Tripo assets") as slow:
         slow.make_dialog(True)
+        only = globals().get("TRIPO_ONLY")
         for rel, dest, name, kind, nanite in MANIFEST:
+            if only and not name.startswith(only):
+                continue
             if slow.should_cancel():
                 break
             slow.enter_progress_frame(1, name)
