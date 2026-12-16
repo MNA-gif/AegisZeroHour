@@ -1,0 +1,165 @@
+// GDD §10 Sound and music · dynamic chapter music (see header).
+
+#include "Menu/AegisMusicSubsystem.h"
+
+#include "Arena/AegisArenaDirector.h"
+#include "Components/AudioComponent.h"
+#include "Enemies/AegisDetectionComponent.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Menu/AegisFrontEndSubsystem.h"
+#include "Menu/AegisMenuGameMode.h"
+#include "Sound/SoundBase.h"
+
+UAegisAudioSettings::UAegisAudioSettings()
+{
+	MainMenuMusic = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_MainMenu.MUS_MainMenu")));
+	MainMenuAmbience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Rain_Loop.AMB_Rain_Loop")));
+	ChapterCompleteStinger = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Stinger_ChapterComplete.MUS_Stinger_ChapterComplete")));
+	FAegisChapterAudio Ch1;
+	Ch1.Chapter = 1;
+	Ch1.Explore = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch1_Explore.MUS_Ch1_Explore")));
+	Ch1.Combat = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch1_Combat.MUS_Ch1_Combat")));
+	Ch1.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Rain_Loop.AMB_Rain_Loop")));
+	Chapters.Add(Ch1);
+}
+
+const FAegisChapterAudio* UAegisAudioSettings::FindChapter(int32 Chapter) const
+{
+	return Chapters.FindByPredicate([Chapter](const FAegisChapterAudio& A) { return A.Chapter == Chapter; });
+}
+
+UAegisMusicSubsystem* UAegisMusicSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	return World ? World->GetSubsystem<UAegisMusicSubsystem>() : nullptr;
+}
+
+bool UAegisMusicSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && World->IsGameWorld() && Super::ShouldCreateSubsystem(Outer);
+}
+
+void UAegisMusicSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	const UAegisFrontEndSubsystem* FE = UAegisFrontEndSubsystem::Get(&InWorld);
+	const int32 Chapter = FE ? FE->GetChapterInfo(FString()).Number : 0;
+	const FAegisChapterAudio* Audio = UAegisAudioSettings::Get()->FindChapter(Chapter);
+	if (!Audio) { return; }   // menu, test maps
+
+	auto Make = [&InWorld](const TSoftObjectPtr<USoundBase>& Soft, float Volume, bool bMusic) -> UAudioComponent*
+	{
+		USoundBase* Sound = Soft.LoadSynchronous();
+		if (!Sound) { return nullptr; }
+		UAudioComponent* C = UGameplayStatics::CreateSound2D(&InWorld, Sound, Volume, 1.f, 0.f, nullptr, /*persist*/ false, /*auto destroy*/ false);
+		if (C)
+		{
+			// Music keeps playing (ducked) under the pause menu; the ambience pauses with the world.
+			C->bIsUISound = bMusic;
+		}
+		return C;
+	};
+	ExploreComp = Make(Audio->Explore, 1.f, true);
+	CombatComp = Make(Audio->Combat, 0.f, true);
+	AmbienceComp = Make(Audio->Ambience, Audio->AmbienceVolume, false);
+	// Both layers start on the same frame so they stay in time.
+	if (ExploreComp) { ExploreComp->Play(); }
+	if (CombatComp) { CombatComp->Play(); CombatComp->SetVolumeMultiplier(0.001f); }
+	if (AmbienceComp) { AmbienceComp->FadeIn(3.f, Audio->AmbienceVolume); }
+	MasterFade = 0.f;
+	bStarted = ExploreComp || CombatComp || AmbienceComp;
+}
+
+void UAegisMusicSubsystem::Deinitialize()
+{
+	for (UAudioComponent* C : { ExploreComp.Get(), CombatComp.Get(), AmbienceComp.Get() })
+	{
+		if (C) { C->Stop(); C->DestroyComponent(); }
+	}
+	ExploreComp = CombatComp = AmbienceComp = nullptr;
+	Super::Deinitialize();
+}
+
+bool UAegisMusicSubsystem::IsMusicPlaying() const
+{
+	return (ExploreComp && ExploreComp->IsPlaying()) || (CombatComp && CombatComp->IsPlaying());
+}
+
+float UAegisMusicSubsystem::MeasureThreat() const
+{
+	const UWorld* World = GetWorld();
+	if (!World) { return 0.f; }
+	for (TActorIterator<AAegisArenaDirector> It(World); It; ++It)
+	{
+		if (It->GetState() == EAegisArenaState::Active) { return 1.f; }
+	}
+	float Threat = 0.f;
+	for (TActorIterator<AAegisEnemyBase> It(World); It; ++It)
+	{
+		if (It->IsDead() || !It->GetDetection()) { continue; }
+		switch (It->GetDetection()->GetAlarmState())
+		{
+		case EAegisAlarmState::Combat: return 1.f;
+		case EAegisAlarmState::Search: Threat = FMath::Max(Threat, UAegisAudioSettings::Get()->SearchLevel); break;
+		default: break;
+		}
+	}
+	return Threat;
+}
+
+void UAegisMusicSubsystem::Tick(float DeltaTime)
+{
+	if (!bStarted) { return; }
+	const UAegisAudioSettings* S = UAegisAudioSettings::Get();
+	const float Dt = FMath::Min(FApp::GetDeltaTime(), 0.1);   // real time: also while paused
+
+	// Threat is measured 4 times a second (enemy scan).
+	ThreatTimer -= Dt;
+	if (ThreatTimer <= 0.f && !bEnding)
+	{
+		ThreatTimer = 0.25f;
+		const float Threat = Override >= 0.f ? Override : MeasureThreat();
+		const double Now = FPlatformTime::Seconds();
+		if (Threat >= CombatTarget) { CombatTarget = Threat; LastThreat = Now; }
+		else if (Now - LastThreat > S->CombatHold) { CombatTarget = Threat; }
+	}
+
+	const float Rate = CombatTarget > CombatLevel ? 1.f / S->CombatFadeIn : 1.f / S->CombatFadeOut;
+	CombatLevel = FMath::FInterpConstantTo(CombatLevel, CombatTarget, Dt, Rate);
+
+	const bool bPaused = GetWorld() && GetWorld()->IsPaused();
+	PauseDuck = FMath::FInterpConstantTo(PauseDuck, bPaused ? S->PausedLevel : 1.f, Dt, 2.f);
+	MasterFade = FMath::FInterpConstantTo(MasterFade, bEnding ? 0.f : 1.f, Dt, bEnding ? 0.8f : 0.4f);
+	ApplyVolumes();
+}
+
+void UAegisMusicSubsystem::ApplyVolumes()
+{
+	const UAegisAudioSettings* S = UAegisAudioSettings::Get();
+	// Equal-power crossfade.
+	const float C = FMath::Clamp(CombatLevel, 0.f, 1.f);
+	const float CombatGain = FMath::Sin(C * HALF_PI);
+	const float ExploreGain = FMath::Lerp(1.f, S->ExploreUnderCombat, FMath::Sin(C * HALF_PI));
+	const float M = MasterFade * PauseDuck;
+	if (ExploreComp) { ExploreComp->SetVolumeMultiplier(FMath::Max(0.001f, ExploreGain * M)); }
+	if (CombatComp) { CombatComp->SetVolumeMultiplier(FMath::Max(0.001f, CombatGain * M)); }
+}
+
+void UAegisMusicSubsystem::PlayChapterComplete()
+{
+	bEnding = true;
+	if (AmbienceComp) { AmbienceComp->FadeOut(3.f, 0.f); }
+	if (USoundBase* Stinger = UAegisAudioSettings::Get()->ChapterCompleteStinger.LoadSynchronous())
+	{
+		if (UAudioComponent* C = UGameplayStatics::CreateSound2D(GetWorld(), Stinger, 1.f, 1.f, 0.f, nullptr, false, true))
+		{
+			C->bIsUISound = true;   // the report pauses the game
+			C->Play();
+		}
+	}
+}

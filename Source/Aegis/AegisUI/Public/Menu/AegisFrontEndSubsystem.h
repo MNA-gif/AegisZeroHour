@@ -1,0 +1,73 @@
+// GDD §12 Menus / §4.15 Save · UAegisFrontEndSubsystem: the flow between the main menu and the chapters.
+// New game (difficulty), continue / load a slot (opens the saved chapter map, then applies the save once the player exists),
+// back to the main menu, quit, and the loading screen shown while a map loads (packaged / standalone builds).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "AegisFrontEndSubsystem.generated.h"
+
+/** What the loading screen and the chapter card show for a map. */
+USTRUCT(BlueprintType)
+struct FAegisChapterInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) int32 Number = 0;          // 0 = not a chapter (menu, test map)
+	UPROPERTY(BlueprintReadOnly) FText Title;               // "RUSTY RAIN"
+	UPROPERTY(BlueprintReadOnly) FText Location;            // "Abandoned container port - midnight"
+};
+
+UCLASS()
+class AEGISUI_API UAegisFrontEndSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static UAegisFrontEndSubsystem* Get(const UObject* WorldContext);
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** Package names of the front end map and the first chapter. */
+	static const TCHAR* MainMenuMap;
+	static const TCHAR* FirstChapterMap;
+
+	/** GDD §4.15: wipes the run, sets the difficulty (0 Novice .. 3 Zero Hour) and opens Chapter 1. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") void StartNewGame(int32 Difficulty);
+	/** The newest existing save (auto or manual), -1 when there is none. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd") int32 GetLatestSlot() const;
+	/** Opens the slot's chapter map; the save is applied when the player has spawned. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") bool LoadSlot(int32 Slot);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") void ReturnToMainMenu();
+	/** Package name of the map of the chapter after the current one ("" when it is not built yet, or after Chapter 5). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd") FString GetNextChapterMap() const;
+	/** Chapter done: opens the next chapter, or the main menu when there is none (after Chapter 5 the game counts as finished). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") void OpenNextChapter();
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") void QuitGame();
+
+	/** Chapter number / title / location for a map package name ("/Game/..."), or the current map when empty. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd") FAegisChapterInfo GetChapterInfo(const FString& MapPackage) const;
+
+	/** The title screen ("press any key") is shown once per run; after that the menu opens on the main list. */
+	bool HasSeenTitle() const { return bTitleSeen; }
+	void MarkTitleSeen() { bTitleSeen = true; }
+
+	/** Slot waiting to be applied after the next map load (-1 = none; tests). */
+	int32 GetPendingLoadSlot() const { return PendingLoadSlot; }
+
+private:
+	void OpenMap(const FString& MapPackage);
+	void HandlePreLoadMap(const FString& MapName);
+	void HandlePostLoadMap(UWorld* World);
+	void TryApplyPendingLoad();
+
+	int32 PendingLoadSlot = -1;
+	int32 PendingTries = 0;
+	bool bTitleSeen = false;
+	FString LoadingTarget;
+	FTimerHandle PendingTimer;
+	TWeakObjectPtr<UWorld> PendingWorld;
+	FDelegateHandle PreLoadHandle;
+	FDelegateHandle PostLoadHandle;
+};

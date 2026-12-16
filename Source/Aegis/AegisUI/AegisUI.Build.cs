@@ -10,6 +10,6 @@ public class AegisUI : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "GameplayTags", "UMG", "CommonUI", "CommonInput", "AegisCore", "AegisGameplay", "GameplayAbilities" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "InputCore", "MoviePlayer", "DeveloperSettings", "AssetRegistry" });
 	}
 }

@@ -9,6 +9,7 @@ First-person action game (Unreal Engine 5.8, C++). Design: `docs/GDD.md`. Progre
 | Muhammed Nebil Arslan | Gameplay systems, integration, Chapter 1 level design | `docs/PROGRESS.md`, `docs/M1_PLAN.md`, `docs/MECHANICS_PLAN.md`, `docs/levels/` |
 | Karahan Yüce | Gameplay feel (ground slam, glory kills, gore, ragdolls), Blender props | `docs/PROGRESS.md` |
 | Emrecan Garip | Character and environment art (Tripo pipeline, models, import) | `docs/art/ART_DIRECTION.md`, `docs/art/ART_PIPELINE.md`, `docs/art/ASSET_LIST.md` |
+| Kartal Yavuz | User interface (main menu, pause menu, settings, loading and report screens), music and sound | `docs/PROGRESS.md`, `docs/debug.md` |
 
 Every `docs/PROGRESS.md` entry and commit message starts with the author's name (`[Name] area: what changed`).
 

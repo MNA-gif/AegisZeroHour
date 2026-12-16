@@ -39,6 +39,7 @@
 #include "NiagaraSystem.h"
 #include "AegisGameplayTags.h"
 #include "AbilitySystemComponent.h"
+#include "Data/AegisUserOptions.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
@@ -646,7 +647,9 @@ void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
 	const UAegisWeaponRules* Rules = WeaponInventory ? WeaponInventory->GetRules() : nullptr;
 	const float Speed = (Rules ? Rules->AimZoomInterpSpeed : GetDefault<UAegisWeaponRules>()->AimZoomInterpSpeed) * (Weapon ? Weapon->GetAimSpeedScale() : 1.f);
 	// Base FOV (aim zoom interpolated) + feel kicks; the interpolated part is kept without the kicks.
-	AimFov = FMath::FInterpTo(AimFov > 0.f ? AimFov : BaseFieldOfView, BaseFieldOfView / Zoom, DeltaSeconds, Speed);
+	// GDD §11 FOV slider (80..120, UAegisUserOptions): shifts the camera's base FOV (90 = the Blueprint value).
+	const float BaseFov = BaseFieldOfView + (UAegisUserOptions::Get()->FieldOfView - 90.f);
+	AimFov = FMath::FInterpTo(AimFov > 0.f ? AimFov : BaseFov, BaseFov / Zoom, DeltaSeconds, Speed);
 	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick + (Chrono ? Chrono->GetFovOffset() : 0.f)) * (Zoom > 1.f ? 0.3f : 1.f));
 }
 
@@ -832,9 +835,11 @@ void AAegisPlayerCharacter::Input_Move(const FInputActionValue& Value)
 
 void AAegisPlayerCharacter::Input_Look(const FInputActionValue& Value)
 {
-	const FVector2D Axis = Value.Get<FVector2D>();
+	// GDD §12 settings: mouse / stick sensitivity and inverted Y (UAegisUserOptions).
+	const UAegisUserOptions* Options = UAegisUserOptions::Get();
+	const FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity;
 	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
+	AddControllerPitchInput(Options->bInvertY ? -Axis.Y : Axis.Y);
 }
 
 void AAegisPlayerCharacter::Input_JumpPressed()

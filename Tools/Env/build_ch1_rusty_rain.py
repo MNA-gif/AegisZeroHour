@@ -776,6 +776,10 @@ stack(25600, -1575, 2, 0, True, 2, 20)              # interrogation spot against
 marker(25600, -1300, 100, "Placeholder_Interrogation_E_Hold_3Stages")
 light(25600, -1100, 600, COLD, 60, 1200, "Helipad_Light")
 marker(25600, -1000, 100, "Placeholder_Cinematic_EmreArrives_VuralMessage_LevelEnd")
+# GDD §4.14: walking onto the helipad ends the chapter (report, then the next chapter / main menu).
+chapter_exit = eas.spawn_actor_from_class(unreal.AegisChapterExit, unreal.Vector(25600, -1100, 220), unreal.Rotator(0, 0, 0))
+chapter_exit.trigger.set_box_extent(unreal.Vector(620, 620, 220))
+tag(chapter_exit, "F2_Helipad_ChapterExit", "Gameplay")
 
 # ================================================================================================
 # Atmosphere: moonlit storm, HDRI sky, fog, manual exposure, weather (rain + lightning every 20-40 s).
