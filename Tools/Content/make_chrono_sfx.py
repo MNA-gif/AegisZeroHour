@@ -1,3 +1,4 @@
+# REPLACED by make_real_sfx.py (16.12.2026). Do not run: it overwrites the real recordings in Tools/Content/Audio.
 # GDD §4.5 Chrono-Reflex sound package · procedural SFX (no download, no licence)
 # SFX_Chrono_Enter: suction "vuuum" (air pulled in, pitch falling, sub drop, a soft hit at the end).
 # SFX_Chrono_Exit: the reverse - air released, pitch rising, short bright tail.

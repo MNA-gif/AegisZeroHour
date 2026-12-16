@@ -1,5 +1,5 @@
-# Generated sound effects (our own)
+# Generated sound effects (no longer used)
 
-- **Files:** `Content/Aegis/Audio/SFX/SFX_GlassCannon_Charge`, `SFX_GlassCannon_Shot`, `SFX_OffScreenWarning`, `SFX_Chain_Windup`, `SFX_Chain_Hit` (sources in `Tools/Content/Audio/*.wav`)
-- **Source:** made by `Tools/Content/make_sfx.py` (sine / noise synthesis), no downloaded material
-- **Licence:** project-owned placeholder sounds; no third-party licence. Replace with final audio later (GDD §5.1 Glass Cannon telegraph, §5.2 off-screen warning, §5.3 Ch1 Elite chain).
+The synthesised placeholder sounds were replaced by real recordings on 16.12.2026; see `CC0_Sounds.md`.
+The old generators (`Tools/Content/make_sfx.py`, `make_gore_sfx.py`, `make_slam_sfx.py`, `make_chrono_sfx.py`, `make_music_ui.py`) stay for
+reference only: running them overwrites the real sounds in `Tools/Content/Audio`.

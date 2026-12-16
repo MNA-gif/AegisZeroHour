@@ -1,0 +1,26 @@
+# Sounds made from real recordings
+
+All files in `Content/Aegis/Audio` (SFX, UI, Footsteps, Music, Ambience; 54 sounds) are built by `Tools/Content/make_real_sfx.py`
+from the recordings below (layers per sound: see the `SFX` and `LONG` tables there). Downloaded 16.12.2026.
+
+## CC0 1.0 (public domain), from OpenGameArt
+
+| Used for | Pack | Author | Page |
+|---|---|---|---|
+| MUS_MainMenu | Dark Sci-Fi Audio Pack ("title") | SRG774 | https://opengameart.org/content/dark-sci-fi-audio-pack |
+| MUS_Ch1_Explore | Claimed by the Void (loop) | Vitalezzz | https://opengameart.org/content/claimed-by-the-void |
+| MUS_Ch1_Combat | Open Warfare | Ruskerdax | https://opengameart.org/content/open-warfare |
+| AMB_Rain_Loop | Rain (loopable) | Ylmir | https://opengameart.org/content/rain-loopable |
+| SFX_Chrono_Heartbeat | Heartbeat sounds | bart | https://opengameart.org/content/heartbeat-sounds |
+| Break_*, Chain_*, Glory_*, Land, Slam | 100 CC0 metal and wood SFX; 75 CC0 breaking / falling / hit SFX; 100 CC0 SFX; 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx , https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx , https://opengameart.org/content/100-cc0-sfx , https://opengameart.org/content/100-cc0-sfx-2 |
+| SFX_Step_* | 100 CC0 metal and wood SFX; 75 CC0 breaking / falling / hit SFX; 100 CC0 SFX; 100 CC0 SFX #2; 40 CC0 water / splash / slime SFX | rubberduck | (above), https://opengameart.org/content/40-cc0-water-splash-slime-sfx |
+| GlassCannon_* | 50 CC0 Sci-Fi SFX; 60 CC0 Sci-Fi SFX; 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/50-cc0-sci-fi-sfx , https://opengameart.org/content/60-cc0-sci-fi-sfx , https://opengameart.org/content/25-cc0-bang-firework-sfx |
+| Glory_Rip, Glory_HeadPop | 8 wet squish, slurp impacts | independent.nu | https://opengameart.org/content/8-wet-squish-slurp-impacts |
+| Break_Wood | 35 wooden cracks / hits / destructions | independent.nu | https://opengameart.org/content/35-wooden-crackshitsdestructions |
+| Glory_BladeOut, Glory_Stab | 20 Sword Sound Effects | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
+| Chain_Hit, Break_Concrete, Glory_* | Impact | qubodup | https://opengameart.org/content/impact |
+
+## Epic Games Lyra Starter Game (Unreal content licence, see Lyra.md)
+
+SFX_UI_*, MUS_Stinger_ChapterComplete, SFX_OffScreenWarning, SFX_Chrono_Enter / Exit, and layers (explosion, melee, whoosh, landing)
+in SFX_Slam, Chain_*, Glory_*, GlassCannon_*, Break_Concrete and Land_Metal. Use only inside Unreal Engine projects; keep the repo private.

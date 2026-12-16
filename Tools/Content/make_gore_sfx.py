@@ -1,3 +1,4 @@
+# REPLACED by make_real_sfx.py (16.12.2026). Do not run: it overwrites the real recordings in Tools/Content/Audio.
 # GDD §4.8 Glory Kill · procedural SFX for the animated executions (no download, no licence):
 # wrist blade out (servo + metal shing), blade stab (wet thrust + metal scrape), hydraulic punch (piston hiss + heavy
 # body thud + crunch), stock hit (hard polymer smack + crack), limb rip (servo strain + tear + squelch + sparks),

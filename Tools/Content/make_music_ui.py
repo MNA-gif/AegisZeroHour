@@ -1,3 +1,4 @@
+# REPLACED by make_real_sfx.py (16.12.2026). Do not run: it overwrites the real recordings in Tools/Content/Audio.
 # GDD §10 Sound and music · procedural menu music (Aegis theme: piano, 4 notes), Chapter 1 explore / combat layers,
 # chapter-complete stinger, Chapter 1 rain ambience and the UI sounds. No download, no licence: everything is synthesised here.
 # Writes 16-bit 44.1 kHz WAVs to Tools/Content/Audio/Music, /Ambience, /UI and /Footsteps. Import: Tools/Content/import_music_ui.py (in the editor).

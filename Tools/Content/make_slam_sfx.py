@@ -1,3 +1,4 @@
+# REPLACED by make_real_sfx.py (16.12.2026). Do not run: it overwrites the real recordings in Tools/Content/Audio.
 # GDD §4.2 Movement system · procedural SFX for landings and breakable props (no download, no licence):
 #   SFX_Slam_Hydraulic   shock wave: hydraulic piston "puff" (GDD: "kaskta hidrolik puff") + deep impact boom +
 #                        concrete crack + debris rattle.

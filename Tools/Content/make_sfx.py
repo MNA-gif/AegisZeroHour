@@ -1,3 +1,4 @@
+# REPLACED by make_real_sfx.py (16.12.2026). Do not run: it overwrites the real recordings in Tools/Content/Audio.
 # GDD §5.1 Glass Cannon telegraph sound, GDD §5.2 off-screen warning, GDD §5.3 Ch1 Elite chain · procedural placeholder SFX (no download, no licence)
 # Writes 16-bit mono 44.1 kHz WAVs to Tools/Content/Audio/. Import them into /Game/Aegis/Audio/SFX/ (SC_World).
 # Run: <UE>/Engine/Binaries/ThirdParty/Python3/Win64/python.exe -I Tools/Content/make_sfx.py
