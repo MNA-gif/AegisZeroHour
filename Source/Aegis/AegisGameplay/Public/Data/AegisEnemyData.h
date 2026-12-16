@@ -294,6 +294,72 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ranged|Sound")
 	TObjectPtr<class USoundBase> ShotSound;
 
+	// ---------- GDD §10 enemy voice (efforts and barks; any may be empty) ----------
+
+	/** Grunt when hit (only some hits: PainVoiceChance, and never more often than VoiceCooldown). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundBase> PainSound;
+
+	/** Death cry (not played on a headshot kill). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundBase> DeathSound;
+
+	/** Effort at the start of a melee attack (the telegraph), so the player hears it coming. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundBase> AttackSound;
+
+	/** Bark when the alarm reaches Combat (the enemy has seen the player). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundBase> AlertSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice", meta = (ClampMin = "0", ClampMax = "1"))
+	float PainVoiceChance = 0.4f;
+
+	/** Seconds between two voice lines of the same enemy (death ignores it). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice", meta = (ClampMin = "0", Units = "s"))
+	float VoiceCooldown = 1.6f;
+
+	/** Distance falloff for the voice (the Paragon cues have none, so without it they play as 2D sound). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundAttenuation> VoiceAttenuation;
+
+	/** Mix class for the voice (SC_Voice, so the Voice volume slider controls it). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Voice")
+	TObjectPtr<class USoundClass> VoiceSoundClass;
+
+	// ---------- GDD §10 footsteps (one step per stride while moving on the ground; heard before the enemy is seen) ----------
+
+	/** Picked at random (never the same twice in a row). Empty = silent feet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
+	TArray<TObjectPtr<class USoundBase>> FootstepSounds;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
+	TObjectPtr<class USoundAttenuation> FootstepAttenuation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
+	TObjectPtr<class USoundConcurrency> FootstepConcurrency;
+
+	/** Distance between two steps at WalkSpeed and at RunSpeed (blended by speed). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "10", Units = "cm"))
+	float StepStrideWalk = 70.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "10", Units = "cm"))
+	float StepStrideRun = 125.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0"))
+	float StepVolumeWalk = 0.45f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0"))
+	float StepVolumeRun = 1.f;
+
+	/** Heavy enemies: below 1 (deeper steps). A small random spread is added. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0.2", ClampMax = "3"))
+	float StepPitch = 1.f;
+
+	/** No steps below this ground speed (turning on the spot, shuffling). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0", Units = "cm/s"))
+	float StepMinSpeed = 60.f;
+
 	// ---------- High ground (GDD §5.1 Glass Cannon "takes high points or the back line") ----------
 
 	/** Looks for a free AAegisPerchPoint (high point placed in the level) that sees the target, walks there and shoots from it. */

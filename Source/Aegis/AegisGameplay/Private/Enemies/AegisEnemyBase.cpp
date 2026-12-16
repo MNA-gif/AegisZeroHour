@@ -33,6 +33,8 @@
 #include "Combat/AegisGoreSubsystem.h"
 #include "Data/AegisGoreSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Data/AegisFootstepSettings.h"
 #include "TimerManager.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "NiagaraComponent.h"
@@ -127,6 +129,7 @@ void AAegisEnemyBase::BeginPlay()
 
 	AbilitySystem->InitAbilityActorInfo(this, this);
 	InitVitals();
+	if (Detection) { Detection->OnAlarmStateChanged.AddDynamic(this, &AAegisEnemyBase::HandleVoiceAlarm); }
 
 	if (EnemyData)
 	{
@@ -349,6 +352,10 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 
 	OnDamaged.Broadcast(Result);
 	LastHitDamage = Result.IncomingDamage;
+	if (EnemyData && Result.IncomingDamage > 0.f && FMath::FRand() < EnemyData->PainVoiceChance)
+	{
+		PlayVoice(EnemyData->PainSound);
+	}
 	if (AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(Result.Instigator))
 	{
 		EAegisHitKind Kind = PendingHitKind;
@@ -1120,6 +1127,7 @@ bool AAegisEnemyBase::StartAttack(AActor* Target)
 	AttackTarget = Target;
 	AttackPhase = EAegisAttackPhase::Telegraph;
 	AttackPhaseEndTime = LocalTime + GetAttackTelegraphTime();
+	if (!EnemyData->bRangedAttack) { PlayVoice(EnemyData->AttackSound); }
 	if (EnemyData->bRangedAttack)
 	{
 		AimPoint = Target->GetActorLocation() + FVector(0.f, 0.f, EnemyData->AimHeightOffset);
@@ -2020,6 +2028,86 @@ void AAegisEnemyBase::DetachHitLimbs()
 	ShotLimbs.Reset();
 }
 
+void AAegisEnemyBase::PlayVoice(USoundBase* Sound, bool bForce)
+{
+	if (!Sound || !EnemyData) { return; }
+	if (!bForce && (bDead || LocalTime < NextVoiceTime)) { return; }
+	NextVoiceTime = LocalTime + EnemyData->VoiceCooldown;
+	if (VoiceAudio) { VoiceAudio->Stop(); }
+	VoiceAudio = UGameplayStatics::SpawnSoundAttached(Sound, GetRootComponent(), NAME_None, FVector(0.f, 0.f, 60.f), EAttachLocation::KeepRelativeOffset,
+		/*bStopWhenAttachedToDestroyed*/ false, 1.f, 1.f, 0.f, EnemyData->VoiceAttenuation);
+	if (VoiceAudio && EnemyData->VoiceSoundClass) { VoiceAudio->SoundClassOverride = EnemyData->VoiceSoundClass; }
+}
+
+void AAegisEnemyBase::UpdateFootsteps(float DeltaSeconds)
+{
+	const UAegisEnemyData* D = EnemyData;
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!D || D->FootstepSounds.Num() == 0 || !Move || bDead || bBuried) { return; }
+	const float Speed = GetVelocity().Size2D();
+	if (!Move->IsMovingOnGround() || Speed < D->StepMinSpeed)
+	{
+		// Half a stride: the first step after starting comes quickly.
+		StepDistance = D->StepStrideWalk * 0.5f;
+		return;
+	}
+	const float RunAlpha = D->RunSpeed > D->WalkSpeed ? FMath::Clamp((Speed - D->WalkSpeed) / (D->RunSpeed - D->WalkSpeed), 0.f, 1.f) : 1.f;
+	const float Stride = FMath::Lerp(D->StepStrideWalk, D->StepStrideRun, RunAlpha);
+	StepDistance += Speed * DeltaSeconds;
+	if (StepDistance < Stride) { return; }
+	StepDistance = FMath::Fmod(StepDistance, Stride);
+
+	// Surface under the feet (physical material of the ground) picks the sound set and the layer on top.
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight());
+	const UAegisFootstepSettings* Steps = UAegisFootstepSettings::Get();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisFootstep), false, this);
+	Params.bReturnPhysicalMaterial = true;
+	FHitResult Ground;
+	LastStepSurface = SurfaceType_Default;
+	if (GetWorld()->LineTraceSingleByChannel(Ground, Feet + FVector(0.f, 0.f, 20.f), Feet - FVector(0.f, 0.f, Steps->TraceDepth), ECC_Visibility, Params))
+	{
+		LastStepSurface = UPhysicalMaterial::DetermineSurfaceType(Ground.PhysMaterial.Get());
+	}
+	const FAegisSurfaceFootsteps* Surf = Steps->Find(LastStepSurface);
+
+	const float Volume = FMath::Lerp(D->StepVolumeWalk, D->StepVolumeRun, RunAlpha) * (Surf ? Surf->Volume : 1.f);
+	const float Pitch = D->StepPitch * FMath::FRandRange(0.94f, 1.06f);
+	const FVector At = Ground.bBlockingHit ? Ground.ImpactPoint : Feet;
+
+	USoundBase* Sound = nullptr;
+	if (Surf && Surf->Sounds.Num() > 0)
+	{
+		Sound = Surf->Sounds[FMath::RandRange(0, Surf->Sounds.Num() - 1)].LoadSynchronous();
+	}
+	else
+	{
+		int32 Index = FMath::RandRange(0, D->FootstepSounds.Num() - 1);
+		if (D->FootstepSounds.Num() > 1 && Index == LastStepSound) { Index = (Index + 1) % D->FootstepSounds.Num(); }
+		LastStepSound = Index;
+		Sound = D->FootstepSounds[Index];
+	}
+	if (Sound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, Pitch, 0.f, D->FootstepAttenuation, D->FootstepConcurrency);
+	}
+	if (Surf && Surf->Layer.Num() > 0)
+	{
+		if (USoundBase* Layer = Surf->Layer[FMath::RandRange(0, Surf->Layer.Num() - 1)].LoadSynchronous())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Layer, At, Volume * Surf->LayerVolume, Pitch, 0.f, D->FootstepAttenuation);
+		}
+	}
+	++StepCount;
+}
+
+void AAegisEnemyBase::HandleVoiceAlarm(EAegisAlarmState OldState, EAegisAlarmState NewState)
+{
+	if (EnemyData && NewState == EAegisAlarmState::Combat && OldState != EAegisAlarmState::Combat)
+	{
+		PlayVoice(EnemyData->AlertSound);
+	}
+}
+
 void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadshot)
 {
 	if (bDead)
@@ -2028,6 +2116,8 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 	}
 	bDead = true;
 	bKilledByHeadshot = bHeadshot;
+	if (EnemyData && !bHeadshot) { PlayVoice(EnemyData->DeathSound, true); }
+	else if (VoiceAudio) { VoiceAudio->Stop(); }
 	bKilledByWeakPoint = PendingHitKind == EAegisHitKind::WeakPoint;
 	bGloryStaggered = false;
 	bBeingExecuted = false;
@@ -2177,6 +2267,7 @@ void AAegisEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	LocalTime += DeltaSeconds;
+	UpdateFootsteps(DeltaSeconds);
 
 	if (!bDead && bBeingExecuted && bHasExecFacing && EnemyData)
 	{

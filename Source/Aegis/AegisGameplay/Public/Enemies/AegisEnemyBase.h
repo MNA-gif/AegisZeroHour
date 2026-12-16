@@ -10,6 +10,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "GAS/AegisCombatant.h"
+#include "Enemies/AegisDetectionComponent.h"
 #include "AegisEnemyBase.generated.h"
 
 class UStaticMeshComponent;
@@ -413,6 +414,22 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> AimLaser;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> AimLaserMaterial;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> TelegraphAudio;
+	/** GDD §10: the enemy's voice line now playing (a new line or death replaces it). */
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> VoiceAudio;
+	double NextVoiceTime = -100.0;
+	void PlayVoice(class USoundBase* Sound, bool bForce = false);
+	UFUNCTION() void HandleVoiceAlarm(EAegisAlarmState OldState, EAegisAlarmState NewState);
+	/** GDD §10 footsteps: distance walked since the last step, last sound index. */
+	float StepDistance = 0.f;
+	int32 LastStepSound = INDEX_NONE;
+	void UpdateFootsteps(float DeltaSeconds);
+public:
+	/** Tests: steps played so far and the surface of the last one (EPhysicalSurface index). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Sound") int32 GetStepCount() const { return StepCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Sound") int32 GetLastStepSurface() const { return (int32)LastStepSurface.GetValue(); }
+private:
+	int32 StepCount = 0;
+	TEnumAsByte<EPhysicalSurface> LastStepSurface = SurfaceType_Default;
 
 	/** GDD §5.2: warned since the last time this enemy was on screen. */
 	bool bOffScreenWarned = false;
