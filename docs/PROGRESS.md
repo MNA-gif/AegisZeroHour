@@ -16,6 +16,44 @@ Quality bar: Doom Eternal / Ultrakill / Trepang2 / F.E.A.R.; verify each in PIE 
 8. [done, suites `loot` 22/22 + `gore` 18/18] Blender props in the game: loot pickups show SM_Loot_* (FAegisPickupLook.Mesh/MeshScale, glow slot in the GDD §4.7 colour, small coloured light, hover/bob/spin; `Tools/Content/setup_loot_models.py`), armor chips SM_ArmorFrag_Shard_*, shed plates SM_ArmorFrag_Plate_* (`ArmorChipMeshes` / `ShedPlateMeshes` on all 28 enemy DAs), wrist blade M_WristBlade (brushed steel, honed cyan edge; `Tools/Content/setup_blade_material.py`). The "giant blue spheres" were the gray box pickups.
 9. [done] 8 enemies on L_Test_Movement (3 test Rushers + Playground_Rusher_4/Elite/Tank/Support/GlassCannon, `Tools/Env/place_playground.py`, tag `Playground`; `aegis.Test.NoPlayground 1` set by run_suites removes them in tests). Full regression of 33 suites: all 33 green (30 at once; chrono look blend, loot bob sampling and the variants ring timing passed on re-run, the loot bob check now samples a full second). Committed + pushed.
 
+## 16.12.2026 (6) · Nebil · Real armor models on the enemies
+- **Done:** every armor plate without its own mesh now shows `SM_ArmorFrag_Plate_A/B` (from `ShedPlateMeshes`) instead of a cube, tinted with `PlateColor`; the plate that flies off is the same one that was worn (`AAegisEnemyBase::InitArmorPlates`, `FitPlateModel`, `BreakPlate`). The cube stays as the hidden hit box.
+- **Fixed:** the plate layout was measured on the Tank's skeleton, so on the 13 Tripo enemies and bosses the plates hung in the air, turned and 1.8 times too big. `Tools/Content/fit_armor_plates.py` lays them on each model's own surface (run it after `build_upgrade_feel.py`). Where plates take the hits themselves (bosses, CryoJuggernaut, SandClaw, SeraphimKnight, FaultyPrototype) the hit boxes moved and shrank with them; plate health is unchanged.
+- **Colour:** `PlateColor` 0.09 / 0.10 / 0.11 (the first try, 0.045, was too black).
+- **Tested:** armor 8/8, weapons 24/24, enemy 17/17, variants 19/19, bosses 22/22, elite 16/16, gore 18/18, ch1 34/34, upgrade 16/17. The failed check compares the pitch of two shots (needs 0.08 difference) while the code adds +-3 % random pitch to each: 1.48 -> 1.40, flaky test, not touched. Seen close up in PIE: Rusher, Elite, CryoJuggernaut, GoldenLegionnaire, Tank, Vural, Frost, Haddad; weapons Wraith, Breacher, Kodiak, Vektor.
+- **Build:** full `AegisZeroHourEditor` build succeeded (editor closed).
+- **After a pull (everyone):** build the editor target first, then run `Tools/Content/tone_weapons_armor.py` once (the Lyra weapon materials are not in git).
+
+## 16.12.2026 (5) · Nebil · Dark weapons and armor plates
+- **Done:** colour only (`Tools/Content/tone_weapons_armor.py`, old values in its header): rifle, pistol and shotgun tint to gunmetal; `PlateColor` of 25 enemies to dark metal. Gold, ice and sand plates keep their colour.
+- **Next:** the plates are still engine cubes (`ArmorPlates[].Mesh` is empty). Use `SM_ArmorFrag_Plate_A/B`: they are thin along Z, the plate def along X, and `InitArmorPlates` overwrites material slot 0 with the gray box.
+- **Tested:** 4 screenshots in PIE with the Wraith. **Not tested:** suites after this change, pistol and shotgun on screen, enemies from close up.
+
+## 16.12.2026 (4) · Nebil · Chapter 1 art pass, all other zones (A, T, C, D, E, F)
+- **Done:** the yard style on the whole map, each zone with its own surface (`zone_instances()` in `build_weathered_material.py`): bridge / descent, maze, customs plaster, dock pit with algae line, peeling office paint, wet pier planks, dark sea. Real fixtures (wall, ceiling, masts) next to every old floating lamp; old lamps stay as weaker fill without fog glow. Moon 0.35 -> 0.8, sky light 0.4 -> 0.65, chapter grading in `W0_PostProcess_Night`. Built by `Tools/Env/dress_ch1_zones.py` (tag `ArtPass_Zones`, folder `ArtPass/Zones`, re-runnable; run it after `dress_ch1_yard.py`).
+- **Unchanged:** walls, collision, navmesh. The 709 new actors have no collision.
+- **Tested:** ch1 34/34, enemy 17/17, bosses 22/22, elite 16/16, ch1play 5/5. GPU 4.3-6.6 ms in all zones (editor viewport).
+- **Open:** `ch1play` is unstable: it got stuck in the E1 dry dock pit in 4 earlier runs today and passed in this one; cause not found. Packaged build not tested. Rain streaks are visible under roofs (tunnel, customs). White boxes on the enemies and the plain white rifle stand out in the new light.
+
+## 16.12.2026 (3) · Nebil · Chapter 1 art pass, first zone: the entrance yard (B1-B3)
+- **Done:** yard, tunnel, dock and gate no longer look like a grey box. New `M_PortWeathered` (world-space walls / ground: painted band, dirt, rust runs, puddles with rain rings), `M_PortProp`, `M_PortDecal`; 15 CC0 Poly Haven props; real wall lamps with downward spots instead of floating point lights; pipes, shutters, buttresses, signs, floor lines; grading volume for the yard only. Built by `Tools/Env/build_weathered_material.py`, `build_prop_materials.py`, `dress_ch1_yard.py` (re-runnable, own actors have the tag `ArtPass_B1`, folder `ArtPass/B1_Yard`).
+- **Unchanged:** wall positions, collision, navmesh. All new props have NO collision and stand against walls. The 7 old point lights are still in the level, switched off. Both fuse boxes now switch the new lamps of their half (`test_ch1` expects at least 2 lamps instead of exactly 2).
+- **Tested:** GPU time in the yard 4.0-4.8 ms before, 4.7-6.4 ms after (editor viewport). enemy 17/17, movement 31/31, ch1 34 passed, 0 failed. `ch1play`: yard arena finishes; still gets stuck in the E1 dry dock pit as before this change.
+- **Next:** after Nebil's OK the same style for the other zones (A, C, D, E, T4, F). Open: dry dock stuck spot.
+- **Backup:** levels and port materials from before are in `Saved/Backup/pre_art_20261216` (local only).
+
+## 16.12.2026 (2) · Nebil · Real recordings instead of synthesised sounds
+- **Done:** all 54 generated sounds (menu, music, rain, Chrono, glory kills, slam, breakables, Glass Cannon, chain, footsteps) rebuilt from real recordings with the same asset names: `make_real_sfx.py` (layers, loudness matched to the old sound) + `import_real_sfx.py`. Weapon fire unchanged. Sources: `ThirdPartyLicenses/CC0_Sounds.md`. `/Game/Aegis/Audio` is now always cooked (loaded by path, a packaged game would have been silent there).
+- **Tested:** game output recorded in PIE (menu, Ch1 explore, Ch1 combat, walking + firing): sound present, no clipping. 13 suites green (chrono and gore failed once, then 4/4 clean). **Open:** `ch1play` failed 3 of 3 runs: the bot falls into the dry dock pit (E1) and gets stuck at (10340, 700, -598) or (12222, 1466, -598); it passed 5/5 earlier the same day, cause not found.
+- **Not tested:** the sounds by ear, packaged build.
+- **Next:** Nebil listens and names what is wrong; change that line in `make_real_sfx.py`, run both scripts.
+
+## 16.12.2026 · Nebil · Pulled Kartal's front end / audio and Emrecan's materials, merged with the Tripo wiring
+- **Done:** pulled 4 commits (ae24113) over uncommitted work; 64 files changed on both sides. Took the pulled binaries and put the Tripo wiring back with `setup_tripo_enemies.py` (root scale, set_data) + `setup_boss_anims.py`. Backup of the state before the pull: `Saved/Backup/pre_pull_20261216`. Windows build fix in `AegisMenuWidgets.cpp` (parameter `Text` hid a global, C4459). Local `Content/Audio` completed from Lyra (footsteps, attenuation). `set_data` now skips an asset with missing pack references. Chrono look fixed: `LookAlpha` flickered between 1 and 0.89 every frame while Chrono was on.
+- **Tested:** 33 suites: 32 green at once; chrono failed on the flicker and on two test faults (stale head position, passive regen), after the fix 19/19 six times in a row. Main menu opens in PIE.
+- **Not tested:** New Game -> Ch1 by hand, pause menu and chapter report, sound balance by ear, packaged build.
+- **Next:** top 3 of `docs/reviews/2026-12-14_what_can_break.md`; Emrecan's 4 weapon models need FP grip profiles.
+
 ## 16.12.2026 · Kartal · Weapon and enemy sound / animation pass
 - **Done:** Enemy voice (GDD §10): `UAegisEnemyData` Voice section (PainSound, DeathSound, AttackSound, AlertSound, PainVoiceChance 0.4, VoiceCooldown 1.6 s, VoiceAttenuation, VoiceSoundClass) played by `AAegisEnemyBase::PlayVoice` (pain on some hits, death cry except headshot kills, effort at melee telegraph, bark when the alarm reaches Combat). `Tools/Content/setup_enemy_voices.py` fills empty slots from the Paragon cues by mesh family (Kallari / LtBelica / Murdock Effort_*), ATT_Foley + SC_Voice, Wraith shot for the 5 Belica ranged enemies without a shot sound, Lyra melee impacts on DA_CombatTuning, equip click on DA_FPRig. Checked in PIE (Ch1, real fire input): alert, attack, pain and death lines play on the enemy with attenuation; weapon fire sounds, muzzle flash, reload animation, Kallari / Murdock enemies animate.
 - **Footsteps:** `UAegisEnemyData` Footsteps section (FootstepSounds, attenuation, concurrency, StepStrideWalk 70 / StepStrideRun 125 cm, StepVolumeWalk 0.45 / Run 1.0, StepPitch, StepMinSpeed 60) and `AAegisEnemyBase::UpdateFootsteps` (one step per stride on the ground, stride and volume blend from walk to run speed, random sound never repeated twice, small pitch spread; no anim notifies needed). `setup_enemy_voices.py` gives all 28 enemies Lyra `Lyra_Plyr_Foot_L/R_01-06` + ATT_Footstep_NPC + SCON_Footsteps; heavy enemies (Tank, Juggernaut, Kastor, Polluks, Legionnaire, SeraphimKnight) pitch 0.78, louder, 150 cm stride. Checked in PIE: `au.DumpActiveSounds` lists Lyra_Plyr_Foot_* while enemies move.
@@ -44,6 +82,55 @@ Quality bar: Doom Eternal / Ultrakill / Trepang2 / F.E.A.R.; verify each in PIE 
 - **Weapons (Tripo HD v3.5, detailed geometry, 4K PBR):** `SM_Wpn_Wraith`, `SM_Wpn_Breacher`, `SM_Wpn_Kodiak`, `SM_Wpn_Vektor` imported on Emrecan's PC into `/Game/Aegis/Weapons/<Name>/` (not pushed yet). ARC-9 not generated: Tripo credits ran out.
 - **Not done:** weapons are not set as `ViewMesh` in `DA_Weapon_*`: the FP arms use per-model grip profiles (`Tools/Content/setup_fp_arms.py` PROFILES), which need measuring on the new meshes (Karahan's area). Fix script not yet run (the PC went offline).
 - **Next:** run `fix_tripo_materials.py`, check a few meshes and Chapter 1 in PIE, commit; add grip profiles for the Tripo weapons.
+
+## 14.12.2026 (2) · Nebil · Full regression, "what can break" review, Malik's own animations
+**Done:**
+1. Full 33-suite run. Failing at first: feel 3/11, upgrade 16/17, variants 18/19. Now 33/33 green.
+   - feel: the test aimed level from the eye and shot over the shorter Tripo Rusher; it now aims at `spine_03`.
+   - upgrade: real bug. The Lyra sound folder `Content/Audio` was missing on disk, so every `DA_Weapon_*` had null FireSounds (silent guns).
+     Restored from the local Lyra project: 83 sounds, 37 classes/submixes/modulation, NS_CharacterDash, NS_JumpPad, SM_Pistol and its textures.
+     The README now tells members to copy `Content/Audio/` too.
+   - variants: timing flake (19/19 on re-run).
+2. Review `docs/reviews/2026-12-14_what_can_break.md`: 7 risks with how to reproduce. Open, confirmed in PIE:
+   - death before the first Ch1 checkpoint = soft lock;
+   - walking off the sea-bed edge = endless fall (KillZ default, no FellOutOfWorld);
+   - no death screen.
+3. Boss body language (new contract field):
+   - `FAegisBossAttack.WindupMontage` / `StrikeMontage`, played by `UAegisBossComponent` (wind-up stretched to the telegraph);
+   - `IsAttackAnimating()` keeps the enemy telegraph and strike montages from cutting them off.
+4. Malik:
+   - Murdock clips retargeted to `Bosses/Malik/Tripo`: shotgun wind-up and fire, fuel throw, hook wind-up (Cast);
+   - Murdock locomotion ABP, plus GlassCannon stagger, death and glory hits.
+   - Script `Tools/Content/setup_boss_anims.py` (BOSSES table), run at the end of `setup_tripo_enemies.py`.
+
+**Tested:**
+- Suites (all 33 green): bosses 22/22, enemy 17, elite 16, glory 53, gore 18, takedown 9, phaseb 24, arena 21, ch1 34, feel 11, upgrade 17, weapons 24.
+- PIE Malik montage log: hook wind-up -> elbow, shotgun wind-up 0.4 s -> fire plays to the end (no longer cut by the melee montage).
+
+**Not tested:** fuel throw montage in PIE (phase 2); Malik montages are not checked by a suite yet; packaged build.
+
+**Next:**
+- Fix the review's top 3 (checkpoint at the chapter start, KillZ + FellOutOfWorld, death screen), as Nebil chooses.
+- Other bosses' animations: only Kallari, Murdock and Belica exist. Grux, Sevarog and others would be a download (ask first).
+
+**Problems:**
+- Emrecan and Karahan need `Content/Audio` from Lyra.
+- A boss can melee and shoot in the same moment (gameplay overlap, open).
+
+## 14.12.2026 · Nebil · Tripo characters wired to the enemies
+- **Done:**
+  1. Pulled 18 commits (Karahan + Emrecan), all LFS files, C++ build OK.
+  2. Tripo meshes fixed for the game: root bone scale x100 removed on all 31 skeletal meshes (SkeletonModifier + new C++ `UAegisSkeletonTools::UpdateSkeletonRefPoseFromMesh` in AegisEditor). `SK_Ch1_Fedai_Skeleton` is the master; the other 30 list it in `compatible_skeletons`.
+  3. Animations: IK rigs IK_Tripo / IK_Kallari / IK_Murdock / IK_Belica + RTG_<Hero>_To_Tripo in `/Game/Aegis/Characters/Retarget`; ABPs and montages retargeted to `Enemies/<Rusher|GlassCannon|Support>/Tripo/*_Tripo`. Ragdoll `PA_Ragdoll_Tripo` (17 bodies, spine_05 body added, slim chest so arm shots work).
+  4. New `MeshScale` in `UAegisEnemyData` (Tripo = 1.8, 100 cm export -> 180 cm, GDD §11). 26 enemy DAs point to the Tripo mesh, Tripo ABP, Tripo montages, offset (0,0,-90), yaw 0, scale 1.8, PA_Ragdoll_Tripo. Tank and NanoRepairDrone keep their Paragon / grey-box look (no Tripo model).
+  5. Materials: the meshes had no material in slot 0 and the master `M_TripoPBR` did not compile (sRGB DefaultTexture on Linear/Normal samplers -> engine default grey). Both fixed; every mesh uses its own `MI_*`.
+  6. Torso hit cylinder radius is now `BodyRadius` in `UAegisEnemyData` (default 35 = old value; Tripo DAs 22): the Tripo arms sat inside the 35 cm cylinder, so arm shots hit the torso and no arm came off.
+  7. Enemies did not attack after a hand-run test: `aegis.AI.Freeze` is a console command with a static flag that outlived PIE (enemies kept CustomTimeDilation 0, no detection, no attacks). `AegisAI` module now resets it when a PIE world is cleaned up.
+  8. ch1play bot made reliable (`Tools/Tests/test_ch1play.py`): dry dock pit = below the low step (-450, was -300, which restarted every climb from the pit floor), pit exits start at the nearest step and never re-trigger while climbing, water check uses the pit rectangle; no strafing / chasing / backing off into the sea (`safe_move`); an enemy out of sight (Lookout on a roof) is fought from a spot that sees it, reached by a navmesh path (`vantage`).
+  9. All of it in one re-runnable script `Tools/Content/setup_tripo_enemies.py`. Old first try moved to `/Game/Aegis/_to_delete/`.
+- **Tested:** PIE screenshot on L_Test_Movement: Rusher/Elite/Support/GlassCannon show the textured Tripo models at 180 cm with the retargeted anims. PIE without freeze: Rusher and Tank telegraph, hit and kill the player (100 -> 0 in 10 s); Tripo Body scale 0.44 (22 cm), Tank 0.7. Suites after the build: gore 18/18, enemy 17/17, elite 16/16, support 17/17, glasscannon 20/20, damage 11/11, glory 53/53, takedown 9/9, detection 14/14; ch1 34/34 earlier; ch1play 5/5 in three runs in a row after the bot fixes (207-229 s).
+- **Not tested / Problems:** in the Tripo rifle stance the left arm covers the right one from the front, so the right arm comes off only from the side or back (gore test now turns the test enemy; it follows its controller's yaw, which faces the player even when frozen). Bosses use Rusher anims (Polluks GlassCannon); no boss-specific anims yet. Ch2-5 enemies not seen in their own levels.
+- **Next:** full 33-suite regression; boss-specific animations.
 
 ## 14.12.2026 · Emrecan · Art direction + full cast and chapter props (Tripo)
 - **Done:**

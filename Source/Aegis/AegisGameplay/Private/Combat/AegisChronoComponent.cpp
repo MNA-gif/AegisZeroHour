@@ -282,7 +282,8 @@ void UAegisChronoComponent::UpdateLook(float RealDelta)
 
 	const float Target = bActive ? 1.f : 0.f;
 	const float Step = Tuning->ChronoLookBlendTime > 0.f ? RealDelta / Tuning->ChronoLookBlendTime : 1.f;
-	LookAlpha = FMath::Clamp(LookAlpha + (Target > LookAlpha ? Step : -Step), 0.f, 1.f);
+	// Stops at the target: stepping -Step at 1.0 made the look flicker between 1 and 0.89 every frame (Nebil 16.12.2026).
+	LookAlpha = LookAlpha < Target ? FMath::Min(Target, LookAlpha + Step) : FMath::Max(Target, LookAlpha - Step);
 	PulseTime = FMath::Min(1.f, PulseTime + RealDelta / Tuning->ChronoPulseTime);
 	ExitFlashTime = FMath::Min(1.f, ExitFlashTime + RealDelta / Tuning->ChronoExitFlashTime);
 	const bool bPulse = PulseTime < 1.f;

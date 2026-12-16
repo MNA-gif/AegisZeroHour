@@ -553,6 +553,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	float MeshYaw = -90.f;
 
+	/** Uniform scale of the model. Tripo exports are 100 cm tall (GDD §11 human = 180 cm): 1.8 (Nebil 14.12.2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character", meta = (ClampMin = "0.01"))
+	float MeshScale = 1.f;
+
+	/** Radius of the torso hit cylinder ("Body") in cm. It must stay inside the arms, or arm shots hit the torso and no
+	 *  limb comes off. Paragon models 35; Tripo models (slimmer, arms close to the chest) 22 (Nebil 14.12.2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character", meta = (ClampMin = "5.0"))
+	float BodyRadius = 35.f;
+
 	/** Translucent fresnel overlay (vector "Color", scalar "Glow") for telegraph / stagger / glory stagger on the model. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	TObjectPtr<class UMaterialInterface> StateOverlayMaterial;

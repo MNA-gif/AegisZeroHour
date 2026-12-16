@@ -376,7 +376,10 @@ private:
 		int32 Def = 0;
 		float Health = 0.f;
 		bool bBroken = false;
+		/** Hit box of the plate (the shot's ray is tested against it). Hidden when Look is set. */
 		TObjectPtr<UStaticMeshComponent> Plate;
+		/** The armor model the player sees; null = the box itself is shown. */
+		TObjectPtr<UStaticMeshComponent> Look;
 		TObjectPtr<UStaticMeshComponent> Weak;
 	};
 	TArray<FPlateState> Plates;

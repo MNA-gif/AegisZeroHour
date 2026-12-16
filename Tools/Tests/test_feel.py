@@ -36,6 +36,12 @@ class Ctx:
         e = unreal.AegisTestLibrary.spawn_actor_for_test(self.world, self.rusher_class, V(-2450, 2500, 92), unreal.Rotator(0, 0, 180))
         return e
 
+    def aim_chest(self, e):
+        # A level shot from the eye goes over the head of a hunched Tripo Rusher (head top 154 cm): aim at the chest
+        # like a player, not at the head (the first hit must leave the enemy alive).
+        cam = self.pc.player_camera_manager.get_camera_location()
+        self.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, e.mesh.get_socket_location("spine_03")))
+
 
 def wait(c, seconds):
     t0 = c.now()
@@ -62,6 +68,8 @@ def scenario(c):
     # ---- A normal hit: marker + FOV punch + flash, enemy not dead ----
     e = c.fresh_enemy()
     for _ in range(5): yield
+    c.aim_chest(e)
+    yield
     base_fov = c.pawn.first_person_camera.field_of_view if hasattr(c.pawn, "first_person_camera") else None
     best_punch, best_marker = 0.0, 0.0
     yield from tap_fire(c)
@@ -77,6 +85,8 @@ def scenario(c):
     for _ in range(20):
         if e.get_health() <= 8.0: break
         unreal.AegisDamageLibrary.apply_damage(c.pawn, e, min(e.get_health() - 5.0, 30.0), unreal.GameplayTag(), None)
+    yield
+    c.aim_chest(e)
     yield
     hip0 = e.mesh.get_socket_location("pelvis")
     stops0 = c.pawn.get_hit_stop_count()

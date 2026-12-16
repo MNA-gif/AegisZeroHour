@@ -194,6 +194,7 @@ void AAegisEnemyBase::InitCharacterMesh()
 		SkelMesh->SetPhysicsAsset(EnemyData->RagdollPhysicsAsset, /*bForceReInit*/ true);
 	}
 	SkelMesh->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f));
+	SkelMesh->SetRelativeScale3D(FVector(EnemyData->MeshScale));
 	// Weapon traces (Visibility) also hit the model's physics bodies, so arms and legs outside the Body volume can be hit
 	// and the hit bone is known (dismemberment). Nothing else collides with the model.
 	SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -258,6 +259,10 @@ void AAegisEnemyBase::UpdateActionMontage()
 	{
 		return;
 	}
+	if (Want <= 2 && BossComp && BossComp->IsAttackAnimating())
+	{
+		return;   // the boss attack montage owns the upper body (stagger and death still cut in)
+	}
 	UAnimMontage* Montage = nullptr;
 	float Rate = 1.f;
 	switch (Want)
@@ -299,6 +304,7 @@ void AAegisEnemyBase::FitBodyToMesh()
 	const float Height = Top + HalfHeight;                          // engine cylinder: 100 cm high
 	FVector Scale = Body->GetRelativeScale3D();
 	Scale.Z = Height / 100.f;
+	Scale.X = Scale.Y = EnemyData->BodyRadius / 50.f;          // engine cylinder: 100 cm across
 	Body->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -HalfHeight + Height * 0.5f), FRotator::ZeroRotator);
 	Body->SetRelativeScale3D(Scale);
 }
@@ -433,6 +439,29 @@ void AAegisEnemyBase::BreakBonds()
 
 // ---------------------------------------------------------------- Armor plates + weak points
 
+namespace
+{
+	/** Bone-space transform that lays a plate model (thin along Z) on the outer face of the plate's box. */
+	FTransform FitPlateModel(const UStaticMesh& Model, const FAegisArmorPlateDef& Def)
+	{
+		const FQuat BoxRot = Def.Rotation.Quaternion();
+		const int32 Thin = Def.Size.X <= Def.Size.Y && Def.Size.X <= Def.Size.Z ? 0 : (Def.Size.Y <= Def.Size.Z ? 1 : 2);
+		const int32 A = (Thin + 1) % 3, B = (Thin + 2) % 3;
+		const int32 Long = Def.Size[A] >= Def.Size[B] ? A : B;
+		const int32 Short = Long == A ? B : A;
+		FVector Out = FVector::ZeroVector, Side = FVector::ZeroVector;
+		Out[Thin] = BoxRot.UnrotateVector(Def.Offset)[Thin] >= 0.f ? 1.f : -1.f;   // away from the bone
+		Side[Long] = 1.f;
+		const FQuat ModelRot = BoxRot * FRotationMatrix::MakeFromZX(Out, Side).ToQuat();
+		const FBoxSphereBounds Bounds = Model.GetBounds();
+		const FVector Size = (Bounds.BoxExtent * 2.f).ComponentMax(FVector(1.f));
+		FVector Scale(Def.Size[Long] / Size.X, Def.Size[Short] / Size.Y, 1.f);
+		Scale.Z = (Scale.X + Scale.Y) * 0.5f;   // keep the model's own thickness
+		const FVector Centre = Def.Offset + BoxRot.RotateVector(Out) * (Def.Size[Thin] - Size.Z * Scale.Z) * 0.5f;
+		return FTransform(ModelRot, Centre - ModelRot.RotateVector(Bounds.Origin * Scale), Scale);
+	}
+}
+
 void AAegisEnemyBase::InitArmorPlates()
 {
 	if (!EnemyData || EnemyData->ArmorPlates.IsEmpty())
@@ -474,6 +503,19 @@ void AAegisEnemyBase::InitArmorPlates()
 		const FVector MeshSize = PlateMesh ? PlateMesh->GetBounds().BoxExtent * 2.f : FVector(100.f);
 		const FVector Scale = Def.Size / MeshSize.ComponentMax(FVector(1.f));
 		State.Plate = MakePart(PlateMesh, Def.Bone, FTransform(Def.Rotation, Def.Offset, Def.Size / FVector(FMath::Max(MeshSize.X, 1.f), FMath::Max(MeshSize.Y, 1.f), FMath::Max(MeshSize.Z, 1.f))), TEXT("ArmorPlate"));
+		if (UStaticMesh* Model = !Def.Mesh && EnemyData->ShedPlateMeshes.Num() > 0 ? EnemyData->ShedPlateMeshes[i % EnemyData->ShedPlateMeshes.Num()].Get() : nullptr)
+		{
+			// Same spot and size as the hit box, with the real armor model (thin along Z, painted outer side +Z) laid on its outer face.
+			State.Look = MakePart(Model, Def.Bone, FitPlateModel(*Model, Def), TEXT("ArmorPlateLook"));
+			if (UMaterialInterface* Base = Model->GetMaterial(0))
+			{
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
+				M->SetVectorParameterValue(TEXT("BaseColor"), EnemyData->PlateColor);
+				State.Look->SetMaterial(0, M);
+			}
+			State.Look->SetCastShadow(true);
+			State.Plate->SetVisibility(false);
+		}
 		State.Weak = MakePart(Sphere, Def.Bone, FTransform(FRotator::ZeroRotator, Def.Offset, FVector(EnemyData->WeakPointRadius * 2.f / 100.f)), TEXT("WeakPoint"));
 		State.Weak->SetVisibility(false);
 		(void)Scale;
@@ -649,13 +691,17 @@ void AAegisEnemyBase::BreakPlate(int32 Index, FVector ShotDirection)
 	{
 		FVector Out = (T.GetLocation() - GetActorLocation()).GetSafeNormal2D();
 		const FVector Velocity = (ShotDirection.GetSafeNormal() * 0.5f + Out) * 380.f + FVector::UpVector * 280.f + GetVelocity();
-		UStaticMesh* Model = !Def.Mesh && EnemyData->ShedPlateMeshes.Num() > 0 ? EnemyData->ShedPlateMeshes[FMath::RandHelper(EnemyData->ShedPlateMeshes.Num())].Get() : nullptr;
-		if (Model)
+		if (P.Look)
 		{
-			// The Blender plate is thin along Z, the plate def along X: turn it and size its longest side to the plate's.
-			const float Longest = FMath::Max(Model->GetBounds().BoxExtent.GetMax() * 2.f, 1.f);
-			Gib->SetActorRotation((T.GetRotation() * FQuat(FRotator(90.f, 0.f, 0.f))).Rotator());
-			Gib->Launch(Model, FVector(Def.Size.GetMax() / Longest), Velocity, FMath::VRand() * 500.f, EnemyData->ShedPlateLifeTime);
+			// The very plate that was worn flies off: same model, place, size and colour.
+			const FTransform LookT = P.Look->GetComponentTransform();
+			Gib->SetActorLocationAndRotation(LookT.GetLocation(), LookT.GetRotation());
+			Gib->Launch(P.Look->GetStaticMesh(), LookT.GetScale3D(), Velocity, FMath::VRand() * 500.f, EnemyData->ShedPlateLifeTime);
+			if (UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Gib->GetRootComponent()))
+			{
+				Piece->SetMaterial(0, P.Look->GetMaterial(0));
+			}
+			P.Look->SetVisibility(false);
 		}
 		else
 		{
@@ -1760,6 +1806,7 @@ bool AAegisEnemyBase::Revive(float HealthFraction)
 		SkelMesh->SetSimulatePhysics(false);
 		SkelMesh->AttachToComponent(Cap, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		SkelMesh->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f));
+		SkelMesh->SetRelativeScale3D(FVector(EnemyData->MeshScale));
 		SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		SkelMesh->SetCollisionObjectType(ECC_Pawn);
 		SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);

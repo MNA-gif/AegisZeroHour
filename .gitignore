@@ -40,7 +40,7 @@ Content/ParagonMurdock/
 Content/Weapons/
 Content/Effects/
 
-# Per-user content
+# Per-user content (Content/Audio is the Lyra audio folder, see README)
 Content/Developers/
 Content/Collections/
 Content/Audio/

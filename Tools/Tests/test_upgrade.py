@@ -134,10 +134,13 @@ def scenario(c):
     c.pc.set_control_rotation(unreal.Rotator(0, 30, 0))
     check("Wraith: power 0, no strips before upgrades", w.get_power_level() == 0 and w.get_power_strip_count() == 0, "power %d strips %d" % (w.get_power_level(), w.get_power_strip_count()))
     snd0 = w.get_shot_sounds_played()
+    shots0 = w.get_shots_fired()
+    pre = "mag %d reloading %s current %s" % (w.get_ammo_in_magazine(), w.is_reloading(), c.inv.get_current_weapon() == w)
     yield from tap_fire(c)
     yield from wait(c, 0.3)
     p0 = w.get_last_shot_pitch()
-    check("Every shot plays a fire sound", w.get_shot_sounds_played() > snd0, "sounds %d -> %d" % (snd0, w.get_shot_sounds_played()))
+    check("Every shot plays a fire sound", w.get_shot_sounds_played() > snd0, "sounds %d -> %d, shots %d -> %d, before: %s" % (
+        snd0, w.get_shot_sounds_played(), shots0, w.get_shots_fired(), pre))
 
     # ---- Workbench: stat preview, install, banner ----
     bench = unreal.AegisTestLibrary.spawn_actor_for_test(c.world, unreal.AegisWorkbench, V(-2800, 2200, 50), unreal.Rotator(0, 0, 0))

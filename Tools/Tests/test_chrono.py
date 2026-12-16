@@ -260,7 +260,13 @@ def scenario(c):
     unreal.AegisDamageLibrary.apply_damage(c.pawn, r3, 180.0, unreal.GameplayTag(), None)   # 20 health left
     head = r3.get_editor_property("head").get_world_location()
     c.put_player(-2800, 2500, face=head)
-    yield from wait_real(0.1)
+    yield from wait_real(0.4)
+    # The teleported model settles into its idle pose: aim at where the head is now, right before the shot.
+    # Turn only: a second teleport lifts the player 10 cm, the camera drops again and the shot hits the neck.
+    rot = unreal.MathLibrary.find_look_at_rotation(c.pc.player_camera_manager.get_camera_location(), r3.get_editor_property("head").get_world_location())
+    c.pc.set_control_rotation(unreal.Rotator(0, rot.pitch, rot.yaw))
+    yield
+    hp0 = r3.get_health()
     ch.set_energy(0)
     c.gains.clear()
     IS.inject_action(I + "IA_Fire", 1.0)
@@ -268,7 +274,8 @@ def scenario(c):
     yield from wait_until_real(lambda: r3.is_dead(), 1.0)
     d = c.deaths.get(r3.get_name())
     check("Wraith headshot kill: +15 % (Damage.Headshot reaches the enemy)", d is not None and d[2] and [round(x[0], 2) for x in c.gains] == [15.0] and near(ch.get_energy(), 15.0, 0.01),
-          "death %s, gains %s, bar %.1f" % (d, [round(x[0], 2) for x in c.gains], ch.get_energy()))
+          "death %s, gains %s, bar %.1f, hp %.0f -> %.0f, mag %d" % (d, [round(x[0], 2) for x in c.gains], ch.get_energy(), hp0, r3.get_health(),
+                                                                  c.inv.get_current_weapon().get_ammo_in_magazine()))
 
     # ---- 9. Slide kick: +3 ----
     c.put(r2, 0, -1200)
@@ -281,7 +288,7 @@ def scenario(c):
         IS.inject_action(I + "IA_Move", 0.0, 1.0, 0.0)
         IS.inject_action(I + "IA_Slide", 1.0)
         yield
-    check("Slide kick stagger: +3 %", [round(x[0], 2) for x in c.gains] == [3.0] and near(ch.get_energy(), 3.0, 0.01),
+    check("Slide kick stagger: +3 %", [round(x[0], 2) for x in c.gains] == [3.0] and 3.0 <= ch.get_energy() < 10.0,
           "gains %s, bar %.1f" % ([round(x[0], 2) for x in c.gains], ch.get_energy()))
     yield from wait_real(0.5)
 

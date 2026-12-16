@@ -120,9 +120,12 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
     c.weaken(e)
     yield from wait(c, 0.6)   # the weakening hits knock it back: let it settle before aiming
     aimed = c.aim_at_limb(e, bones, want)
-    for yaw in (90, -90, 135, -135, 45, -45, 160, -160):   # a limb hidden behind the other one: turn the enemy and try again
+    # A limb hidden behind the other one (Tripo rifle stance: left arm across the chest): turn the enemy and try again.
+    # It follows its controller's yaw, which keeps facing the player even when frozen: let go of it for this test enemy.
+    for yaw in (90, -90, 135, -135, 45, -45, 160, -160):
         if aimed is not None:
             break
+        e.set_editor_property("use_controller_rotation_yaw", False)
         e.set_actor_rotation(unreal.Rotator(0, 0, yaw), True)
         for _ in range(3):
             yield

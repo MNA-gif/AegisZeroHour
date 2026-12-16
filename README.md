@@ -21,7 +21,7 @@ Every `docs/PROGRESS.md` entry and commit message starts with the author's name 
    - **Paragon: Kallari** -> `Content/ParagonKallari/` (Rusher enemy)
    - **Paragon: Lt. Belica** -> `Content/ParagonLtBelica/` (Support enemy)
    - **Paragon: Murdock** -> `Content/ParagonMurdock/` (Glass Cannon enemy)
-   - **Lyra Starter Game**: create it as a separate project, then copy its `Content/Weapons/` and `Content/Effects/` folders into this project's `Content/` with the same paths (weapon models and effects).
+   - **Lyra Starter Game**: create it as a separate project, then copy its `Content/Weapons/`, `Content/Effects/` and `Content/Audio/` folders into this project's `Content/` with the same paths (weapon models, effects, and the weapon fire / impact sounds: without `Audio/` every gun is silent). Then run `Tools/Content/tone_weapons_armor.py` once in the editor: it colours the near-white Lyra guns dark metal (`Content/Weapons/` is not in git, so that change does not come with a pull).
    Details and licences: `ThirdPartyLicenses/`.
 4. Right-click `AegisZeroHour.uproject` -> **Generate Visual Studio project files**, open the `.sln`, build **Development Editor / Win64**, then open the project.
 5. Optional: the editor plugin **VibeUE** (Fab) is used for AI-assisted editing (Claude via MCP, see `CLAUDE.md`). Without it, disable it in Edit -> Plugins.

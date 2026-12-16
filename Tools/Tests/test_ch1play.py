@@ -39,15 +39,29 @@ ARENAS = ["B1_Yard_Storm_Director", "C2_Plaza_Arena_Director", "D2_Glass_Chrono_
           "F1_Pier_Boss_StandIn_Director"]
 
 
-# Ways out of the dry dock pit (x 10000..12500, y -2500..1500, floor -600): low step -> high step -> quay, as a player
-# looks for them after dropping in during the fight.
+# Ways out of the dry dock pit (x 10000..12500, y -2500..1500, floor -600): low step (-350) -> high step (-100) -> quay (0),
+# as a player looks for them after dropping in during the fight.
 PIT = (10000, 12500, -2500, 1500)
 PIT_EXITS = {"NE": [(12200, 700), (12200, 950), (12200, 1250), (12200, 1750)],
              "SW": [(10900, -2100), (10900, -2350), (10300, -2350), (10300, -2750)]}
 
 
+def over_pit(x, y):
+    return PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3]
+
+
 def in_pit(x, y, feet):
-    return PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3] and feet < -300
+    # Below the low step only: a bot on the steps is on its way out (14.12.2026: with -300 the -350 step counted as
+    # "in the pit" and every climb restarted from the pit floor).
+    return PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3] and feet < -450
+
+
+def pit_exit_route(l):
+    """The steps out of the pit nearest to l, from the nearest step of that flight on (not back down to its foot)."""
+    side = min(PIT_EXITS, key=lambda k: min(math.hypot(x - l.x, y - l.y) for x, y in PIT_EXITS[k]))
+    pts = PIT_EXITS[side]
+    i = min(range(len(pts)), key=lambda k: math.hypot(pts[k][0] - l.x, pts[k][1] - l.y))
+    return side, pts[i:]
 
 
 def check(name, ok, detail):
@@ -137,6 +151,83 @@ def grab_loot(c, radius=1500.0):
     return True
 
 
+def floor_z(c, x, y, top, ignore=None):
+    """Height of the walkable floor under (x, y), looking down from 'top' (enemies and the bot ignored)."""
+    hit = unreal.SystemLibrary.line_trace_single(c.world, unreal.Vector(x, y, top), unreal.Vector(x, y, -3000),
+                                                 unreal.TraceTypeQuery.ECC_VISIBILITY, False, ignore or ([c.pawn] + enemies(c)),
+                                                 unreal.DrawDebugTrace.NONE, True)
+    b = hit.to_tuple() if hit else None
+    return b[5].z if b and b[0] else -3000.0
+
+
+def sea_ahead(c, fwd, right, dist=180.0):
+    """True if a step in this input direction (fwd/right as for IA_Move) lands in the sea: a player does not strafe or
+    chase off the pier. Dropping into the dry dock pit is allowed (the E1 Storm is fought down there)."""
+    yaw = math.radians(c.pc.get_control_rotation().yaw)
+    dx = math.cos(yaw) * fwd - math.sin(yaw) * right
+    dy = math.sin(yaw) * fwd + math.cos(yaw) * right
+    n = math.hypot(dx, dy)
+    if n < 0.01:
+        return False
+    l = c.loc()
+    x, y = l.x + dx / n * dist, l.y + dy / n * dist
+    if PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3]:
+        return False
+    return floor_z(c, x, y, c.feet() + 150) < -300
+
+
+def safe_move(c, fwd=1.0, right=0.0):
+    if sea_ahead(c, fwd, right):
+        if right and not sea_ahead(c, fwd, -right):
+            c.move(fwd, -right)    # strafe the other way
+        elif fwd > 0 and not sea_ahead(c, -fwd, right):
+            c.move(-fwd, right)    # back off from the edge
+        return False
+    c.move(fwd, right)
+    return True
+
+
+VANTAGE = {}
+
+
+def vantage(c, e):
+    """Navmesh path to a spot on the ground from which a player sees enemy e (on a roof or behind a wall): rings of 6-16 m
+    round it, not in the sea or the pit, only spots the navmesh reaches from the bot (no container tops), the shortest
+    path wins. Returns the path points (list of (x, y)) or None; kept 8 s per enemy."""
+    k = e.get_name()
+    if k in VANTAGE and c.now() - VANTAGE[k][1] < 8.0:
+        return VANTAGE[k][0]
+    t = e.get_actor_location()
+    l = c.loc()
+    ignore = [c.pawn] + enemies(c)
+    cands = []
+    for r in (600.0, 900.0, 1200.0, 1600.0):
+        for a in range(0, 360, 20):
+            x = t.x + math.cos(math.radians(a)) * r
+            y = t.y + math.sin(math.radians(a)) * r
+            if PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3]:
+                continue
+            z = floor_z(c, x, y, l.z + 400, ignore)
+            if z < -300 or abs(z - c.feet()) > 260:
+                continue
+            eye = unreal.Vector(x, y, z + 160)
+            hit = unreal.SystemLibrary.line_trace_single(c.world, eye, t, unreal.TraceTypeQuery.ECC_VISIBILITY, False,
+                                                         [c.pawn, e], unreal.DrawDebugTrace.NONE, True)
+            b = hit.to_tuple() if hit else None
+            if not (b and b[0]):
+                cands.append((math.hypot(x - l.x, y - l.y), unreal.Vector(x, y, z + 20)))
+    best, bl = None, 1e9
+    for _, p in sorted(cands, key=lambda q: q[0])[:12]:
+        path = unreal.NavigationSystemV1.find_path_to_location_synchronously(c.world, l, p)
+        pts = list(path.path_points) if path and path.is_valid() else []
+        if not pts or path.is_partial() or (pts[-1] - p).length() > 150:
+            continue
+        if path.get_path_length() < bl:
+            best, bl = [(q.x, q.y) for q in pts[1:]] or [(p.x, p.y)], path.get_path_length()
+    VANTAGE[k] = (best, c.now())
+    return best
+
+
 LAST_F = [-10.0]
 
 
@@ -172,7 +263,7 @@ def shoot_nearest(c, max_dist=2500.0):
         t = best.get_actor_location()
         l = c.loc()
         c.face(2 * l.x - t.x, 2 * l.y - t.y)
-        c.move()
+        safe_move(c)
         return True
     c.pc.set_control_rotation(r)
     c.tap("IA_Fire")
@@ -208,13 +299,15 @@ def fight(c, d, name):
     stuck_logged = set()
     side = [1.0, c.now()]
     blind = {"since": c.now(), "exit": None, "i": 0}
+    chase = {"t": c.now(), "d": 1e9, "vantage_until": 0.0, "target": None}
 
     def climb_out():
         """In the pit with nobody in sight: a player takes the nearest steps up to see the quay."""
         l = c.loc()
         if blind["exit"] is None:
-            blind["exit"] = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
-            blind["i"] = 0
+            blind["exit"], _ = pit_exit_route(l)
+            pts = PIT_EXITS[blind["exit"]]
+            blind["i"] = min(range(len(pts)), key=lambda k: math.hypot(pts[k][0] - l.x, pts[k][1] - l.y))
             ev(c, "PIT", "nobody in sight from the pit, climbing out by the %s steps" % blind["exit"])
         pts = PIT_EXITS[blind["exit"]]
         x, y = pts[min(blind["i"], len(pts) - 1)]
@@ -237,7 +330,7 @@ def fight(c, d, name):
             t = min(gk, key=lambda e: (e.get_actor_location() - c.loc()).length())
             if (t.get_actor_location() - c.loc()).length() > 200:
                 c.face(t.get_actor_location().x, t.get_actor_location().y)
-                c.move()
+                safe_move(c)
                 return
         if mag + res == 0:
             # Dry: switch to the next weapon that has ammo, like a player would (GDD §4.6 weapon wheel / number keys).
@@ -258,11 +351,30 @@ def fight(c, d, name):
             al = d.get_alive_enemies()
             if al:
                 t = min(al, key=lambda e: (e.get_actor_location() - c.loc()).length())
-                c.face(t.get_actor_location().x, t.get_actor_location().y)
-                c.move(1.0, 0.0)
+                tl = t.get_actor_location()
+                dist = (tl - c.loc()).length()
+                # Walking at an enemy you cannot see (a Lookout on a roof) ends against the wall under it: when that
+                # gets no closer for 2 s, or it is far above, go to a spot that sees it, like a player looks for an angle.
+                if chase["target"] != t.get_name():
+                    chase.update(target=t.get_name(), t=c.now(), d=dist)
+                elif dist < chase["d"] - 80:
+                    chase.update(t=c.now(), d=dist)
+                if c.now() - chase["t"] > 2.0 or tl.z - c.loc().z > 300:
+                    chase["vantage_until"] = max(chase["vantage_until"], c.now() + 6.0)
+                    chase.update(t=c.now(), d=dist)
+                path = vantage(c, t) if c.now() < chase["vantage_until"] else None
+                while path and math.hypot(path[0][0] - c.loc().x, path[0][1] - c.loc().y) < 120:
+                    path.pop(0)   # walk the navmesh path point by point
+                if path:
+                    c.face(path[0][0], path[0][1])
+                else:
+                    c.face(tl.x, tl.y)
+                safe_move(c, 1.0, 0.0)
         else:
             blind["since"] = c.now()
-            c.move(0.0, side[0])
+            chase.update(t=c.now(), d=1e9, target=None)
+            if not safe_move(c, 0.0, side[0]):
+                side[0], side[1] = -side[0], c.now()
         if int(c.now() * 2) % 2 == 0:
             for e in d.get_alive_enemies():
                 k = e.get_name()
@@ -323,22 +435,24 @@ def playthrough(c):
         wname, wx, wy = todo.pop(0)
         # dropped into the pit and the next point is outside: climb out by the nearest steps first
         l = c.loc()
-        if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
+        if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not wname.startswith("E1 pit exit") \
+                and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
             detours[0] += 1
-            side = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+            side, pts = pit_exit_route(l)
             ev(c, "PIT", "in the dry dock pit, climbing out by the %s steps" % side)
-            todo = [("E1 pit exit %s" % side, x, y) for x, y in PIT_EXITS[side]] + [(wname, wx, wy)] + todo
+            todo = [("E1 pit exit %s" % side, x, y) for x, y in pts] + [(wname, wx, wy)] + todo
             continue
         t_wp = c.now()
         tries, best = 0, None
         last_check = (c.now(), math.hypot(wx - c.loc().x, wy - c.loc().y))
         while math.hypot(wx - c.loc().x, wy - c.loc().y) > REACH:
             l = c.loc()
-            if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
+            if detours[0] < 4 and in_pit(l.x, l.y, c.feet()) and not wname.startswith("E1 pit exit") \
+                    and not (PIT[0] < wx < PIT[1] and PIT[2] < wy < PIT[3]):
                 detours[0] += 1
-                side = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+                side, pts = pit_exit_route(l)
                 ev(c, "PIT", "fell into the dry dock pit, climbing out by the %s steps" % side)
-                todo = [("E1 pit exit %s" % side, x, y) for x, y in PIT_EXITS[side]] + [(wname, wx, wy)] + todo
+                todo = [("E1 pit exit %s" % side, x, y) for x, y in pts] + [(wname, wx, wy)] + todo
                 break
             # arenas that started (walk-in trigger or Storm) are fought on the spot
             for n, d in dirs.items():
@@ -354,13 +468,13 @@ def playthrough(c):
             elif air["z"] is not None:
                 drop = air["z"] - c.feet()
                 # dropping into the dry dock pit is the Storm way in (LDD E1), not an accident
-                if drop > 450 and not air["planned"] and not in_pit(c.loc().x, c.loc().y, c.feet()):
+                if drop > 450 and not air["planned"] and not over_pit(c.loc().x, c.loc().y):
                     falls.append((round(c.loc().x), round(c.loc().y), round(drop)))
                     ev(c, "FALL", "unplanned drop of %.0f cm on the way to %s" % (drop, wname))
                 if drop > 450:
                     air["planned"] = False
                 air["z"] = None
-            if c.feet() < -300 and not in_pit(c.loc().x, c.loc().y, c.feet()) and (not water or c.now() - water[-1][2] > 5):
+            if c.feet() < -300 and not over_pit(c.loc().x, c.loc().y) and (not water or c.now() - water[-1][2] > 5):
                 water.append((round(c.loc().x), round(c.loc().y), c.now()))
                 ev(c, "WATER", "below -300 (sea or pit) on the way to %s" % wname)
             # move + shoot what is in the way
@@ -408,7 +522,7 @@ def playthrough(c):
 
 def run():
     unreal.PerformanceService.set_background_throttling(False)
-    RESULTS.clear(); EVENTS.clear()
+    RESULTS.clear(); EVENTS.clear(); VANTAGE.clear()
     c = Ctx()
     state = {"gen": playthrough(c), "done": False, "handle": None}
 

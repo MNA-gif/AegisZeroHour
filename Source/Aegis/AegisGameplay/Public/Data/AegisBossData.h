@@ -9,6 +9,7 @@
 #include "AegisBossData.generated.h"
 
 class AAegisEnemyBase;
+class UAnimMontage;
 
 UENUM(BlueprintType)
 enum class EAegisBossAttackType : uint8
@@ -43,6 +44,11 @@ struct AEGISGAMEPLAY_API FAegisBossAttack
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Speed = 1800.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FLinearColor Color = FLinearColor(1.f, 0.1f, 0.05f, 1.f);
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSubclassOf<AAegisEnemyBase> AddClass;
+	/** Boss body language (Nebil 14.12.2026): played when the wind-up starts, stretched to last the Telegraph (aim, draw
+	 *  back the arm). Not used by Hook: the enemy's chain plays the EnemyData TelegraphMontage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UAnimMontage> WindupMontage;
+	/** Played when the attack goes off (shotgun kick, throw release). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UAnimMontage> StrikeMontage;
 };
 
 USTRUCT(BlueprintType)

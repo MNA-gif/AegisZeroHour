@@ -38,6 +38,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsDefeated() const { return bDefeated; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsInTransition() const { return Time < TransitionEnd; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsWeakWindowOpen() const { return Time < WeakEnd; }
+	/** A boss attack with its own body language is under way (wind-up to strike); the enemy's generic telegraph and
+	 *  strike montages wait so they do not cut it off. The hook uses the enemy chain, so it does not count. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsAttackAnimating() const { return bAttacking && Current.Type != EAegisBossAttackType::Hook; }
 	/** Damage multiplier the boss takes right now: 0 in a phase transition, WeakMultiplier in a weak window. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetDamageGate() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetNameCardAlpha() const;

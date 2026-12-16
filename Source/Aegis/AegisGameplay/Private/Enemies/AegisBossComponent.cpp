@@ -15,8 +15,24 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
 
 static TArray<TWeakObjectPtr<UAegisBossComponent>> GActiveBosses;
+
+// Plays a boss attack montage on the model; Duration > 0 stretches it to that time (the telegraph).
+static void PlayBossMontage(AAegisEnemyBase* O, UAnimMontage* Montage, float Duration)
+{
+	USkeletalMeshComponent* Mesh = O ? O->GetMesh() : nullptr;
+	UAnimInstance* Anim = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	if (!Montage || !Anim)
+	{
+		return;
+	}
+	const float Rate = Duration > KINDA_SMALL_NUMBER ? FMath::Clamp(Montage->GetPlayLength() / Duration, 0.5f, 2.5f) : 1.f;
+	Anim->Montage_Play(Montage, Rate);
+}
 
 UAegisBossComponent::UAegisBossComponent()
 {
@@ -213,7 +229,11 @@ void UAegisBossComponent::BeginAttack(const FAegisBossAttack& A)
 		bWatchHook = true;
 		AttackStrikeAt = 0.0; AttackEnd = Time + 0.1;
 	}
-	else if (A.Type == EAegisBossAttackType::MortarRain || A.Type == EAegisBossAttackType::FuelThrow)
+	else
+	{
+		PlayBossMontage(O, A.WindupMontage, A.Telegraph);
+	}
+	if (A.Type == EAegisBossAttackType::MortarRain || A.Type == EAegisBossAttackType::FuelThrow)
 	{
 		// The red circles appear at once and the telegraph is their flight time.
 		AttackStrikeAt = Time;
@@ -229,6 +249,10 @@ void UAegisBossComponent::ExecuteAttack()
 	AAegisEnemyBase* O = Owner();
 	AActor* P = GetPlayer();
 	if (!O || !P) { return; }
+	if (Current.Type != EAegisBossAttackType::Hook)
+	{
+		PlayBossMontage(O, Current.StrikeMontage, 0.f);
+	}
 	switch (Current.Type)
 	{
 	case EAegisBossAttackType::ShotgunBurst:

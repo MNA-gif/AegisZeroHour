@@ -42,10 +42,10 @@ namespace
 		FSlateDrawElement::MakeLines(Out, Layer, Geo.ToPaintGeometry(), Points, ESlateDrawEffect::None, C, true, Thickness);
 	}
 
-	FVector2f MeasureText(const FString& Text, const FSlateFontInfo& Font)
+	FVector2f MeasureText(const FString& Str, const FSlateFontInfo& Font)
 	{
 		const TSharedRef<FSlateFontMeasure> M = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-		return FVector2f(M->Measure(Text, Font));
+		return FVector2f(M->Measure(Str, Font));
 	}
 
 	void DrawStr(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, FVector2f Pos, const FString& S, const FSlateFontInfo& Font, const FLinearColor& C)
