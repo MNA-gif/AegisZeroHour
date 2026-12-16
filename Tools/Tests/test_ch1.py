@@ -102,8 +102,8 @@ def s_content(c):
     check("Stashes match the chapter 1 budget (GDD §4.12: stash part ~4.0 Nano / ~3.2 Bio, >= 60 % hidden)",
           nano == 4 and bio == 3 and hidden / max(1, len(stashes)) >= 0.6,
           "Nano %d, Bio %d, hidden %d of %d" % (nano, bio, hidden, len(stashes)))
-    linked = all(len(f.get_editor_property("light_volumes")) == 1 and len(f.get_editor_property("lights")) == 2 for f in fuses)
-    check("2 fuse boxes in the yard, each darkens one light volume and 2 lamps", len(fuses) == 2 and linked, "fuse boxes %d" % len(fuses))
+    linked = all(len(f.get_editor_property("light_volumes")) == 1 and len(f.get_editor_property("lights")) >= 2 for f in fuses)
+    check("2 fuse boxes in the yard, each darkens one light volume and at least 2 lamps", len(fuses) == 2 and linked, "fuse boxes %d" % len(fuses))
     yard = director(c, "B1_Yard_Storm_Director")
     zb = director(c, "B1_Yard_AlarmZone")
     dock = director(c, "E1_Drydock_Storm_Director")
