@@ -382,7 +382,55 @@ def s_frost(c):
     c.console("aegis.AI.Freeze 0")
 
 
-SCENARIOS = [s_content, s_start, s_bounds, s_elevator, s_hack_door, s_nitrogen, s_ice_and_turbines, s_frost]
+def s_ambience(c):
+    """Snow and ambience (Emrecan 17.12.2026): blizzard outside only, hidden under the plane's roof, ice dust inside,
+    the visor frosts outside and clears inside, the breath fogs it, chapter 2 music and the Ch2 sounds are there."""
+    snows = {s.get_actor_label(): s for s in c.of(unreal.AegisSnowfall)}
+    bl, dust = snows.get("Snow_Blizzard"), snows.get("Snow_IceDust")
+    check("Snowfall actors: blizzard + facility ice dust with the flake mesh", bl is not None and dust is not None
+          and bl.get_editor_property("flake_mesh") is not None, "%s" % list(snows))
+    if not bl or not dust:
+        return
+    c.place(-5700, 0, 0, 0)                  # the cargo plane hold
+    yield from wait(c, 0.8)
+    check("Inside the cargo plane the blizzard is hidden (roof over the camera)", not bl.is_active_for_camera(),
+          "active %s" % bl.is_active_for_camera())
+    c.place(-4500, 2500, 0, 0)               # open snowfield (east of x -3150 there is no ground)
+    peak = {"b": 0.0}
+
+    def sample():
+        f, b = unreal.AegisSnowfall.get_visor_cold(c.world)
+        peak["b"] = max(peak["b"], b)
+    yield from wait(c, 5.0, sample)
+    frost, _ = unreal.AegisSnowfall.get_visor_cold(c.world)
+    check("Snowfield: the blizzard falls round the camera (all flakes live)", bl.is_active_for_camera() and bl.get_visible_flakes() >= 3000,
+          "active %s flakes %d at %s" % (bl.is_active_for_camera(), bl.get_visible_flakes(), c.loc()))
+    check("Snowfield: the visor frosts over and the breath fogs it", frost > 0.4 and peak["b"] > 0.2,
+          "frost %.2f breath peak %.2f" % (frost, peak["b"]))
+    c.console("aegis.AI.Freeze 1")           # do not wake the tunnel guards (they would block the hack door step later)
+    c.place(4200, 0, Z, 0)                   # service tunnel
+    yield from wait(c, 3.5)
+    frost_in, _ = unreal.AegisSnowfall.get_visor_cold(c.world)
+    check("Facility: blizzard off, ice dust on, the visor clears to a light frost", not bl.is_active_for_camera()
+          and dust.is_active_for_camera() and frost_in < 0.3, "blizzard %s dust %s frost %.2f" % (
+              bl.is_active_for_camera(), dust.is_active_for_camera(), frost_in))
+    mus = unreal.AegisMusicSubsystem.get(c.world)
+    check("Chapter 2 music plays (MUS_Ch2_Explore/Combat + facility ambience)", mus is not None and mus.is_music_playing(),
+          "playing %s" % (mus and mus.is_music_playing()))
+    names = ["SFX_Ice_Freeze", "SFX_Ice_Shatter", "SFX_Nitrogen_Burst", "SFX_Laser_Off", "SFX_Door_Open", "SFX_Steam_Hiss",
+             "SFX_Turbine_Whoosh", "SFX_Machine_Hum", "SFX_Wind_Blizzard"]
+    missing = [n for n in names if not unreal.load_asset("/Game/Aegis/Audio/SFX/Ch2/%s.%s" % (n, n))]
+    c.console("aegis.AI.Freeze 0")
+    c.place(-5700, 0, 0, 0)                  # back to the plane, where the next steps expect the player
+    check("All Ch2 sounds exist (one-shots were once lost unsaved)", not missing, "missing %s" % missing)
+    amb = [a for a in c.of(unreal.AmbientSound) if a.get_actor_label().startswith(("Amb_", "W0_Wind"))]
+    wind = [a for a in amb if a.get_actor_label() == "W0_Wind_Snowfield"]
+    check("Positional ambience: steam, turbines, pods, shaft wind; the snowfield wind has a range (not heard indoors)",
+          len(amb) >= 12 and wind and wind[0].get_component_by_class(unreal.AudioComponent).get_editor_property("override_attenuation"),
+          "%d sounds" % len(amb))
+
+
+SCENARIOS = [s_content, s_start, s_ambience, s_bounds, s_elevator, s_hack_door, s_nitrogen, s_ice_and_turbines, s_frost]
 
 
 def scenario(c):

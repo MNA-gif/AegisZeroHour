@@ -25,6 +25,15 @@ UAegisAudioSettings::UAegisAudioSettings()
 	Ch1.Combat = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch1_Combat.MUS_Ch1_Combat")));
 	Ch1.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Rain_Loop.AMB_Rain_Loop")));
 	Chapters.Add(Ch1);
+	// GDD §7.2: sparse metallic echoes; in combat heavy drums and percussion made from cracking ice (Emrecan 17.12.2026,
+	// Tools/Content/make_ch2_music.py).
+	FAegisChapterAudio Ch2;
+	Ch2.Chapter = 2;
+	Ch2.Explore = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch2_Explore.MUS_Ch2_Explore")));
+	Ch2.Combat = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch2_Combat.MUS_Ch2_Combat")));
+	Ch2.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Ch2_Facility.AMB_Ch2_Facility")));
+	Ch2.AmbienceVolume = 0.5f;
+	Chapters.Add(Ch2);
 }
 
 const FAegisChapterAudio* UAegisAudioSettings::FindChapter(int32 Chapter) const

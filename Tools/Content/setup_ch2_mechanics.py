@@ -25,9 +25,10 @@ P = unreal.MaterialProperty
 def ch2_sounds():
     snd = import_files(CH2_SOUNDS, SRC_SFX, ".wav", SFX)
     for k, s in snd.items():
-        if s and k in LOOPS and not s.get_editor_property("looping"):
-            s.set_editor_property("looping", True)
-            EAL.save_loaded_asset(s)
+        if s:
+            if k in LOOPS:
+                s.set_editor_property("looping", True)
+            EAL.save_loaded_asset(s)   # save every one: an import with save=False is lost on the next editor start
     print("sounds:", {k: bool(v) for k, v in snd.items()})
     return snd
 
@@ -66,6 +67,7 @@ def nitrogen_cloud():
     col = vparam(m, "Color", (0.82, 0.92, 1.0), -800, -100)
     op = sparam(m, "Opacity", 0.85, -800, 20)
     fres = node(m, unreal.MaterialExpressionFresnel, -800, 140)
+    fres.set_editor_property("exponent", 1.3)   # a soft rim: with the default 5 the cloud sheets had hard edges
     depth = node(m, unreal.MaterialExpressionDepthFade, -800, 260)
     wp = node(m, unreal.MaterialExpressionWorldPosition, -800, 380)
     tm = node(m, unreal.MaterialExpressionTime, -800, 480)

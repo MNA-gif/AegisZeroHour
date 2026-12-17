@@ -33,6 +33,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
+#include "Environment/AegisSnowfall.h"
 #include "Engine/World.h"
 
 float AAegisHUD::Now() const
@@ -282,6 +284,7 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 	DeathShownAt = -1.0;
+	DrawVisorCold();
 	if (AAegisWorkbench::GetOpenBench(this))
 	{
 		DrawWorkbench();
@@ -315,6 +318,27 @@ void AAegisHUD::DrawHUD()
 	else
 	{
 		LastAmmoText.Reset();
+	}
+}
+
+void AAegisHUD::DrawVisorCold()
+{
+	float Frost = 0.f, Breath = 0.f;
+	AAegisSnowfall::GetVisorCold(this, Frost, Breath);
+	if (Frost <= 0.01f) { return; }
+	if (!bVisorTexLoaded)
+	{
+		bVisorTexLoaded = true;   // made by Tools/Content/setup_ch2_ambience.py
+		VisorFrostTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Aegis/Textures/Ch2/T_VisorFrost.T_VisorFrost"));
+		VisorBreathTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Aegis/Textures/Ch2/T_VisorBreath.T_VisorBreath"));
+	}
+	if (VisorFrostTex)
+	{
+		DrawTexture(VisorFrostTex, 0.f, 0.f, Canvas->ClipX, Canvas->ClipY, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.85f, 0.93f, 1.f, 0.55f * Frost), BLEND_Translucent);
+	}
+	if (VisorBreathTex && Breath > 0.01f)
+	{
+		DrawTexture(VisorBreathTex, 0.f, Canvas->ClipY * 0.45f, Canvas->ClipX, Canvas->ClipY * 0.55f, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.9f, 0.95f, 1.f, 0.42f * Breath), BLEND_Translucent);
 	}
 }
 
