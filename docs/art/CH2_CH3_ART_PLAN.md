@@ -132,9 +132,9 @@ Sandstorm wall + 10 m fog, sand burst on emerge / burrow, sinking-sand swirl, go
 |---|---|---|---|
 | 1 | Claim the free packs (§2) on every member's Fab account; Frostscape before 29.12 | Everyone | Fab login |
 | 2 | Retarget Paragon Steel / Grux / Howitzer (+ Khaimera) to the Tripo skeleton; set `AnimClass` / montages for the 5 heavy Ch2–3 enemies and both bosses | Emrecan + Nebil (same pipeline as `setup_tripo_enemies.py`) | Paragon packs |
-| 3 | Emre on screen (`SK_Emre` + GASP locomotion) | Emrecan | GASP |
-| 4 | Grey box `L_Ch2_WhiteSilence` and `L_Ch3_CrimsonTemple` from the GDD tables (gameplay first) | Level owner (team decision) | — |
-| 5 | Art pass Ch2 (Frostscape + Megascans + Tripo props), same method as Nebil's Ch1 pass (no collision on dressing) | Emrecan | 1, 4 |
+| 3 | Emre on screen (`SK_Emre` + GASP locomotion) | Emrecan | GASP · **done 17.12** with the Tripo support ABP (`setup_emre_tripo.py`); GASP later if we want more |
+| 4 | Grey box `L_Ch2_WhiteSilence` and `L_Ch3_CrimsonTemple` from the GDD tables (gameplay first) | Level owner (team decision) | — · **Ch2 done 17.12** by Emrecan (`build_ch2_white_silence.py`) |
+| 5 | Art pass Ch2 (Frostscape + Megascans + Tripo props), same method as Nebil's Ch1 pass (no collision on dressing) | Emrecan | 1, 4 · **exterior done 17.12** (`dress_ch2_exterior.py`), interiors next |
 | 6 | Art pass Ch3 (Megascans desert + Tripo drill) | Emrecan | 1, 4 |
 | 7 | Tripo (next 200 free credits): turbine blade, sand drill, laser emitter, Kerem | Emrecan | Credits |
 | 8 | VFX: blizzard, freeze-shatter, sandstorm, sinking sand | Emrecan / Karahan | — |
