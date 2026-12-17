@@ -1,5 +1,7 @@
 # Mechanics plan (12.12.2026)
 
+> **Status on 17.12.2026:** Phase A and Phase B are in the game, and each package has its own PIE suite (`feel`, `armor`, `glory`, `upgrade`, `mods`, `arsenal`, `bosses`, `emre`...). The full regression of 37 suites passed on 17.12. This file is kept as the plan we worked from.
+
 Scope (Nebil, 12.12.2026): all gameplay mechanics of the GDD, full quality, Ultrakill / Doom Eternal / Trepang2 feel.
 Not in scope: art direction, environment, level design. Order below = order of work. Every step: C++ + data asset,
 build, PIE test (`Tools/Tests/test_*.py`), PROGRESS entry, commit `[Nebil] area: what changed`.

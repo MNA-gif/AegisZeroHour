@@ -1,6 +1,6 @@
 # Level: L_Ch1_RustyRain · "Paslı Yağmur" (GDD §7.1) · Level Design Document v2
 
-Written 10.12.2026 with the `level-designer` skill. Status: **grey box v2 built 10.12.2026** (`Tools/Env/build_ch1_rusty_rain.py`), `test_ch1.py` 31/31; hand playtest pending. After: `ch1_after_topdown.png`, `ch1_after_bridge_view.png`.
+Written 10.12.2026 with the `level-designer` skill. Status: **grey box v2 built 10.12.2026** (`Tools/Env/build_ch1_rusty_rain.py`). Art pass by Nebil, story lines and the Breacher pickup after Malik added 17.12 (`place_ch1_story.py`). On 17.12.2026 the suites pass: `ch1` 34/34, `ch1story` 7/7, and the play-test bot `ch1play` (5/5) plays the whole chapter from the bridge to the helipad with real input. After: `ch1_after_topdown.png`, `ch1_after_bridge_view.png`.
 Sizes follow the measured metrics (CLAUDE.md: jump ~87 cm, double jump ~216 cm, mantle 260 cm above the feet, dash 750 cm, run 950 cm/s; walls the player must climb ≤ 400, must not climb ≥ 520).
 
 ---

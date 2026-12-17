@@ -1,5 +1,7 @@
 # M1 plan (approved by Nebil 09.12.2026, order changed: HUD second)
 
+> **Status on 17.12.2026:** every step below is done. This file is kept as the record of how M1 was planned.
+
 GDD §15 M1 "Core systems": 3 enemy roles + attack tokens + AI Director, loot algorithm, detection / stealth,
 workbench and economy, save / checkpoint, HUD. Done when: in a gray box chapter the Shadow and Storm routes can be
 played end to end.
@@ -22,10 +24,10 @@ Order below: each step is one PIE-tested change, like the M0 list. Sizes: S < ha
 | 6 | Alarm states **done 09.12.2026** | §4.9 | M | Hidden / Suspicious / Search / Combat with the GDD timers (15 s, 60 s, 45 s); Combat starts the zone's Storm arena through `AAegisArenaDirector` |
 | 7 | Stealth takedown + fuse boxes **done 09.12.2026** | §4.9 | M | `UGA_StealthTakedown` (behind, ≤ 150 cm, not in Combat, F, 1.2 s; witnesses become Suspicious; loot already handles the kill type); fuse box (E hold 1.5 s, sight range −50 %) |
 | 8 | Economy subsystem **done 09.12.2026** | §4.12 | M | `UAegisEconomySubsystem`: Nano-Alloy / Bio-Polymer units, 3 fragments = 1 unit, stashes, `aegis.Economy.Report`; moves the counters off the player |
-| 9 | Workbench | §4.11, §4.12 | L | workbench actor + mod data (`DA_Mod_*`, 5 weapons × 3 mods, armor mods), buy flow, Bio-Gel Efficiency mod (loot +40 %) |
-| 10 | Save / checkpoints | §4.15 | M | `USaveGame` (3 slots + auto), checkpoint actor, arena start / end checkpoints (`ResetArena` on death), `aegis.Checkpoint.Next/Prev` |
-| 11 | Difficulty | §4.15 | S | `DA_Difficulty_*` (damage taken x1.0 / x1.5 / x2.0, enemy health, reaction time, Valkyrie loot need 25 %) |
-| 13 | Gray box chapter **built in the real level `L_Ch1_RustyRain` 10.12.2026 (all 6 zones; full hand playthrough still open)** | §15 M1 | L | `L_Test_Chapter`: one zone with a Shadow route (patrols, stash, fuse box) and a Storm route (arena), both played end to end |
+| 9 | Workbench **done** (`AAegisWorkbench`, suites `upgrade`, `mods`) | §4.11, §4.12 | L | workbench actor + mod data (`DA_Mod_*`, 5 weapons × 3 mods, armor mods), buy flow, Bio-Gel Efficiency mod (loot +40 %) |
+| 10 | Save / checkpoints **done** (`UAegisSaveSubsystem`, `AAegisCheckpoint`; respawn at the chapter start fixed 17.12) | §4.15 | M | `USaveGame` (3 slots + auto), checkpoint actor, arena start / end checkpoints (`ResetArena` on death), `aegis.Checkpoint.Next/Prev` |
+| 11 | Difficulty **done** (`UAegisDifficultySubsystem`, `DA_Difficulty_*`) | §4.15 | S | `DA_Difficulty_*` (damage taken x1.0 / x1.5 / x2.0, enemy health, reaction time, Valkyrie loot need 25 %) |
+| 13 | Gray box chapter **built in the real level `L_Ch1_RustyRain` 10.12.2026 (all 6 zones; played end to end by the `ch1play` bot since 14.12)** | §15 M1 | L | `L_Test_Chapter`: one zone with a Shadow route (patrols, stash, fuse box) and a Storm route (arena), both played end to end |
 
 ## Decisions (Nebil, 09.12.2026)
 1. Order: HUD moves up to step 2; the rest keeps the order above.

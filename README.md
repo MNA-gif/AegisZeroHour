@@ -8,7 +8,7 @@ First-person action game (Unreal Engine 5.8, C++). Design: `docs/GDD.md`. Progre
 |---|---|---|
 | Muhammed Nebil Arslan | Gameplay systems, integration, Chapter 1 level design | `docs/PROGRESS.md`, `docs/M1_PLAN.md`, `docs/MECHANICS_PLAN.md`, `docs/levels/` |
 | Karahan Yüce | Gameplay feel (ground slam, glory kills, gore, ragdolls), Blender props | `docs/PROGRESS.md` |
-| Emrecan Garip | Character and environment art (Tripo pipeline, models, import) | `docs/art/ART_DIRECTION.md`, `docs/art/ART_PIPELINE.md`, `docs/art/ASSET_LIST.md` |
+| Emrecan Garip | Character and environment art (Tripo pipeline, models, import), Chapter 2 level, Chapter 3 plan | `docs/art/ART_DIRECTION.md`, `docs/art/ART_PIPELINE.md`, `docs/art/ASSET_LIST.md`, `docs/art/CH2_CH3_ART_PLAN.md`, `docs/art/CH3_CRIMSON_TEMPLE_PLAN.md` |
 | Kartal Yavuz | User interface (main menu, pause menu, settings, loading and report screens), music and sound | `docs/PROGRESS.md`, `docs/debug.md` |
 
 Every `docs/PROGRESS.md` entry and commit message starts with the author's name (`[Name] area: what changed`).
@@ -22,6 +22,7 @@ Every `docs/PROGRESS.md` entry and commit message starts with the author's name 
    - **Paragon: Lt. Belica** -> `Content/ParagonLtBelica/` (Support enemy)
    - **Paragon: Murdock** -> `Content/ParagonMurdock/` (Glass Cannon enemy)
    - **Paragon: Steel**, **Paragon: Grux**, **Paragon: Howitzer** -> `Content/ParagonSteel/`, `ParagonGrux/`, `ParagonHowitzer/` (attack, hit and death clips for the Chapter 2-3 heavies and bosses, set by `Tools/Content/setup_heavy_anims.py`)
+   - **Frostscape** (CropCraft) -> `Content/Frostscape/` (snow, cliffs and trees of the Chapter 2 surface, placed by `Tools/Env/dress_ch2_exterior.py`)
    - **Lyra Starter Game**: create it as a separate project, then copy its `Content/Weapons/`, `Content/Effects/` and `Content/Audio/` folders into this project's `Content/` with the same paths (weapon models, effects, and the weapon fire / impact sounds: without `Audio/` every gun is silent). Then run `Tools/Content/tone_weapons_armor.py` once in the editor: it colours the near-white Lyra guns dark metal (`Content/Weapons/` is not in git, so that change does not come with a pull).
    Details and licences: `ThirdPartyLicenses/`.
 4. Right-click `AegisZeroHour.uproject` -> **Generate Visual Studio project files**, open the `.sln`, build **Development Editor / Win64**, then open the project.
@@ -29,12 +30,13 @@ Every `docs/PROGRESS.md` entry and commit message starts with the author's name 
 
 ## Play
 
-Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` and press Play. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).
+Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` (Chapter 1) or `Content/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence` (Chapter 2) and press Play. Finishing Chapter 1 opens Chapter 2 and carries the weapons over. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).
 
 ## Tests and tools
 
-- PIE test suites: `Tools/Tests/` (run with `run_suites.py`, results in `Saved/Tests/`). Chapter 1: `ch1` (31 checks) and `ch1play` (play-test bot, bridge -> helipad).
+- PIE test suites: `Tools/Tests/` (run with `run_suites.py`, results in `Saved/Tests/`). Chapter 1: `ch1` (34 checks), `ch1story` and `ch1play` (play-test bot, bridge -> helipad). Chapter 2: `ch2` (36 checks).
 - The Chapter 1 grey box is built by `Tools/Env/build_ch1_rusty_rain.py` (re-runnable); the port kit meshes by `Tools/Env/build_port_kit.py`.
+- Chapter 2 is built by `Tools/Env/build_ch2_white_silence.py`, then dressed by `dress_ch2_exterior.py`, `dress_ch2_interior.py` and `Tools/Content/setup_ch2_ambience.py` (all re-runnable).
 
 ## Rules
 

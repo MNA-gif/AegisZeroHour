@@ -24,11 +24,11 @@ AI generation is used as a **base**. Every asset is reviewed against the art rul
 2. **Generate:** Tripo HD v3.1, PBR on, 2K textures, face limit 20–50k (see budgets in ART_DIRECTION §6).
 3. **Review:** preview image checked for: T-pose clean, hands open, role colour visible, no fused geometry between arms and body. Fail → new prompt, new idempotency key.
 4. **Rig:** Tripo rig, topology `biped`, spec `unreal`.
-5. **Export:** FBX, embedded textures → `Tools/Content/Models/Tripo/Characters/<Name>/SK_<Name>.fbx` (Git LFS, see `.gitattributes`).
+5. **Export:** FBX, embedded textures → `Tools/Content/Models/Tripo/Characters/<Name>/SK_<Name>.fbx`. The FBX files are not committed (Git LFS quota); the imported `.uasset` files are. `Tools/Content/Models/Tripo/README.md` says how to download them again.
 6. **Import in UE:** `import_tripo_assets.py` creates `SK_<Name>` and its skeleton in `/Game/Aegis/Characters/<Group>/<Name>/`, and gives the mesh its own `MI_<Name>` of `M_TripoPBR` (Tripo's own `tripo_mat_*` names collide between assets).
-7. **Animation:** the existing enemy Anim Blueprints (Paragon skeletons) are reused through an **IK Retargeter** (`RTG_Paragon_To_Tripo`): source = current enemy skeleton, target = Tripo skeleton, auto-map chains, then a retargeted copy of the ABP and montages.
-8. **Hook up:** set `CharacterMesh` + `AnimClass` in the enemy / boss Data Asset (`UAegisEnemyData`). No code change needed.
-9. **Ragdoll:** rebuild the physics asset with the existing `AegisRagdollBuilder` (joint limits as for Paragon).
+7. **Animation:** the existing enemy Anim Blueprints (Paragon skeletons) are reused through IK Retargeters (`RTG_<Hero>_To_Tripo`, one per Paragon hero: Kallari, Murdock, Belica, and Steel / Grux / Howitzer for the heavies). All 31 Tripo characters share one skeleton (`SK_Ch1_Fedai_Skeleton`), so one retarget serves every enemy. Scripts: `setup_tripo_enemies.py`, `setup_heavy_anims.py`.
+8. **Hook up:** `setup_tripo_enemies.py` sets `CharacterMesh` + `AnimClass` in each enemy / boss Data Asset (`UAegisEnemyData`). No code change needed.
+9. **Ragdoll:** one shared physics asset `PA_Ragdoll_Tripo`, built with the rules of `Tools/Content/build_ragdolls.py`.
 10. **Check in PIE:** walk, attack telegraph, glory kill, dismemberment and ragdoll. Screenshot each.
 
 ## 3. Environment workflow
