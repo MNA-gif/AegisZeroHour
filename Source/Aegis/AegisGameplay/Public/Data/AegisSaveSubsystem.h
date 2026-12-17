@@ -62,13 +62,27 @@ public:
 
 	UFUNCTION() void HandlePlayerDied();
 
+	/** The player's BeginPlay (every level): binds the death handler, remembers the level start as the respawn point
+	 *  when there is no checkpoint yet, drops a checkpoint left over from another map and applies a chapter carry-over. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void BeginLevel(AAegisPlayerCharacter* Player);
+	/** Chapter exit: weapons, ammo, health and armor go with the player into the next chapter's map. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void CaptureCarryOver(AAegisPlayerCharacter* Player);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") bool HasCarryOver() const { return CarryOver != nullptr; }
+	/** Death with no checkpoint in this map: back to where the level started (Emrecan 17.12.2026, review #1). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool RespawnAtLevelStart(AAegisPlayerCharacter* Player);
+
 private:
 	UAegisSaveGame* Capture(AAegisPlayerCharacter* Player) const;
 	void Apply(const UAegisSaveGame* Data, AAegisPlayerCharacter* Player);
 	void BindPlayer(AAegisPlayerCharacter* Player);
+	FName CurrentMap() const;
 
 	FName CurrentCheckpoint;
 	FTransform CheckpointTransform;
+	FName CheckpointMap;
+	FTransform LevelStartTransform;
+	bool bHasLevelStart = false;
+	UPROPERTY() TObjectPtr<UAegisSaveGame> CarryOver;   // set at a chapter exit, applied in the next map
 	TWeakObjectPtr<AAegisPlayerCharacter> BoundPlayer;
 	FTimerHandle RespawnTimer;
 	UPROPERTY() TObjectPtr<UAegisSaveGame> CheckpointState;   // the state at the checkpoint (respawn restores it)

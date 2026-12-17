@@ -114,6 +114,14 @@ void UAegisFrontEndSubsystem::OpenNextChapter()
 	}
 	const FString Next = GetNextChapterMap();
 	PendingLoadSlot = -1;
+	// The player's weapons, ammo and vitals go with him (GDD §7.2: the Breacher from Chapter 1 is Chapter 2's main weapon).
+	if (!Next.IsEmpty())
+	{
+		UWorld* World = GetGameInstance()->GetWorld();
+		UAegisSaveSubsystem* Save = GetGameInstance()->GetSubsystem<UAegisSaveSubsystem>();
+		AAegisPlayerCharacter* Player = World ? Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)) : nullptr;
+		if (Save && Player) { Save->CaptureCarryOver(Player); }
+	}
 	OpenMap(Next.IsEmpty() ? FString(MainMenuMap) : Next);
 }
 

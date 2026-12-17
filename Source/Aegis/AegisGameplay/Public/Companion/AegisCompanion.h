@@ -21,6 +21,10 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	/** Below KillZ (he followed the player off an edge): back next to the player instead of being destroyed (no hacker = soft lock). */
+	virtual void FellOutOfWorld(const class UDamageType& DmgType) override;
+	/** Puts him on the navmesh near the player; false if there is no navmesh there. */
+	bool TeleportNearPlayer();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") TObjectPtr<UAegisCompanionTuning> Tuning;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") FName Speaker = TEXT("Emre");

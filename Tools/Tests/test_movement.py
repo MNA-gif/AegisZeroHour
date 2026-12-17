@@ -157,7 +157,10 @@ def s_slide_jump_chain(c):
     check("Slide-jump keeps horizontal speed", abs(h1 - pre1) < 30, "%.0f -> %.0f" % (pre1, h1))
     check("Landing while holding slide slides again", landed_slide, "")
     ratio = h2 / pre2 if pre2 > 0 else 0
-    check("Chained slide-jump +5 %", 1.035 <= ratio <= 1.065, "%.0f -> %.0f (x%.3f)" % (pre2, h2, ratio))
+    cap = unreal.load_asset("/Game/Aegis/Data/DA_MovementTuning").get_editor_property("slide_jump_max_speed")
+    # GDD §4.2: +5 % per chained slide-jump "up to the max": a slide already at or above the cap is clamped to it.
+    capped = pre2 * 1.05 > cap and abs(h2 - cap) < 5
+    check("Chained slide-jump +5 %% (up to the max %.0f)" % cap, 1.035 <= ratio <= 1.065 or capped, "%.0f -> %.0f (x%.3f)" % (pre2, h2, ratio))
     for _ in wait(c, 1.5): yield
 
 

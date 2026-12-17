@@ -15,9 +15,11 @@
 #                                                    heat vents on the edges
 #   Z7 Control room                      17:00-18:00 chapter exit (Emre reads the flight logs)
 # Movement numbers (PIE 10.12.2026): double jump ~216 cm, mantle up to 260 cm above the feet, dash 750 cm.
-# Not built here (need code, see docs/art/CH2_CH3_ART_PLAN.md): moving elevator, freezing nitrogen tanks, laser grid
-# switched by terminals, rotating turbine blades. They are placeholders (markers + static meshes) so the layout,
-# fights and timing can be played now.
+# Chapter 2 mechanics (C++, 17.12.2026): AAegisElevator (shaft ride), AAegisHackBarrier (door #1, laser grid),
+# AAegisNitrogenTank + UAegisFreezeComponent (freeze / shatter), AAegisRotatingHazard (turbines), breakable ice walls
+# (DA_Break_IceWall), AAegisFrostArena (alarm, wake, cold aura, heat vents, phase 3 fog), AAegisStoryTrigger (radio and
+# GDD lines), AAegisWeaponPickup (Breacher start kit, Kodiak after Frost). Content: Tools/Content/setup_ch2_mechanics.py.
+# Invisible walls close the snowfield and every open edge; KillZ is below the turbine pit (falls respawn).
 import unreal
 
 LEVEL = "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence"
@@ -274,6 +276,84 @@ def hack_terminal(x, y, z, yaw, label, seconds=6.0):
     return tag(a, "%s_HackTerminal_%s" % (zone["prefix"], label), "Gameplay")
 
 
+def blocker(x0, x1, y0, y1, z0, z1, label="InvisibleWall"):
+    """Invisible wall: stops pawns, not bullets or sight (engine profile InvisibleWall), no navmesh."""
+    a = mesh(None, (x0 + x1) / 2, (y0 + y1) / 2, z0, 0, None, label, ((x1 - x0) / 100, (y1 - y0) / 100, (z1 - z0) / 100),
+             "Bounds", path="/Engine/BasicShapes/Cube")
+    a.set_actor_location(unreal.Vector((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), False, False)
+    c = a.static_mesh_component
+    c.set_collision_profile_name("InvisibleWall")
+    c.set_editor_property("can_ever_affect_navigation", False)
+    a.set_actor_hidden_in_game(True)
+    c.set_editor_property("hidden_in_game", True)
+    c.set_editor_property("cast_shadow", False)
+    return a
+
+
+def hack_barrier(x, y, z, style, segments, label, yaw=0.0):
+    """segments: [(center (x,y,z) local, extent (x,y,z), terminal actor)]"""
+    a = eas.spawn_actor_from_class(unreal.AegisHackBarrier, unreal.Vector(x, y, z), unreal.Rotator(0, 0, yaw))
+    a.set_editor_property("style", style)
+    segs = []
+    for (c, e, t) in segments:
+        sg = unreal.AegisBarrierSegment()
+        sg.set_editor_property("center", unreal.Vector(*c))
+        sg.set_editor_property("extent", unreal.Vector(*e))
+        sg.set_editor_property("terminal", t)
+        segs.append(sg)
+    a.set_editor_property("segments", segs)
+    return tag(a, "%s_%s" % (zone["prefix"], label), "Gameplay")
+
+
+def nitrogen_tank(x, y, z, scale, label, radius=500.0):
+    a = eas.spawn_actor_from_class(unreal.AegisNitrogenTank, unreal.Vector(x, y, z))
+    a.set_editor_property("data", unreal.load_asset(DATA + "DA_Break_NitrogenTank"))
+    a.get_editor_property("mesh").set_static_mesh(unreal.load_asset(ARCTIC + "SM_Arctic_NitrogenTank"))
+    a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
+    a.set_editor_property("freeze_radius", radius)
+    return tag(a, "%s_%s" % (zone["prefix"], label), "Gameplay")
+
+
+def ice_wall(x, y, z, yaw, label, height_scale=1.8):
+    a = eas.spawn_actor_from_class(unreal.AegisBreakableProp, unreal.Vector(x, y, z), unreal.Rotator(0, 0, yaw))
+    da = unreal.load_asset(DATA + "DA_Break_IceWall")
+    a.set_editor_property("data", da)
+    a.get_editor_property("mesh").set_static_mesh(da.get_editor_property("intact_mesh"))
+    a.set_actor_scale3d(unreal.Vector(1.0, 1.0, height_scale))
+    return tag(a, "%s_%s" % (zone["prefix"], label), "Gameplay")
+
+
+def story(x, y, z, extent, lines, label, wait_for=None, on_start=False):
+    """lines: [(speaker, text, delay, duration)] - GDD §7.2 dialogue as subtitles (Turkish, like Emre's barks)."""
+    a = eas.spawn_actor_from_class(unreal.AegisStoryTrigger, unreal.Vector(x, y, z))
+    a.trigger.set_box_extent(unreal.Vector(*extent))
+    out = []
+    for (sp, text, delay, dur) in lines:
+        ln = unreal.AegisStoryLine()
+        ln.set_editor_property("speaker", sp)
+        ln.set_editor_property("text", text)
+        ln.set_editor_property("delay", delay)
+        ln.set_editor_property("duration", dur)
+        out.append(ln)
+    a.set_editor_property("lines", out)
+    if wait_for:
+        a.set_editor_property("wait_for_dead", wait_for)
+    a.set_editor_property("play_on_start", on_start)
+    return tag(a, "%s_Story_%s" % (zone["prefix"], label), "Story")
+
+
+def weapon_pickup(x, y, z, weapon, mode, label, boss=None, speaker="", line=""):
+    a = eas.spawn_actor_from_class(unreal.AegisWeaponPickup, unreal.Vector(x, y, z))
+    a.set_editor_property("weapon", unreal.load_asset(DATA + "Weapons/DA_Weapon_" + weapon))
+    a.set_editor_property("mode", mode)
+    if boss:
+        a.set_editor_property("reward_boss", boss)
+    if line:
+        a.set_editor_property("line_speaker", speaker)
+        a.set_editor_property("line", line)
+    return tag(a, "%s_Weapon_%s" % (zone["prefix"], label), "Gameplay")
+
+
 NANO, BIO = unreal.AegisResourceType.NANO_ALLOY, unreal.AegisResourceType.BIO_POLYMER
 SHADOW, STORM, EXPLORE = unreal.AegisStashRoute.SHADOW, unreal.AegisStashRoute.STORM, unreal.AegisStashRoute.EXPLORATION
 Z = -2400.0   # level of the underground floors
@@ -294,11 +374,27 @@ stash(-4200, 700, 10, NANO, 2, EXPLORE, "StartKit")
 emre = eas.spawn_actor_from_class(unreal.load_asset("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(),
                                   unreal.Vector(-5300, -400, 120), unreal.Rotator(0, 0, 0))
 tag(emre, "T1_Emre", "Gameplay")
-marker(-5000, 0, 100, "Placeholder_EmreChat_FirstTalk")
+weapon_pickup(-5700, 0, 100, "Breacher", unreal.AegisWeaponPickupMode.START_KIT, "Breacher_StartKit")
+story(-5300, 0, 200, (900, 800, 300), [
+    ("Emre", "Abi, sen bu zırhın içinde üşümüyor musun? Ben parmaklarımı hissetmiyorum.", 1.0, 4.0),
+    ("Kaelen", "Isıtıcı var.", 0.4, 2.0),
+    ("Emre", "...Bana da yapsınlar bir tane.", 0.6, 2.5),
+    ("Vural", "Burası cehennemin donmuş göt deliği gibi. Helios bu tesisi 'kutup iklim araştırma merkezi' diye "
+              "kaydettirmiş, ama içerisi özel ordu kaynıyor.", 1.2, 6.0),
+    ("Vural", "Emre kapıları açacak, sen de o yeni pompalıyla ortalığı temizle.", 0.3, 4.0)], "FirstTalk", on_start=True)
 fill_light(-4600, 0, 420, "Hold", 1600)
 light(-3300, 0, 300, WHITE, 200, 2500, "RampDoor_Daylight")
 # Outside: the snowfield the ramp opens on (white-out, GDD 20 m visibility). Frostscape goes here in the art pass.
 floor_rect(-9000, -3000, -5000, 5000, -20, "Concrete", "SnowField")
+# Invisible walls: the snowfield and rim lead only into the shaft (no walking off the world in the white-out).
+blocker(-9100, -9000, -5000, 5000, -100, 2500, "Bound_West")
+blocker(-9000, -3000, 5000, 5100, -100, 2500, "Bound_North")
+blocker(-9000, -3000, -5100, -5000, -100, 2500, "Bound_South")
+blocker(-3100, -3000, 2000, 5000, -100, 2500, "Bound_RimNorthStep")
+blocker(-3100, -3000, -5000, -2000, -100, 2500, "Bound_RimSouthStep")
+blocker(-3000, 2100, 2000, 2100, 1, 2500, "Bound_ShaftNorth")
+blocker(-3000, 2100, -2100, -2000, 1, 2500, "Bound_ShaftSouth")
+blocker(2050, 2150, -2100, 2100, 1, 2500, "Bound_ShaftEast")
 
 # ================================================================================================
 # Z1 · Elevator shaft: 40 x 40 m pit, rim at z 0, floor at -2400. Ledges spiral down the walls (each 400 lower,
@@ -317,7 +413,12 @@ for i, (lx, ly) in enumerate(ledges):
     mesh("Platform_400", lx, ly, lz, 0, None, "Ledge", scale=(2, 1.5, 1))
     mesh("Pillar_600", lx, ly, Z, 0, None, "LedgeStrut", scale=(1, 1, max(0.1, (lz - Z - 20) / 600)))
 mesh("Container40", 300, 0, Z, 0, "Container_Orange", "ElevatorCage", scale=(0.6, 1.6, 0.3))
-marker(300, 0, Z + 200, "Placeholder_Elevator_RideDown_OpeningCinematic")
+elevator = eas.spawn_actor_from_class(unreal.AegisElevator, unreal.Vector(-1250, 0, -20))
+elevator.set_editor_property("size", unreal.Vector(1000, 800, 40))
+elevator.set_editor_property("travel", 2400.0)
+elevator.set_editor_property("platform_material", unreal.load_asset(MAT + "DiamondPlate"))
+tag(elevator, "Z1_Elevator", "Gameplay")
+light(-1300, 0, 300, ORANGE, 60, 900, "ElevatorLamp")
 main_light(-1500, 0, 200, "RimLamp")
 fill_light(0, 0, -800, "ShaftUpper", 3000)
 main_light(1900, 0, Z + 500, "ShaftExit")
@@ -363,7 +464,11 @@ arena(DA_TUNNEL, (3200, 0, Z + 200), (600, 1400, 300),
 hack_terminal(9800, -600, Z, 180, "Door1", 30.0)
 arena(DA_HACK1, (9300, 0, Z + 200), (500, 1400, 300),
       [(5000, -1300, Z), (5000, 1300, Z), (4000, 0, Z)], "HackDoorHold", entry=(9000, 0, Z), fallback=(9600, 600, Z))
-marker(10000, 0, Z + 200, "Placeholder_Door1_OpensOnHack")
+door1_terminal = [a for a in eas.get_all_level_actors() if a.get_actor_label() == "Z2_HackTerminal_Door1"][0]
+hack_barrier(10000, 0, Z, unreal.AegisBarrierStyle.DOOR, [((0, 0, 260), (30, 420, 260), door1_terminal)], "HackDoor1")
+story(3000, 0, Z + 200, (800, 1500, 400), [
+    ("Emre", "Abi, ben servis kanalından ana bilgisayara sızıyorum. Telsizden yönlendireceğim.", 0.5, 4.5),
+    ("Emre", "Tünelin sonundaki kapıya ulaş, gerisini bana bırak.", 0.4, 3.5)], "EmreDuct")
 for x in range(2800, 9900, 1800):
     fill_light(x, 0, Z + 850, "Tunnel_%d" % x, 1800)
 main_light(9900, 0, Z + 600, "HackDoor")
@@ -387,9 +492,10 @@ for px in range(11400, 17000, 1100):                                         # p
         prop("SM_Arctic_CryoPod", px, py, Z, 90, 2.3, "CryoPod")
 for i, (tx, ty) in enumerate([(11800, 0), (13500, -1800), (13500, 1800), (15000, 0), (16300, -2600), (16300, 2600),
                               (12500, -3400), (12500, 3400)]):
-    prop("SM_Arctic_NitrogenTank", tx, ty, Z, 0, 2.2, "NitrogenTank_%d" % i)
+    nitrogen_tank(tx, ty, Z, 2.2, "NitrogenTank_%d" % i)
     light(tx, ty, Z + 350, COBALT, 30, 500, "TankGlow_%d" % i)
-marker(14000, 0, Z + 100, "Placeholder_NitrogenTanks_Freeze500_ShatterOnSlideSlam")
+story(11000, 0, Z + 200, (700, 3500, 400), [
+    ("Valkyrie", "Sıvı nitrojen tankları tespit edildi. Donmuş hedefler darbeye dayanıksız.", 1.5, 4.0)], "NitrogenHint")
 for x in range(10400, 17601, 400):                                           # catwalk ring at +600
     mesh("Platform_400", x, 3800, Z + 600, 0, None, "Catwalk", scale=(1, 0.5, 1))
     mesh("Platform_400", x, -3800, Z + 600, 0, None, "Catwalk", scale=(1, 0.5, 1))
@@ -424,18 +530,40 @@ for (x, y, w) in plats:
     mesh("Pillar_600", x, y, Z - 800, 0, None, "PlatformStrut", scale=(1.5, 1.5, 1.3))
 wall_y(-2000, 2000, 18000, z=Z - 800, h=800)                                # pit edges under the doors
 wall_y(-2000, 2000, 24000, z=Z - 800, h=800)
-for i, bx in enumerate((19150, 20250, 21350, 22450)):                       # blades beside the path (static until code exists)
-    mesh("Wall_400", bx, 1300 if i % 2 else -1300, Z - 600, 0, "Rust", "TurbineBlade_%d" % i, scale=(0.4, 3, 2.6))
-marker(20800, 0, Z + 300, "Placeholder_TurbineBlades_Rotate_DashThroughGap")
+mesh("Platform_400", 18150, 0, Z, 0, None, "TurbineLanding", scale=(1, 2, 1))   # door -> first platform
+mesh("Platform_400", 23950, 0, Z, 0, None, "TurbineLanding", scale=(0.5, 2, 1))  # last platform -> door
+blade_mi = unreal.load_asset("/Game/Aegis/Materials/Ch2/MI_TurbineBlade")
+for i, bx in enumerate((19250, 20250, 21350, 22450)):                       # rotors under the path, blades sweep the gaps
+    t = eas.spawn_actor_from_class(unreal.AegisRotatingHazard, unreal.Vector(bx, 0, Z - 350))
+    t.set_editor_property("blade_count", 3)
+    t.set_editor_property("blade_length", 900.0)
+    t.set_editor_property("blade_width", 260.0)
+    t.set_editor_property("blade_thickness", 120.0)
+    t.set_editor_property("degrees_per_second", 48.0 if i % 2 == 0 else -48.0)
+    t.set_editor_property("start_angle", 30.0 * i)
+    t.set_editor_property("blade_material", blade_mi)
+    tag(t, "Z4_Turbine_%d" % i, "Gameplay")
+    light(bx, 0, Z - 300, ORANGE, 30, 900, "TurbineHub_%d" % i)
 for i in range(4):                                                           # stairs back up from the pit
     mesh("Ramp_600", 18900 + i * 600, -1600, Z - 800 + i * 200, 0, None, "PitStairs", scale=(1, 0.8, 0.8))
 mesh("Platform_400", 21300, -1600, Z, 0, None, "PitStairsTop", scale=(2, 1, 1))
-for i, (ix, iy, iz, route) in enumerate([(19800, 1700, Z, EXPLORE), (22600, -1700, Z - 800, EXPLORE)]):
-    prop("SM_Arctic_IceWall", ix, iy - (300 if iy > 0 else -300), iz, 0, 1.5, "IceWall_%d" % i)
+# Stash ledges behind breakable ice walls (GDD: Breacher or Dragon's Breath). Ledge 1 hangs off the north wall next to
+# the second platform; ledge 2 is an alcove on the pit floor. Side walls keep the player from walking round the ice.
+mesh("Platform_400", 19800, 1450, Z, 0, None, "IceLedge", scale=(1, 2.5, 1))
+mesh("Wall_400", 19575, 1500, Z, 90, "Concrete", "IceLedgeSide", scale=(2.3, 1, 1.4))
+mesh("Wall_400", 20025, 1500, Z, 90, "Concrete", "IceLedgeSide", scale=(2.3, 1, 1.4))
+mesh("Wall_400", 22375, -1690, Z - 800, 90, "Concrete", "IceAlcoveSide", scale=(1.7, 1, 1.4))
+mesh("Wall_400", 22825, -1690, Z - 800, 90, "Concrete", "IceAlcoveSide", scale=(1.7, 1, 1.4))
+for i, (ix, iy, iz, wy, route) in enumerate([(19800, 1750, Z, 1060, EXPLORE), (22600, -1750, Z - 800, -1380, EXPLORE)]):
+    ice_wall(ix, wy, iz, 90, "IceWall_%d" % i)
     stash(ix, iy, iz + 10, NANO if i == 0 else BIO, 1, route, "BehindIce_%d" % i)
     reward_light(ix, iy, iz + 250, "BehindIce_%d" % i)
-marker(19800, 1300, Z + 100, "Placeholder_IceWall_Breakable_BreacherOrDragonBreath")
-marker(23000, 0, Z + 100, "Placeholder_Intel_GuardDiary_Innocent")
+story(23000, 0, Z + 100, (300, 400, 300), [
+    ("Muhafız", "[Günlük] Üçüncü gece. Türbinler durunca bile o ses geliyor. Kapsüllerden. Kimse duymuyor gibi yapıyor.", 0.2, 6.0),
+    ("Muhafız", "[Günlük] Vardiyamı değiştirmelerini istedim. Şef Frost güldü.", 0.4, 4.5)], "Intel_GuardDiary")
+# The gallery's open sides above the pit (beside the 2 m wide pod room door) and the yard's west side are closed.
+blocker(23990, 24010, 1000, 2025, Z, Z + 1400, "Bound_GalleryEastN")
+blocker(23990, 24010, -2025, -1000, Z, Z + 1400, "Bound_GalleryEastS")
 for x in range(18600, 24000, 1500):
     fill_light(x, 0, Z + 1200, "Gallery_%d" % x, 2200)
     light(x, 0, Z - 600, ORANGE, 40, 1200, "PitWarning_%d" % x)
@@ -448,9 +576,12 @@ set_zone("Z5_SecurityPod", "Z5")
 room(24000, 26000, -1000, 1000, Z, h=600, doors_w=[(-400, 400)], doors_e=[(-400, 400)], mat="Concrete")
 prop("SM_Arctic_CryoPod", 25000, 600, Z, 180, 2.5, "KeremPod_Empty")
 prop("/Game/Aegis/Environment/Shared/SM_Shared_HackTerminal", 25000, -700, Z, 0, 1.2, "EvacTerminal_L4")
-marker(25000, -600, Z + 150, "Placeholder_Terminal_EvacProtocol_20minAgo_L4_KK0_Manual")
+story(25000, 0, Z + 100, (700, 700, 300), [
+    ("Terminal", "ACİL TAHLİYE PROTOKOLÜ UYGULANDI — 20 DK ÖNCE", 0.8, 5.0),
+    ("Terminal", "YETKİ: KK-0 // MANUEL", 0.0, 2.0)], "EvacTerminal")
 light(25000, 0, Z + 500, WHITE, 60, 1200, "PodSpot")
-light(25000, 0, Z + 450, RED, 0, 1600, "AlarmRed_OnAmbush")
+alarm_red = light(25000, 0, Z + 450, RED, 0, 1600, "AlarmRed_OnAmbush")
+alarm_red2 = light(27000, 0, Z + 900, RED, 0, 3000, "AlarmRed_Yard")
 checkpoint(25800, 0, Z, 5, boss=True)
 
 # ================================================================================================
@@ -459,29 +590,48 @@ checkpoint(25800, 0, Z, 5, boss=True)
 # and light the fog in phase 3.
 set_zone("Z6_PodCourtyard", "Z6")
 floor_rect(26000, 34000, -4000, 4000, Z, "DiamondPlate", "YardFloor")
+wall_y(-4000, 4000, 25975, z=Z, h=1600, gaps=[(-1000, 1000)])                 # west side, the pod room fills the gap
 wall_x(26000, 34000, -4025, z=Z, h=1600)
 wall_x(26000, 34000, 4025, z=Z, h=1600)
 wall_y(-4000, 4000, 34025, z=Z, h=1600, gaps=[(-400, 400)])
 for y in range(-3800, 3801, 400):                                            # laser line (placeholder: red glow strips)
     mesh("Wall_400", 29500, y, Z, 90, "Rust", "LaserEmitter", scale=(0.1, 0.1, 0.4))
-for y in range(-3600, 3601, 1200):
-    light(29500, y, Z + 200, RED, 60, 700, "Laser_%d" % y)
-marker(29500, 0, Z + 300, "Placeholder_LaserGrid_ThreeStrips_OffPerTerminal")
+laser_terms = []
 for i, (tx, ty) in enumerate([(27200, -3200), (27200, 3200), (28600, 0)]):
-    hack_terminal(tx, ty, Z, 90, "Laser%d" % (i + 1), 15.0)
+    laser_terms.append(hack_terminal(tx, ty, Z, 90, "Laser%d" % (i + 1), 15.0))
     light(tx, ty, Z + 250, COBALT, 50, 700, "TerminalCable_%d" % i)
+# One laser strip per terminal (south / north / middle third of the line), 8 m high: no jumping over.
+laser = hack_barrier(29500, 0, Z, unreal.AegisBarrierStyle.LASER, [
+    ((0, -2667, 400), (20, 1333, 400), laser_terms[0]),
+    ((0, 2667, 400), (20, 1333, 400), laser_terms[1]),
+    ((0, 0, 400), (20, 1334, 400), laser_terms[2])], "LaserGrid")
 for i, (vx, vy) in enumerate([(31000, -3700), (33000, -3700), (31000, 3700), (33000, 3700), (27500, -3700), (27500, 3700)]):
     mesh("Platform_400", vx, vy, Z + 10, 0, "Rust", "HeatVent_%d" % i, scale=(0.75, 0.5, 1))
     light(vx, vy, Z + 120, ORANGE, 80, 900, "HeatVent_%d" % i)
-marker(32000, 3500, Z + 100, "Placeholder_HeatVents_CancelColdAura_SafeInFog")
-for (tx, ty) in [(31500, -2000), (31500, 2000), (33200, 0)]:
-    prop("SM_Arctic_NitrogenTank", tx, ty, Z, 0, 3.0, "BigNitrogenTank")
+VENTS = [(31000, -3700), (33000, -3700), (31000, 3700), (33000, 3700), (27500, -3700), (27500, 3700)]
+for i, (tx, ty) in enumerate([(31500, -2000), (31500, 2000), (33200, 0)]):
+    nitrogen_tank(tx, ty, Z, 3.0, "BigNitrogenTank_%d" % i, radius=650.0)
 for x in (27000, 31000, 33500):
     for y in (-2600, 2600):
         prop("SM_Arctic_CryoPod", x, y, Z, 90, 2.3, "YardPod")
 frost = eas.spawn_actor_from_class(unreal.load_asset("/Game/Aegis/Characters/Bosses/Frost/BP_Boss_Frost").generated_class(),
                                    unreal.Vector(32000, 0, Z + 150), unreal.Rotator(0, 0, 180))
 tag(frost, "Z6_Boss_WardenFrost", "Gameplay")
+fa = eas.spawn_actor_from_class(unreal.AegisFrostArena, unreal.Vector(30000, 0, Z + 300))
+fa.set_editor_property("boss", frost)
+fa.set_editor_property("laser_grid", laser)
+fa.set_editor_property("yard_center", unreal.Vector(30000, 0, Z + 400))
+fa.set_editor_property("yard_extent", unreal.Vector(4000, 4000, 900))
+fa.set_editor_property("ambush_center", unreal.Vector(25000, 0, Z + 200))
+fa.set_editor_property("ambush_extent", unreal.Vector(900, 900, 400))
+fa.set_editor_property("alarm_lights", [alarm_red, alarm_red2])
+fa.set_editor_property("heat_vents", [unreal.Vector(vx, vy, Z + 150) for (vx, vy) in VENTS])
+tag(fa, "Z6_FrostArena", "Gameplay")
+story(26600, 0, Z + 200, (500, 3500, 400), [
+    ("Vural", "Kerem yok mu? Siktir... Tuzak bu, Kaelen! Çık oradan!", 0.6, 4.0),
+    ("Emre", "Abi, lazerler terminallere bağlı! Üçünü de kırarsam ızgara iner, beni koru!", 0.8, 4.5)], "FrostAmbush")
+weapon_pickup(33600, 1500, Z + 110, "Kodiak", unreal.AegisWeaponPickupMode.AFTER_BOSS, "Kodiak_FrostArmory", boss=frost,
+              speaker="Emre", line="Abi, şuna bak! Bu bebek ne güzel!")
 arena(DA_FROST, (26600, 0, Z + 200), (500, 3500, 300),
       [(28500, -3500, Z), (28500, 3500, Z), (27000, 0, Z)], "FrostGuards", entry=(26100, 0, Z), fallback=(26500, -2000, Z))
 for x in range(27000, 34000, 2000):
@@ -495,7 +645,12 @@ set_zone("Z7_ControlRoom", "Z7")
 room(34000, 36500, -1200, 1200, Z, h=600, doors_w=[(-400, 400)], mat="Concrete")
 for x in (35200, 36000):
     prop("/Game/Aegis/Environment/Shared/SM_Shared_HackTerminal", x, 1000, Z, 180, 1.2, "FlightLogConsole")
-marker(35500, 0, Z + 100, "Placeholder_Cinematic_FlightLogs_L5_VuralSilence1_5s")
+story(34600, 0, Z + 100, (500, 1100, 300), [
+    ("Emre", "Komutan yanılmış olamaz ama... bak. Kerem'i buraya getirdiklerinde tahliye uçağı zaten pistte hazırmış.", 0.3, 5.0),
+    ("Emre", "Motorları çalışır halde. Sanki geleceğimizi biliyorlarmış gibi!", 0.2, 4.0),
+    ("Kaelen", "Uçuş planı?", 1.2, 2.0),
+    ("Emre", "Gobi Çölü. Haritada hiçbir şey yok, ama sinyal oraya gidiyor.", 0.3, 4.0),
+    ("Vural", "Gobi mi? ...Peki. Gidin.", 1.5, 3.5)], "FlightLogs", wait_for=frost)
 light(35200, 0, Z + 500, COBALT, 80, 1500, "ControlRoom")
 chapter_exit = eas.spawn_actor_from_class(unreal.AegisChapterExit, unreal.Vector(35800, 0, Z + 200), unreal.Rotator(0, 0, 0))
 chapter_exit.trigger.set_box_extent(unreal.Vector(500, 900, 220))
@@ -524,6 +679,13 @@ fc.set_editor_property("fog_density", 0.02)
 fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.03, 0.05, 0.1, 1))
 fc.set_editor_property("enable_volumetric_fog", True)
 tag(fog, "W0_HeightFog_Cobalt", "Lights")
+fa.set_editor_property("fog", fog)
+ew = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+ws = ew.get_world_settings() if hasattr(ew, "get_world_settings") else [a for a in eas.get_all_level_actors() if isinstance(a, unreal.WorldSettings)][0]
+ws.set_editor_property("kill_z", Z - 2000)                                    # under the turbine pit floor (Z - 800)
+wind = eas.spawn_actor_from_class(unreal.AmbientSound, unreal.Vector(-6000, 0, 300))
+wind.get_component_by_class(unreal.AudioComponent).set_sound(unreal.load_asset("/Game/Aegis/Audio/SFX/Ch2/SFX_Wind_Blizzard"))
+tag(wind, "W0_Wind_Snowfield", "Audio")
 ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
 ppv.set_editor_property("unbound", True)
 s = ppv.get_editor_property("settings")

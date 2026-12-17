@@ -66,6 +66,9 @@ protected:
 
 	void BindEvents(AAegisPlayerCharacter* Player);
 	void DrawOverdrive(const AAegisPlayerCharacter* Player);
+	/** Review 14.12 #4: dark red screen + "signal lost" while the player is dead (until the respawn). */
+	void DrawDeathScreen(const AAegisPlayerCharacter* Player);
+	double DeathShownAt = -1.0;
 	void DrawCrosshair(const class AAegisWeaponBase* Weapon);
 	void DrawChronoAndDash(const AAegisPlayerCharacter* Player);
 	void DrawStyle();

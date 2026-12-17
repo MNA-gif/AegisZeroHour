@@ -276,6 +276,12 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
+	if (Player->IsDead())
+	{
+		DrawDeathScreen(Player);
+		return;
+	}
+	DeathShownAt = -1.0;
 	if (AAegisWorkbench::GetOpenBench(this))
 	{
 		DrawWorkbench();
@@ -310,6 +316,25 @@ void AAegisHUD::DrawHUD()
 	{
 		LastAmmoText.Reset();
 	}
+}
+
+void AAegisHUD::DrawDeathScreen(const AAegisPlayerCharacter* Player)
+{
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (DeathShownAt < 0.0) { DeathShownAt = Now; }
+	const float A = FMath::Clamp(float(Now - DeathShownAt) / 0.6f, 0.f, 1.f);
+	DrawRect(FLinearColor(0.12f, 0.f, 0.f, 0.55f * A), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f * A), 0.f, Canvas->ClipY * 0.42f, Canvas->ClipX, Canvas->ClipY * 0.16f);
+	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	UFont* Small = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float S = Canvas->ClipY / 1080.f;
+	const FString Title = TEXT("NEURAL LINK LOST");
+	const FString Sub = TEXT("VALKYRIE: restoring vitals - back to the last checkpoint");
+	float W = 0.f, H = 0.f;
+	GetTextSize(Title, W, H, Font, 2.2f * S);
+	DrawText(Title, FLinearColor(1.f, 0.25f, 0.18f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.45f, Font, 2.2f * S);
+	GetTextSize(Sub, W, H, Small, 1.1f * S);
+	DrawText(Sub, FLinearColor(0.85f, 0.85f, 0.85f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.53f, Small, 1.1f * S);
 }
 
 TArray<float> AAegisHUD::GetDetectionArcFills() const

@@ -47,6 +47,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Weather")
 	int32 GetLightningCount() const { return LightningCount; }
 
+	/** True while the camera has a roof above it (rain streaks hidden: tunnel, customs, offices). */
+	UFUNCTION(BlueprintPure, Category = "Weather")
+	bool IsCameraSheltered() const { return bSheltered; }
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
@@ -64,4 +68,7 @@ private:
 	float FlashAlpha = 0.f;
 	float NextLightningTime = 0.f;
 	int32 LightningCount = 0;
+	bool bSheltered = false;
+	float NextShelterCheck = 0.f;
+	void UpdateShelter();
 };

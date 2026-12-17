@@ -173,6 +173,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") void ReviveAt(const FTransform& Where);
 	/** GDD §4.4 armor shard: adds armor up to MaxArmor, returns what was added. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") float AddArmor(float Amount);
+	/** Chapter carry-over: health and armor as they were at the previous chapter's exit (clamped to the max values). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Vitals") void SetVitals(float InHealth, float InArmor);
+	/** Below the world's KillZ: counts as a death (respawn) instead of the engine destroying the pawn (review 14.12 #2). */
+	virtual void FellOutOfWorld(const class UDamageType& DmgType) override;
 
 
 	/** Every resolved hit (also blocked ones). The HUD listens to these (GDD §4.3 feedback). */
@@ -187,6 +191,8 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnGloryKill;
 	/** GDD §4.2 slide kick landed on an enemy (Chrono +3 % listens, M0 step 7). */
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnSlideKick;
+	/** GDD §7.2: every enemy a landing shock wave / ground slam hits (frozen enemies shatter). */
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnShockwaveHit;
 	/** GDD §4.9 takedown start / enemy killed. */
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnStealthTakedownStarted;
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Combat") FAegisGloryKillSignature OnStealthTakedown;

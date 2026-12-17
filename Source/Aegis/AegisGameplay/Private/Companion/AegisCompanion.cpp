@@ -93,6 +93,40 @@ bool AAegisCompanion::CanSee(const AActor* Target) const
 	return !GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation() + FVector(0, 0, 60), Target->GetActorLocation(), ECC_Visibility, Q);
 }
 
+bool AAegisCompanion::TeleportNearPlayer()
+{
+	const AAegisPlayerCharacter* P = GetPlayer();
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!P || !NavSys) { return false; }
+	const UAegisCompanionTuning* T = GetTuning();
+	const FVector PL = P->GetActorLocation();
+	for (const FVector& Dir : { -P->GetActorForwardVector(), P->GetActorRightVector(), -P->GetActorRightVector(), P->GetActorForwardVector() })
+	{
+		FNavLocation Nav;
+		if (NavSys->ProjectPointToNavigation(PL + Dir.GetSafeNormal2D() * T->FollowMinDistance, Nav, FVector(250.f, 250.f, 400.f)))
+		{
+			const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			GetCharacterMovement()->StopMovementImmediately();
+			return TeleportTo(Nav.Location + FVector(0.f, 0.f, Half + 5.f), GetActorRotation());
+		}
+	}
+	return false;
+}
+
+void AAegisCompanion::FellOutOfWorld(const UDamageType& DmgType)
+{
+	if (TeleportNearPlayer())
+	{
+		UE_LOG(LogAegisGameplay, Log, TEXT("%s fell out of the world: back next to the player"), *GetName());
+		return;
+	}
+	// No navmesh near the player right now (he is falling too): park him at the player and try again later.
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_None);
+	if (const AAegisPlayerCharacter* P = GetPlayer()) { SetActorLocation(P->GetActorLocation() + FVector(0.f, 0.f, 50.f)); }
+	GetWorldTimerManager().SetTimerForNextTick([this]() { GetCharacterMovement()->SetMovementMode(MOVE_Walking); });
+}
+
 void AAegisCompanion::UpdateFollow(float Dt)
 {
 	AAegisPlayerCharacter* P = GetPlayer();
@@ -102,10 +136,11 @@ void AAegisCompanion::UpdateFollow(float Dt)
 	const FVector PL = P->GetActorLocation();
 	const FVector Flat = FVector(PL.X, PL.Y, 0.f);
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (FVector::Dist(GetActorLocation(), PL) > T->CatchUpTeleportDistance)
+	// Catch up only to a player standing on the ground, onto the navmesh (17.12.2026: a teleport behind a falling player
+	// dropped Emre below KillZ, the engine destroyed him and no terminal could be hacked any more).
+	if (FVector::Dist(GetActorLocation(), PL) > T->CatchUpTeleportDistance && P->GetCharacterMovement()->IsMovingOnGround())
 	{
-		const FVector Behind = PL - P->GetActorForwardVector() * T->FollowMinDistance;
-		TeleportTo(Behind, GetActorRotation());
+		TeleportNearPlayer();
 	}
 	if (Now < NextRepath) { return; }
 	NextRepath = Now + T->RepathInterval;

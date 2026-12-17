@@ -2,6 +2,7 @@
 // GDD §4.1 Controls, GDD §4.2 Movement system
 
 #include "AegisPlayerCharacter.h"
+#include "Data/AegisSaveSubsystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "AegisGameplay.h"
@@ -127,6 +128,7 @@ void AAegisPlayerCharacter::BeginPlay()
 		Move->OnLandingShockwave.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleShockwaveFeel);
 		Move->OnLandedFrom.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleLandedFrom);
 	}
+	if (UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this)) { Save->BeginLevel(this); }
 }
 
 // ---------------------------------------------------------------- Game feel
@@ -586,6 +588,11 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 		{
 			continue;
 		}
+		OnShockwaveHit.Broadcast(Enemy);
+		if (Enemy->IsDead())
+		{
+			continue;   // shattered
+		}
 		Enemy->ApplyStagger(MovementTuning->ShockwaveStaggerTime);
 		if (!Enemy->GetBoss())
 		{
@@ -711,6 +718,9 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 	{
 		bDiedBroadcast = true;
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s died"), *GetName());
+		// A dead player can no longer run or shoot while the respawn timer runs.
+		if (APlayerController* PC = Cast<APlayerController>(GetController())) { DisableInput(PC); }
+		GetCharacterMovement()->StopMovementImmediately();
 		OnDied.Broadcast();
 	}
 }
@@ -723,7 +733,38 @@ void AAegisPlayerCharacter::ReviveAt(const FTransform& Where)
 	TeleportTo(Where.GetLocation() + FVector(0.f, 0.f, 100.f), Where.Rotator());
 	if (AController* C = GetController()) { C->SetControlRotation(Where.Rotator()); }
 	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	if (GetCharacterMovement()->MovementMode == MOVE_None) { GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
+	if (APlayerController* PC = Cast<APlayerController>(GetController())) { EnableInput(PC); }
+	CustomTimeDilation = 1.f;
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s revived"), *GetName());
+}
+
+void AAegisPlayerCharacter::SetVitals(float InHealth, float InArmor)
+{
+	if (!AbilitySystem) { return; }
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), FMath::Clamp(InHealth, 1.f, GetMaxHealth()));
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetArmorAttribute(), FMath::Clamp(InArmor, 0.f, GetMaxArmor()));
+}
+
+void AAegisPlayerCharacter::FellOutOfWorld(const UDamageType& DmgType)
+{
+	// Called every frame while below KillZ: die once, stop the fall, wait for the respawn.
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	if (!IsDead())
+	{
+		UE_LOG(LogAegisGameplay, Log, TEXT("%s fell out of the world at z %.0f"), *GetName(), GetActorLocation().Z);
+		UAegisDamageLibrary::ApplyDamage(this, this, 1.0e6f, AegisTags::Damage_Type_Kinetic);
+		if (!IsDead())
+		{
+			// God mode / i-frames: put the player back at once instead of leaving him stuck under the map.
+			UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this);
+			if (!Save || (!Save->RespawnAtCheckpoint(this) && !Save->RespawnAtLevelStart(this)))
+			{
+				GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+			}
+		}
+	}
 }
 
 void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)

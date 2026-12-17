@@ -50,7 +50,8 @@ void AAegisHackTerminal::Tick(float Dt)
 	bBlocked = false;
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat
+		// A boss is the fight's own threat (GDD §7.2 Frost phase 1: he waits behind the laser next to the terminals).
+		if (!It->IsDead() && !It->GetBoss() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat
 			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) < ProtectRadius) { bBlocked = true; break; }
 	}
 	if (bBlocked) { return; }

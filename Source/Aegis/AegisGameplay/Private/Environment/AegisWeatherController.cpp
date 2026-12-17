@@ -6,6 +6,8 @@
 #include "Components/DirectionalLightComponent.h"
 #include "EngineUtils.h"
 #include "Kismet/KismetMaterialLibrary.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -73,6 +75,23 @@ void AAegisWeatherController::ApplyWeather(float InWetness, float InRainIntensit
 	}
 }
 
+void AAegisWeatherController::UpdateShelter()
+{
+	// The rain streaks follow the camera, so under a roof they fell through it (PROGRESS 16.12 (4)). A short trace up
+	// from the camera hides them while something solid is overhead.
+	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Cam || !Rain || !Tuning || Tuning->RainIntensity <= 0.01f) { return; }
+	const FVector From = Cam->GetCameraLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisRainShelter), false, Cam->GetViewTarget());
+	FHitResult Hit;
+	const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, From, From + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
+	if (bRoof != bSheltered)
+	{
+		bSheltered = bRoof;
+		Rain->SetVisibility(!bSheltered);
+	}
+}
+
 void AAegisWeatherController::ScheduleNextLightning()
 {
 	const float Min = Tuning ? Tuning->LightningIntervalMin : 20.f;
@@ -114,6 +133,11 @@ void AAegisWeatherController::Tick(float DeltaSeconds)
 	if (Now >= NextLightningTime)
 	{
 		TriggerLightning();
+	}
+	if (Now >= NextShelterCheck)
+	{
+		NextShelterCheck = Now + 0.2f;
+		UpdateShelter();
 	}
 
 	if (FlashStartTime < 0.f)

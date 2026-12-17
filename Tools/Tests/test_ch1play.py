@@ -263,7 +263,11 @@ def shoot_nearest(c, max_dist=2500.0):
         t = best.get_actor_location()
         l = c.loc()
         c.face(2 * l.x - t.x, 2 * l.y - t.y)
-        safe_move(c)
+        if not safe_move(c):
+            # Backing off is blocked (the edge of a container top with the enemy right under it, 17.12.2026): a player
+            # would step down to it instead. A drop of a few metres is fine; the pit has its own way out.
+            c.face(t.x, t.y)
+            c.move(1.0, 0.0)
         return True
     c.pc.set_control_rotation(r)
     c.tap("IA_Fire")
@@ -339,7 +343,9 @@ def fight(c, d, name):
                 IS.inject_action(I + "IA_WeaponSlot", float(slot))
                 if sum(ammo(c)) > 0:
                     break
-        if mag + res < 30 and grab_loot(c):
+        # Loot only when nobody is in your face: walking into a fuel tanker after an ammo box while three Rushers hit
+        # you stalled the yard arena for 75 s (17.12.2026).
+        if mag + res < 30 and not close and grab_loot(c):
             return
         l = c.loc()
         if in_pit(l.x, l.y, c.feet()) and c.now() - blind["since"] > 3.0:

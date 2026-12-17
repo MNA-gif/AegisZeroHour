@@ -1170,6 +1170,11 @@ bool AAegisEnemyBase::StartAttack(AActor* Target)
 	{
 		return false;
 	}
+	// Review 14.12 #5: a boss attack and the generic melee / ranged attack never run at the same time.
+	if (BossComp && BossComp->IsAttackAnimating())
+	{
+		return false;
+	}
 	AttackTarget = Target;
 	AttackPhase = EAegisAttackPhase::Telegraph;
 	AttackPhaseEndTime = LocalTime + GetAttackTelegraphTime();

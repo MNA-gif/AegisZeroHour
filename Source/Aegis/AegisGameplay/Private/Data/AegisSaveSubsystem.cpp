@@ -39,13 +39,61 @@ void UAegisSaveSubsystem::BindPlayer(AAegisPlayerCharacter* Player)
 void UAegisSaveSubsystem::HandlePlayerDied()
 {
 	++Deaths;
-	if (AutoRespawnDelay > 0.f && HasCheckpoint() && GetWorld())
+	// Review 14.12 #1: with no checkpoint yet the player used to stay dead for ever; now the level start is the fallback.
+	if (AutoRespawnDelay > 0.f && (HasCheckpoint() || bHasLevelStart) && GetWorld())
 	{
-		GetWorld()->GetTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateLambda([this]()
+		GetWorld()->GetTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
-			RespawnAtCheckpoint(BoundPlayer.Get());
+			AAegisPlayerCharacter* P = BoundPlayer.Get();
+			if (!P || !P->IsDead()) { return; }   // a test or the menu already brought the player back
+			if (!RespawnAtCheckpoint(P)) { RespawnAtLevelStart(P); }
 		}), AutoRespawnDelay, false);
 	}
+}
+
+FName UAegisSaveSubsystem::CurrentMap() const
+{
+	const UWorld* World = GetWorld();
+	return World ? FName(*UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())) : NAME_None;
+}
+
+void UAegisSaveSubsystem::BeginLevel(AAegisPlayerCharacter* Player)
+{
+	if (!Player) { return; }
+	BindPlayer(Player);
+	LevelStartTransform = Player->GetActorTransform();
+	bHasLevelStart = true;
+	// The subsystem outlives the map: a checkpoint from the previous chapter would respawn the player at its
+	// coordinates in this map. A slot load (front end) runs after this and sets its own checkpoint.
+	if (HasCheckpoint() && CheckpointMap != CurrentMap())
+	{
+		UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Checkpoint %s belongs to %s, dropped in %s"), *CurrentCheckpoint.ToString(), *CheckpointMap.ToString(), *CurrentMap().ToString());
+		CurrentCheckpoint = NAME_None;
+		CheckpointState = nullptr;
+	}
+	if (CarryOver)
+	{
+		UAegisSaveGame* C = CarryOver;
+		CarryOver = nullptr;
+		Apply(C, Player);
+		if (C->Health > 0.f) { Player->SetVitals(C->Health, C->Armor); }
+		UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Carry-over applied: %d weapons"), C->Weapons.Num());
+	}
+}
+
+void UAegisSaveSubsystem::CaptureCarryOver(AAegisPlayerCharacter* Player)
+{
+	if (!Player) { return; }
+	CarryOver = Capture(Player);
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Carry-over captured: %d weapons"), CarryOver->Weapons.Num());
+}
+
+bool UAegisSaveSubsystem::RespawnAtLevelStart(AAegisPlayerCharacter* Player)
+{
+	if (!Player || !bHasLevelStart) { return false; }
+	Player->ReviveAt(LevelStartTransform);
+	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Respawn at the level start"));
+	return true;
 }
 
 UAegisSaveGame* UAegisSaveSubsystem::Capture(AAegisPlayerCharacter* Player) const
@@ -128,6 +176,7 @@ void UAegisSaveSubsystem::ActivateCheckpoint(FName CheckpointId, const FTransfor
 	BindPlayer(Player);
 	CurrentCheckpoint = CheckpointId;
 	CheckpointTransform = Where;
+	CheckpointMap = CurrentMap();
 	CheckpointState = Capture(Player);
 	UGameplayStatics::SaveGameToSlot(CheckpointState, SlotName(AutoSlot), 0);
 	UE_LOG(LogAegisGameplay, Log, TEXT("[Save] Checkpoint %s, auto save written"), *CheckpointId.ToString());
@@ -157,6 +206,7 @@ bool UAegisSaveSubsystem::LoadFromSlot(int32 Slot, AAegisPlayerCharacter* Player
 	BindPlayer(Player);
 	CurrentCheckpoint = S->CheckpointId;
 	CheckpointTransform = S->CheckpointTransform;
+	CheckpointMap = S->ChapterMap.IsNone() ? CurrentMap() : S->ChapterMap;
 	CheckpointState = S;
 	Apply(S, Player);
 	if (Player)
@@ -196,6 +246,7 @@ void UAegisSaveSubsystem::NewGame()
 {
 	CurrentCheckpoint = NAME_None;
 	CheckpointState = nullptr;
+	CarryOver = nullptr;
 	Deaths = 0;
 	if (UAegisModSubsystem* M = UAegisModSubsystem::Get(this)) { M->ResetMods(); }
 	if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this)) { E->ResetEconomy(); }

@@ -199,7 +199,12 @@ def scenario(c):
     closed = entry.get_open_alpha() < 1.0
     c.console("aegis.Arena.Skip")
     yield from wait(c, (c.data.door_move_time or 0.0) + 0.3)
-    gone = all((not unreal.SystemLibrary.is_valid(e)) or e.is_actor_being_destroyed() for e in doomed)
+    def removed(e):
+        try:
+            return (not unreal.SystemLibrary.is_valid(e)) or e.is_actor_being_destroyed()
+        except Exception:
+            return True       # the wrapper of a destroyed, garbage-collected actor cannot even be passed to IsValid
+    gone = all(removed(e) for e in doomed)
     check("aegis.Arena.Skip ends the active arena: enemies removed, doors open",
           closed and d2.get_state() == S.CLEARED and gone and entry.get_open_alpha() == 1.0 and exit_.get_open_alpha() == 1.0,
           "doors were closing %s, state %s, %d enemies removed %s" % (closed, d2.get_state(), len(doomed), gone))

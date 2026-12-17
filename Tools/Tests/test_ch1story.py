@@ -1,0 +1,180 @@
+# GDD §7.1 / review 14.12.2026 · PIE test on L_Ch1_RustyRain for the 17.12.2026 fixes (Tools/Env/place_ch1_story.py):
+# story lines, the Breacher after Malik, death before the first checkpoint (respawn at the chapter start), the death
+# screen state (no input while dead), KillZ, and the chapter carry-over into L_Ch2 (weapons go with the player, the
+# Chapter 1 checkpoint does not).
+# How to run: suite "ch1story" in Tools/Tests/run_suites.py. Results: Saved/Tests/ch1story_results.txt
+
+import unreal, builtins, os
+
+V = unreal.Vector
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+OUT = os.path.join(PROJECT, "Saved", "Tests", "ch1story_results.txt")
+RESULTS = []
+
+
+def check(name, ok, detail):
+    RESULTS.append(("PASS" if ok else "FAIL", name, detail))
+
+
+class Ctx:
+    def refresh(self):
+        w = unreal.EditorLevelLibrary.get_pie_worlds(False)[0]
+        self.world = w
+        self.pc = unreal.GameplayStatics.get_player_controller(w, 0)
+        self.pawn = self.pc.get_controlled_pawn() if self.pc else None
+        self.labels = {a.get_actor_label(): a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor)}
+
+    def __init__(self):
+        self.refresh()
+
+    def now(self): return unreal.GameplayStatics.get_time_seconds(self.world)
+    def console(self, cmd): unreal.SystemLibrary.execute_console_command(self.world, cmd)
+    def of(self, cls): return list(unreal.GameplayStatics.get_all_actors_of_class(self.world, cls))
+    def weapons(self): return [str(n) for n in self.pawn.get_weapon_inventory().get_weapon_ids()]
+
+    def place(self, x, y, z, yaw=0.0):
+        self.pawn.set_actor_location(V(x, y, z + 100), False, True)
+        self.pc.set_control_rotation(unreal.Rotator(0, 0, yaw))
+
+
+def wait(c, seconds, each=None):
+    t0 = c.now()
+    while c.now() - t0 < seconds:
+        if each: each()
+        yield
+
+
+def until(c, fn, timeout):
+    t0 = c.now()
+    while not fn() and c.now() - t0 < timeout:
+        yield
+
+
+def save(c):
+    return unreal.AegisSaveSubsystem.get(c.world)
+
+
+def scenario(c):
+    yield from wait(c, 1.0)
+    brief = c.labels.get("Ch1_Story_Briefing")
+    check("Opening briefing (VALKYRIE, Vural, Kaelen) plays at the chapter start", brief is not None and brief.has_started(),
+          "started %s" % (brief and brief.has_started()))
+    # Death before the first checkpoint: respawn at the chapter start, input off while dead.
+    c.console("aegis.God 0")
+    s = save(c)
+    start = c.pawn.get_actor_location()
+    has_cp = s.has_checkpoint()
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, c.pawn, 1.0e6, unreal.GameplayTag(), None)
+    yield from wait(c, 0.3)
+    dead = c.pawn.is_dead()
+    p0 = c.pawn.get_actor_location()
+    yield from wait(c, 0.6, lambda: unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_Move", 0.0, 1.0, 0.0))
+    no_input = (c.pawn.get_actor_location() - p0).length() < 20
+    yield from until(c, lambda: not c.pawn.is_dead(), 6.0)
+    back = not c.pawn.is_dead() and (c.pawn.get_actor_location() - start).length() < 400 
+    check("Death before the first checkpoint respawns at the chapter start after 3 s (review #1), no input while dead (review #4)",
+          not has_cp and dead and no_input and back, "checkpoint before %s, dead %s, input off %s, back at start %s"
+          % (has_cp, dead, no_input, back))
+    # KillZ: out to sea beyond the sea bed.
+    c.place(26000, 6000, -1500)
+    yield from until(c, lambda: c.pawn.is_dead(), 4.0)
+    died = c.pawn.is_dead()
+    yield from until(c, lambda: not c.pawn.is_dead(), 6.0)
+    check("Walking off the sea bed: KillZ -2500 kills and respawns (review #2, no endless fall)",
+          died and not c.pawn.is_dead() and c.pawn.get_actor_location().z > -400, "died %s, now %s" % (died, c.pawn.get_actor_location()))
+    c.console("aegis.God 1")
+    # The empty cell.
+    cell = c.labels.get("Ch1_Story_EmptyCell")
+    c.place(14700, -1300, 0)
+    yield from until(c, lambda: cell.has_started(), 2.0)
+    check("The empty cell plays 'Geç kaldık' and Vural's order", cell.has_started(), "started %s" % cell.has_started())
+    # Malik down -> Breacher on the jetty, then his last words + Emre.
+    malik = c.labels["F1_Pier_Boss_Malik"]
+    pick = c.labels["Ch1_Weapon_Breacher_FromMalik"]
+    hidden = not pick.is_available()
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, malik, 1.0e6, unreal.GameplayTag(), None)
+    yield from until(c, lambda: malik.is_dead(), 5.0)
+    yield from until(c, lambda: pick.is_available(), 3.0)
+    shown = pick.is_available()
+    c.place(23300, -1100, 0)                  # walking up the jetty passes the trigger first
+    yield from until(c, lambda: c.labels["Ch1_Story_AfterMalik"].has_started(), 3.0)
+    pl = pick.get_actor_location()
+    c.place(pl.x, pl.y, 0)
+    yield from until(c, lambda: "Breacher" in c.weapons(), 3.0)
+    after = c.labels["Ch1_Story_AfterMalik"]
+    yield from until(c, lambda: after.has_started(), 3.0)
+    check("GDD §7.1 loot: the Breacher appears on the jetty only after Malik is down and is taken by walking in",
+          hidden and shown and "Breacher" in c.weapons(), "hidden before %s, shown %s, weapons %s" % (hidden, shown, c.weapons()))
+    check("After Malik: his last words, the suppressor failure and Emre's arrival play", after.has_started(), "started %s" % after.has_started())
+    # Carry-over into Chapter 2: an extra weapon must survive the map change.
+    c.pawn.get_weapon_inventory().add_weapon_by_id("Vektor")
+    cp1 = str(save(c).get_checkpoint_id())
+    ui = unreal.AegisInGameUISubsystem.get(c.world)
+    ex = c.of(unreal.AegisChapterExit)[0]
+    ex.end_chapter()                          # the helipad: chapter report, then Continue -> next chapter
+    nxt = "L_Ch2_WhiteSilence"
+    for _ in range(60):
+        for _f in range(15):                  # frames: the report pauses game time
+            yield
+        try:
+            if not ui.is_report_open():
+                break
+            ui.report_advance()
+        except Exception:
+            break                             # Continue opened the next map: this world (and its subsystem) is gone
+    for _ in range(600):      # frames; the world changes under us
+        yield
+        try:
+            w = unreal.EditorLevelLibrary.get_pie_worlds(False)
+            if w and "L_Ch2" in w[0].get_name():
+                break
+        except Exception:
+            pass
+    yield from (None for _ in range(120))
+    c.refresh()
+    yield from wait(c, 1.0)
+    in2 = "L_Ch2" in c.world.get_name()
+    w = c.weapons() if c.pawn else []
+    cp2 = str(save(c).get_checkpoint_id())
+    check("Chapter exit -> %s: weapons carry over (Vektor, Breacher) and the Chapter 1 checkpoint is dropped" % nxt.split("/")[-1],
+          in2 and "Vektor" in w and "Breacher" in w and not cp2.startswith("Ch1"),
+          "map %s, weapons %s, checkpoint ch1 %s -> %s" % (c.world.get_name(), w, cp1, cp2))
+
+
+def run():
+    unreal.PerformanceService.set_background_throttling(False)
+    RESULTS.clear()
+    c = Ctx()
+    state = {"gen": scenario(c), "done": False, "handle": None}
+
+    def finish():
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        try:
+            c.console("aegis.God 0")
+        except Exception:
+            pass
+        unreal.PerformanceService.set_background_throttling(True)
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        passed = sum(1 for r in RESULTS if r[0] == "PASS")
+        lines = ["%s  %s  (%s)" % r for r in RESULTS] + ["TOTAL %d passed, %d failed" % (passed, len(RESULTS) - passed)]
+        with open(OUT, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        state["done"] = True
+
+    def tick(dt):
+        if state["done"]:
+            return
+        try:
+            next(state["gen"])
+        except StopIteration:
+            finish()
+        except Exception:
+            import traceback
+            RESULTS.append(("FAIL", "crashed", traceback.format_exc().replace("\n", " | "))); finish()
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+    builtins.aegis_ch1story_results = RESULTS
+    print("ch1story test started ->", OUT)
+
+
+run()

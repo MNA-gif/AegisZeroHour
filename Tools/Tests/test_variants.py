@@ -206,8 +206,15 @@ def scenario(c):
     shells = list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisMortarShell))
     check("Mutant leaves a blast ring when it dies", mu.is_dead() and len(shells) >= 1, "shells %d" % len(shells))
     hp = c.pawn.get_health() + c.pawn.get_armor()
+    # Count the blast's damage itself: the mutant's armor chips / loot can land on the player and be picked up in the same
+    # 2 s, which made the health + armor difference too small (17.12.2026).
+    taken = []
+    cb = lambda r: taken.append(r.armor_damage + r.health_damage)
+    c.pawn.on_damaged.add_callable(cb)
     yield from wait(c, 2.4)
-    check("Standing in the ring after 2 s hurts", hp - (c.pawn.get_health() + c.pawn.get_armor()) >= 15, "%.0f -> %.0f" % (hp, c.pawn.get_health() + c.pawn.get_armor()))
+    c.pawn.on_damaged.remove_callable(cb)
+    check("Standing in the ring after 2 s hurts", sum(taken) >= 15,
+          "damage taken %.0f (health + armor %.0f -> %.0f)" % (sum(taken), hp, c.pawn.get_health() + c.pawn.get_armor()))
     c.pawn.heal(1000.0)
     c.console("aegis.God 1")
     c.pawn.set_actor_location(V(-2800, 2500, 100), False, True)
