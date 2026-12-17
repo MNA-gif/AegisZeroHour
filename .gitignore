@@ -37,6 +37,13 @@ Content/Collections/
 Content/ParagonKallari/
 Content/ParagonLtBelica/
 Content/ParagonMurdock/
+# Every other Paragon hero, plus the Fab packs for chapters 2-3 (docs/art/CH2_CH3_ART_PLAN.md)
+Content/Paragon*/
+Content/Frostscape/
+Content/InspectionSystemPro/
+Content/Megascans/
+Content/MSPresets/
+Content/Localization/
 Content/Weapons/
 Content/Effects/
 

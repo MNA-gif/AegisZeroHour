@@ -3,7 +3,9 @@
 **Owner:** Emrecan Garip · **Date:** 15.12.2026
 **Related:** `ART_DIRECTION.md` (rules), `ART_PIPELINE.md` (how), `ASSET_LIST.md` (what exists).
 
-This plan answers three questions: what every chapter still needs to look finished, where each asset comes from (Tripo, Fab or our own Blender work), and in which order we make it with the budget we have.
+> **Update 16.12.2026:** we cut the game down to three chapters. For Chapters 2 and 3, follow `CH2_CH3_ART_PLAN.md`. I'm keeping this file because it records how we got here and what Chapters 4–5 would need if we ever pick them up again.
+
+I wrote this plan when our Tripo credits ran out, to work out three things: what each chapter still needs before it looks finished, where each asset should come from (Tripo, Fab or our own Blender work), and what order to make things in with the budget we had left.
 
 ---
 
