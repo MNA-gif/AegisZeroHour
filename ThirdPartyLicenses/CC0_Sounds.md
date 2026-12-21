@@ -33,6 +33,21 @@ in SFX_Slam, Chain_*, Glory_*, GlassCannon_*, Break_Concrete and Land_Metal. Use
 | SFX_Explosion_Big (used: `DA_TelegraphFX.BlastSound`) | Chunky Explosion.mp3 | Chunky Explosion | Joth | https://opengameart.org/content/chunky-explosion |
 | SFX_Explosion_01 .. 04 | explosion1.ogg, explosion2.ogg, explosion3.ogg, explosions4.ogg | Explosions | EZduzziteh | https://opengameart.org/content/explosions-4 |
 
+## Gore sounds (CC0 1.0, OpenGameArt), downloaded 22.12.2026
+
+Mixed by `Tools/Content/make_gore_mixes.py` into `Tools/Content/Audio/Gore` (39 WAVs), imported by `setup_gore_sounds.py` as
+`Content/Aegis/Audio/SFX/Gore/SFX_Gore_*` (BoneCrack, LimbTear, HeadPop, BloodSpurt, BloodSplat, FleshHit, Grab, Slice). LimbTear, HeadPop and
+Slice also carry the older SFX_Glory_Rip / HeadPop / Stab mixes as a quiet layer (those contain Lyra sounds, see below: Unreal projects only).
+
+| Pack (file) | Author | Page |
+|---|---|---|
+| Fleshy Bone Break/Snap SFX (wet_breaks.zip) | Zane Little Music | https://opengameart.org/content/fleshy-bone-breaksnap-sfx |
+| Deep Bone Crack/Break SFX (deep_breaks.zip) | Zane Little Music | https://opengameart.org/content/deep-bone-crackbreak-sfx |
+| Ripping Into Meat (rippingintomeat.mp3) | Eldritch Grim | https://opengameart.org/content/ripping-into-meat |
+| 8 wet squish, slurp impacts | independent.nu, uploaded by qubodup | https://opengameart.org/content/8-wet-squish-slurp-impacts |
+| 2 wooden squish splatter sequences | independent.nu, uploaded by qubodup | https://opengameart.org/content/2-wooden-squish-splatter-sequences |
+| Squish Sounds Effects (8 files) | EZduzziteh | https://opengameart.org/content/squish-sounds-effects |
+
 ## Helicopter sounds (CC0 1.0, OpenGameArt), downloaded 20.12.2026
 
 Built by `Tools/Content/make_heli_loop.py` (the MP3/OGG were decoded by importing them into Unreal and exporting WAV).

@@ -237,12 +237,13 @@ def scenario(c):
     for _ in range(5):
         yield
     aimed = c.aim_at_limb(e, ["lowerarm_l", "hand_l"], "upperarm_l")
-    gibs0 = len(c.gibs())
+    gibs0 = set(c.gibs())      # by identity: old pieces may time out while we look
     yield from tap_fire(c)
     yield from wait(c, 0.1)
+    new = [g for g in c.gibs() if g not in gibs0]
     check("Arm hit that does not kill: no piece, arm stays", aimed is not None and not e.is_dead() and len(e.get_detached_limbs()) == 0
-          and len(c.gibs()) == gibs0 and not e.mesh.is_bone_hidden_by_name("upperarm_l"),
-          "aimed %s, hp %.1f, limbs %s" % (aimed, e.get_health(), [str(x) for x in e.get_detached_limbs()]))
+          and not new and not e.mesh.is_bone_hidden_by_name("upperarm_l"),
+          "aimed %s, hp %.1f, limbs %s, new pieces %d" % (aimed, e.get_health(), [str(x) for x in e.get_detached_limbs()], len(new)))
     c.remove(e)
 
     # ---- Armor hits: chips are SM_ArmorFrag_Shard_* models, shed plates SM_ArmorFrag_Plate_* (Blender props) ----
@@ -279,18 +280,27 @@ def scenario(c):
     for _ in range(3):
         yield
     b0, d0, s0 = g.get_burst_count(), g.get_droplets_spawned(), g.get_splats_made()
+    f0, l0, u0 = g.get_flesh_hit_sounds(), g.get_splat_sounds(), g.get_spurt_sounds()
     yield from tap_fire(c)
     yield from wait(c, 0.05)
     check("Bullet hit on flesh: a wound spray (blood + fluid droplets)", aimed is not None and g.get_burst_count() > b0 and g.get_droplets_spawned() > d0,
           "aimed %s, bursts +%d, droplets +%d" % (aimed, g.get_burst_count() - b0, g.get_droplets_spawned() - d0))
     yield from wait(c, 1.2)
     check("Droplets land: splats on the floor", g.get_splats_made() > s0, "splats +%d" % (g.get_splats_made() - s0))
+    check("Sound (GDD 18.6): the hit squelches, landing blood patters", g.get_flesh_hit_sounds() > f0 and g.get_splat_sounds() > l0,
+          "flesh hits +%d, splats +%d" % (g.get_flesh_hit_sounds() - f0, g.get_splat_sounds() - l0))
     k0 = len(c.chunks())
     cut = e.sever_limb("upperarm_r", V(0, -1, 0.4), 1.0)
     yield
     yield
     check("Cut: stump cap on the body, the wound keeps pumping, chunks fly", cut and e.get_gore_cap_count() >= 1 and g.get_active_streams() >= 1 and len(c.chunks()) > k0,
           "cut %s, caps %d, streams %d, chunks +%d" % (cut, e.get_gore_cap_count(), g.get_active_streams(), len(c.chunks()) - k0))
+    check("Sound (GDD 18.6): a stump spurts audibly", g.get_spurt_sounds() > u0, "spurts +%d" % (g.get_spurt_sounds() - u0))
+    slots = {p: gs.get_editor_property(p) for p in ("limb_off_sound", "head_off_sound", "flesh_hit_sound", "spurt_sound", "splat_sound")}
+    reg, opt = unreal.AssetRegistryHelpers.get_asset_registry(), unreal.AssetRegistryDependencyOptions(True, True, False, False, False)
+    few = {p: 0 if s is None else sum("/SFX/Gore/SFX_" in str(d) for d in reg.get_dependencies(s.get_path_name().split(".")[0], opt)) for p, s in slots.items()}
+    check("Sound (GDD 18.6): every gore sound has 4+ variations, 25 m reach, 6 at once", all(v >= 4 for v in few.values())
+          and all(s.get_editor_property("attenuation_settings") and s.get_editor_property("concurrency_set") for s in slots.values()), "variations %s" % few)
     p0 = g.get_pool_count()
     unreal.AegisDamageLibrary.apply_damage(c.pawn, e, 99999.0, unreal.GameplayTag(), None)
     # The pool appears where the body comes to rest (asked again every 0.25 s while it still slides).

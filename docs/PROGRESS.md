@@ -13,10 +13,25 @@ Format per entry: date · name · Done / Next / Problems.
 5. [done] Takedown and glory kill animations, execution marker (§18.7, §18.8)
 6. [done] Night sky with stars (§18.4)
 7. [done] Explosive red barrels (§18.5)
-8. [next] Gore sounds from free, no-login sites (§18.6): candidates found on OpenGameArt (CC0), ask before each download
+8. [done] Gore sounds (§18.6): 39 sounds in 8 sets from CC0 recordings
+12. [next] Full playtest by Karahan; then fix what comes out of it
 9. [done] Prop scale (§18.9)
 10. [done] Dialogue ducking and mastered voices (§18.10)
 11. [done] Ch1 buildings remodelled in Blender, models in the repo (§18.11)
+
+---
+
+## 22.12.2026 · Karahan · Gore sounds and master limiter (§18.6)
+
+**Done:**
+- **8 gore sound sets, 39 sounds** (bone crack, limb tear, head pop, blood spurt, blood on the floor, bullet in flesh, grab, slice), 4-6 variations each, pitch +-8 %, silent at 25 m, at most 6 at once (the least important one stops). Used by bullet kills, barrels, glory kills and takedowns.
+- New sound points in the code: bullet in flesh, blood pumping from a stump (follows the body), blood landing near the camera. Slots and limits in `DA_Gore`.
+- **Master limiter:** the game had no limiter and clipped on a hit + head rip. `SUB_Master` / `SEP_Master_Limiter` (DefaultEngine.ini `MasterSubmix`), loudest recorded moment now -2.3 dBFS.
+- Rebuild: `make_gore_mixes.py <packs>`, `setup_gore_sounds.py`, `setup_master_limiter.py`. Licences: `ThirdPartyLicenses/CC0_Sounds.md`.
+
+**Tested (PIE):** `gore` 22/22 (3 new sound checks; the "arm stays" check no longer counts old pieces), `glory` 56/56, `takedown` 10/10, `barrel` 12/12, `enemy` 17/17, `voice` 13/13. The game output was recorded to WAV: arm / head off at 3 m clearly audible, at 18 m faint, no clipping.
+
+**Not tested:** nobody has listened to the sounds yet (levels and timing were measured only).
 
 ---
 

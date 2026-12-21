@@ -150,6 +150,16 @@ public:
 	// ---------- Sounds ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> LimbOffSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> HeadOffSound;
+	/** GDD §18.6: a bullet or blade in flesh (at most one per FleshHitInterval: a shotgun blast is one sound). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> FleshHitSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", Units = "s")) float FleshHitInterval = 0.06f;
+	/** Blood pumping out of a stump (streams at least SpurtMinStrength strong). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> SpurtSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0")) float SpurtMinStrength = 1.f;
+	/** Blood landing on a floor or wall within SplatSoundRange of the camera. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> SplatSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", Units = "s")) float SplatSoundInterval = 0.14f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", Units = "cm")) float SplatSoundRange = 1200.f;
 
 	// ---------- Pools ----------
 	/** A corpse starts a pool this long after death (lets the ragdoll settle); 0 = no pools. */

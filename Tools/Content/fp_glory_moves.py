@@ -342,7 +342,8 @@ def sounds():
     for key, name in (("stab", "SFX_Glory_Stab"), ("punch", "SFX_Glory_Punch"), ("stock", "SFX_Glory_StockHit"),
                       ("rip", "SFX_Glory_Rip"), ("pop", "SFX_Glory_HeadPop")):
         out[key] = unreal.load_asset("/Game/Aegis/Audio/SFX/" + name)
-    for key, name, fallback in (("crack", "SFX_Gore_BoneCrack", "rip"), ("grab", "SFX_Gore_Grab", "stock"), ("slice", "SFX_Gore_Slice", "stab"), ("charge", "SFX_Slam_Hydraulic", None)):
+    for key, name, fallback in (("crack", "SFX_Gore_BoneCrack", "rip"), ("grab", "SFX_Gore_Grab", "stock"), ("slice", "SFX_Gore_Slice", "stab"),
+                                ("rip", "SFX_Gore_LimbTear", "rip"), ("pop", "SFX_Gore_HeadPop", "pop"), ("charge", "SFX_Slam_Hydraulic", None)):
         path = "/Game/Aegis/Audio/SFX/" + name
         out[key] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else out.get(fallback)
     return out

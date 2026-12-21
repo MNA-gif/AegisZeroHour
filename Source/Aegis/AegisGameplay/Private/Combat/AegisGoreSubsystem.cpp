@@ -14,6 +14,8 @@
 #include "AegisGameplay.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 UAegisGoreSubsystem* UAegisGoreSubsystem::Get(const UObject* WorldContext, const UAegisGoreSettings* InSettings)
 {
@@ -232,6 +234,24 @@ void UAegisGoreSubsystem::StartStream(USceneComponent* Comp, FName Bone, const F
 	}
 	const float D = Duration > 0.f ? Duration : Settings->StreamDuration;
 	Streams.Add({ Comp, Bone, Dir.GetSafeNormal(), bWorldDir, D, D, 0.f, Strength, CyberShare });
+	if (Settings->SpurtSound && Strength >= Settings->SpurtMinStrength)
+	{
+		// Attached: the sound stays on the falling body.
+		UGameplayStatics::SpawnSoundAttached(Settings->SpurtSound, Comp, Bone);
+		++SpurtSounds;
+	}
+}
+
+void UAegisGoreSubsystem::PlayFleshHit(FVector Location, float Strength)
+{
+	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+	if (!Settings || !Settings->FleshHitSound || (LastFleshHit >= 0.0 && Now - LastFleshHit < Settings->FleshHitInterval))
+	{
+		return;
+	}
+	LastFleshHit = Now;
+	++FleshHitSounds;
+	UGameplayStatics::PlaySoundAtLocation(this, Settings->FleshHitSound, Location, FMath::Clamp(0.7f + 0.3f * Strength, 0.7f, 1.2f));
 }
 
 bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberShare)
@@ -356,6 +376,19 @@ void UAegisGoreSubsystem::Splat(const FHitResult& Hit, const FVector& Velocity, 
 	Decal->SetFadeOut(Settings->SplatLife, Settings->SplatFade, false);
 	Decal->SetVisibility(true);
 	Decal->MarkRenderStateDirty();
+
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (Settings->SplatSound && (LastSplatSound < 0.0 || Now - LastSplatSound >= Settings->SplatSoundInterval))
+	{
+		const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		if (Cam && FVector::DistSquared(Cam->GetCameraLocation(), Hit.ImpactPoint) < FMath::Square(Settings->SplatSoundRange))
+		{
+			LastSplatSound = Now;
+			++SplatSounds;
+			UGameplayStatics::PlaySoundAtLocation(this, Settings->SplatSound, Hit.ImpactPoint, FMath::GetMappedRangeValueClamped(
+				FVector2D(Settings->SplatSizeMin, Settings->SplatSizeMax), FVector2D(0.55f, 1.f), S));
+		}
+	}
 }
 
 void UAegisGoreSubsystem::Tick(float DeltaTime)

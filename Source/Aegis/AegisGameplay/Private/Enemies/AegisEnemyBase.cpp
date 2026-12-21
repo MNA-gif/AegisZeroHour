@@ -617,6 +617,7 @@ float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& Sh
 				{
 					Gore->SpawnExitSplatter(Hit.ImpactPoint, ShotDirection, S * EnemyData->BloodScale, Cyber >= 0.f ? Cyber : EnemyData->CyberFluidShare,
 						const_cast<AAegisEnemyBase*>(this));
+					Gore->PlayFleshHit(Hit.ImpactPoint, S);
 				}
 				const_cast<AAegisEnemyBase*>(this)->AddBodyBlood(GS->BodyBloodPerHit * FMath::Clamp(Damage / GS->HitDamageRef, 0.5f, 2.f) * Scale);
 				const_cast<AAegisEnemyBase*>(this)->AddBodyWound(Hit, FMath::Clamp(Damage / GS->HitDamageRef, 0.7f, 1.6f) * FMath::Max(Scale, 0.6f));

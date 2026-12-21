@@ -38,6 +38,12 @@ public:
 	/** A pool that grows under a body. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") bool SpawnPool(FVector Location, float Scale, float CyberShare);
 
+	/** GDD §18.6: a wet hit at Location (rate limited, see UAegisGoreSettings::FleshHitInterval). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void PlayFleshHit(FVector Location, float Strength);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetFleshHitSounds() const { return FleshHitSounds; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSpurtSounds() const { return SpurtSounds; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSplatSounds() const { return SplatSounds; }
+
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetLiveDroplets() const { return Drops.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetDropletsSpawned() const { return DropsSpawned; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSplatsMade() const { return SplatsMade; }
@@ -111,4 +117,9 @@ private:
 	int32 SplatsMade = 0;
 	int32 Bursts = 0;
 	int32 SparksSpawned = 0;
+	int32 FleshHitSounds = 0;
+	int32 SpurtSounds = 0;
+	int32 SplatSounds = 0;
+	double LastFleshHit = -1.0;		// real time: slow motion must not thin the sounds out
+	double LastSplatSound = -1.0;
 };

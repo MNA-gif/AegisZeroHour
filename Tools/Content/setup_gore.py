@@ -414,8 +414,8 @@ def run():
     da.set_editor_property("neck_cap", load(PROPS + "/SM_Gore_NeckCap"))
     da.set_editor_property("flesh_chunks", [load(PROPS + "/SM_Gore_Chunk_%s" % c) for c in "ABC"])
     da.set_editor_property("cyber_chunks", [load(PROPS + "/SM_Cyber_Chunk_%s" % c) for c in "AB"])
-    da.set_editor_property("limb_off_sound", load("/Game/Aegis/Audio/SFX/SFX_Glory_Rip"))
-    da.set_editor_property("head_off_sound", load("/Game/Aegis/Audio/SFX/SFX_Glory_HeadPop"))
+    da.set_editor_property("limb_off_sound", load("/Game/Aegis/Audio/SFX/SFX_Gore_LimbTear"))    # all gore sounds: setup_gore_sounds.py
+    da.set_editor_property("head_off_sound", load("/Game/Aegis/Audio/SFX/SFX_Gore_HeadPop"))
     for k, v in TUNING.items():
         da.set_editor_property(k, v)
     EAL.save_loaded_asset(da)

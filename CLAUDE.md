@@ -738,3 +738,6 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Procedural hash noise: `frac(p * 0.1031)` is 0 on the axes and draws a seam there; add an offset (`+ 0.37`).
 - Actor bounds of anything with a light (stashes, explosive barrels) include the light radius: measure the mesh component, or use `box_overlap_actors`.
 - Chapter 1 buildings: grey-box walls keep collision and navmesh, the Blender shells on top are NoCollision (`Tools/Env/place_ch1_buildings.py`, folder `WorldPass/Buildings`, can be run again).
+- Hearing the game from a script: `unreal.AudioMixerLibrary.start_recording_output(pie_world, s)` / `stop_recording_output(..., WAV_FILE, name, folder)`, with `bAllowBackgroundAudio` on before PIE starts. Measure per channel (`ffmpeg astats`): the stereo layout is "unknown" and a mono downmix reads up to 3 dB too loud.
+- `SoundCueService.list_nodes` returns nothing while PIE runs: count a cue's waves through the AssetRegistry dependencies.
+- `make_gore_sfx.py` is the retired synthesiser, but `make_slam_sfx.py` still imports it; the gore sounds come from `make_gore_mixes.py`.
