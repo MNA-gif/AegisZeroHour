@@ -9,18 +9,17 @@
 #include "Data/AegisExplosiveData.h"
 #include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisEnemyBase.h"
+#include "Environment/AegisFireballFX.h"
 #include "Environment/AegisFireFX.h"
 #include "Environment/AegisShockwaveFX.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "Components/DecalComponent.h"
-#include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraFunctionLibrary.h"
 #include "Sound/SoundBase.h"
 
@@ -77,9 +76,7 @@ void AAegisExplosiveBarrel::Tick(float DeltaSeconds)
 		Flash->SetIntensity(FMath::FRandRange(20.f, 90.f));
 		FuseLeft -= DeltaSeconds;
 		if (FuseLeft <= 0.f) { Explode(); }
-		return;
 	}
-	if (LookAge >= 0.f) { UpdateLook(DeltaSeconds); }
 }
 
 bool AAegisExplosiveBarrel::IsBehindWall(const FVector& Centre, const AActor* Target) const
@@ -166,8 +163,7 @@ void AAegisExplosiveBarrel::HurtPlayer(const FVector& Centre)
 void AAegisExplosiveBarrel::StartLook(const FVector& Centre)
 {
 	const UAegisExplosiveData* D = Explosive;
-	LookAge = 0.f;
-	SetActorTickEnabled(true);
+	SetActorTickEnabled(false);
 	if (D->ExplosionFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D->ExplosionFX, Centre, FRotator::ZeroRotator, FVector(D->ExplosionFXScale)); }
 	if (D->ExplosionSound) { UGameplayStatics::PlaySoundAtLocation(this, D->ExplosionSound, Centre, 1.f, FMath::FRandRange(0.92f, 1.06f)); }
 	if (D->MetalSound) { UGameplayStatics::PlaySoundAtLocation(this, D->MetalSound, Centre, 0.9f, FMath::FRandRange(0.7f, 0.85f)); }
@@ -201,58 +197,6 @@ void AAegisExplosiveBarrel::StartLook(const FVector& Centre)
 		}
 	}
 
-	Flash->SetWorldLocation(Centre + FVector(0.f, 0.f, 120.f));
-	Flash->SetAttenuationRadius(D->Radius * 2.6f);
-	Flash->SetIntensity(D->LightIntensity);
-	Flash->SetVisibility(true);
-	for (int32 i = 0; i < D->FireballCards && D->FireballMaterial; ++i)
-	{
-		UMaterialBillboardComponent* Card = NewObject<UMaterialBillboardComponent>(this);
-		Card->SetupAttachment(Mesh);
-		Card->SetUsingAbsoluteLocation(true); Card->SetUsingAbsoluteScale(true); Card->SetUsingAbsoluteRotation(true);
-		Card->SetCastShadow(false);
-		Card->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(D->FireballMaterial, this);
-		Mid->SetScalarParameterValue(TEXT("Seed"), FMath::FRandRange(0.f, 50.f));
-		Mid->SetScalarParameterValue(TEXT("Intensity"), 0.f);
-		const float Size = D->FireballSize * FMath::FRandRange(0.6f, 1.f);
-		Card->AddElement(Mid, nullptr, false, Size * 0.5f, Size * 0.5f, nullptr);
-		FVector Dir = FMath::VRand(); Dir.Z = FMath::Abs(Dir.Z);
-		Card->SetWorldLocation(Centre + Dir * 25.f);
-		Card->RegisterComponent();
-		Cards.Add(Card);
-		CardMaterials.Add(Mid);
-		CardVelocity.Add(Dir * FMath::FRandRange(180.f, 520.f) + FVector(0.f, 0.f, 160.f));
-		CardSize.Add(Size);
-	}
-}
-
-void AAegisExplosiveBarrel::UpdateLook(float Dt)
-{
-	const UAegisExplosiveData* D = Explosive;
-	LookAge += Dt;
-	const float L = FMath::Clamp(LookAge / D->LightSeconds, 0.f, 1.f);
-	Flash->SetIntensity(D->LightIntensity * FMath::Square(1.f - L));
-	if (L >= 1.f) { Flash->SetVisibility(false); }
-	const float A = FMath::Clamp(LookAge / D->FireballSeconds, 0.f, 1.f);
-	for (int32 i = 0; i < Cards.Num(); ++i)
-	{
-		if (!Cards[i]) { continue; }
-		CardVelocity[i] *= FMath::Exp(-3.f * Dt);
-		Cards[i]->AddWorldOffset((CardVelocity[i] + FVector(0.f, 0.f, 90.f)) * Dt);
-		const float Grow = CardSize[i] * 0.5f * (0.45f + 0.75f * (1.f - FMath::Square(1.f - A)));
-		if (Cards[i]->Elements.Num() > 0)
-		{
-			Cards[i]->Elements[0].BaseSizeX = Grow;
-			Cards[i]->Elements[0].BaseSizeY = Grow;
-			Cards[i]->MarkRenderStateDirty();
-		}
-		CardMaterials[i]->SetScalarParameterValue(TEXT("Intensity"), D->FireballIntensity * FMath::Square(1.f - A));
-	}
-	if (A >= 1.f)
-	{
-		for (UMaterialBillboardComponent* C : Cards) { if (C) { C->DestroyComponent(); } }
-		Cards.Reset(); CardMaterials.Reset(); CardVelocity.Reset(); CardSize.Reset();
-	}
-	if (A >= 1.f && L >= 1.f) { LookAge = -1.f; SetActorTickEnabled(false); }
+	Flash->SetVisibility(false);   // the fuse flicker; the blast has its own light
+	AAegisFireballFX::SpawnFireball(GetWorld(), D, Centre);
 }

@@ -45,6 +45,7 @@ private:
 	UPROPERTY() TObjectPtr<UAudioComponent> FireAudio;
 	UPROPERTY() TObjectPtr<const UAegisTelegraphFXSettings> FX;
 	TWeakObjectPtr<AActor> Source;
+	TWeakObjectPtr<class AAegisFireFX> OwnFire;   // our own flames, when the Niagara fire is not in this copy of the project
 	FTimerHandle FireTimer;
 	float Delay = 1.5f;
 	float Age = 0.f;

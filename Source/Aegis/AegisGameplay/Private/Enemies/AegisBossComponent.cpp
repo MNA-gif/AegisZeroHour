@@ -241,8 +241,8 @@ void UAegisBossComponent::BeginAttack(const FAegisBossAttack& A)
 	if (A.Type == EAegisBossAttackType::MortarRain || A.Type == EAegisBossAttackType::FuelThrow)
 	{
 		// The red circles appear at once and the telegraph is their flight time.
-		AttackStrikeAt = Time;
 		ExecuteAttack();
+		AttackStrikeAt = 0.0;   // done: the tick must not strike a second time (it doubled every circle and its damage)
 		AttackEnd = Time + 0.6;
 	}
 	++Done.FindOrAdd((uint8)A.Type);

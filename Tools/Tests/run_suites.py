@@ -38,6 +38,18 @@ def log(s):
 
 
 def tick(dt):
+    # load_level pumps Slate, which calls this again in the middle of the load: saving the level or starting PIE from in there
+    # crashed the editor or left it in an endless error loop (22.12.2026).
+    if st.get("busy"):
+        return
+    st["busy"] = True
+    try:
+        step()
+    finally:
+        st["busy"] = False
+
+
+def step():
     try:
         if st["i"] >= len(SUITES):
             unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 0")
@@ -60,6 +72,10 @@ def tick(dt):
             cur = ew0.get_path_name().split(".")[0]
             if cur != want:
                 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(want)
+                st["loaded"] = time.time()
+                return
+            # Let a fresh level settle (its meshes compile in the background).
+            if now - st.get("loaded", 0.0) < 8.0:
                 return
             # Wait for an async navmesh build (RebuildNavigation): PIE copies the navmesh as it is, an unfinished one has no paths.
             ew = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

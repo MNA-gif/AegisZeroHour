@@ -52,12 +52,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UAegisSlamFXSettings> ShockFX;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UMaterialInterface> ScorchDecal;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0", Units = "cm")) float ScorchSize = 260.f;
-	/** The fireball: bright flame cards that swell and rise for FireballSeconds. */
+	/** The fireball: boiling fire cards (M_Fireball) that burst open, cool down to black smoke and rise for FireballSeconds. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UMaterialInterface> FireballMaterial;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) int32 FireballCards = 9;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0", Units = "cm")) float FireballSize = 330.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.05", Units = "s")) float FireballSeconds = 0.75f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) float FireballIntensity = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) int32 FireballCards = 8;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0", Units = "cm")) float FireballSize = 380.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0.05", Units = "s")) float FireballSeconds = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0")) float FireballIntensity = 3.2f;
 	/** What burns on the spot afterwards (flames + black smoke column). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UAegisFireData> AfterFire;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0", Units = "s")) float AfterFireSeconds = 8.f;

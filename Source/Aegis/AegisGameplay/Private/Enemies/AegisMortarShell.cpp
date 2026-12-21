@@ -16,6 +16,10 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "Data/AegisExplosiveData.h"
+#include "Data/AegisFireData.h"
+#include "Environment/AegisFireballFX.h"
+#include "Environment/AegisFireFX.h"
 
 AAegisMortarShell::AAegisMortarShell()
 {
@@ -71,6 +75,7 @@ int32 AAegisMortarShell::GetFireCount() const
 {
 	int32 N = 0;
 	for (const UNiagaraComponent* F : Fires) { if (F && F->IsActive()) { ++N; } }
+	if (OwnFire.IsValid()) { N += OwnFire->GetFlameCount(); }
 	return N;
 }
 
@@ -119,7 +124,31 @@ void AAegisMortarShell::Explode()
 				B->Activate(true);
 			}
 		}
+		else if (const UAegisExplosiveData* Own = FX->OwnBlast.LoadSynchronous())
+		{
+			// Orange attacks burn as fire; other colours (ice, plasma) push the fire towards their own hue.
+			const float Top = FMath::Max3(Tint.R, Tint.G, Tint.B);
+			const FLinearColor Hue = Top > 0.f ? Tint * (1.f / Top) : FLinearColor::White;
+			const bool bFireLike = Hue.R >= Hue.G && Hue.G >= Hue.B;
+			AAegisFireballFX::SpawnFireball(GetWorld(), Own, GetActorLocation() + FVector(0.f, 0.f, 50.f), Radius / FX->OwnBlastRadius,
+				bFireLike ? FLinearColor::White : FLinearColor(Hue.R * 0.6f, Hue.G * 1.4f, Hue.B * 5.f));
+		}
 		if (FX->BlastSound) { UGameplayStatics::PlaySoundAtLocation(this, FX->BlastSound, GetActorLocation(), FX->BlastVolume); }
+		UAegisFireData* OwnLook = (bLeavesFire && !FX->FireSystem) ? FX->OwnFire.LoadSynchronous() : nullptr;
+		if (OwnLook)
+		{
+			const FTransform Xf(FRotator::ZeroRotator, GetActorLocation());
+			if (AAegisFireFX* F = GetWorld()->SpawnActorDeferred<AAegisFireFX>(AAegisFireFX::StaticClass(), Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				F->Data = OwnLook;
+				F->Radius = Radius * FX->FireSpread;
+				F->Seed = FMath::Rand();
+				F->FinishSpawning(Xf);
+				F->BurnOut(FX->FireSeconds + 1.5f);
+				OwnFire = F;
+				Life = FX->FireSeconds + 2.5f;
+			}
+		}
 		if (bLeavesFire && FX->FireSystem && FX->FireCount > 0)
 		{
 			const int32 Ring = FX->FireCount - 1;

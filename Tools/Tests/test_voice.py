@@ -149,6 +149,8 @@ def scenario(c):
     check("Role shape icons drawn over visible enemies", c.hud.get_last_role_icon_count() >= 2, "icons %d" % c.hud.get_last_role_icon_count())
     for k, v in SAVED.items():
         S.set_editor_property(k, v)
+
+    # The ducking check (GDD 18.10) needs the chapter music: suite ch1, s_ducking.
     for a in c.spawned:
         c.park(a)
     c.console("aegis.AI.Freeze 0")

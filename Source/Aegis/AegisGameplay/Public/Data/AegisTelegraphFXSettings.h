@@ -10,6 +10,8 @@
 
 class UMaterialInterface;
 class UNiagaraSystem;
+class UAegisExplosiveData;
+class UAegisFireData;
 class USoundBase;
 class USoundAttenuation;
 
@@ -43,7 +45,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blast") TObjectPtr<USoundBase> BlastSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blast", meta = (ClampMin = "0")) float BlastVolume = 0.8f;
 
+	/** The blast without BlastSystem (it lives in a marketplace pack outside the repo): our own fireball, tinted by the attack colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blast") TSoftObjectPtr<UAegisExplosiveData> OwnBlast = TSoftObjectPtr<UAegisExplosiveData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/DA_ExplosiveBarrel.DA_ExplosiveBarrel")));
+	/** Attack radius (cm) at which our own fireball is as big as a barrel's. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blast", meta = (ClampMin = "1", Units = "cm")) float OwnBlastRadius = 380.f;
+
 	// ---------- Burning fuel (fuel throw only, look only: no damage) ----------
+	/** The fuel fire without FireSystem (same reason): our own flames. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire") TSoftObjectPtr<UAegisFireData> OwnFire = TSoftObjectPtr<UAegisFireData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Environment/DA_Fire_BarrelWreck.DA_Fire_BarrelWreck")));
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire") TObjectPtr<UNiagaraSystem> FireSystem;
 	/** Flames placed in the blast area: one in the middle, the rest on a circle at FireSpread x radius. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fire", meta = (ClampMin = "0")) int32 FireCount = 4;

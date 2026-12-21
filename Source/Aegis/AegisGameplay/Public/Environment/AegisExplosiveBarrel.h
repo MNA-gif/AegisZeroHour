@@ -10,8 +10,6 @@
 class UAegisExplosiveData;
 class UAegisSlamFXSettings;
 class UPointLightComponent;
-class UMaterialBillboardComponent;
-class UMaterialInstanceDynamic;
 class AAegisFireFX;
 class AAegisEnemyBase;
 
@@ -43,18 +41,12 @@ private:
 	void HurtEnemies(const FVector& Centre, AActor* Source);
 	void HurtPlayer(const FVector& Centre);
 	void StartLook(const FVector& Centre);
-	void UpdateLook(float DeltaSeconds);
 	bool IsBehindWall(const FVector& Centre, const AActor* Target) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Explosive") TObjectPtr<UPointLightComponent> Flash;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialBillboardComponent>> Cards;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> CardMaterials;
-	TArray<FVector> CardVelocity;
-	TArray<float> CardSize;
 	FVector BlastCentre = FVector::ZeroVector;
 	FVector LitFrom = FVector::ZeroVector;
 	float FuseLeft = -1.f;
-	float LookAge = -1.f;
 	float ExplodedAt = -1.f;
 	float LastPlayerDamage = 0.f;
 	int32 LastKills = 0;

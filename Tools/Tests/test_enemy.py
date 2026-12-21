@@ -193,8 +193,10 @@ def scenario(c):
           "healthy: %s, 4 m: %s, killable now %s (health %.1f)" % (ok_not_staggered, ok_far, r1.is_glory_killable(), r1.get_health()))
     c.put_player(0, -2220, r1)                          # 220 cm away
     rot_before = c.pc.get_control_rotation()
+    c.console("aegis.GloryKill.Force 0")                # head rip (1.1 s); without it the variation is random
     t0 = unreal.GameplayStatics.get_real_time_seconds(c.world)   # player clock = real time (hit-stops slow only the world)
     ok = c.pawn.try_glory_kill()
+    c.console("aegis.GloryKill.Force -1")
     yield
     blocked = c.pawn.is_in_glory_kill()
     n = len(c.player_hits)

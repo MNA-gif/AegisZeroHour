@@ -107,7 +107,7 @@ void AAegisArenaDirector::BeginWave(int32 Index)
 	WaveSpentPoints = 0;
 	GroupSpentPoints = 0;
 	bSendingGroup = false;
-	WaveStartTime = GetWorld()->GetTimeSeconds() + ArenaData->WaveStartDelay;
+	WaveStartTime = GetWorld()->GetTimeSeconds() + (Index == 0 ? ArenaData->FirstWaveDelay : ArenaData->WaveStartDelay);
 	const FAegisArenaWave* Wave = GetWave();
 	UE_LOG(LogAegisGameplay, Log, TEXT("[Arena] wave %d/%d: budget %d, group %d, refill below %d"),
 		Index + 1, ArenaData->Waves.Num(), Wave ? Wave->Budget : 0, Wave ? Wave->GroupPoints : 0, Wave ? Wave->RefillBelowPoints : 0);

@@ -69,7 +69,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "cm"))
 	float LeashDistance = 4500.f;
 
-	/** Pause before the first and each next wave. Not in GDD. */
+	/** Pause between the doors locking and the first enemy. Short: locked doors with nothing happening feel broken. Not in GDD (Karahan 22.12.2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
+	float FirstWaveDelay = 1.2f;
+
+	/** The breather before each next wave. Not in GDD. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
 	float WaveStartDelay = 2.f;
 

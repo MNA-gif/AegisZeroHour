@@ -731,3 +731,10 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Decal materials: set the blend mode before the decal domain (a decal may not be opaque).
 - ElevenLabs voice lines arrive at about -27 LUFS: master them with `Tools/Content/master_vo.py`, or music drowns them.
 - In a PIE test, reload before aiming: a reload between the aim and the shot (2 s) leaves the enemy time to change its pose.
+- A sky dome mesh must use the NoCollision profile, or every trace and overlap near the level edge hits it.
+- A Slate tick callback is called again INSIDE `load_level` (the load pumps Slate): saving the level or starting PIE from that nested call crashes the editor (`WorldPrivate == nullptr || IsPreRegistered()`) or fills the memory with an endless "invalid or cleaned up world" log. Guard tick callbacks against re-entry (`run_suites.py` `busy`).
+- Blender -> Unreal FBX (axis -Z / Y, baked) mirrors Y: Unreal y = -Blender y. `Tools/Content/Models/Buildings/b_port.py` models straight in level coordinates with that flip (class `U`).
+- `unreal.StaticMaterial` has no `imported_material_slot_name` in Python: assign imported slots with `mesh.set_material(index, instance)`.
+- Procedural hash noise: `frac(p * 0.1031)` is 0 on the axes and draws a seam there; add an offset (`+ 0.37`).
+- Actor bounds of anything with a light (stashes, explosive barrels) include the light radius: measure the mesh component, or use `box_overlap_actors`.
+- Chapter 1 buildings: grey-box walls keep collision and navmesh, the Blender shells on top are NoCollision (`Tools/Env/place_ch1_buildings.py`, folder `WorldPass/Buildings`, can be run again).

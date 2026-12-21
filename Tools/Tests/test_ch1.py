@@ -304,11 +304,19 @@ def s_high_ground(c):
     # Down on the yard it either attacks (melee token) or waits at HoldDistance while others hold the tokens
     # (the sighting also starts the yard arena): both mean it is no longer stuck up on the ledge.
     near = r.get_editor_property("enemy_data").get_editor_property("hold_distance") + 50
-    yield from until(c, lambda: (r.get_actor_location() - c.loc()).length() < near, 10.0)
+    track, last = [], [-9.0]
+    def close():
+        if c.now() - last[0] > 0.5:
+            last[0] = c.now()
+            p, v, ai = r.get_actor_location(), r.get_velocity(), r.get_controller()
+            track.append("(%d,%d,%d v%d %s)" % (p.x, p.y, p.z, v.length(), str(ai.get_move_status()).split(".")[-1].split(":")[0]))
+        return (r.get_actor_location() - c.loc()).length() < near
+    yield from until(c, close, 20.0)              # the way round over the yard ramp is about 70 m (~11 s at full run)
     dist = (r.get_actor_location() - c.loc()).length()
     check("A melee enemy on the crane walkway gets down to the player below (attack range or hold distance, not stuck)",
           r.get_actor_location().z < 200 and dist < near,
-          "limit %.0f, ledge drops %d, enemy at %s, player at %s, distance %.0f" % (near, drops, [round(v) for v in (r.get_actor_location().x, r.get_actor_location().y, r.get_actor_location().z)], [round(c.loc().x), round(c.loc().y)], dist))
+          "limit %.0f, ledge drops %d, enemy at %s, player at %s, distance %.0f" % (near, drops, [round(v) for v in (r.get_actor_location().x, r.get_actor_location().y, r.get_actor_location().z)], [round(c.loc().x), round(c.loc().y)], dist)
+          + ("" if dist < near else " track " + " ".join(track)))
     r.destroy_actor()
     r.destroy_actor()                               # the borrowed guard would chase the player through later scenarios
     c.console("aegis.God 0")
@@ -474,7 +482,28 @@ def s_suppressor(c):
     c.console("aegis.Arena.Skip")
 
 
-SCENARIOS = [s_content, s_pacing, s_benches, s_readability, s_patrol, s_high_ground, s_tutorial, s_shadow_geometry, s_storm, s_arenas, s_suppressor]
+def s_ducking(c):
+    """GDD 18.10: the music steps back under a spoken line and comes back afterwards."""
+    yield
+    mu, sub = unreal.AegisMusicSubsystem.get(c.world), unreal.AegisSubtitleSubsystem.get(c.world)
+    # The briefing speaks at the level start and the music still fades in: measure in a quiet moment at full volume.
+    yield from until(c, lambda: not sub.is_voice_playing() and mu.get_voice_duck() <= 0.0 and mu.get_music_gain() > 0.95, 60.0)
+    before = mu.get_music_gain()
+    text = next(k for k in unreal.load_asset("/Game/Aegis/Audio/VO/DA_VoiceTable").get_editor_property("lines").keys() if sub.get_voice_duration(unreal.Text(k)) > 2.0)
+    sub.push("Vural", unreal.Text(text), 3.0)
+    yield from wait(c, 1.2)
+    under, duck, voice = mu.get_music_gain(), mu.get_voice_duck(), sub.is_voice_playing()
+    check("Music goes down to about a third while a line is spoken (GDD 18.10)", mu.is_music_playing() and voice and duck > 0.95 and before > 0.0 and under < before * 0.45,
+          "music %s, gain %.2f -> %.2f, duck %.2f, voice %s" % (mu.is_music_playing(), before, under, duck, voice))
+    t0 = c.now()
+    while (sub.is_voice_playing() or mu.get_voice_duck() > 0.0) and c.now() - t0 < 20.0:
+        yield
+    check("Music comes back after the line", mu.get_music_gain() > before * 0.9, "gain %.2f" % mu.get_music_gain())
+
+
+SCENARIOS = [s_content, s_ducking, s_pacing, s_benches, s_readability, s_patrol, s_high_ground, s_tutorial, s_shadow_geometry, s_storm, s_arenas, s_suppressor]
+if getattr(builtins, "aegis_ch1_only", None):       # quick re-run of single scenarios: builtins.aegis_ch1_only = ["s_high_ground"]
+    SCENARIOS = [s for s in SCENARIOS if s.__name__ in builtins.aegis_ch1_only]
 
 
 def scenario(c):
