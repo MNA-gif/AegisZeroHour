@@ -118,6 +118,8 @@ TArray<EAegisLootType> UAegisLootSubsystem::EvaluateDrops(const FAegisLootContex
 	{
 		if (Stream.FRand() < Row->AmmoSmallChance) { Add(EAegisLootType::AmmoSmall, 1); Note(TEXT("base: small ammo")); }
 		if (Stream.FRand() < Row->BioGelSmallChance) { Add(EAegisLootType::BioGelSmall, 1); Note(TEXT("base: small Bio-Gel")); }
+		if (Stream.FRand() < Row->ArmorShardChance) { Add(EAegisLootType::ArmorShard, 1); Note(TEXT("base: armor shard")); }
+		if (Stream.FRand() < Row->BioFragmentChance) { Add(EAegisLootType::BioPolymerFragment, 1); Note(TEXT("base: Bio-Polymer fragment")); }
 	}
 	else
 	{

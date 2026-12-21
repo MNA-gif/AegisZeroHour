@@ -173,7 +173,7 @@ void UAegisBossComponent::UpdatePhase()
 
 // ---------------------------------------------------------------- attacks
 
-void UAegisBossComponent::SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color) const
+void UAegisBossComponent::SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color, bool bLeavesFire) const
 {
 	AAegisEnemyBase* O = Owner();
 	if (!O) { return; }
@@ -182,7 +182,7 @@ void UAegisBossComponent::SpawnShell(const FVector& Where, float Delay, float Ra
 	if (GetWorld()->LineTraceSingleByChannel(Ground, Where + FVector(0, 0, 300), Where - FVector(0, 0, 900), ECC_Visibility)) { At = Ground.ImpactPoint; }
 	if (AAegisMortarShell* Shell = GetWorld()->SpawnActor<AAegisMortarShell>(AAegisMortarShell::StaticClass(), At, FRotator::ZeroRotator))
 	{
-		Shell->Init(O, At, Delay, Radius, Damage * GetDamageMultiplier(), O->GetEnemyData()->RangedDamageType, Color);
+		Shell->Init(O, At, Delay, Radius, Damage * GetDamageMultiplier(), O->GetEnemyData()->RangedDamageType, Color, bLeavesFire);
 	}
 }
 
@@ -277,7 +277,7 @@ void UAegisBossComponent::ExecuteAttack()
 		break;
 	}
 	case EAegisBossAttackType::FuelThrow:
-		SpawnShell(P->GetActorLocation(), FMath::Max(0.6f, Current.Telegraph), Current.Radius, Current.Damage, FLinearColor(1.f, 0.45f, 0.05f, 1.f));
+		SpawnShell(P->GetActorLocation(), FMath::Max(0.6f, Current.Telegraph), Current.Radius, Current.Damage, FLinearColor(1.f, 0.45f, 0.05f, 1.f), true);   // fuel keeps burning
 		break;
 	case EAegisBossAttackType::GroundSlam:
 		SpawnShell(O->GetActorLocation(), Current.Telegraph, Current.Radius, Current.Damage, Current.Color);

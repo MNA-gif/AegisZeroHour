@@ -31,6 +31,10 @@ void AAegisFrostArena::BeginPlay()
 		BaseFogOpacity = Fog->GetComponent()->FogMaxOpacity;
 	}
 	for (ALight* L : AlarmLights) { if (L && L->GetLightComponent()) { L->GetLightComponent()->SetIntensity(0.f); } }
+	if (Boss && LaserGrid)
+	{
+		CageSide = Boss->GetActorLocation().X >= LaserGrid->GetActorLocation().X ? 1.f : -1.f;
+	}
 }
 
 bool AAegisFrostArena::IsOnHeatVent(FVector Where) const
@@ -63,6 +67,28 @@ void AAegisFrostArena::Tick(float DeltaSeconds)
 		bWoken = true;
 		Boss->Alert(P);
 		UE_LOG(LogAegisGameplay, Log, TEXT("Frost arena: the player is in the yard, Frost wakes"));
+	}
+
+	// GDD §7.2 phase 1: Frost waits behind the laser until Emre has hacked all three terminals. One open strip is a gap in
+	// the line, not an open yard (20.12.2026 play test: he walked out through the first open strip and died before the
+	// other two terminals were hacked). He is held on his side and takes no damage until the grid is fully down.
+	const bool bCage = bAlive && LaserGrid && CageSide != 0.f && !LaserGrid->IsFullyOpen();
+	if (bCage != bCaged)
+	{
+		bCaged = bCage;
+		if (bCaged) { Boss->SetExternalDamageMultiplier(this, 0.f); }
+		else if (Boss) { Boss->ClearExternalDamageMultiplier(this); }
+		UE_LOG(LogAegisGameplay, Log, TEXT("Frost arena: Frost %s"), bCaged ? TEXT("held behind the laser grid") : TEXT("free, the grid is down"));
+	}
+	if (bCaged)
+	{
+		const float LineX = LaserGrid->GetActorLocation().X + CageSide * (CageMargin + Boss->GetSimpleCollisionRadius());
+		FVector BL = Boss->GetActorLocation();
+		if ((BL.X - LineX) * CageSide < 0.f)
+		{
+			BL.X = LineX;
+			Boss->SetActorLocation(BL);
+		}
 	}
 
 	// Cold aura (only while he fights).

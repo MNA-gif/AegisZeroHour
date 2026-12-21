@@ -93,9 +93,48 @@ def scenario(c):
     check("Low-health warning below %d %% (GDD §4.3)" % int(c.data.low_health_fraction * 100),
           h.is_low_health_shown() and not p.is_dead(), "health %.0f / %.0f, shown %s" % (p.get_health(), p.get_max_health(), h.is_low_health_shown()))
 
+    # ---- Hurt feedback (Nebil 20.12.2026, Doom style): low health state, edge flash, direction arcs, sounds, punch, crack ----
+    beats0 = p.get_heartbeat_count()
+    yield from wait(c, 2.6)
+    check("Low health state: red edge beats, heartbeat plays, colours fade (post process on)",
+          p.get_low_health_alpha() >= 0.4 and h.get_low_health_edge_shown() > 0.0 and p.get_heartbeat_count() - beats0 >= 2
+          and p.hurt_post_process.blend_weight > 0.3,
+          "alpha %.2f edge %.2f beats %d pp %.2f" % (p.get_low_health_alpha(), h.get_low_health_edge_shown(), p.get_heartbeat_count() - beats0, p.hurt_post_process.blend_weight))
+    p.heal(p.get_max_health())
+    yield from wait(c, 0.6)
+    check("Low health state goes away after healing", p.get_low_health_alpha() == 0.0 and h.get_low_health_edge_shown() == 0.0,
+          "alpha %.2f edge %.2f" % (p.get_low_health_alpha(), h.get_low_health_edge_shown()))
+    g0, a0 = p.get_hurt_grunt_count(), p.get_armor_hit_sound_count()
+    to = c.enemy.get_actor_location() - p.get_actor_location()
+    want = unreal.MathLibrary.normalize_axis(unreal.MathLibrary.make_rot_from_x(to).yaw - c.pc.get_control_rotation().yaw)
+    c.hurt(30)
+    yield from frames(2)
+    check("Health hit: red edge flash, arc toward the attacker, grunt, view punch",
+          h.get_hurt_flash_shown() > 0.3 and not h.is_hurt_flash_armor() and h.get_damage_arrows_shown() == 1
+          and abs(unreal.MathLibrary.normalize_axis(h.get_last_damage_arrow_angle() - want)) < 5 and p.get_hurt_grunt_count() == g0 + 1 and p.get_hurt_punch() > 0.5,
+          "flash %.2f armor %s arcs %d angle %.0f (want %.0f) grunts +%d punch %.2f" % (h.get_hurt_flash_shown(), h.is_hurt_flash_armor(), h.get_damage_arrows_shown(),
+          h.get_last_damage_arrow_angle(), want, p.get_hurt_grunt_count() - g0, p.get_hurt_punch()))
+    yield from wait(c, c.data.damage_arrow_time + 0.3)
+    check("Flash, arc and punch are gone after DamageArrowTime (%.1f s)" % c.data.damage_arrow_time,
+          h.get_hurt_flash_shown() == 0.0 and h.get_damage_arrows_shown() == 0 and p.get_hurt_punch() < 0.05,
+          "flash %.2f arcs %d punch %.2f" % (h.get_hurt_flash_shown(), h.get_damage_arrows_shown(), p.get_hurt_punch()))
+    p.add_armor(1000.0)
+    yield from frames(2)
+    c.hurt(40)   # armor takes 28 of it: 100 -> 72, one plate breaks
+    yield from frames(2)
+    check("Plate hit: blue edge flash, metal sound, visor crack when the plate breaks, no grunt within the cooldown",
+          h.get_hurt_flash_shown() > 0.3 and h.is_hurt_flash_armor() and p.get_armor_hit_sound_count() == a0 + 1 and h.get_visor_crack_shown() > 0.5
+          and p.get_hurt_grunt_count() == g0 + 1,
+          "flash %.2f armor %s armor sounds +%d crack %.2f grunts +%d" % (h.get_hurt_flash_shown(), h.is_hurt_flash_armor(), p.get_armor_hit_sound_count() - a0,
+          h.get_visor_crack_shown(), p.get_hurt_grunt_count() - g0))
+    vt = unreal.load_asset("/Game/Aegis/Data/DA_FeelTuning")
+    check("Hurt sounds set in DA_FeelTuning (6 grunts, 4 heavy, breath, heartbeat not looping, low health mix)",
+          len(vt.hurt_grunts) == 6 and len(vt.heavy_hurt_grunts) == 4 and vt.low_health_breath_sound and vt.heartbeat_sound
+          and not vt.heartbeat_sound.get_editor_property("looping") and vt.low_health_mix and vt.player_armor_hit_sound and vt.player_plate_break_sound, "")
+
     # ---- Pickup messages (listen to OnLootCollected) ----
     c.console("aegis.God 1")
-    p.heal(p.get_max_health() * 0.5)   # alive and not full, so the Bio-Gel is taken
+    p.heal(max(0.0, p.get_max_health() * 0.5 - p.get_health()))   # alive and not full (at least half), so the Bio-Gel is taken
     L = unreal.AegisLootType
     yield from wait(c, c.data.pickup_message_time + 0.2)
     c.loot.spawn_drops([L.BIO_GEL_SMALL, L.BIO_GEL_SMALL], c.pawn.get_actor_location() + unreal.Vector(40, 0, 0))

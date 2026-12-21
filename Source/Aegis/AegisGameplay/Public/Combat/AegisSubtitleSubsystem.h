@@ -36,6 +36,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool SayOnce(FName Speaker, FName Key, const FText& Text, float Duration, float RepeatSeconds);
 	/** A sound caption at a world location (shown only with the SFX captions option). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool PushSfx(FName Key, const FText& Text, FVector Where, float Duration = 2.f, float RepeatSeconds = 2.f);
+	/** Length in seconds of the voice recording for this line text (0 when the line has none). Story sequences wait for it. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") float GetVoiceDuration(const FText& Text) const;
+	/** How many voice recordings were started (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") int32 GetVoicePlayCount() const { return VoicePlays; }
 	/** How many times a key was said (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") int32 GetSaidCount(FName Key) const;
 	/** Lines that are still on screen (the HUD reads this; empty when the Subtitles option is off). */
@@ -50,6 +54,14 @@ public:
 	static void CaptionSound(const AActor* Source, const class UAegisCombatTuning* Tuning, FName Key);
 
 private:
+	/** Plays Text's recording (if any) and returns its length; also used to keep the subtitle up while it plays. */
+	float PlayVoice(FName Speaker, const FText& Text);
+	const class UAegisVoiceTable* GetVoiceTable() const;
+
+	UPROPERTY(Transient) mutable TObjectPtr<UAegisVoiceTable> VoiceTable;
+	mutable bool bVoiceTableLoaded = false;
+	TMap<FName, TWeakObjectPtr<class UAudioComponent>> ActiveVoices;
+	int32 VoicePlays = 0;
 	TArray<FAegisSubtitleLine> History;
 	TMap<FName, double> LastSaid;
 	TMap<FName, int32> SaidCount;

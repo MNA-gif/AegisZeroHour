@@ -116,11 +116,18 @@ def scenario(c):
     N = 4000
 
     # ---- 1. Algorithm (no spawning) ----
+    import json
+    rows = {r["Name"]: r for r in json.loads(unreal.DataTableFunctionLibrary.export_data_table_to_json_string(unreal.load_asset("/Game/Aegis/Data/DT_LootRules")))}
+    ru = rows["Rusher"]
+    want = {L.AMMO_SMALL: ru["AmmoSmallChance"], L.BIO_GEL_SMALL: ru["BioGelSmallChance"],
+            L.ARMOR_SHARD: ru.get("ArmorShardChance", 0.0), L.BIO_POLYMER_FRAGMENT: ru.get("BioFragmentChance", 0.0)}
     s = sample(c, ctx_of(), N)
-    a, b = rate(s, lambda d: d.get(L.AMMO_SMALL, 0) == 1), rate(s, lambda d: d.get(L.BIO_GEL_SMALL, 0) == 1)
-    only = all(set(d) <= {L.AMMO_SMALL, L.BIO_GEL_SMALL} for d in s)
-    check("Base table (DT_LootRules Rusher): small ammo ~30 %, small Bio-Gel ~15 %, nothing else when healthy",
-          near(a, 0.30, 0.03) and near(b, 0.15, 0.03) and only, "ammo %.3f, Bio-Gel %.3f, only base drops %s (%d kills)" % (a, b, only, N))
+    got = {k: rate(s, lambda d, k=k: d.get(k, 0) == 1) for k in want}
+    only = all(set(d) <= set(want) for d in s)
+    check("Base table (DT_LootRules Rusher row): each drop at its table chance, nothing else when healthy",
+          all(near(got[k], want[k], 0.03) for k in want) and only,
+          ", ".join("%s %.3f/%.2f" % (str(k).split(".")[-1], got[k], want[k]) for k in want) + ", only base drops %s (%d kills)" % (only, N))
+    base_shard = want[L.ARMOR_SHARD] > 0
 
     s = sample(c, ctx_of(health=0.30), N)
     h = rate(s, lambda d: d.get(L.BIO_GEL_SMALL, 0) >= 2)
@@ -134,7 +141,7 @@ def scenario(c):
     check("Need thresholds: 36 % health and 31 % ammo give no need drops", none == 0.0, "need drops in %.3f of kills" % none)
 
     s = sample(c, ctx_of(kill=K.GLORY_KILL, health=0.30, ammo=0.20), N)
-    shards = all(d.get(L.ARMOR_SHARD, 0) == 3 for d in s)
+    shards = all(d.get(L.ARMOR_SHARD, 0) in ((3, 4) if base_shard else (3,)) for d in s)
     gm = rate(s, lambda d: d.get(L.AMMO_UNIVERSAL, 0) == 3)
     gb = rate(s, lambda d: d.get(L.BIO_GEL_SMALL, 0) >= 3)
     nano = rate(s, lambda d: d.get(L.NANO_FRAGMENT, 0) == 1)
@@ -143,7 +150,7 @@ def scenario(c):
     check("Glory kill: Nano-Alloy fragment ~12 %", near(nano, 0.12, 0.02), "%.3f" % nano)
 
     s = sample(c, ctx_of(kill=K.STEALTH_TAKEDOWN), 200)
-    check("Stealth takedown: 1 armor shard", all(d.get(L.ARMOR_SHARD, 0) == 1 for d in s), "ok")
+    check("Stealth takedown: 1 armor shard (+1 from the base table)", all(d.get(L.ARMOR_SHARD, 0) in ((1, 2) if base_shard else (1,)) for d in s), "ok")
 
     p1 = sample(c, ctx_of(health=0.15, since=7.0), 200)
     p2 = sample(c, ctx_of(health=0.15, since=5.0), 200)
@@ -180,9 +187,9 @@ def scenario(c):
           "x %.0f, pulled %s" % (stayed, far.is_being_pulled()))
     far.destroy_actor()
     n = len(c.collected)
-    near_p = c.loot.spawn_drops([L.BIO_GEL_SMALL], V(-1500 + 300, 0, 0))[0]
+    near_p = c.loot.spawn_drops([L.BIO_GEL_SMALL], V(-1500 + 240, 0, 0))[0]   # 2.4 m + up to 0.9 m scatter stays inside the 3.5 m magnet
     got = yield from wait_until(c, lambda: len(c.collected) > n, 1.5)
-    check("Pickup 3 m away is pulled in and collected: small Bio-Gel +10 health", got and near(c.pawn.get_health() - hp0, 10.0, 0.01),
+    check("Pickup 2.4 m away (+ scatter) is pulled in and collected: small Bio-Gel +10 health", got and near(c.pawn.get_health() - hp0, 10.0, 0.01),
           "collected %s, health %.1f -> %.1f" % (got, hp0, c.pawn.get_health()))
 
     c.pawn.heal(200.0)
@@ -281,11 +288,12 @@ def scenario(c):
     yield
     shards = [p for p in c.pickups() if p.get_loot_type() == L.ARMOR_SHARD]
     on_floor = all(p.get_actor_location().z < 60 for p in shards)
-    check("Glory kill of a Rusher: 3 armor shards spawn on the floor around it", ok and len(shards) == 3 and on_floor,
+    want_sh = (3, 4) if base_shard else (3,)   # + 1 from the Rusher base table roll
+    check("Glory kill of a Rusher: 3 armor shards (+1 base roll) spawn on the floor around it", ok and len(shards) in want_sh and on_floor,
           "glory %s, shards %d, z %s" % (ok, len(shards), [round(p.get_actor_location().z) for p in shards]))
     yield from wait(c, 0.5)
     still = len([p for p in c.pickups() if p.get_loot_type() == L.ARMOR_SHARD])
-    check("Full armor: the shards wait on the floor next to the player", still == 3, "%d shards left after 0.5 s" % still)
+    check("Full armor: the shards wait on the floor next to the player", still == len(shards) and still in want_sh, "%d shards left after 0.5 s" % still)
     c.clear_pickups()
 
     # Normal kill at 30 % health with an empty-ish weapon: need drops (seeded).

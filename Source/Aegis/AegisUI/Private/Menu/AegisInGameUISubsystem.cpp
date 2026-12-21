@@ -230,7 +230,7 @@ AAegisChapterExit::AAegisChapterExit()
 void AAegisChapterExit::HandleOverlap(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*, int32, bool, const FHitResult&)
 {
 	const AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(OtherActor);
-	if (bFired || !Player || Player->IsDead()) { return; }
+	if (bFired || bLocked || !Player || Player->IsDead()) { return; }
 	bFired = true;
 	if (Delay > 0.f)
 	{

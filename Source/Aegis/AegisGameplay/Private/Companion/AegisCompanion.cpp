@@ -22,6 +22,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "Navigation/PathFollowingComponent.h"
 
 AAegisCompanion::AAegisCompanion()
 {
@@ -281,8 +282,23 @@ void AAegisCompanion::UpdateAmmoToss()
 
 void AAegisCompanion::MoveToHack(const FVector& Where)
 {
+	if (!MoveNear(Where))
+	{
+		bFollowing = false;
+		if (AAIController* AI = Cast<AAIController>(GetController())) { AI->MoveToLocation(Where, 40.f, true, true, true, true); }
+	}
+}
+
+bool AAegisCompanion::MoveNear(const FVector& Where)
+{
 	bFollowing = false;
-	if (AAIController* AI = Cast<AAIController>(GetController())) { AI->MoveToLocation(Where, 40.f, true, true, false, true); }
+	AAIController* AI = Cast<AAIController>(GetController());
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!AI || !NavSys) { return false; }
+	// A spot near a ledge or a jetty edge is outside the navmesh: the AI drops such an order and he stands still.
+	FNavLocation Nav;
+	if (!NavSys->ProjectPointToNavigation(Where, Nav, FVector(150.f, 150.f, 300.f))) { return false; }
+	return AI->MoveToLocation(Nav.Location, 40.f, true, true, false, true) != EPathFollowingRequestResult::Failed;
 }
 
 void AAegisCompanion::ScriptedDeath()

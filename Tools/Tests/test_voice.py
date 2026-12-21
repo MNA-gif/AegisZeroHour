@@ -91,6 +91,10 @@ def scenario(c):
     check("VALKYRIE: vitals critical under 25 % health", c.said("VitalsCritical") == 1, "health %.0f / %.0f" % (c.pawn.get_health(), c.pawn.get_max_health()))
     lines = [str(l.text) for l in c.sub.get_history() if str(l.speaker) == "Valkyrie"]
     check("Lines are the Turkish DA texts", any("kritik" in t for t in lines), str(lines))
+    check("VALKYRIE lines play their recorded voice (DA_VoiceTable)", c.sub.get_voice_play_count() >= 3, "voices started %d" % c.sub.get_voice_play_count())
+    vt = unreal.load_asset("/Game/Aegis/Audio/VO/DA_VoiceTable")
+    short = [k for k in vt.get_editor_property("lines").keys() if c.sub.get_voice_duration(unreal.Text(k)) < 1.0]
+    check("Every voiced line has a recording longer than 1 s", len(vt.get_editor_property("lines")) >= 75 and not short, "lines %d short %s" % (len(vt.get_editor_property("lines")), short))
     c.pawn.heal(1000.0); c.pawn.add_armor(1000.0)
     c.console("aegis.God 1")
 

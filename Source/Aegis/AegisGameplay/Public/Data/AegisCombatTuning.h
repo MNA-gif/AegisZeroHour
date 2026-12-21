@@ -11,6 +11,7 @@ class USoundMix;
 class USoundBase;
 class UMaterialInterface;
 class UAegisDetectionTuning;
+class UAegisTelegraphFXSettings;
 
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisCombatTuning : public UPrimaryDataAsset
@@ -295,4 +296,9 @@ public:
 	/** At most one drop per enemy in this time (it may land on another ledge). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI|Ledge Drop", meta = (ClampMin = "0", Units = "s"))
 	float LedgeDropCooldown = 2.f;
+
+	// --- Area attack look (mortar shells, boss slams / fuel throw / mortar rain, death blasts). Not in GDD. ---
+
+	/** Ground warning ring + blast look for AAegisMortarShell (DA_TelegraphFX). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph") TObjectPtr<UAegisTelegraphFXSettings> TelegraphFX;
 };

@@ -52,10 +52,15 @@ void AAegisStoryTrigger::Tick(float DeltaSeconds)
 	while (Next < Lines.Num() && Now >= NextAt)
 	{
 		const FAegisStoryLine& L = Lines[Next];
-		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->Push(L.Speaker, L.Text, L.Duration); }
+		float Hold = L.Duration;
+		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this))
+		{
+			Subs->Push(L.Speaker, L.Text, L.Duration);
+			if (!L.Sound) { Hold = FMath::Max(Hold, Subs->GetVoiceDuration(L.Text)); }	// wait for the voice before the next line
+		}
 		if (L.Sound) { UGameplayStatics::PlaySound2D(this, L.Sound); }
 		++Next;
-		NextAt = Now + L.Duration + (Lines.IsValidIndex(Next) ? Lines[Next].Delay : 0.f);
+		NextAt = Now + Hold + (Lines.IsValidIndex(Next) ? Lines[Next].Delay : 0.f);
 	}
 	if (Next >= Lines.Num()) { SetActorTickEnabled(false); }
 }

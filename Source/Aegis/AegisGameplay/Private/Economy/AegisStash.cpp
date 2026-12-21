@@ -2,6 +2,8 @@
 
 #include "Economy/AegisStash.h"
 #include "Economy/AegisEconomySubsystem.h"
+#include "AegisGameplaySettings.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -26,12 +28,27 @@ AAegisStash::AAegisStash()
 	// Gray box case 50 x 35 x 30 cm (Not in GDD; a real model comes with the art).
 	Mesh->SetRelativeScale3D(FVector(0.5f, 0.35f, 0.3f));
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+
+	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+	Light->SetupAttachment(Mesh);
+	Light->SetCastShadows(false);
+	Light->SetAbsolute(false, false, true);
+	Light->SetIntensity(0.f);
+	Light->SetVisibility(false);
 }
 
 static const UAegisEconomyTuning* AegisStashTuning(const UObject* Ctx)
 {
-	const UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(Ctx);
-	return E ? E->GetTuning() : GetDefault<UAegisEconomyTuning>();
+	if (const UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(Ctx))
+	{
+		return E->GetTuning();
+	}
+	// Editor (no game instance): the project DA, so placed stashes show the crate too.
+	if (const UAegisEconomyTuning* T = GetDefault<UAegisGameplaySettings>()->EconomyTuning.LoadSynchronous())
+	{
+		return T;
+	}
+	return GetDefault<UAegisEconomyTuning>();
 }
 
 float AAegisStash::GetInteractHoldTime(const AAegisPlayerCharacter* Player) const
@@ -58,11 +75,41 @@ void AAegisStash::BeginPlay()
 void AAegisStash::UpdateLook()
 {
 	const UAegisEconomyTuning* T = AegisStashTuning(this);
-	const FLinearColor C = bOpened ? T->OpenStashColor : (Resource == EAegisResourceType::NanoAlloy ? T->NanoStashColor : T->BioStashColor);
-	if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	const FLinearColor Kind = Resource == EAegisResourceType::NanoAlloy ? T->NanoStashColor : T->BioStashColor;
+	const FLinearColor C = bOpened ? T->OpenStashColor : Kind;
+	if (T->StashMesh)
+	{
+		// Real crate: keep its own material, the colour shows in the glow.
+		if (Mesh->GetStaticMesh() != T->StashMesh)
+		{
+			Mesh->SetStaticMesh(T->StashMesh);
+			for (int32 i = 0; i < Mesh->GetNumMaterials(); ++i)
+			{
+				Mesh->SetMaterial(i, nullptr);
+			}
+		}
+		Mesh->SetRelativeScale3D(FVector(T->StashMeshScale));
+	}
+	else if (UMaterialInstanceDynamic* MID = Mesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), C);
 	}
+
+	UMaterialInstanceDynamic* Glow = nullptr;
+	if (!bOpened && T->StashGlowMaterial)
+	{
+		Glow = UMaterialInstanceDynamic::Create(T->StashGlowMaterial, this);
+		Glow->SetVectorParameterValue(TEXT("Color"), Kind);
+		Glow->SetScalarParameterValue(TEXT("Glow"), T->StashGlow);
+	}
+	Mesh->SetOverlayMaterial(Glow);
+
+	const FBoxSphereBounds B = Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetBounds() : FBoxSphereBounds(FVector::ZeroVector, FVector(50.f), 50.f);
+	Light->SetRelativeLocation(FVector(0.f, 0.f, B.Origin.Z + B.BoxExtent.Z + 40.f));
+	Light->SetLightColor(Kind);
+	Light->SetAttenuationRadius(T->StashLightRadius);
+	Light->SetIntensity(bOpened ? 0.f : T->StashLightIntensity);
+	Light->SetVisibility(!bOpened && T->StashLightIntensity > 0.f);
 }
 
 void AAegisStash::SetContents(EAegisResourceType InResource, int32 InUnits)
@@ -70,6 +117,11 @@ void AAegisStash::SetContents(EAegisResourceType InResource, int32 InUnits)
 	Resource = InResource;
 	Units = FMath::Max(1, InUnits);
 	UpdateLook();
+}
+
+bool AAegisStash::IsGlowing() const
+{
+	return !bOpened && (Mesh->GetOverlayMaterial() != nullptr || Light->IsVisible());
 }
 
 bool AAegisStash::Open()

@@ -193,9 +193,9 @@ void UAegisChronoComponent::ApplyTimeDilation(bool bOn)
 {
 	const UAegisCombatTuning* Tuning = GetTuning();
 	const float Scale = (bOn && Tuning) ? Tuning->ChronoWorldTimeScale : 1.f;
-	UGameplayStatics::SetGlobalTimeDilation(this, Scale);
+	UAegisAccessibilityLibrary::SetWorldTimeScale(this, Scale);   // game speed x Chrono, back to game speed when off
 
-	// The player and what it owns (weapons) run at real time.
+	// The player and what it owns (weapons) run at game speed.
 	AActor* Owner = GetOwner();
 	const float Compensation = 1.f / Scale;
 	Owner->CustomTimeDilation = Compensation;

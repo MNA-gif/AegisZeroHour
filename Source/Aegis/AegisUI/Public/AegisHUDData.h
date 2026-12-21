@@ -124,4 +124,34 @@ public:
 	// ---------- Overdrive (GDD §4.6) ----------
 	/** Full-screen tint while State.Overdrive.Active is on. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Overdrive") FLinearColor OverdriveTint = FLinearColor(1.f, 0.f, 0.f, 0.12f);
+
+	// ---------- Player hurt (Nebil 20.12.2026, Doom style) ----------
+	/** White mask, opaque at the screen edges and clear in the middle (Tools/Content/make_hurt_textures.py). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<class UTexture2D> HurtEdgeTexture;
+	/** Edge flash: blue while the plates take the hit, red when health does. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.05", Units = "s")) float HurtFlashTime = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor HurtArmorFlashColor = FLinearColor(0.35f, 0.75f, 1.f, 0.6f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor HurtHealthFlashColor = FLinearColor(1.f, 0.06f, 0.03f, 0.75f);
+	/** A hit of this damage flashes at full strength; smaller hits at least HurtFlashMinStrength. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1")) float HurtFlashFullDamage = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "1")) float HurtFlashMinStrength = 0.35f;
+	/** Direction arcs around the crosshair pointing at the attacker (they follow him while they last). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.1", Units = "s")) float DamageArrowTime = 1.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1")) float DamageArrowRadius = 130.f;
+	/** Half the width of one arc. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1", ClampMax = "90", Units = "deg")) float DamageArrowHalfAngle = 22.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1")) float DamageArrowThickness = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor DamageArrowColor = FLinearColor(1.f, 0.12f, 0.05f, 0.9f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1")) int32 MaxDamageArrows = 6;
+	/** Low health: red edge that beats with the heartbeat (strength from the player's low health alpha). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor LowHealthEdgeColor = FLinearColor(0.85f, 0.f, 0.f, 0.55f);
+	/** Share of the edge that stays between two beats. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "1")) float LowHealthEdgeRest = 0.45f;
+	/** Visor crack shown when a plate breaks (white lines on transparent). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<class UTexture2D> VisorCrackTexture;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.1", Units = "s")) float VisorCrackTime = 1.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor VisorCrackColor = FLinearColor(0.8f, 0.92f, 1.f, 0.75f);
+	/** Visor interference when the last plate breaks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", Units = "s")) float VisorGlitchTime = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor VisorGlitchColor = FLinearColor(0.4f, 0.8f, 1.f, 0.3f);
 };

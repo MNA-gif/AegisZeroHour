@@ -42,6 +42,9 @@
 #include "AbilitySystemComponent.h"
 #include "Data/AegisUserOptions.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Sound/SoundMix.h"
+#include "Sound/SoundBase.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
@@ -55,6 +58,12 @@ AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectIni
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
 	FirstPersonCamera->bUsePawnControlRotation = true;
+
+	HurtPostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("HurtPostProcess"));
+	HurtPostProcess->SetupAttachment(GetCapsuleComponent());
+	HurtPostProcess->bUnbound = true;
+	HurtPostProcess->BlendWeight = 0.f;
+	HurtPostProcess->bEnabled = false;
 
 	// GAS: attribute sets created as subobjects are registered by the ASC automatically.
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
@@ -88,6 +97,7 @@ void AAegisPlayerCharacter::BeginPlay()
 	}
 	Super::BeginPlay();
 	UAegisAccessibilityLibrary::ApplyColorblind();
+	UAegisAccessibilityLibrary::ApplyGameSpeed(this);   // the option was only applied when changed in the menu
 	if (Chrono) { Chrono->OnEnergyGained.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleChronoGain); }
 
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
@@ -157,8 +167,8 @@ void AAegisPlayerCharacter::StartHitStop(float Seconds)
 	const float Scale = GetFeelTuning()->HitStopTimeScale;
 	HitStopRemaining = Seconds;
 	++HitStopCount;
-	UGameplayStatics::SetGlobalTimeDilation(this, Scale);
-	// The player and what it owns stay at real time (same rule as Chrono-Reflex).
+	UAegisAccessibilityLibrary::SetWorldTimeScale(this, Scale);
+	// The player and what it owns stay at game speed (same rule as Chrono-Reflex).
 	CustomTimeDilation = 1.f / Scale;
 	for (AActor* Child : Children)
 	{
@@ -176,7 +186,7 @@ void AAegisPlayerCharacter::EndHitStop()
 	{
 		return;   // Chrono owns the time dilation now
 	}
-	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	UAegisAccessibilityLibrary::SetWorldTimeScale(this, 1.f);   // back to the player's game speed, not 1.0
 	CustomTimeDilation = 1.f;
 	for (AActor* Child : Children)
 	{
@@ -419,6 +429,10 @@ void AAegisPlayerCharacter::UpdateFeel(float DeltaSeconds)
 	DashFovKick = FMath::Lerp(DashFovKick, 0.f, 1.f - FMath::Exp(-6.f * DeltaSeconds));
 	DashRollKick = FMath::Lerp(DashRollKick, 0.f, 1.f - FMath::Exp(-7.f * DeltaSeconds));
 	CameraShake = FMath::Lerp(CameraShake, 0.f, 1.f - FMath::Exp(-Feel->ShakeDecay * DeltaSeconds));
+	const float PunchDecay = 1.f - FMath::Exp(-Feel->HurtPunchRecovery * DeltaSeconds);
+	HurtPunchPitch = FMath::Lerp(HurtPunchPitch, 0.f, PunchDecay);
+	HurtPunchYaw = FMath::Lerp(HurtPunchYaw, 0.f, PunchDecay);
+	UpdateLowHealth(DeltaSeconds);
 	if (Feel->DashStreakTime > 0.f)
 	{
 		DashStreak = FMath::Max(0.f, DashStreak - DeltaSeconds / Feel->DashStreakTime);
@@ -660,6 +674,20 @@ void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
 	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick + (Chrono ? Chrono->GetFovOffset() : 0.f)) * (Zoom > 1.f ? 0.3f : 1.f));
 }
 
+float AAegisPlayerCharacter::GetAimLookScale() const
+{
+	const UAegisWeaponRules* Rules = WeaponInventory ? WeaponInventory->GetRules() : nullptr;
+	const float Strength = Rules ? Rules->AimLookScaleStrength : GetDefault<UAegisWeaponRules>()->AimLookScaleStrength;
+	const float HipFov = BaseFieldOfView + (UAegisUserOptions::Get()->FieldOfView - 90.f);
+	if (Strength <= 0.f || AimFov <= 0.f || AimFov >= HipFov - 0.01f)
+	{
+		return 1.f;
+	}
+	// Same axis (UE FOV is horizontal) for both: the fps-shooter ADS formula.
+	const float Ratio = FMath::Tan(FMath::DegreesToRadians(AimFov) * 0.5f) / FMath::Tan(FMath::DegreesToRadians(HipFov) * 0.5f);
+	return FMath::Lerp(1.f, Ratio, Strength);
+}
+
 void AAegisPlayerCharacter::SyncMovementToAbilitySystem()
 {
 	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
@@ -693,6 +721,115 @@ bool AAegisPlayerCharacter::IsDead() const
 	return VitalsTuning && GetHealth() <= 0.f;
 }
 
+void AAegisPlayerCharacter::PlayHurtFeedback(const FAegisDamageResult& Result)
+{
+	if (Result.bBlocked || Result.IncomingDamage <= 0.f)
+	{
+		return;
+	}
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	// Plates: a metal tick per hit (at most one per PlayerArmorHitInterval), a crack when one breaks.
+	if (Result.PlatesLost > 0 && Feel->PlayerPlateBreakSound)
+	{
+		UGameplayStatics::PlaySound2D(this, Feel->PlayerPlateBreakSound, Feel->PlayerPlateBreakVolume, FMath::FRandRange(0.95f, 1.05f));
+		++ArmorHitSoundCount;
+		LastArmorHitTime = Now;
+	}
+	else if (Result.ArmorDamage > 0.f && Feel->PlayerArmorHitSound && Now - LastArmorHitTime >= Feel->PlayerArmorHitInterval)
+	{
+		UGameplayStatics::PlaySound2D(this, Feel->PlayerArmorHitSound, Feel->PlayerArmorHitVolume, FMath::FRandRange(0.9f, 1.1f));
+		++ArmorHitSoundCount;
+		LastArmorHitTime = Now;
+	}
+	// Grunt when health is hit (not on the killing blow: the death has its own moment).
+	if (Result.HealthDamage > 0.f && !Result.bKilled && Now - LastGruntTime >= Feel->HurtGruntCooldown)
+	{
+		const TArray<TObjectPtr<USoundBase>>& Pool = (Result.HealthDamage >= Feel->HeavyHitDamage && Feel->HeavyHurtGrunts.Num() > 0) ? Feel->HeavyHurtGrunts : Feel->HurtGrunts;
+		if (Pool.Num() > 0)
+		{
+			int32 Index = FMath::RandRange(0, Pool.Num() - 1);
+			if (Pool.Num() > 1 && Index == LastGruntIndex) { Index = (Index + 1) % Pool.Num(); }
+			LastGruntIndex = Index;
+			if (Pool[Index])
+			{
+				UGameplayStatics::PlaySound2D(this, Pool[Index], Feel->HurtGruntVolume, FMath::FRandRange(0.97f, 1.03f));
+				++HurtGruntCount;
+				LastGruntTime = Now;
+			}
+		}
+	}
+	// View punch away from the attacker for heavy hits: from the front the view kicks up, from the side it turns away.
+	if (Result.IncomingDamage >= Feel->HurtPunchMinDamage && Feel->HurtPunchPerPoint > 0.f)
+	{
+		const float Size = FMath::Min(Result.IncomingDamage * Feel->HurtPunchPerPoint, Feel->MaxHurtPunch) * UAegisAccessibilityLibrary::Get()->CameraShakeScale;
+		FVector Local(1.f, 0.f, 0.f);
+		if (Result.Instigator && Result.Instigator != this)
+		{
+			const FVector To = (Result.Instigator->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			Local = FRotator(0.f, GetControlRotation().Yaw, 0.f).UnrotateVector(To);
+		}
+		HurtPunchPitch = FMath::Clamp(HurtPunchPitch + Size * (0.35f + 0.65f * Local.X), -Feel->MaxHurtPunch, Feel->MaxHurtPunch);
+		HurtPunchYaw = FMath::Clamp(HurtPunchYaw - Size * Local.Y, -Feel->MaxHurtPunch, Feel->MaxHurtPunch);
+	}
+}
+
+void AAegisPlayerCharacter::UpdateLowHealth(float DeltaSeconds)
+{
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	const float Max = GetMaxHealth();
+	const float Ratio = Max > 0.f ? GetHealth() / Max : 1.f;
+	const bool bLow = GetHealth() > 0.f && Feel->LowHealthFraction > 0.f && Ratio < Feel->LowHealthFraction;
+	// Stronger the lower health goes: half at the threshold, full near zero.
+	const float Target = bLow ? FMath::Lerp(0.5f, 1.f, 1.f - Ratio / Feel->LowHealthFraction) : 0.f;
+	LowHealthAlpha = FMath::FInterpConstantTo(LowHealthAlpha, Target, DeltaSeconds, Feel->LowHealthFadeSpeed);
+
+	if (bLow != bLowHealthMixOn)
+	{
+		bLowHealthMixOn = bLow;
+		if (Feel->LowHealthMix)
+		{
+			if (bLow) { UGameplayStatics::PushSoundMixModifier(this, Feel->LowHealthMix); }
+			else { UGameplayStatics::PopSoundMixModifier(this, Feel->LowHealthMix); }
+		}
+		BreathTimer = 0.f;   // the first breath comes right away
+		HeartbeatPhase = 1.f;
+	}
+	if (bLow)
+	{
+		HeartbeatPhase += DeltaSeconds / Feel->HeartbeatInterval;
+		if (HeartbeatPhase >= 1.f)
+		{
+			HeartbeatPhase = FMath::Fmod(HeartbeatPhase, 1.f);
+			if (Feel->HeartbeatSound) { UGameplayStatics::PlaySound2D(this, Feel->HeartbeatSound, Feel->HeartbeatVolume * LowHealthAlpha); }
+			++HeartbeatCount;
+		}
+		BreathTimer -= DeltaSeconds;
+		if (BreathTimer <= 0.f)
+		{
+			BreathTimer = Feel->LowHealthBreathInterval;
+			if (Feel->LowHealthBreathSound) { UGameplayStatics::PlaySound2D(this, Feel->LowHealthBreathSound, Feel->LowHealthBreathVolume); }
+		}
+	}
+	else
+	{
+		HeartbeatPhase = FMath::Min(1.f, HeartbeatPhase + DeltaSeconds);
+	}
+
+	if (HurtPostProcess)
+	{
+		HurtPostProcess->bEnabled = LowHealthAlpha > 0.001f;
+		HurtPostProcess->BlendWeight = LowHealthAlpha;
+		FPostProcessSettings& PP = HurtPostProcess->Settings;
+		PP.bOverride_ColorSaturation = true;
+		PP.ColorSaturation = FVector4(Feel->LowHealthSaturation, Feel->LowHealthSaturation, Feel->LowHealthSaturation, 1.f);
+		PP.bOverride_ColorGain = true;
+		PP.ColorGain = FVector4(Feel->LowHealthTint.R, Feel->LowHealthTint.G, Feel->LowHealthTint.B, 1.f);
+		PP.bOverride_VignetteIntensity = true;
+		PP.VignetteIntensity = Feel->LowHealthVignette;
+	}
+}
+
 void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 {
 	UE_LOG(LogAegisGameplay, Log, TEXT("Damage %.1f -> armor -%.1f, health -%.1f%s | Health=%.1f Armor=%.1f plates=%d"),
@@ -701,6 +838,7 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 
 	OnDamaged.Broadcast(Result);
 	AddCameraShake(FMath::Min(Result.IncomingDamage * GetFeelTuning()->DamageShakePerPoint, GetFeelTuning()->MaxShake));
+	PlayHurtFeedback(Result);
 
 	if (Result.PlatesLost > 0)
 	{
@@ -789,6 +927,8 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 		Offset += FPRig->GetCameraRotationOffset();
 		OffsetLocation = FPRig->GetCameraLocationOffset();
 	}
+	Offset.Pitch += HurtPunchPitch;
+	Offset.Yaw += HurtPunchYaw;
 	if (CameraShake > 0.01f)
 	{
 		Offset.Pitch += FMath::FRandRange(-1.f, 1.f) * CameraShake;
@@ -878,7 +1018,7 @@ void AAegisPlayerCharacter::Input_Look(const FInputActionValue& Value)
 {
 	// GDD §12 settings: mouse / stick sensitivity and inverted Y (UAegisUserOptions).
 	const UAegisUserOptions* Options = UAegisUserOptions::Get();
-	const FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity;
+	const FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity * GetAimLookScale();
 	AddControllerYawInput(Axis.X);
 	AddControllerPitchInput(Options->bInvertY ? -Axis.Y : Axis.Y);
 }

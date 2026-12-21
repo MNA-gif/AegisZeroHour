@@ -17,6 +17,7 @@ from the recordings below (layers per sound: see the `SFX` and `LONG` tables the
 | GlassCannon_* | 50 CC0 Sci-Fi SFX; 60 CC0 Sci-Fi SFX; 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/50-cc0-sci-fi-sfx , https://opengameart.org/content/60-cc0-sci-fi-sfx , https://opengameart.org/content/25-cc0-bang-firework-sfx |
 | Glory_Rip, Glory_HeadPop | 8 wet squish, slurp impacts | independent.nu | https://opengameart.org/content/8-wet-squish-slurp-impacts |
 | Break_Wood | 35 wooden cracks / hits / destructions | independent.nu | https://opengameart.org/content/35-wooden-crackshitsdestructions |
+| Glory_* (bone crunch layer, 20.12.2026) | 2 wooden squish splatter sequences (crack11, crack12) | qubodup | https://opengameart.org/content/2-wooden-squish-splatter-sequences |
 | Glory_BladeOut, Glory_Stab | 20 Sword Sound Effects | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
 | Chain_Hit, Break_Concrete, Glory_* | Impact | qubodup | https://opengameart.org/content/impact |
 
@@ -24,3 +25,19 @@ from the recordings below (layers per sound: see the `SFX` and `LONG` tables the
 
 SFX_UI_*, MUS_Stinger_ChapterComplete, SFX_OffScreenWarning, SFX_Chrono_Enter / Exit, and layers (explosion, melee, whoosh, landing)
 in SFX_Slam, Chain_*, Glory_*, GlassCannon_*, Break_Concrete and Land_Metal. Use only inside Unreal Engine projects; keep the repo private.
+
+## Explosion sounds (CC0 1.0, OpenGameArt), downloaded 20.12.2026, imported as is
+
+| Asset (`Content/Aegis/Audio/SFX/Explosion/`) | File | Pack | Author | Page |
+|---|---|---|---|---|
+| SFX_Explosion_Big (used: `DA_TelegraphFX.BlastSound`) | Chunky Explosion.mp3 | Chunky Explosion | Joth | https://opengameart.org/content/chunky-explosion |
+| SFX_Explosion_01 .. 04 | explosion1.ogg, explosion2.ogg, explosion3.ogg, explosions4.ogg | Explosions | EZduzziteh | https://opengameart.org/content/explosions-4 |
+
+## Helicopter sounds (CC0 1.0, OpenGameArt), downloaded 20.12.2026
+
+Built by `Tools/Content/make_heli_loop.py` (the MP3/OGG were decoded by importing them into Unreal and exporting WAV).
+
+| Asset | Source file | Pack | Author | Page |
+|---|---|---|---|---|
+| SFX_Helicopter_Rotor_Loop (used: `DA_HelipadScene_Ch1.RotorSound`) | helicopter.mp3, clip 0.2-3.6 s, end crossfaded into the start | Helicopter Sounds | aquinn | https://opengameart.org/content/helicopter-sounds |
+| SFX_Helicopter_FlyBy (not used yet) | heli.ogg, faded at both ends | Helicopter SFX | WuxiaScrub | https://opengameart.org/content/helicopter-sfx |

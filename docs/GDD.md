@@ -404,7 +404,10 @@ function OnEnemyKilled(enemy, killType):
 ### 4.11 Tezgâh konumları
 | # | Konum | Not |
 |---|---|---|
+| T0 | Bölüm 1 başı: demiryolu köprüsü (A1) | Başlangıç kitinin yanında. |
+| T0b | Bölüm 1 boss öncesi: T4 rıhtımı, Checkpoint 05'in önü | Malik'ten önce harcama fırsatı (20.12.2026). |
 | T1 | Bölüm 2 başı: Sibirya'ya giden nakliye uçağının kargo bölmesi | İlk tezgâh. Öğretici pop-up burada. |
+| T1b | Bölüm 2 boss öncesi: Z5 yüksek güvenlik kapsülü, Checkpoint 05'in yanı | Warden Frost'tan önce harcama fırsatı (20.12.2026). |
 | T2 | Bölüm 3 başı: Gobi'deki kanyon kampı (Aegis çadırı) | |
 | T3 | Bölüm 4 başı: Hücumbotun güverte altı | |
 | T4 | Bölüm 5 başı: Kule dış kubbesinin bakım odası | |

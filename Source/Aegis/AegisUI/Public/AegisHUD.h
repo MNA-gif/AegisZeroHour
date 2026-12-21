@@ -41,6 +41,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetPlatesShown() const { return LastPlatesShown; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsPlateLostShown() const { return bLastPlateLostShown; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsLowHealthShown() const { return bLastLowHealth; }
+	/** Hurt feedback drawn in the last frame (tests): edge flash strength, its colour, direction arcs, low health edge, visor crack. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetHurtFlashShown() const { return LastHurtFlash; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsHurtFlashArmor() const { return bHurtFlashArmor; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetDamageArrowsShown() const { return LastDamageArrows; }
+	/** Screen angle of the newest arc: 0 = top (in front), 90 = right, -90 = left, 180 = behind. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetLastDamageArrowAngle() const { return LastDamageArrowAngle; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetLowHealthEdgeShown() const { return LastLowHealthEdge; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetVisorCrackShown() const { return LastVisorCrack; }
 	/** Filled share of the Chrono arc (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") float GetChronoFillShown() const { return LastChronoFill; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetDashNotchesShown() const { return LastDashShown; }
@@ -68,6 +76,8 @@ protected:
 	void DrawOverdrive(const AAegisPlayerCharacter* Player);
 	/** Review 14.12 #4: dark red screen + "signal lost" while the player is dead (until the respawn). */
 	void DrawDeathScreen(const AAegisPlayerCharacter* Player);
+	/** GDD §7.1 "Kesme": black card while Vural types his message (AAegisHelipadScene). True = drawn, the HUD stays hidden. */
+	bool DrawCutCard();
 	/** GDD §7.2: frost on the visor edges and the breath fogging it in the cold (AAegisSnowfall). */
 	void DrawVisorCold();
 	UPROPERTY(Transient) TObjectPtr<class UTexture2D> VisorFrostTex;
@@ -113,6 +123,11 @@ protected:
 	float UIScale() const;
 
 	UFUNCTION() void HandlePlateLost(int32 PlatesLeft);
+	UFUNCTION() void HandlePlayerDamaged(const FAegisDamageResult& Result);
+	/** Edge flash, low health edge, visor crack and glitch (under the HUD elements). */
+	void DrawHurtScreen(const AAegisPlayerCharacter* Player);
+	/** Arcs around the crosshair pointing at the attackers. */
+	void DrawDamageArrows(const AAegisPlayerCharacter* Player);
 	UFUNCTION() void HandleHitConfirmed(const FAegisDamageResult& Result, AAegisEnemyBase* Enemy, EAegisHitKind Kind);
 	void DrawHitMarker();
 	/** GDD §4.11 workbench menu (while a bench is open). */
@@ -142,6 +157,19 @@ private:
 	bool bLootBound = false;
 	float PlateLostStart = -1000.f;
 	int32 PlateLostIndex = -1;
+	struct FDamageArrow { TWeakObjectPtr<AActor> Source; FVector Location; float Start = 0.f; };
+	TArray<FDamageArrow> DamageArrows;   // newest last
+	float HurtFlashStart = -1000.f;
+	float HurtFlashStrength = 0.f;
+	bool bHurtFlashArmor = false;
+	float VisorCrackStart = -1000.f;
+	int32 VisorCrackVariant = 0;
+	float VisorGlitchStart = -1000.f;
+	float LastHurtFlash = 0.f;
+	int32 LastDamageArrows = 0;
+	float LastDamageArrowAngle = 0.f;
+	float LastLowHealthEdge = 0.f;
+	float LastVisorCrack = 0.f;
 
 	FString LastAmmoText;
 	FString LastVitalsText;

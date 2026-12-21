@@ -59,6 +59,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono")
 	UAegisChronoComponent* GetChrono() const { return Chrono; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") UAegisFPRigComponent* GetFPRig() const { return FPRig; }
+	/** Look input multiplier from the aim zoom (1 at the hip; below 1 while zoomed, see UAegisWeaponRules::AimLookScaleStrength). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetAimLookScale() const;
 
 	/** Q pressed: starts Chrono-Reflex (UGA_ChronoReflex) or, if it runs, stops it and keeps the rest of the bar. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Chrono")
@@ -120,6 +122,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetHitStopCount() const { return HitStopCount; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetFovPunch() const { return FovPunch; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetCameraShake() const { return CameraShake; }
+	/** 0..1: how strong the low health look is (fades in below FeelTuning LowHealthFraction). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetLowHealthAlpha() const { return LowHealthAlpha; }
+	/** 1 right on a heartbeat, falls to 0 before the next one (HUD pulse). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetHeartbeatPulse() const { return FMath::Exp(-5.f * HeartbeatPhase); }
+	/** Size of the current hurt view punch in degrees. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetHurtPunch() const { return FMath::Sqrt(HurtPunchPitch * HurtPunchPitch + HurtPunchYaw * HurtPunchYaw); }
+	/** Test hooks: grunts / armor ticks / plate cracks played, heartbeats played. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetHurtGruntCount() const { return HurtGruntCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetArmorHitSoundCount() const { return ArmorHitSoundCount; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") int32 GetHeartbeatCount() const { return HeartbeatCount; }
 	/** 0..1 how strong the speed lines are now (HUD). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") float GetSpeedLines() const { return SpeedLines; }
 	/** 0..1 dash streak (HUD): jumps to 1 when a dash starts and fades. */
@@ -254,6 +266,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Chrono")
 	TObjectPtr<UAegisChronoComponent> Chrono;
 
+	/** Low health look (pale colours, vignette); its own post process so it does not fight Chrono's camera settings. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Feel")
+	TObjectPtr<class UPostProcessComponent> HurtPostProcess;
+
 	/** First-person arms + weapon motion + melee / reload / glory kill moves. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|FP")
 	TObjectPtr<UAegisFPRigComponent> FPRig;
@@ -347,6 +363,22 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetLastShockwaveEnemies() const { return LastShockwaveEnemies; }
 private:
 	void UpdateFeel(float DeltaSeconds);
+	/** Grunts, armor tick, plate crack and the view punch for one hit. */
+	void PlayHurtFeedback(const FAegisDamageResult& Result);
+	/** Low health state: heartbeat, breathing, sound mix, post process. */
+	void UpdateLowHealth(float DeltaSeconds);
+	float HurtPunchPitch = 0.f;
+	float HurtPunchYaw = 0.f;
+	double LastGruntTime = -100.0;
+	double LastArmorHitTime = -100.0;
+	int32 LastGruntIndex = -1;
+	int32 HurtGruntCount = 0;
+	int32 ArmorHitSoundCount = 0;
+	float LowHealthAlpha = 0.f;
+	float HeartbeatPhase = 1.f;
+	float BreathTimer = 0.f;
+	int32 HeartbeatCount = 0;
+	bool bLowHealthMixOn = false;
 	void EndHitStop();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|GAS")

@@ -76,7 +76,7 @@ private:
 	void UpdateEnd();
 	void SpawnAdds(TSubclassOf<AAegisEnemyBase> Class, int32 Count);
 	int32 CountAddsAlive() const;
-	void SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color) const;
+	void SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color, bool bLeavesFire = false) const;
 
 	UPROPERTY(Transient) TObjectPtr<const UAegisBossData> Data;
 	TWeakObjectPtr<AAegisEnemyBase> Twin;

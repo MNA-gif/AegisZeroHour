@@ -42,4 +42,5 @@ def run(only=()):
     print("total", done)
 
 
-run()
+if __name__ == "__main__":   # exec(..., {"__name__": "x"}) then run(("SFX_Glory_Rip",)) imports only those
+    run()

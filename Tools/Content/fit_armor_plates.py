@@ -15,8 +15,11 @@ def fit(name, d):
     mesh, s = d.get_editor_property("character_mesh"), d.get_editor_property("mesh_scale")
     ref = X.get_reference_pose(mesh.skeleton)
     bone = lambda b: X.get_bone_pose(ref, b, W)
-    yaw = unreal.Rotator(0, 0, -d.get_editor_property("mesh_yaw"))
-    fwd, up = M.greater_greater_vector_rotator(V(1, 0, 0), yaw), V(0, 0, 1)
+    # Front of the body in the reference pose, from the hips (right x up). Not from mesh_yaw: since 20.12.2026 the Tripo
+    # meshes use MeshYaw -90 (their animations face +Y) while their reference pose still faces +X.
+    up = V(0, 0, 1)
+    right = bone("thigh_r").translation - bone("thigh_l").translation
+    fwd = M.normal(M.cross_vector_vector(V(right.x, right.y, 0.0), up))
     dm = unreal.DynamicMesh()
     GA.copy_mesh_from_skeletal_mesh(mesh, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD())
     r = GS.build_bvh_for_mesh(dm); bvh = r[1] if isinstance(r, tuple) else r

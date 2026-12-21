@@ -1,5 +1,5 @@
 # GDD §7.1 / review 14.12.2026 · PIE test on L_Ch1_RustyRain for the 17.12.2026 fixes (Tools/Env/place_ch1_story.py):
-# story lines, the Breacher after Malik, death before the first checkpoint (respawn at the chapter start), the death
+# story lines, the Breacher after Malik, the helipad scene (helicopter, Emre, Vural's message), death before the first checkpoint (respawn at the chapter start), the death
 # screen state (no input while dead), KillZ, and the chapter carry-over into L_Ch2 (weapons go with the player, the
 # Chapter 1 checkpoint does not).
 # How to run: suite "ch1story" in Tools/Tests/run_suites.py. Results: Saved/Tests/ch1story_results.txt
@@ -105,13 +105,49 @@ def scenario(c):
     yield from until(c, lambda: after.has_started(), 3.0)
     check("GDD §7.1 loot: the Breacher appears on the jetty only after Malik is down and is taken by walking in",
           hidden and shown and "Breacher" in c.weapons(), "hidden before %s, shown %s, weapons %s" % (hidden, shown, c.weapons()))
-    check("After Malik: his last words, the suppressor failure and Emre's arrival play", after.has_started(), "started %s" % after.has_started())
+    check("After Malik: his last words and the suppressor failure play", after.has_started(), "started %s" % after.has_started())
     # Carry-over into Chapter 2: an extra weapon must survive the map change.
     c.pawn.get_weapon_inventory().add_weapon_by_id("Vektor")
     cp1 = str(save(c).get_checkpoint_id())
     ui = unreal.AegisInGameUISubsystem.get(c.world)
     ex = c.of(unreal.AegisChapterExit)[0]
-    ex.end_chapter()                          # the helipad: chapter report, then Continue -> next chapter
+    # GDD §7.1 "Bölüm geçiş ara sahnesi" (Nebil 20.12.2026): the helicopter lands, Emre jumps out and reports, cut to
+    # Vural's message, then the scene itself opens the report. The Breacher spot is inside the scene's trigger.
+    scene = c.labels["Ch1_Story_HelipadScene"]
+    P = unreal.AegisHelipadPhase
+    yield from until(c, lambda: scene.get_phase() != P.WAITING, 3.0)
+    started = scene.get_phase() != P.WAITING
+    # The chapter exit is locked while the scene runs: standing on the pad does not end the chapter.
+    c.place(25600, -1300, 20)
+    yield from wait(c, 0.8)
+    locked = ex.get_editor_property("locked") and not ex.has_fired() and not ui.is_report_open()
+    pl = pick.get_actor_location()
+    c.place(pl.x, pl.y, 0)                    # back on the jetty, looking at the pad
+    top = [0.0]
+    yield from until(c, lambda: top.__setitem__(0, max(top[0], scene.get_height_above_pad())) or scene.get_phase() == P.EMRE_OUT, 15.0)
+    landed = scene.get_phase() == P.EMRE_OUT and scene.get_height_above_pad() < 1.0
+    check("Helipad scene: after Malik the evac helicopter flies in from high over the sea and lands on the pad",
+          started and landed and top[0] > 1500, "started %s, highest %.0f cm, landed %s (%.0f cm)" % (started, top[0], landed, scene.get_height_above_pad()))
+    yield from until(c, lambda: scene.get_phase() == P.LINES, 10.0)
+    yield from wait(c, 1.0)                   # he stops and turns to the player
+    emre = scene.get_emre()
+    ok_emre = emre is not None and scene.get_phase() == P.LINES
+    d = (emre.get_actor_location() - c.pawn.get_actor_location()).length() if emre else -1
+    in_aim = emre.is_in_aim_line(emre.get_actor_location() + V(0, 0, 80)) if emre else True
+    check("Emre jumps out, comes to the player (not in the aim line, GDD §4.13) and reports; the chapter exit stays locked",
+          ok_emre and 120 < d < 500 and not in_aim and locked,
+          "Emre %s, distance %.0f cm, in aim line %s, exit locked %s; phase %s, Emre at %s, mode %s, on ground %s, speed %.0f, move %s, montage %s, time dilation %.2f"
+          % (emre.get_name() if emre else None, d, in_aim, locked, scene.get_phase(), emre.get_actor_location() if emre else None,
+             emre.character_movement.movement_mode if emre else None, emre.character_movement.is_moving_on_ground() if emre else None,
+             emre.get_velocity().length() if emre else 0, emre.get_controller().get_move_status() if emre and emre.get_controller() else None,
+             emre.get_current_montage() if emre else None, unreal.GameplayStatics.get_global_time_dilation(c.world)))
+    yield from until(c, lambda: scene.get_phase() == P.CUT, 40.0)   # the lines wait for their voice recordings
+    cut = scene.get_phase() == P.CUT and scene.get_lines_said() == 2 and not ui.is_report_open()
+    yield from until(c, lambda: scene.get_phase() == P.DONE, 9.0)
+    yield from (None for _ in range(10))      # frames: the report pauses game time
+    check("After Emre and Vural: cut to Vural's message, then the scene opens the chapter report",
+          cut and scene.get_phase() == P.DONE and ui.is_report_open(), "cut %s (lines %d), phase %s, report %s"
+          % (cut, scene.get_lines_said(), scene.get_phase(), ui.is_report_open()))
     nxt = "L_Ch2_WhiteSilence"
     for _ in range(60):
         for _f in range(15):                  # frames: the report pauses game time

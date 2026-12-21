@@ -10,6 +10,7 @@
 #include "AegisStash.generated.h"
 
 class UStaticMeshComponent;
+class UPointLightComponent;
 
 UCLASS()
 class AEGISGAMEPLAY_API AAegisStash : public AActor, public IAegisInteractable
@@ -25,6 +26,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Stash") FText PromptOpen = NSLOCTEXT("Aegis", "StashOpen", "Open stash");
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Stash") bool IsOpened() const { return bOpened; }
+	/** True while the glow overlay and light are on (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Stash") bool IsGlowing() const;
 	/** Gives the units to UAegisEconomySubsystem (also used by tests). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Stash") bool Open();
 	/** Change what a spawned stash holds (boss drops, tests); also updates its colour. */
@@ -42,6 +45,7 @@ protected:
 	void UpdateLook();
 
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Stash") TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Stash") TObjectPtr<UPointLightComponent> Light;
 
 private:
 	bool bOpened = false;

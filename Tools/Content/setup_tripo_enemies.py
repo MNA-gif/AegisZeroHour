@@ -10,7 +10,10 @@ import unreal
 #  3. All 31 Tripo skeletons share one bone set: SK_Ch1_Fedai_Skeleton is the master, the others list it as compatible,
 #     so the three ABPs run on every Tripo character.
 #  4. PA_Ragdoll_Tripo from Tools/Content/build_ragdolls.py rules.
-#  5. Every EnemyData in MAP gets its Tripo mesh, the Tripo ABP / montages, MeshYaw 0 (Tripo faces +X), MeshScale 1.8
+#     The retarget pose turns the Tripo pelvis so it faces the Paragon hero (Paragon +Y, Tripo +X) before the bones are
+#     aligned (align_retarget_pose). Aligning with the two facing 90 degrees apart twisted every arm and leg (fixed 20.12.2026).
+#  5. Every EnemyData in MAP gets its Tripo mesh, the Tripo ABP / montages, MeshYaw -90 (the retargeted clips face +Y,
+#     like Paragon), MeshScale 1.8
 #     (Tripo exports are 100 cm tall), MeshOffset -90 (feet at the capsule bottom), the Tripo ragdoll.
 # Not in MAP (no Tripo model): DA_Enemy_Tank (test enemy), DA_Enemy_NanoRepairDrone (the drone is a static mesh).
 
@@ -23,6 +26,7 @@ HEROES = {"Kallari": "/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kall
           "Belica": "/Game/ParagonLtBelica/Characters/Heroes/Belica/Meshes/Belica"}
 ARCH_HERO = {"Rusher": "Kallari", "GlassCannon": "Murdock", "Support": "Belica"}
 MESH_SCALE = 1.8
+MESH_YAW = -90.0     # the retargeted clips face +Y (Paragon facing), see align_retarget_pose
 BODY_RADIUS = 22.0   # torso hit cylinder (cm): the Tripo arms sit close to the chest, 35 swallowed every arm shot
 E = ROOT + "/Enemies/"
 B = ROOT + "/Bosses/"
@@ -152,6 +156,43 @@ def ik_rig(name, mesh):
     return r
 
 
+def ref_bones(mesh_path):
+    """Reference pose of a mesh: bone name -> component-space transform."""
+    sm = unreal.SkeletonModifier()
+    sm.set_skeletal_mesh(unreal.load_asset(mesh_path))
+    return lambda b: sm.get_bone_transform(b, True)
+
+
+def facing_yaw(bone):
+    """Yaw (degrees) the body faces in the reference pose: right (thigh_l -> thigh_r) x up."""
+    r = bone("thigh_r").translation - bone("thigh_l").translation
+    f = unreal.MathLibrary.cross_vector_vector(unreal.Vector(r.x, r.y, 0.0), unreal.Vector(0, 0, 1))
+    return unreal.MathLibrary.radians_to_degrees(unreal.MathLibrary.atan2(f.y, f.x))
+
+
+def align_retarget_pose(c, src_mesh, tgt_mesh):
+    """Retarget pose with both skeletons facing the same way, then the target bones aligned to the source.
+    The FK chains copy world-space rotation deltas and auto align matches world-space bone directions, so a 90 degree
+    facing difference (Paragon +Y, Tripo +X) put the arms and legs 50-105 degrees off the source clip. The target pelvis
+    is turned by the facing difference (snapped to 90 degrees); root and pelvis are not aligned, so the turn stays.
+    The Run IK Rig op is off: its hand goals pulled the arms 12-26 degrees away from the clip."""
+    src, tgt = ref_bones(src_mesh), ref_bones(tgt_mesh)
+    turn = round((facing_yaw(src) - facing_yaw(tgt)) / 90.0) * 90.0
+    pelvis = tgt("pelvis").rotation
+    world_turn = unreal.Rotator(0, 0, turn).quaternion()
+    c.reset_retarget_pose(c.get_current_retarget_pose_name(ST.SOURCE), [], ST.SOURCE)
+    c.reset_retarget_pose(c.get_current_retarget_pose_name(ST.TARGET), [], ST.TARGET)
+    c.set_rotation_offset_for_retarget_pose_bone("pelvis", pelvis.inversed() * world_turn * pelvis, ST.TARGET)
+    sm = unreal.SkeletonModifier()
+    sm.set_skeletal_mesh(unreal.load_asset(tgt_mesh))
+    bones = [str(b) for b in sm.get_all_bone_names() if str(b) not in ("root", "pelvis")]
+    c.auto_align_bones(bones, unreal.RetargetAutoAlignMethod.CHAIN_TO_CHAIN, ST.TARGET)
+    for i in range(c.get_num_retarget_ops()):
+        if str(c.get_op_name(i)) == "Run IK Rig":
+            c.set_retarget_op_enabled(i, False)
+    return turn
+
+
 def retargeter(hero, src_rig, tgt_rig):
     n = "RTG_%s_To_Tripo" % hero
     p = RET + "/" + n
@@ -166,7 +207,7 @@ def retargeter(hero, src_rig, tgt_rig):
     c.assign_ik_rig_to_all_ops(ST.SOURCE, src_rig)
     c.assign_ik_rig_to_all_ops(ST.TARGET, tgt_rig)
     c.auto_map_chains(unreal.AutoMapChainType.FUZZY, True)
-    c.auto_align_all_bones(ST.TARGET)
+    align_retarget_pose(c, HEROES[hero], MASTER_MESH)
     EAL.save_loaded_asset(r, False)
     print("RETARGETER:", p)
     return r
@@ -267,7 +308,7 @@ def set_data(pa):
         for prop in MONTAGES:
             d.set_editor_property(prop, montage(arch, d.get_editor_property(prop)))
         d.set_editor_property("mesh_offset", unreal.Vector(0, 0, -90))
-        d.set_editor_property("mesh_yaw", 0.0)
+        d.set_editor_property("mesh_yaw", MESH_YAW)
         d.set_editor_property("mesh_scale", MESH_SCALE)
         d.set_editor_property("body_radius", BODY_RADIUS)
         d.set_editor_property("ragdoll_physics_asset", pa)

@@ -13,13 +13,15 @@ st = {"i": 0, "phase": "start", "t": time.time(), "lines": []}
 LEVELS = {"arena": "/Game/Aegis/Levels/Test/L_Test_Arena", "ch1": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
           "ch1play": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
           "ch1story": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
-          "ch2": "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence"}
+          "ch2": "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence",
+          "ch2play": "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence"}
 # StartPIE without a start transform spawns the pawn at 0,0,0, which is inside the floor in the chapter levels.
 STARTS = {"ch1": {"location": {"x": -17600, "y": 4000, "z": 1300}, "rotation": {"pitch": 0, "yaw": -12, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}}
 STARTS["ch1play"] = STARTS["ch1"]
 STARTS["ch1story"] = STARTS["ch1"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
-TIMEOUTS = {"ch1play": 900, "ch2": 420, "ch1story": 300}   # s; the play-test bot fights every arena
+STARTS["ch2play"] = STARTS["ch2"]
+TIMEOUTS = {"ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
 DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
 
 

@@ -32,6 +32,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0"))
 	float AimZoomInterpSpeed = 15.f;
 
+	/** Not in GDD (fps-shooter skill): while zoomed, look speed x tan(aim FOV/2) / tan(hip FOV/2), so the crosshair crosses
+	 *  a target at the same screen speed as at the hip. 1 = full formula, 0 = off (same speed zoomed and unzoomed). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0", ClampMax = "1"))
+	float AimLookScaleStrength = 1.f;
+
 	/** Not in GDD: first-person depth scale of the held weapon and arms (smaller = drawn closer to the eye, so it does
 	 *  not sink into walls). Times the nearest visible forearm part (~25 cm) it must stay above the 5 cm near plane. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))

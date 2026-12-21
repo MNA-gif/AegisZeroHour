@@ -107,14 +107,18 @@ def scenario(c):
         yield from wait(c, 0.2)
         if len(list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisMortarShell))) > 0: ok_fuel = True; break
     check("Phase 2 fuel throw marks a burning circle", ok_fuel and bs.get_attack_count(unreal.AegisBossAttackType.FUEL_THROW) == 1, "")
+    fuel = list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisMortarShell))
+    check("The fuel circle is a glowing ring projected on the ground (DA_TelegraphFX decal)", any(s_.is_warning_visible() for s_ in fuel), "shells %d" % len(fuel))
     yield from wait(c, 2.0)
+    burnt = [s_ for s_ in fuel if s_ is not None and s_.has_exploded()]
+    check("After the blast the fuel keeps burning on the ground", any(s_.get_fire_count() > 0 for s_ in burnt) and not any(s_.is_warning_visible() for s_ in burnt), "exploded %d fires %s" % (len(burnt), [s_.get_fire_count() for s_ in burnt]))
     for _ in range(40):
         if m.can_start_chain(): break
         yield from wait(c, 0.1)
     bs.force_attack(unreal.AegisBossAttackType.HOOK)
     opened = False
     tl = []
-    for _ in range(50):
+    for _ in range(80):   # the chain can leave up to ~4 s after force_attack, the window opens after it lands
         yield from wait(c, 0.1)
         tl.append("%s%d" % ("C" if m.is_chaining() else "-", 1 if bs.is_weak_window_open() else 0))
         if bs.is_weak_window_open(): opened = True; break

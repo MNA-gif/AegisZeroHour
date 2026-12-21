@@ -6,6 +6,10 @@
 #include "Data/AegisCombatTuning.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Pawn.h"
+#include "AegisGameplaySettings.h"
+#include "Data/AegisVoiceTable.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 
 UAegisSubtitleSubsystem* UAegisSubtitleSubsystem::Get(const UObject* WorldContext)
 {
@@ -18,7 +22,8 @@ void UAegisSubtitleSubsystem::Push(FName Speaker, const FText& Text, float Durat
 	FAegisSubtitleLine Line;
 	Line.Speaker = Speaker;
 	Line.Text = Text;
-	Line.EndTime = GetWorld()->GetRealTimeSeconds() + Duration;
+	const float Voice = PlayVoice(Speaker, Text);
+	Line.EndTime = GetWorld()->GetRealTimeSeconds() + FMath::Max(Duration, Voice);
 	History.Add(Line);
 	if (History.Num() > 200) { History.RemoveAt(0); }
 	OnSubtitle.Broadcast(Line);
@@ -50,11 +55,46 @@ bool UAegisSubtitleSubsystem::SayOnce(FName Speaker, FName Key, const FText& Tex
 	Line.Speaker = Speaker;
 	Line.Text = Text;
 	Line.Key = Key;
-	Line.EndTime = Now + Duration;
+	const float Voice = PlayVoice(Speaker, Text);
+	Line.EndTime = Now + FMath::Max(Duration, Voice);
 	History.Add(Line);
 	if (History.Num() > 200) { History.RemoveAt(0); }
 	OnSubtitle.Broadcast(Line);
 	return true;
+}
+
+const UAegisVoiceTable* UAegisSubtitleSubsystem::GetVoiceTable() const
+{
+	if (!bVoiceTableLoaded)
+	{
+		bVoiceTableLoaded = true;
+		VoiceTable = GetDefault<UAegisGameplaySettings>()->VoiceTable.LoadSynchronous();
+	}
+	return VoiceTable;
+}
+
+float UAegisSubtitleSubsystem::GetVoiceDuration(const FText& Text) const
+{
+	const UAegisVoiceTable* Table = GetVoiceTable();
+	const USoundBase* Sound = Table ? Table->FindVoice(Text) : nullptr;
+	return Sound ? Sound->GetDuration() + Table->SubtitleTail : 0.f;
+}
+
+float UAegisSubtitleSubsystem::PlayVoice(FName Speaker, const FText& Text)
+{
+	const UAegisVoiceTable* Table = GetVoiceTable();
+	USoundBase* Sound = Table ? Table->FindVoice(Text) : nullptr;
+	if (!Sound) { return 0.f; }
+	if (Table->bCutSameSpeaker)
+	{
+		if (TWeakObjectPtr<UAudioComponent>* Old = ActiveVoices.Find(Speaker)) { if (Old->IsValid()) { (*Old)->Stop(); } }
+	}
+	if (UAudioComponent* Comp = UGameplayStatics::SpawnSound2D(this, Sound, Table->Volume))
+	{
+		ActiveVoices.Add(Speaker, Comp);
+		++VoicePlays;
+	}
+	return Sound->GetDuration() + Table->SubtitleTail;
 }
 
 bool UAegisSubtitleSubsystem::PushSfx(FName Key, const FText& Text, FVector Where, float Duration, float RepeatSeconds)

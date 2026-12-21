@@ -40,6 +40,11 @@ Content/ParagonMurdock/
 # Every other Paragon hero, plus the Fab packs for chapters 2-3 (docs/art/CH2_CH3_ART_PLAN.md)
 Content/Paragon*/
 Content/Frostscape/
+Content/CinematicIndoorExplosion/
+Content/Vefects/
+# MH-6 helicopter meshes (Fab, Hephaestus Studio): our own MI_MH6_* materials stay in the repo
+Content/Aegis/Vehicles/MH6/*
+!Content/Aegis/Vehicles/MH6/Materials/
 Content/InspectionSystemPro/
 Content/Megascans/
 Content/MSPresets/
@@ -55,3 +60,6 @@ Content/Audio/
 # Tripo source exports: large, reproducible from Tripo Studio (IDs in docs/art/ASSET_LIST.md); only the imported .uasset files are committed
 Tools/Content/Models/Tripo/**/*.fbx
 Tools/Content/Models/Tripo/**/*.fbm/
+# Local work folders (test imports, Python cache)
+Content/Aegis/_Scratch/
+__pycache__/

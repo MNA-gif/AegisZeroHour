@@ -1,7 +1,7 @@
 # GDD §7.1 Chapter 1 "Rusty Rain" · PIE test for L_Ch1_RustyRain (built by Tools/Env/build_ch1_rusty_rain.py).
 # Plays the tutorial descent with real input (12 m drop -> shock wave, slide under the pipes, double jumps onto the
 # container walls, jump + dash over the gap), then checks the level content, the Storm chain (guard sees the player ->
-# zone Combat -> yard arena), the maze / customs / pier arena starts, the dry dock way out and the weather.
+# zone Combat -> yard arena), the maze / customs / pier arena starts, the filled-in dry dock and the weather.
 #
 # How to run (PIE on L_Ch1_RustyRain, started at the bridge):
 #   exec(open(r"<project>/Tools/Tests/test_ch1.py", encoding="utf-8").read())
@@ -14,6 +14,7 @@ I = "/Game/Aegis/Core/Input/"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(PROJECT, "Saved", "Tests", "ch1_results.txt")
 AS = unreal.AegisArenaState
+V = unreal.Vector
 RESULTS = []
 
 
@@ -195,16 +196,18 @@ def s_shadow_geometry(c):
           tunnel_roof and abs(tunnel_roof - 420) < 10 and walk and abs(walk - 500) < 10 and step and abs(step - 250) < 10
           and cabin and abs(cabin - 750) < 10,
           "roof %s, walkway %s, step %s, cabin %s" % (tunnel_roof, walk, step, cabin))
-    pit = c.top_z(11800, -1000)
+    # The dry dock pit was filled in (20.12.2026, Nebil: it trapped players): its floor is level with the quay and the
+    # hull containers / old exit steps stand on it as cover and 2-step towers (250 -> 500).
+    floor = c.top_z(11600, -500)
     s1, s2 = c.top_z(12200, 950), c.top_z(12200, 1250)
     w1, w2 = c.top_z(10900, -2350), c.top_z(10300, -2350)
-    check("Dry dock (600 deep) has ways in / out on two sides: steps -350 / -100, then the quay at 0",
-          pit and abs(pit + 600) < 10 and s1 and abs(s1 + 350) < 10 and s2 and abs(s2 + 100) < 10
-          and w1 and abs(w1 + 350) < 10 and w2 and abs(w2 + 100) < 10,
-          "pit %s, NE steps %s / %s, SW steps %s / %s" % (pit, s1, s2, w1, w2))
-    cat, hull = c.top_z(9925, 100), c.top_z(10500, -1000)
-    check("Overlook catwalk at 250 with the hull top (-100) within a 4.5 m drop (Storm entry)",
-          cat and abs(cat - 250) < 10 and hull and abs(hull + 100) < 10, "catwalk %s, hull %s" % (cat, hull))
+    check("Dry dock is filled: floor level with the quay (0), stair towers 250 / 500 on two sides",
+          floor is not None and abs(floor) < 10 and s1 and abs(s1 - 250) < 10 and s2 and abs(s2 - 500) < 10
+          and w1 and abs(w1 - 250) < 10 and w2 and abs(w2 - 500) < 10,
+          "floor %s, NE steps %s / %s, SW steps %s / %s" % (floor, s1, s2, w1, w2))
+    cat, hull = c.top_z(9925, 100), c.top_z(10500, -100)
+    check("Overlook catwalk at 250, the hull top (lookout) at 500",
+          cat and abs(cat - 250) < 10 and hull and abs(hull - 500) < 10, "catwalk %s, hull %s" % (cat, hull))
 
 
 def s_storm(c):
@@ -284,7 +287,7 @@ def s_high_ground(c):
     crane = [g for l, g in lk.items() if "Crane" in l]
     check("All 4 lookouts (walkway, yard stack, hull, dock crane) are Glass Cannons standing on their high spots",
           len(lk) == 4 and walk and hull and crane and all("GlassCannon" in g.get_class().get_name() for g in lk.values())
-          and walk[0].get_actor_location().z > 550 and hull[0].get_actor_location().z > -150
+          and walk[0].get_actor_location().z > 550 and hull[0].get_actor_location().z > 550
           and crane[0].get_actor_location().z > 800,
           "walkway z %.0f, hull z %.0f" % (walk[0].get_actor_location().z if walk else -1, hull[0].get_actor_location().z if hull else -1))
     c.console("aegis.God 1")
@@ -379,6 +382,72 @@ def s_readability(c):
           not open_ramps, "open below %s" % open_ramps)
 
 
+def s_pacing(c):
+    """level-design skill (Pattern 2): the chapter's beat table (Tools/Levels/chapter_beats.py) passes the pacing rules
+    and matches the built level (zones, arena directors, checkpoints)."""
+    yield
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("chapter_beats", os.path.join(PROJECT, "Tools", "Levels", "chapter_beats.py"))
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    beats, allow = cb.CH1, cb.CH1_ALLOW
+    raw = cb.pacing_problems(beats)
+    left = [p for p in raw if p not in allow]
+    check("Ch1 pacing: opens with a teach beat, at most %d spikes in a row, rest + checkpoint before the climax"
+          % cb.MAX_HIGH_RUN, not left,
+          "; ".join(left) or ("allowed: " + "; ".join("%s (%s)" % (p, allow[p]) for p in raw) if raw else "no problems"))
+    labels = {a.get_actor_label() for a in c.of(unreal.Actor)}
+    dirs = [d.get_actor_label() for d in c.of(unreal.AegisArenaDirector)]
+    lp = cb.level_problems(beats, labels, dirs)
+    check("Ch1 beat table matches the level: %d beats, %d arena directors, every zone and checkpoint exists"
+          % (len(beats), len(dirs)), not lp, "; ".join(lp) or "ok")
+
+
+def s_benches(c):
+    """Workbenches (Nebil 20.12.2026): one at the chapter start and one before the boss, outside the boss start volume.
+    Each one opens the mod menu when the player stands in front of it and holds Interact (Tools/Env/add_boss_benches.py)."""
+    yield
+    benches = c.of(unreal.AegisWorkbench)
+    boss = [d for d in c.of(unreal.AegisArenaDirector) if d.get_actor_label() == "F1_Pier_Boss_StandIn_Director"][0]
+    bo, be = boss.get_actor_bounds(False)
+    before = [b for b in benches if "BeforeBoss" in b.get_actor_label()]
+    bx = before[0].get_actor_location().x if before else None
+    check("Ch1 has a workbench before the boss, outside the boss start volume (x < %d)" % (bo.x - be.x),
+          len(benches) == 2 and bool(before) and bx < bo.x - be.x, "%d benches, before-boss x %s" % (len(benches), bx))
+    for b in benches:
+        o, e = b.get_actor_bounds(False)
+        floor, p, spot = o.z - e.z, b.get_actor_location(), None
+        for yaw in (0, 90, 180, 270):
+            d = unreal.MathLibrary.get_forward_vector(unreal.Rotator(0, 0, yaw))
+            x, y = p.x + d.x * (max(e.x, e.y) + 80), p.y + d.y * (max(e.x, e.y) + 80)
+            hit = unreal.SystemLibrary.line_trace_single(c.world, V(x, y, floor + 150), V(x, y, floor - 100),
+                                                         unreal.TraceTypeQuery.ECC_VISIBILITY, False, [c.pawn], unreal.DrawDebugTrace.NONE, True)
+            if hit and abs(hit.to_tuple()[4].z - floor) < 20:
+                spot = (x, y, yaw + 180)
+                break
+        if not spot:
+            check("Workbench %s: free floor in front of it" % b.get_actor_label(), False, "no side with floor")
+            continue
+        c.place(spot[0], spot[1], floor, spot[2])
+        for _ in range(3):
+            yield
+        cam = c.pc.player_camera_manager.get_camera_location()
+        c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, o))
+        for _ in range(3):
+            yield
+        c.pawn.start_interact()
+        n = 0
+        while not b.is_menu_open() and n < 300:
+            n += 1
+            yield
+        opened = b.is_menu_open()
+        b.close_menu()
+        c.pawn.stop_interact()
+        check("Workbench %s: hold Interact in front of it opens the mod menu" % b.get_actor_label(), opened,
+              "open %s after %d frames, mesh %s" % (opened, n, b.get_component_by_class(unreal.StaticMeshComponent).static_mesh.get_name()))
+        yield
+
+
 def s_suppressor(c):
     """GDD §6 start weapon: Wraith with the temporary suppressor; V removes it. A suppressed shot in customs is not heard in
     the dry dock (500 cm), a loud one is (4000 cm): the customs fight must not alarm the dock by itself."""
@@ -405,7 +474,7 @@ def s_suppressor(c):
     c.console("aegis.Arena.Skip")
 
 
-SCENARIOS = [s_content, s_readability, s_patrol, s_high_ground, s_tutorial, s_shadow_geometry, s_storm, s_arenas, s_suppressor]
+SCENARIOS = [s_content, s_pacing, s_benches, s_readability, s_patrol, s_high_ground, s_tutorial, s_shadow_geometry, s_storm, s_arenas, s_suppressor]
 
 
 def scenario(c):

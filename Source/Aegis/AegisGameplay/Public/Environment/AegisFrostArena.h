@@ -45,6 +45,8 @@ public:
 	/** Fog density in phase 3 (about 15 m of sight with the yard's fog settings). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Frost") float StormFogDensity = 0.12f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Frost") float StormFogMaxOpacity = 1.f;
+	/** Phase 1 (GDD §7.2): until all three laser strips are down Frost stays this far behind the laser line and takes no damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Frost", meta = (Units = "cm")) float CageMargin = 150.f;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") bool IsAlarmOn() const { return bAlarm; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") bool IsBossWoken() const { return bWoken; }
@@ -52,6 +54,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") bool IsPlayerOnHeatVent() const { return bOnVent; }
 	/** 0 = normal fog, 1 = full Cryo Storm. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") float GetStormAlpha() const { return Storm; }
+	/** True while the laser grid still has a strip up: Frost is kept on his side and cannot be hurt. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") bool IsBossCaged() const { return bCaged; }
 	/** World box test (also used by tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Frost") bool IsOnHeatVent(FVector Where) const;
 
@@ -68,4 +72,6 @@ private:
 	bool bInAura = false;
 	bool bOnVent = false;
 	bool bDefeatHandled = false;
+	bool bCaged = false;
+	float CageSide = 0.f;   // +1 / -1: Frost's side of the laser line along X (from his place at BeginPlay)
 };

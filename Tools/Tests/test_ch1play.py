@@ -19,6 +19,7 @@ AS = unreal.AegisArenaState
 RESULTS, EVENTS = [], []
 FIGHT_LIMIT = 75.0          # s a fight may take before the bot skips the arena (logged)
 REACH = 160.0               # cm, waypoint reached (2D)
+SEA_Z = -300.0              # a floor below this is the sea (Chapter 2 reuses these helpers with its own value)
 
 # Critical path of LDD v2 (x east, y north), from the bridge start to the helipad. Comments = what a player does there.
 ROUTE = [("A1 bridge", -14000, 4000),       # run off the broken end, 12 m drop
@@ -31,7 +32,7 @@ ROUTE = [("A1 bridge", -14000, 4000),       # run off the broken end, 12 m drop
          ("C2 plaza", 2450, -2800),   # ground lane north of the 2-high stack K3b (navmesh path)
          ("C2 exit", 3650, -3700), ("T2 ramp", 6450, -3700), ("D1 customs", 9250, -3700),
          ("D1 stairs", 9250, -2600), ("T3 catwalk", 9925, -2600), ("T3 catwalk N", 9925, 1800),
-         ("T3 ramp down", 9850, 2600), ("E1 quay N", 12800, 2600), ("E1 quay E", 12800, -1000),
+         ("T3 ramp down", 10450, 2700), ("E1 quay N", 12800, 2600), ("E1 quay E", 12800, -1000),
          ("E2 office", 14700, -1000), ("T4 quay", 15000, -1000), ("T4 quay end", 19000, -1100),
          ("F1 pier", 22800, -1750), ("F1 pier 2", 23300, -1750), ("F1 pier 3", 23400, -1250),   # round the high ground
          ("F2 helipad", 25600, -1100)]
@@ -41,7 +42,7 @@ ARENAS = ["B1_Yard_Storm_Director", "C2_Plaza_Arena_Director", "D2_Glass_Chrono_
 
 # Ways out of the dry dock pit (x 10000..12500, y -2500..1500, floor -600): low step (-350) -> high step (-100) -> quay (0),
 # as a player looks for them after dropping in during the fight.
-PIT = (10000, 12500, -2500, 1500)
+PIT = (0, 0, 0, 0)         # the dry dock pit (x 10000..12500, y -2500..1500) was filled in on 20.12.2026
 PIT_EXITS = {"NE": [(12200, 700), (12200, 950), (12200, 1250), (12200, 1750)],
              "SW": [(10900, -2100), (10900, -2350), (10300, -2350), (10300, -2750)]}
 
@@ -57,11 +58,10 @@ def in_pit(x, y, feet):
 
 
 def pit_exit_route(l):
-    """The steps out of the pit nearest to l, from the nearest step of that flight on (not back down to its foot)."""
-    side = min(PIT_EXITS, key=lambda k: min(math.hypot(x - l.x, y - l.y) for x, y in PIT_EXITS[k]))
-    pts = PIT_EXITS[side]
-    i = min(range(len(pts)), key=lambda k: math.hypot(pts[k][0] - l.x, pts[k][1] - l.y))
-    return side, pts[i:]
+    """The flight of steps out of the pit whose foot is nearest to l, from its foot. Only called on the pit floor
+    (in_pit): starting at the step nearest to l walked the bot into the 5 m side of the upper step (20.12.2026)."""
+    side = min(PIT_EXITS, key=lambda k: math.hypot(PIT_EXITS[k][0][0] - l.x, PIT_EXITS[k][0][1] - l.y))
+    return side, PIT_EXITS[side]
 
 
 def check(name, ok, detail):
@@ -153,11 +153,11 @@ def grab_loot(c, radius=1500.0):
 
 def floor_z(c, x, y, top, ignore=None):
     """Height of the walkable floor under (x, y), looking down from 'top' (enemies and the bot ignored)."""
-    hit = unreal.SystemLibrary.line_trace_single(c.world, unreal.Vector(x, y, top), unreal.Vector(x, y, -3000),
+    hit = unreal.SystemLibrary.line_trace_single(c.world, unreal.Vector(x, y, top), unreal.Vector(x, y, -9000),
                                                  unreal.TraceTypeQuery.ECC_VISIBILITY, False, ignore or ([c.pawn] + enemies(c)),
                                                  unreal.DrawDebugTrace.NONE, True)
     b = hit.to_tuple() if hit else None
-    return b[5].z if b and b[0] else -3000.0
+    return b[5].z if b and b[0] else -9000.0
 
 
 def sea_ahead(c, fwd, right, dist=180.0):
@@ -173,7 +173,7 @@ def sea_ahead(c, fwd, right, dist=180.0):
     x, y = l.x + dx / n * dist, l.y + dy / n * dist
     if PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3]:
         return False
-    return floor_z(c, x, y, c.feet() + 150) < -300
+    return floor_z(c, x, y, c.feet() + 150) < SEA_Z
 
 
 def safe_move(c, fwd=1.0, right=0.0):
@@ -208,7 +208,7 @@ def vantage(c, e):
             if PIT[0] < x < PIT[1] and PIT[2] < y < PIT[3]:
                 continue
             z = floor_z(c, x, y, l.z + 400, ignore)
-            if z < -300 or abs(z - c.feet()) > 260:
+            if z < SEA_Z or abs(z - c.feet()) > 260:
                 continue
             eye = unreal.Vector(x, y, z + 160)
             hit = unreal.SystemLibrary.line_trace_single(c.world, eye, t, unreal.TraceTypeQuery.ECC_VISIBILITY, False,
@@ -229,6 +229,9 @@ def vantage(c, e):
 
 
 LAST_F = [-10.0]
+FIRE_UP = [False]
+AIMED = {"name": None, "hp": 0.0, "t": 0.0}
+NO_HIT = {}
 
 
 def shoot_nearest(c, max_dist=2500.0):
@@ -245,8 +248,18 @@ def shoot_nearest(c, max_dist=2500.0):
         # Point blank counts as seen: the camera can sit inside a neighbour's capsule, which blocks the sight trace.
         # (only on the same level: an enemy on the steps above the pit is behind the wall, not in your face)
         near_same_level = d < 300 and abs(e.get_actor_location().z - c.loc().z) < 120
-        if d < bd and (near_same_level or c.sees(e)):
+        if d < bd and (near_same_level or c.sees(e)) and NO_HIT.get(e.get_name(), -1.0) < c.now():
             best, bd = e, d
+    if best:
+        # A target that loses no health for 4 s of shooting is not really hittable from here (20.12.2026: a Glass Cannon
+        # on the dry dock lip, the shots hit the pit wall): a player gives up on it for a while and moves.
+        k, hp = best.get_name(), best.get_health()
+        if AIMED["name"] != k or hp < AIMED["hp"] - 0.5:
+            AIMED.update(name=k, hp=hp, t=c.now())
+        elif c.now() - AIMED["t"] > 4.0:
+            NO_HIT[k] = c.now() + 6.0
+            AIMED.update(name=None)
+            return False
     if not best:
         return False
     # Like a player (GDD §4.1 F): glory kill a staggered enemy in reach, stock bash only when dry (a bash cancels a reload).
@@ -270,7 +283,9 @@ def shoot_nearest(c, max_dist=2500.0):
             c.move(1.0, 0.0)
         return True
     c.pc.set_control_rotation(r)
-    c.tap("IA_Fire")
+    FIRE_UP[0] = not FIRE_UP[0]
+    if FIRE_UP[0]:   # press, release next frame: a pump shotgun (Breacher) fires once per press, a held key fires it once
+        c.tap("IA_Fire")
     return True
 
 
@@ -310,8 +325,7 @@ def fight(c, d, name):
         l = c.loc()
         if blind["exit"] is None:
             blind["exit"], _ = pit_exit_route(l)
-            pts = PIT_EXITS[blind["exit"]]
-            blind["i"] = min(range(len(pts)), key=lambda k: math.hypot(pts[k][0] - l.x, pts[k][1] - l.y))
+            blind["i"] = 0
             ev(c, "PIT", "nobody in sight from the pit, climbing out by the %s steps" % blind["exit"])
         pts = PIT_EXITS[blind["exit"]]
         x, y = pts[min(blind["i"], len(pts) - 1)]
@@ -480,7 +494,7 @@ def playthrough(c):
                 if drop > 450:
                     air["planned"] = False
                 air["z"] = None
-            if c.feet() < -300 and not over_pit(c.loc().x, c.loc().y) and (not water or c.now() - water[-1][2] > 5):
+            if c.feet() < SEA_Z and not over_pit(c.loc().x, c.loc().y) and (not water or c.now() - water[-1][2] > 5):
                 water.append((round(c.loc().x), round(c.loc().y), c.now()))
                 ev(c, "WATER", "below -300 (sea or pit) on the way to %s" % wname)
             # move + shoot what is in the way

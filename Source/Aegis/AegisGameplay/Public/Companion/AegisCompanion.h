@@ -38,6 +38,8 @@ public:
 	/** The spot he wants right now (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") FVector GetDesiredLocation() const { return DesiredLocation; }
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void MoveToHack(const FVector& Where);
+	/** Stops following and walks to the navmesh spot nearest Where (searched within 1.5 m); false if there is none or no path. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") bool MoveNear(const FVector& Where);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void Say(const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void SayRandom(const TArray<FText>& Lines);
 	/** True when Where is inside the player's aim cone (the forbidden zone). */

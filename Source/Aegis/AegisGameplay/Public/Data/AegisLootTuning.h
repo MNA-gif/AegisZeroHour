@@ -42,6 +42,14 @@ struct AEGISGAMEPLAY_API FAegisLootBaseRow : public FTableRowBase
 	/** Chance of one small Bio-Gel. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0", ClampMax = "1"))
 	float BioGelSmallChance = 0.15f;
+
+	/** Not in GDD (Nebil 20.12.2026): chance of one armor shard on any kill. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0", ClampMax = "1"))
+	float ArmorShardChance = 0.f;
+
+	/** Not in GDD (Nebil 20.12.2026): chance of one Bio-Polymer fragment (1/3 unit), the only enemy source of Bio-Polymer. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (ClampMin = "0", ClampMax = "1"))
+	float BioFragmentChance = 0.f;
 };
 
 /** How one pickup type looks and what it gives. */

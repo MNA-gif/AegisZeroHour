@@ -1,0 +1,677 @@
+[
+ {
+  "asset": "VO_Valkyrie_01",
+  "speaker": "Valkyrie",
+  "text": "Zırh plakası kaybedildi.",
+  "source": "ValkyrieLines.ArmorPlateLost",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Zırh plakası kaybedildi."
+ },
+ {
+  "asset": "VO_Valkyrie_02",
+  "speaker": "Valkyrie",
+  "text": "Zırh bütünlüğü sıfır.",
+  "source": "ValkyrieLines.ArmorDepleted",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Zırh bütünlüğü sıfır."
+ },
+ {
+  "asset": "VO_Valkyrie_03",
+  "speaker": "Valkyrie",
+  "text": "Hayati değerler kritik.",
+  "source": "ValkyrieLines.VitalsCritical",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Hayati değerler kritik."
+ },
+ {
+  "asset": "VO_Valkyrie_04",
+  "speaker": "Valkyrie",
+  "text": "Chrono-Reflex hazır.",
+  "source": "ValkyrieLines.ChronoFull",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Chrono-Reflex hazır."
+ },
+ {
+  "asset": "VO_Valkyrie_05",
+  "speaker": "Valkyrie",
+  "text": "Enerji bağı tespit edildi. Kaynağı etkisiz hâle getir.",
+  "source": "ValkyrieLines.BondDetected",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Enerji bağı tespit edildi. Kaynağı etkisiz hâle getir."
+ },
+ {
+  "asset": "VO_Valkyrie_06",
+  "speaker": "Valkyrie",
+  "text": "Susturucu modülü arızalı.",
+  "source": "ValkyrieLines.SuppressorFailed",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Susturucu modülü arızalı."
+ },
+ {
+  "asset": "VO_Valkyrie_07",
+  "speaker": "Valkyrie",
+  "text": "UYARI: SINIRLAYICILAR DEVRE DIŞI — OVERDRIVE AKTİF",
+  "source": "OverdriveStartText",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Uyarı. Sınırlayıcılar devre dışı. Overdrive aktif."
+ },
+ {
+  "asset": "VO_Valkyrie_08",
+  "speaker": "Valkyrie",
+  "text": "Sınırlayıcılar yeniden çevrimiçi.",
+  "source": "OverdriveEndText",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Sınırlayıcılar yeniden çevrimiçi."
+ },
+ {
+  "asset": "VO_Emre_01",
+  "speaker": "Emre",
+  "text": "Sessiz mod, tamam abi.",
+  "source": "Companion.crouch_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[whispers] Sessiz mod, tamam abi."
+ },
+ {
+  "asset": "VO_Emre_02",
+  "speaker": "Emre",
+  "text": "Eğildim, eğildim, ses yok.",
+  "source": "Companion.crouch_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[whispers] Eğildim, eğildim, ses yok."
+ },
+ {
+  "asset": "VO_Emre_03",
+  "speaker": "Emre",
+  "text": "Tamam, hayalet gibiyim.",
+  "source": "Companion.crouch_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[whispers] Tamam, hayalet gibiyim."
+ },
+ {
+  "asset": "VO_Emre_04",
+  "speaker": "Emre",
+  "text": "Pardon, ben bir şey yapmadım!",
+  "source": "Companion.alarm_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Pardon, ben bir şey yapmadım!"
+ },
+ {
+  "asset": "VO_Emre_05",
+  "speaker": "Emre",
+  "text": "Ben değildim abi, yemin ederim!",
+  "source": "Companion.alarm_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Ben değildim abi, yemin ederim!"
+ },
+ {
+  "asset": "VO_Emre_06",
+  "speaker": "Emre",
+  "text": "Alarm mı çaldı? Ben sadece duruyordum!",
+  "source": "Companion.alarm_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Alarm mı çaldı? Ben sadece duruyordum!"
+ },
+ {
+  "asset": "VO_Emre_07",
+  "speaker": "Emre",
+  "text": "Abi, bu sefer gerçekten ben değildim!",
+  "source": "Companion.alarm_quips",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Abi, bu sefer gerçekten ben değildim!"
+ },
+ {
+  "asset": "VO_Emre_08",
+  "speaker": "Emre",
+  "text": "Bu soğuk beni öldürecek abi, parmaklarımı hissetmiyorum.",
+  "source": "Companion.chatter_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Bu soğuk beni öldürecek abi, parmaklarımı hissetmiyorum."
+ },
+ {
+  "asset": "VO_Emre_09",
+  "speaker": "Emre",
+  "text": "Şu yeni silaha bak, annem görse bayılır... yok, bayılmaz.",
+  "source": "Companion.chatter_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Şu yeni silaha bak, annem görse bayılır... yok, bayılmaz."
+ },
+ {
+  "asset": "VO_Emre_10",
+  "speaker": "Emre",
+  "text": "Anneme söz verdim abi, dönünce yemeğe gideceğim.",
+  "source": "Companion.chatter_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Anneme söz verdim abi, dönünce yemeğe gideceğim."
+ },
+ {
+  "asset": "VO_Emre_11",
+  "speaker": "Emre",
+  "text": "Sen hiç konuşmuyorsun abi, tamam, anladım, ben konuşurum.",
+  "source": "Companion.chatter_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Sen hiç konuşmuyorsun abi, tamam, anladım, ben konuşurum."
+ },
+ {
+  "asset": "VO_Emre_12",
+  "speaker": "Emre",
+  "text": "Abi, sence kahve makinesi burada çalışır mı?",
+  "source": "Companion.chatter_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Abi, sence kahve makinesi burada çalışır mı?"
+ },
+ {
+  "asset": "VO_Emre_13",
+  "speaker": "Emre",
+  "text": "Abi, tut!",
+  "source": "Companion.ammo_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, tut!"
+ },
+ {
+  "asset": "VO_Emre_14",
+  "speaker": "Emre",
+  "text": "Mermin bitmiş abi, al şunu!",
+  "source": "Companion.ammo_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Mermin bitmiş abi, al şunu!"
+ },
+ {
+  "asset": "VO_Emre_15",
+  "speaker": "Emre",
+  "text": "Yakala abi, şarjör!",
+  "source": "Companion.ammo_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Yakala abi, şarjör!"
+ },
+ {
+  "asset": "VO_Emre_16",
+  "speaker": "Emre",
+  "text": "Bu sana, boş durma!",
+  "source": "Companion.ammo_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Bu sana, boş durma!"
+ },
+ {
+  "asset": "VO_Emre_17",
+  "speaker": "Emre",
+  "text": "Terminali bana bırak abi, sen etrafı kolla.",
+  "source": "Companion.hack_start_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Terminali bana bırak abi, sen etrafı kolla."
+ },
+ {
+  "asset": "VO_Emre_18",
+  "speaker": "Emre",
+  "text": "Tamam, sistemi kırıyorum, beni koru!",
+  "source": "Companion.hack_start_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Tamam, sistemi kırıyorum, beni koru!"
+ },
+ {
+  "asset": "VO_Emre_19",
+  "speaker": "Emre",
+  "text": "Bu eski model, beş dakikalık iş. Tamam, altı saniye.",
+  "source": "Companion.hack_start_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Bu eski model, beş dakikalık iş. Tamam, altı saniye."
+ },
+ {
+  "asset": "VO_Emre_20",
+  "speaker": "Emre",
+  "text": "Hallettim abi! Kapı açık.",
+  "source": "Companion.hack_done_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Hallettim abi! Kapı açık."
+ },
+ {
+  "asset": "VO_Emre_21",
+  "speaker": "Emre",
+  "text": "Sistem bizim! Yürü abi.",
+  "source": "Companion.hack_done_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Sistem bizim! Yürü abi."
+ },
+ {
+  "asset": "VO_Emre_22",
+  "speaker": "Emre",
+  "text": "Girdim, çıktım, kimse anlamadı.",
+  "source": "Companion.hack_done_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Girdim, çıktım, kimse anlamadı."
+ },
+ {
+  "asset": "VO_Emre_23",
+  "speaker": "Emre",
+  "text": "Abi, sağ üstte keskin nişancı!",
+  "source": "Companion.fragile_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, sağ üstte keskin nişancı!"
+ },
+ {
+  "asset": "VO_Emre_24",
+  "speaker": "Emre",
+  "text": "Abi dikkat, uzakta bir nişancı var!",
+  "source": "Companion.fragile_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi dikkat, uzakta bir nişancı var!"
+ },
+ {
+  "asset": "VO_Emre_25",
+  "speaker": "Emre",
+  "text": "Nişancı! Kafanı eğ abi!",
+  "source": "Companion.fragile_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Nişancı! Kafanı eğ abi!"
+ },
+ {
+  "asset": "VO_Emre_26",
+  "speaker": "Emre",
+  "text": "Abi, kırılgan bir hedef, tam karşıda!",
+  "source": "Companion.fragile_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, kırılgan bir hedef, tam karşıda!"
+ },
+ {
+  "asset": "VO_Emre_27",
+  "speaker": "Emre",
+  "text": "Şuradaki tüfekçiyi görüyor musun abi?",
+  "source": "Companion.fragile_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Şuradaki tüfekçiyi görüyor musun abi?"
+ },
+ {
+  "asset": "VO_Emre_28",
+  "speaker": "Emre",
+  "text": "Abi, ağır bir hedef geliyor!",
+  "source": "Companion.rusher_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, ağır bir hedef geliyor!"
+ },
+ {
+  "asset": "VO_Emre_29",
+  "speaker": "Emre",
+  "text": "Elit geliyor, hazırlan abi!",
+  "source": "Companion.rusher_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Elit geliyor, hazırlan abi!"
+ },
+ {
+  "asset": "VO_Emre_30",
+  "speaker": "Emre",
+  "text": "Bu pek sıradan değil abi, dikkat!",
+  "source": "Companion.rusher_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Bu pek sıradan değil abi, dikkat!"
+ },
+ {
+  "asset": "VO_Emre_31",
+  "speaker": "Emre",
+  "text": "Büyük olan sana doğru yürüyor!",
+  "source": "Companion.rusher_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Büyük olan sana doğru yürüyor!"
+ },
+ {
+  "asset": "VO_Emre_32",
+  "speaker": "Emre",
+  "text": "Abi, şu teknisyen herkesi bağlıyor, önce onu vur!",
+  "source": "Companion.support_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, şu teknisyen herkesi bağlıyor, önce onu vur!"
+ },
+ {
+  "asset": "VO_Emre_33",
+  "speaker": "Emre",
+  "text": "Destek birimi var, öncelik o abi!",
+  "source": "Companion.support_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Destek birimi var, öncelik o abi!"
+ },
+ {
+  "asset": "VO_Emre_34",
+  "speaker": "Emre",
+  "text": "Şuna bak, müttefiklerini onarıyor!",
+  "source": "Companion.support_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Şuna bak, müttefiklerini onarıyor!"
+ },
+ {
+  "asset": "VO_Emre_35",
+  "speaker": "Emre",
+  "text": "Abi, o destek askerini indir, yoksa bitmez!",
+  "source": "Companion.support_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Abi, o destek askerini indir, yoksa bitmez!"
+ },
+ {
+  "asset": "VO_Emre_36",
+  "speaker": "Emre",
+  "text": "Kalkan açan biri var, ona odaklan!",
+  "source": "Companion.support_lines",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] Kalkan açan biri var, ona odaklan!"
+ },
+ {
+  "asset": "VO_Emre_37",
+  "speaker": "Emre",
+  "text": "Operasyon uzmanı Emre Soylu, emrinizdeyim kom- şey, abi! Ya da... nasıl hitap etmem gerekiyorsa.",
+  "source": "Helipad",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Operasyon uzmanı Emre Soylu, emrinizdeyim kom- şey, abi! Ya da... nasıl hitap etmem gerekiyorsa."
+ },
+ {
+  "asset": "VO_Vural_01",
+  "speaker": "Vural",
+  "text": "Yanına taze kan verdim Kaelen. Emre sistem kırmada iyidir. Sibirya'ya uçuyorsunuz, bu piçlerin izini kaybetmeyin.",
+  "source": "Helipad",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] Yanına taze kan verdim Kaelen. Emre sistem kırmada iyidir. Sibirya'ya uçuyorsunuz, bu piçlerin izini kaybetmeyin."
+ },
+ {
+  "asset": "VO_Valkyrie_09",
+  "speaker": "Valkyrie",
+  "text": "Nöral bağ kuruldu. Tüm sistemler çevrimiçi.",
+  "source": "L_Ch1_RustyRain:Ch1_Story_Briefing",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Nöral bağ kuruldu. Tüm sistemler çevrimiçi."
+ },
+ {
+  "asset": "VO_Vural_02",
+  "speaker": "Vural",
+  "text": "Dinle Kaelen, o şerefsiz kaçakçılar Kerem'i 4 numaralı kuru havuzun arkasındaki ofis bloğuna tıkmış.",
+  "source": "L_Ch1_RustyRain:Ch1_Story_Briefing",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] Dinle Kaelen, o şerefsiz kaçakçılar Kerem'i 4 numaralı kuru havuzun arkasındaki ofis bloğuna tıkmış."
+ },
+ {
+  "asset": "VO_Vural_03",
+  "speaker": "Vural",
+  "text": "Ne bok yiyorlarsa acele et. Limanı başlarına yık, ama Kerem'in kılına zarar gelmesin. Hadi, göster kendini.",
+  "source": "L_Ch1_RustyRain:Ch1_Story_Briefing",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [angry] Ne bok yiyorlarsa acele et. Limanı başlarına yık, ama Kerem'in kılına zarar gelmesin. Hadi, göster kendini."
+ },
+ {
+  "asset": "VO_Kaelen_01",
+  "speaker": "Kaelen",
+  "text": "Anlaşıldı.",
+  "source": "L_Ch1_RustyRain:Ch1_Story_Briefing",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Anlaşıldı."
+ },
+ {
+  "asset": "VO_Kaelen_02",
+  "speaker": "Kaelen",
+  "text": "Geç kaldık.",
+  "source": "L_Ch1_RustyRain:Ch1_Story_EmptyCell",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Geç kaldık."
+ },
+ {
+  "asset": "VO_Vural_04",
+  "speaker": "Vural",
+  "text": "Siktir! Liman şefi kaçış teknesine gidiyor. Yakala o herifi Kaelen, Kerem'in nerede olduğunu bilen tek kişi o!",
+  "source": "L_Ch1_RustyRain:Ch1_Story_EmptyCell",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [angry] Siktir! Liman şefi kaçış teknesine gidiyor. Yakala o herifi Kaelen, Kerem'in nerede olduğunu bilen tek kişi o!"
+ },
+ {
+  "asset": "VO_Malik_01",
+  "speaker": "Malik",
+  "text": "Siktir git! Hiçbir şey bilmiyorum!",
+  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "voice_id": "oafr6pIDZj0XlLA4eHub",
+  "voice": "Arif Yaşaroğlu",
+  "prompt": "[angry] [breathless] Siktir git! Hiçbir şey bilmiyorum!"
+ },
+ {
+  "asset": "VO_Malik_02",
+  "speaker": "Malik",
+  "text": "Ben sadece paketi taşıdım! Paket... paket kendi yürüdü be!",
+  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "voice_id": "oafr6pIDZj0XlLA4eHub",
+  "voice": "Arif Yaşaroğlu",
+  "prompt": "[panicked] [trembling voice] Ben sadece paketi taşıdım! Paket... paket kendi yürüdü be!"
+ },
+ {
+  "asset": "VO_Malik_03",
+  "speaker": "Malik",
+  "text": "Tamam! TAMAM! Helios! Bir saat önce aldılar! Sibirya... yeraltında bir kriyo tesisi... Yemin ederim bu kadar!",
+  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "voice_id": "oafr6pIDZj0XlLA4eHub",
+  "voice": "Arif Yaşaroğlu",
+  "prompt": "[panicked] [trembling voice] Tamam! TAMAM! Helios! Bir saat önce aldılar! Sibirya... yeraltında bir kriyo tesisi... Yemin ederim bu kadar!"
+ },
+ {
+  "asset": "VO_Emre_38",
+  "speaker": "Emre",
+  "text": "Abi, sen bu zırhın içinde üşümüyor musun? Ben parmaklarımı hissetmiyorum.",
+  "source": "L_Ch2_WhiteSilence:T1_Story_FirstTalk",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Abi, sen bu zırhın içinde üşümüyor musun? Ben parmaklarımı hissetmiyorum."
+ },
+ {
+  "asset": "VO_Kaelen_03",
+  "speaker": "Kaelen",
+  "text": "Isıtıcı var.",
+  "source": "L_Ch2_WhiteSilence:T1_Story_FirstTalk",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Isıtıcı var."
+ },
+ {
+  "asset": "VO_Emre_39",
+  "speaker": "Emre",
+  "text": "...Bana da yapsınlar bir tane.",
+  "source": "L_Ch2_WhiteSilence:T1_Story_FirstTalk",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[sarcastic] ...Bana da yapsınlar bir tane."
+ },
+ {
+  "asset": "VO_Vural_05",
+  "speaker": "Vural",
+  "text": "Burası cehennemin donmuş göt deliği gibi. Helios bu tesisi 'kutup iklim araştırma merkezi' diye kaydettirmiş, ama içerisi özel ordu kaynıyor.",
+  "source": "L_Ch2_WhiteSilence:T1_Story_FirstTalk",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] Burası cehennemin donmuş göt deliği gibi. Helios bu tesisi 'kutup iklim araştırma merkezi' diye kaydettirmiş, ama içerisi özel ordu kaynıyor."
+ },
+ {
+  "asset": "VO_Vural_06",
+  "speaker": "Vural",
+  "text": "Emre kapıları açacak, sen de o yeni pompalıyla ortalığı temizle.",
+  "source": "L_Ch2_WhiteSilence:T1_Story_FirstTalk",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] Emre kapıları açacak, sen de o yeni pompalıyla ortalığı temizle."
+ },
+ {
+  "asset": "VO_Emre_40",
+  "speaker": "Emre",
+  "text": "Abi, ben servis kanalından ana bilgisayara sızıyorum. Telsizden yönlendireceğim.",
+  "source": "L_Ch2_WhiteSilence:Z2_Story_EmreDuct",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Abi, ben servis kanalından ana bilgisayara sızıyorum. Telsizden yönlendireceğim."
+ },
+ {
+  "asset": "VO_Emre_41",
+  "speaker": "Emre",
+  "text": "Tünelin sonundaki kapıya ulaş, gerisini bana bırak.",
+  "source": "L_Ch2_WhiteSilence:Z2_Story_EmreDuct",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Tünelin sonundaki kapıya ulaş, gerisini bana bırak."
+ },
+ {
+  "asset": "VO_Valkyrie_10",
+  "speaker": "Valkyrie",
+  "text": "Sıvı nitrojen tankları tespit edildi. Donmuş hedefler darbeye dayanıksız.",
+  "source": "L_Ch2_WhiteSilence:Z3_Story_NitrogenHint",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Sıvı nitrojen tankları tespit edildi. Donmuş hedefler darbeye dayanıksız."
+ },
+ {
+  "asset": "VO_Guard_01",
+  "speaker": "Muhafız",
+  "text": "[Günlük] Üçüncü gece. Türbinler durunca bile o ses geliyor. Kapsüllerden. Kimse duymuyor gibi yapıyor.",
+  "source": "L_Ch2_WhiteSilence:Z4_Story_Intel_GuardDiary",
+  "voice_id": "23juXLe6iBUtKIH1h9iH",
+  "voice": "HAKAN",
+  "prompt": "[tired] [softly] Üçüncü gece. Türbinler durunca bile o ses geliyor. Kapsüllerden. Kimse duymuyor gibi yapıyor."
+ },
+ {
+  "asset": "VO_Guard_02",
+  "speaker": "Muhafız",
+  "text": "[Günlük] Vardiyamı değiştirmelerini istedim. Şef Frost güldü.",
+  "source": "L_Ch2_WhiteSilence:Z4_Story_Intel_GuardDiary",
+  "voice_id": "23juXLe6iBUtKIH1h9iH",
+  "voice": "HAKAN",
+  "prompt": "[tired] [softly] Vardiyamı değiştirmelerini istedim. Şef Frost güldü."
+ },
+ {
+  "asset": "VO_Terminal_01",
+  "speaker": "Terminal",
+  "text": "ACİL TAHLİYE PROTOKOLÜ UYGULANDI — 20 DK ÖNCE",
+  "source": "L_Ch2_WhiteSilence:Z5_Story_EvacTerminal",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Acil tahliye protokolü uygulandı. Yirmi dakika önce."
+ },
+ {
+  "asset": "VO_Terminal_02",
+  "speaker": "Terminal",
+  "text": "YETKİ: KK-0 // MANUEL",
+  "source": "L_Ch2_WhiteSilence:Z5_Story_EvacTerminal",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Yetki: KK sıfır. Manuel."
+ },
+ {
+  "asset": "VO_Vural_07",
+  "speaker": "Vural",
+  "text": "Kerem yok mu? Siktir... Tuzak bu, Kaelen! Çık oradan!",
+  "source": "L_Ch2_WhiteSilence:Z6_Story_FrostAmbush",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [shouting] Kerem yok mu? Siktir... Tuzak bu, Kaelen! Çık oradan!"
+ },
+ {
+  "asset": "VO_Emre_42",
+  "speaker": "Emre",
+  "text": "Abi, lazerler terminallere bağlı! Üçünü de kırarsam ızgara iner, beni koru!",
+  "source": "L_Ch2_WhiteSilence:Z6_Story_FrostAmbush",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [nervous] Abi, lazerler terminallere bağlı! Üçünü de kırarsam ızgara iner, beni koru!"
+ },
+ {
+  "asset": "VO_Emre_43",
+  "speaker": "Emre",
+  "text": "Abi, şuna bak! Bu bebek ne güzel!",
+  "source": "L_Ch2_WhiteSilence:Z6_Weapon_Kodiak_FrostArmory",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Abi, şuna bak! Bu bebek ne güzel!"
+ },
+ {
+  "asset": "VO_Emre_44",
+  "speaker": "Emre",
+  "text": "Komutan yanılmış olamaz ama... bak. Kerem'i buraya getirdiklerinde tahliye uçağı zaten pistte hazırmış.",
+  "source": "L_Ch2_WhiteSilence:Z7_Story_FlightLogs",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[cautiously] Komutan yanılmış olamaz ama... bak. Kerem'i buraya getirdiklerinde tahliye uçağı zaten pistte hazırmış."
+ },
+ {
+  "asset": "VO_Emre_45",
+  "speaker": "Emre",
+  "text": "Motorları çalışır halde. Sanki geleceğimizi biliyorlarmış gibi!",
+  "source": "L_Ch2_WhiteSilence:Z7_Story_FlightLogs",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[cautiously] Motorları çalışır halde. Sanki geleceğimizi biliyorlarmış gibi!"
+ },
+ {
+  "asset": "VO_Kaelen_04",
+  "speaker": "Kaelen",
+  "text": "Uçuş planı?",
+  "source": "L_Ch2_WhiteSilence:Z7_Story_FlightLogs",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Uçuş planı?"
+ },
+ {
+  "asset": "VO_Emre_46",
+  "speaker": "Emre",
+  "text": "Gobi Çölü. Haritada hiçbir şey yok, ama sinyal oraya gidiyor.",
+  "source": "L_Ch2_WhiteSilence:Z7_Story_FlightLogs",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[cautiously] Gobi Çölü. Haritada hiçbir şey yok, ama sinyal oraya gidiyor."
+ },
+ {
+  "asset": "VO_Vural_08",
+  "speaker": "Vural",
+  "text": "Gobi mi? ...Peki. Gidin.",
+  "source": "L_Ch2_WhiteSilence:Z7_Story_FlightLogs",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [surprised] Gobi mi? [pause] [tired] Peki. Gidin."
+ }
+]

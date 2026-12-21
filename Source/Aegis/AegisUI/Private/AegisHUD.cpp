@@ -1,6 +1,7 @@
 // GDD §12 HUD, GDD §4.3 Armor feedback (helmet frame, PLATE LOST) · AAegisHUD, GDD §4.9 detection arcs, GDD §4.1 / §4.9 F / E prompts
 
 #include "AegisHUD.h"
+#include "Story/AegisHelipadScene.h"
 #include "Abilities/GA_GloryKill.h"
 #include "AegisHUDData.h"
 #include "AegisGameplayTags.h"
@@ -95,9 +96,11 @@ void AAegisHUD::BindEvents(AAegisPlayerCharacter* Player)
 		{
 			Old->OnArmorPlateLost.RemoveDynamic(this, &AAegisHUD::HandlePlateLost);
 			Old->OnHitConfirmed.RemoveDynamic(this, &AAegisHUD::HandleHitConfirmed);
+			Old->OnDamaged.RemoveDynamic(this, &AAegisHUD::HandlePlayerDamaged);
 		}
 		if (Player)
 		{
+			Player->OnDamaged.AddUniqueDynamic(this, &AAegisHUD::HandlePlayerDamaged);
 			Player->OnArmorPlateLost.AddUniqueDynamic(this, &AAegisHUD::HandlePlateLost);
 			Player->OnHitConfirmed.AddUniqueDynamic(this, &AAegisHUD::HandleHitConfirmed);
 		}
@@ -211,6 +214,117 @@ void AAegisHUD::HandlePlateLost(int32 PlatesLeft)
 {
 	PlateLostStart = Now();
 	PlateLostIndex = PlatesLeft;   // the plate right after the ones still full
+	VisorCrackStart = Now();
+	VisorCrackVariant = FMath::RandRange(0, 3);   // flipped in x / y: four looks from one texture
+	if (PlatesLeft <= 0) { VisorGlitchStart = Now(); }
+}
+
+void AAegisHUD::HandlePlayerDamaged(const FAegisDamageResult& Result)
+{
+	if (Result.bBlocked || Result.IncomingDamage <= 0.f || !HUDData)
+	{
+		return;
+	}
+	const float T = Now();
+	// A weak hit does not dim a strong flash that is still on screen.
+	const float Left = HurtFlashStrength * FMath::Clamp(1.f - (T - HurtFlashStart) / HUDData->HurtFlashTime, 0.f, 1.f);
+	const float Strength = FMath::Lerp(HUDData->HurtFlashMinStrength, 1.f, FMath::Clamp(Result.IncomingDamage / HUDData->HurtFlashFullDamage, 0.f, 1.f));
+	HurtFlashStrength = FMath::Max(Left, Strength);
+	HurtFlashStart = T;
+	bHurtFlashArmor = Result.ArmorDamage > Result.HealthDamage;
+
+	AActor* Source = Result.Instigator.Get();
+	if (!Source || Source == GetOwningPawn())
+	{
+		return;
+	}
+	for (FDamageArrow& A : DamageArrows)
+	{
+		if (A.Source.Get() == Source)
+		{
+			A.Start = T;
+			A.Location = Source->GetActorLocation();
+			return;
+		}
+	}
+	DamageArrows.Add({ Source, Source->GetActorLocation(), T });
+	if (DamageArrows.Num() > HUDData->MaxDamageArrows) { DamageArrows.RemoveAt(0); }
+}
+
+void AAegisHUD::DrawHurtScreen(const AAegisPlayerCharacter* Player)
+{
+	const UAegisHUDData& D = *HUDData;
+	const float T = Now();
+	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	auto Edge = [&](const FLinearColor& C, float Alpha)
+	{
+		if (Alpha <= 0.005f) { return; }
+		FLinearColor Col = C;
+		Col.A *= Alpha;
+		if (D.HurtEdgeTexture) { DrawTexture(D.HurtEdgeTexture, 0.f, 0.f, W, H, 0.f, 0.f, 1.f, 1.f, Col, BLEND_Translucent); }
+		else
+		{
+			const float B = H * 0.08f;   // no texture: four bars
+			DrawRect(Col, 0.f, 0.f, W, B); DrawRect(Col, 0.f, H - B, W, B); DrawRect(Col, 0.f, B, B, H - 2.f * B); DrawRect(Col, W - B, B, B, H - 2.f * B);
+		}
+	};
+	// Low health: red edge beating with the heart.
+	const float Low = Player->GetLowHealthAlpha();
+	LastLowHealthEdge = Low * FMath::Lerp(D.LowHealthEdgeRest, 1.f, Player->GetHeartbeatPulse());
+	Edge(D.LowHealthEdgeColor, LastLowHealthEdge);
+	// Hit flash, fast in and out (squared fall-off).
+	const float FlashT = FMath::Clamp((T - HurtFlashStart) / D.HurtFlashTime, 0.f, 1.f);
+	LastHurtFlash = HurtFlashStrength * (1.f - FlashT) * (1.f - FlashT);
+	Edge(bHurtFlashArmor ? D.HurtArmorFlashColor : D.HurtHealthFlashColor, LastHurtFlash);
+	// Visor crack after a broken plate.
+	const float CrackT = (T - VisorCrackStart) / D.VisorCrackTime;
+	LastVisorCrack = (CrackT >= 0.f && CrackT < 1.f) ? 1.f - CrackT * CrackT : 0.f;
+	if (D.VisorCrackTexture && LastVisorCrack > 0.005f)
+	{
+		FLinearColor C = D.VisorCrackColor;
+		C.A *= LastVisorCrack;
+		const bool bFlipX = (VisorCrackVariant & 1) != 0, bFlipY = (VisorCrackVariant & 2) != 0;
+		DrawTexture(D.VisorCrackTexture, 0.f, 0.f, W, H, bFlipX ? 1.f : 0.f, bFlipY ? 1.f : 0.f, bFlipX ? -1.f : 1.f, bFlipY ? -1.f : 1.f, C, BLEND_Translucent);
+	}
+	// Last plate gone: short interference bars over the visor.
+	const float GlitchT = (T - VisorGlitchStart) / FMath::Max(0.01f, D.VisorGlitchTime);
+	if (GlitchT >= 0.f && GlitchT < 1.f)
+	{
+		FRandomStream Rand(FMath::FloorToInt(T * 30.f));
+		for (int32 i = 0; i < 7; ++i)
+		{
+			FLinearColor C = D.VisorGlitchColor;
+			C.A *= (1.f - GlitchT) * (0.4f + 0.6f * Rand.FRand());
+			DrawRect(C, Rand.FRandRange(-0.1f, 0.1f) * W, Rand.FRand() * H, W * Rand.FRandRange(0.6f, 1.2f), H * Rand.FRandRange(0.004f, 0.025f));
+		}
+	}
+}
+
+void AAegisHUD::DrawDamageArrows(const AAegisPlayerCharacter* Player)
+{
+	const UAegisHUDData& D = *HUDData;
+	const float T = Now();
+	DamageArrows.RemoveAll([&](const FDamageArrow& A) { return T - A.Start >= D.DamageArrowTime; });
+	LastDamageArrows = DamageArrows.Num();
+	if (DamageArrows.Num() == 0) { return; }
+	const float S = UIScale();
+	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	const float ViewYaw = Player->GetControlRotation().Yaw;
+	for (FDamageArrow& A : DamageArrows)
+	{
+		if (const AActor* Src = A.Source.Get()) { A.Location = Src->GetActorLocation(); }   // follows the attacker
+		const FVector To = A.Location - Player->GetActorLocation();
+		const float Rel = FRotator::NormalizeAxis(To.Rotation().Yaw - ViewYaw);   // + = to the right
+		LastDamageArrowAngle = Rel;
+		const float Deg = 180.f - Rel;   // DrawArc: 0 = down, 180 = up
+		const float Life = FMath::Clamp((T - A.Start) / D.DamageArrowTime, 0.f, 1.f);
+		const float Alpha = Life < 0.6f ? 1.f : 1.f - (Life - 0.6f) / 0.4f;
+		FLinearColor Glow = D.DamageArrowColor; Glow.A *= 0.3f * Alpha;
+		FLinearColor Core = D.DamageArrowColor; Core.A *= Alpha;
+		const float R = D.DamageArrowRadius * S;
+		DrawArc(Centre, R, Deg - D.DamageArrowHalfAngle, Deg + D.DamageArrowHalfAngle, D.DamageArrowThickness * 2.2f * S, Glow, 24);
+		DrawArc(Centre, R, Deg - D.DamageArrowHalfAngle * 0.8f, Deg + D.DamageArrowHalfAngle * 0.8f, D.DamageArrowThickness * S, Core, 24);
+	}
 }
 
 void AAegisHUD::HandleLootCollected(EAegisLootType Type, AAegisPickup* /*Pickup*/)
@@ -278,6 +392,10 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
+	if (DrawCutCard())
+	{
+		return;
+	}
 	if (Player->IsDead())
 	{
 		DrawDeathScreen(Player);
@@ -285,6 +403,7 @@ void AAegisHUD::DrawHUD()
 	}
 	DeathShownAt = -1.0;
 	DrawVisorCold();
+	DrawHurtScreen(Player);
 	if (AAegisWorkbench::GetOpenBench(this))
 	{
 		DrawWorkbench();
@@ -319,6 +438,7 @@ void AAegisHUD::DrawHUD()
 	{
 		LastAmmoText.Reset();
 	}
+	DrawDamageArrows(Player);
 }
 
 void AAegisHUD::DrawVisorCold()
@@ -359,6 +479,41 @@ void AAegisHUD::DrawDeathScreen(const AAegisPlayerCharacter* Player)
 	DrawText(Title, FLinearColor(1.f, 0.25f, 0.18f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.45f, Font, 2.2f * S);
 	GetTextSize(Sub, W, H, Small, 1.1f * S);
 	DrawText(Sub, FLinearColor(0.85f, 0.85f, 0.85f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.53f, Small, 1.1f * S);
+}
+
+bool AAegisHUD::DrawCutCard()
+{
+	const AAegisHelipadScene* Scene = AAegisHelipadScene::FindActive(this);
+	const float A = Scene ? Scene->GetCutAlpha() : 0.f;
+	if (A <= 0.f) { return false; }
+	const double T = GetWorld()->GetRealTimeSeconds();
+	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, A), 0.f, 0.f, W, H);
+	if (A < 1.f) { return A > 0.5f; }   // the HUD fades out under the black first
+	// A dark office: only the cold light of a screen and the ember of a cigarette.
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float G = 1.f - i / 6.f;
+		DrawRect(FLinearColor(0.10f, 0.20f, 0.30f, 0.035f * G), W * (0.18f - i * 0.02f), H * (0.30f - i * 0.025f), W * (0.64f + i * 0.04f), H * (0.34f + i * 0.05f));
+	}
+	const float Flicker = 0.75f + 0.25f * FMath::Sin(T * 3.1) * FMath::Sin(T * 7.7);
+	const FVector2D Ember(W * 0.16f, H * 0.80f);
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float R = (4.f + i * 7.f) * S;
+		DrawRect(FLinearColor(1.f, 0.35f, 0.08f, (i == 0 ? 0.95f : 0.07f) * Flicker), Ember.X - R, Ember.Y - R, R * 2.f, R * 2.f);
+	}
+	bool bSent = false;
+	const FString Typed = Scene->GetCutTyped(bSent);
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const bool bCursor = !bSent && FMath::Fmod(T, 0.8) < 0.45;
+	const FString Line = TEXT("> ") + Typed + (bCursor ? TEXT("_") : TEXT(""));
+	DrawText(Line, FLinearColor(0.62f, 0.86f, 1.f, 1.f), W * 0.24f, H * 0.44f, Font, 1.25f * S);
+	if (bSent)
+	{
+		DrawText(Scene->GetCutSentText().ToString(), FLinearColor(0.35f, 0.85f, 0.45f, 0.9f), W * 0.24f, H * 0.44f + 42.f * S, Font, 0.95f * S);
+	}
+	return true;
 }
 
 TArray<float> AAegisHUD::GetDetectionArcFills() const

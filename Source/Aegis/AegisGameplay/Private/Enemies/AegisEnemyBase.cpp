@@ -655,8 +655,9 @@ float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& Sh
 		{
 			Bleed(EnemyData->Gore->WeakPointBurstScale, 0.9f);
 		}
-		// One hit kills: enough damage to pass armor and health.
-		return EnemyData->bWeakPointKills ? (GetHealth() + GetArmor() * 4.f + 1000.f) : Damage * 2.f;
+		// One hit kills: enough damage to pass armor and health. Never a boss: his weak point takes double damage
+		// (20.12.2026: Frost, 4000 hp, died to one Wraith bullet right after his chest plate broke).
+		return (EnemyData->bWeakPointKills && !BossComp) ? (GetHealth() + GetArmor() * 4.f + 1000.f) : Damage * 2.f;
 	}
 	// The plate takes the hit; a little of it still reaches the body.
 	if (PendingHitKind < EAegisHitKind::Armor) { PendingHitKind = EAegisHitKind::Armor; }

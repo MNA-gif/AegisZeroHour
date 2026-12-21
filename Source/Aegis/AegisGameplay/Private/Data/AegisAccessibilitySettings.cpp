@@ -19,12 +19,17 @@ void UAegisAccessibilityLibrary::SaveOptions()
 float UAegisAccessibilityLibrary::GetEffectiveGameSpeed(const UObject* WorldContext)
 {
 	const UAegisDifficultyData* D = UAegisDifficultySubsystem::GetCurrentData(WorldContext);
-	return D->bGameSpeedAllowed ? FMath::Clamp(Get()->GameSpeed, 0.5f, 1.f) : 1.f;
+	return (!D || D->bGameSpeedAllowed) ? FMath::Clamp(Get()->GameSpeed, 0.5f, 1.f) : 1.f;
 }
 
 void UAegisAccessibilityLibrary::ApplyGameSpeed(const UObject* WorldContext)
 {
-	UGameplayStatics::SetGlobalTimeDilation(WorldContext, GetEffectiveGameSpeed(WorldContext));
+	SetWorldTimeScale(WorldContext, 1.f);
+}
+
+void UAegisAccessibilityLibrary::SetWorldTimeScale(const UObject* WorldContext, float EffectScale)
+{
+	UGameplayStatics::SetGlobalTimeDilation(WorldContext, GetEffectiveGameSpeed(WorldContext) * FMath::Max(EffectScale, 0.0001f));
 }
 
 static int32 GAppliedColorblind = 0;

@@ -318,7 +318,7 @@ def s_frost(c):
     boss = c.one("Z6_Boss_WardenFrost")
     grid = c.one("Z6_LaserGrid")
     c.place(25000, 0, Z, 0)
-    yield from until(c, lambda: fa.is_alarm_on(), 2.0)
+    yield from until(c, lambda: fa.is_alarm_on() and c.one("Z5_Story_EvacTerminal").has_started(), 2.0)   # both: the alarm may already be on from an earlier visit (s_benches)
     check("Kerem's pod: empty, the evac terminal line plays and the lights turn red", fa.is_alarm_on() and c.one("Z5_Story_EvacTerminal").has_started(),
           "alarm %s" % fa.is_alarm_on())
     c.place(27000, 0, Z, 0)
@@ -382,6 +382,72 @@ def s_frost(c):
     c.console("aegis.AI.Freeze 0")
 
 
+def s_pacing(c):
+    """level-design skill (Pattern 2): the chapter's beat table (Tools/Levels/chapter_beats.py) passes the pacing rules
+    and matches the built level (zones, arena directors, checkpoints)."""
+    yield
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("chapter_beats", os.path.join(PROJECT, "Tools", "Levels", "chapter_beats.py"))
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    beats, allow = cb.CH2, cb.CH2_ALLOW
+    raw = cb.pacing_problems(beats)
+    left = [p for p in raw if p not in allow]
+    check("Ch2 pacing: opens with a teach beat, at most %d spikes in a row, rest + checkpoint before the climax"
+          % cb.MAX_HIGH_RUN, not left,
+          "; ".join(left) or ("allowed: " + "; ".join("%s (%s)" % (p, allow[p]) for p in raw) if raw else "no problems"))
+    labels = {a.get_actor_label() for a in c.of(unreal.Actor)}
+    dirs = [d.get_actor_label() for d in c.of(unreal.AegisArenaDirector)]
+    lp = cb.level_problems(beats, labels, dirs)
+    check("Ch2 beat table matches the level: %d beats, %d arena directors, every zone and checkpoint exists"
+          % (len(beats), len(dirs)), not lp, "; ".join(lp) or "ok")
+
+
+def s_benches(c):
+    """Workbenches (Nebil 20.12.2026): one at the chapter start and one before the boss, outside the boss start volume.
+    Each one opens the mod menu when the player stands in front of it and holds Interact (Tools/Env/add_boss_benches.py)."""
+    yield
+    benches = c.of(unreal.AegisWorkbench)
+    boss = [d for d in c.of(unreal.AegisArenaDirector) if d.get_actor_label() == "Z6_FrostGuards_Director"][0]
+    bo, be = boss.get_actor_bounds(False)
+    before = [b for b in benches if "BeforeBoss" in b.get_actor_label()]
+    bx = before[0].get_actor_location().x if before else None
+    check("Ch2 has a workbench before the boss, outside the boss start volume (x < %d)" % (bo.x - be.x),
+          len(benches) == 2 and bool(before) and bx < bo.x - be.x, "%d benches, before-boss x %s" % (len(benches), bx))
+    for b in benches:
+        o, e = b.get_actor_bounds(False)
+        floor, p, spot = o.z - e.z, b.get_actor_location(), None
+        for yaw in (0, 90, 180, 270):
+            d = unreal.MathLibrary.get_forward_vector(unreal.Rotator(0, 0, yaw))
+            x, y = p.x + d.x * (max(e.x, e.y) + 80), p.y + d.y * (max(e.x, e.y) + 80)
+            hit = unreal.SystemLibrary.line_trace_single(c.world, V(x, y, floor + 150), V(x, y, floor - 100),
+                                                         unreal.TraceTypeQuery.ECC_VISIBILITY, False, [c.pawn], unreal.DrawDebugTrace.NONE, True)
+            if hit and abs(hit.to_tuple()[4].z - floor) < 20:
+                spot = (x, y, yaw + 180)
+                break
+        if not spot:
+            check("Workbench %s: free floor in front of it" % b.get_actor_label(), False, "no side with floor")
+            continue
+        c.place(spot[0], spot[1], floor, spot[2])
+        for _ in range(3):
+            yield
+        cam = c.pc.player_camera_manager.get_camera_location()
+        c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, o))
+        for _ in range(3):
+            yield
+        c.pawn.start_interact()
+        n = 0
+        while not b.is_menu_open() and n < 300:
+            n += 1
+            yield
+        opened = b.is_menu_open()
+        b.close_menu()
+        c.pawn.stop_interact()
+        check("Workbench %s: hold Interact in front of it opens the mod menu" % b.get_actor_label(), opened,
+              "open %s after %d frames, mesh %s" % (opened, n, b.get_component_by_class(unreal.StaticMeshComponent).static_mesh.get_name()))
+        yield
+
+
 def s_ambience(c):
     """Snow and ambience (Emrecan 17.12.2026): blizzard outside only, hidden under the plane's roof, ice dust inside,
     the visor frosts outside and clears inside, the breath fogs it, chapter 2 music and the Ch2 sounds are there."""
@@ -430,7 +496,7 @@ def s_ambience(c):
           "%d sounds" % len(amb))
 
 
-SCENARIOS = [s_content, s_start, s_ambience, s_bounds, s_elevator, s_hack_door, s_nitrogen, s_ice_and_turbines, s_frost]
+SCENARIOS = [s_content, s_pacing, s_benches, s_start, s_ambience, s_bounds, s_elevator, s_hack_door, s_nitrogen, s_ice_and_turbines, s_frost]
 
 
 def scenario(c):

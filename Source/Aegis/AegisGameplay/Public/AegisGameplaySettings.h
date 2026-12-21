@@ -30,6 +30,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Style")
 	TSoftObjectPtr<UAegisStyleTuning> StyleTuning = TSoftObjectPtr<UAegisStyleTuning>(FSoftObjectPath(TEXT("/Game/Aegis/Data/DA_StyleTuning.DA_StyleTuning")));
 
+	/** GDD §13: line text -> voice recording, played by UAegisSubtitleSubsystem (kept under /Game/Aegis/Audio, which is always cooked). */
+	UPROPERTY(Config, EditAnywhere, Category = "Voice")
+	TSoftObjectPtr<class UAegisVoiceTable> VoiceTable = TSoftObjectPtr<UAegisVoiceTable>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/VO/DA_VoiceTable.DA_VoiceTable")));
+
 	/** GDD §4.15: the four difficulty assets (Novice, Operator, Valkyrie, Zero Hour) in this order. */
 	UPROPERTY(Config, EditAnywhere, Category = "Difficulty")
 	TArray<TSoftObjectPtr<UAegisDifficultyData>> Difficulties = {

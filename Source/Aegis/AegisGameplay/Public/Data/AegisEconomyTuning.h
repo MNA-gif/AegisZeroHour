@@ -8,6 +8,9 @@
 #include "Engine/DataAsset.h"
 #include "AegisEconomyTuning.generated.h"
 
+class UStaticMesh;
+class UMaterialInterface;
+
 /** GDD §4.12 workbench resources. */
 UENUM(BlueprintType)
 enum class EAegisResourceType : uint8
@@ -69,4 +72,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash") FLinearColor NanoStashColor = FLinearColor(0.02f, 0.25f, 1.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash") FLinearColor BioStashColor = FLinearColor(0.05f, 0.7f, 0.05f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash") FLinearColor OpenStashColor = FLinearColor(0.1f, 0.1f, 0.1f);
+
+	// Not in GDD (Nebil 20.12.2026): the stash is a real crate with a small glow in its resource colour so it can be found.
+	/** Crate model (pivot at the bottom centre). Empty = gray box cube. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look") TObjectPtr<UStaticMesh> StashMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0.01")) float StashMeshScale = 0.7f;
+	/** Overlay material on the crate (params Color, Glow). Removed when the stash is open. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look") TObjectPtr<UMaterialInterface> StashGlowMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0")) float StashGlow = 3.f;
+	/** Small light above a closed stash (no shadows). 0 = off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0")) float StashLightIntensity = 700.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0", Units = "cm")) float StashLightRadius = 250.f;
 };

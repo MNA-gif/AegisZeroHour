@@ -130,4 +130,44 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects") TObjectPtr<UNiagaraSystem> DoubleJumpFX;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects") TObjectPtr<UNiagaraSystem> SlamFX;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects") TObjectPtr<UNiagaraSystem> SlideFX;
+
+	// ---------- Player hurt feedback (Nebil 20.12.2026: "hasar alınca geri bildirim yok", Doom style) ----------
+	/** Kaelen's short pain grunts; one is picked at random (never the same twice in a row). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TArray<TObjectPtr<USoundBase>> HurtGrunts;
+	/** Grunts for a hit that takes at least HeavyHitDamage health. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TArray<TObjectPtr<USoundBase>> HeavyHurtGrunts;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0")) float HeavyHitDamage = 25.f;
+	/** Real seconds between two grunts (a grunt on every bullet is noise). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", Units = "s")) float HurtGruntCooldown = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "4")) float HurtGruntVolume = 0.9f;
+	/** Metal tick when a hit lands on the player's plates. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<USoundBase> PlayerArmorHitSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "4")) float PlayerArmorHitVolume = 0.45f;
+	/** Shortest real time between two armor ticks (shotgun pellets arrive in one frame). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", Units = "s")) float PlayerArmorHitInterval = 0.08f;
+	/** Crack when one of the player's plates breaks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<USoundBase> PlayerPlateBreakSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "4")) float PlayerPlateBreakVolume = 0.9f;
+	/** View punch away from the attacker: degrees per damage point, only for hits of at least HurtPunchMinDamage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0")) float HurtPunchPerPoint = 0.08f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0")) float HurtPunchMinDamage = 12.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", Units = "deg")) float MaxHurtPunch = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.1")) float HurtPunchRecovery = 9.f;
+	/** Low health state below this part of max health: heartbeat, breathing, red pulse, pale colours, muffled world. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "1")) float LowHealthFraction = 0.25f;
+	/** How fast the low health look comes and goes (1 / s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.1")) float LowHealthFadeSpeed = 3.f;
+	/** Seconds between two heartbeats (the HUD pulse follows them). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.2", Units = "s")) float HeartbeatInterval = 0.85f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<USoundBase> HeartbeatSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "4")) float HeartbeatVolume = 0.7f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<USoundBase> LowHealthBreathSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "4")) float LowHealthBreathVolume = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "1", Units = "s")) float LowHealthBreathInterval = 7.f;
+	/** Pushed while health is low: world sounds (SC_World) muffled, own sounds stay clear. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<class USoundMix> LowHealthMix;
+	/** Colour saturation at full low health (1 = normal). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "1")) float LowHealthSaturation = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", ClampMax = "2")) float LowHealthVignette = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor LowHealthTint = FLinearColor(1.f, 0.86f, 0.84f);
 };

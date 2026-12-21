@@ -58,6 +58,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static float GetEffectiveGameSpeed(const UObject* WorldContext);
 	/** Applies the effective game speed to the world (call after changing the option or the difficulty). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static void ApplyGameSpeed(const UObject* WorldContext);
+	/** The one owner of the world time dilation (game-feel skill: one owner, restore the speed that was there before).
+	 *  Sets it to the effective game speed times EffectScale: 1 = normal play, hit-stop and Chrono pass their own scale. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility", meta = (WorldContext = "WorldContext")) static void SetWorldTimeScale(const UObject* WorldContext, float EffectScale = 1.f);
 	/** GDD §13: protanopia / deuteranopia / tritanopia correction on the whole picture (engine colour vision filter). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Accessibility") static void ApplyColorblind();
 	/** The mode last handed to the renderer (tests). */

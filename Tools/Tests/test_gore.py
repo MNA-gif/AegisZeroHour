@@ -14,7 +14,8 @@ I = "/Game/Aegis/Core/Input/"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(PROJECT, "Saved", "Tests", "gore_results.txt")
 RUSHER = "/Game/Aegis/Characters/Enemies/Rusher/BP_Enemy_Rusher"
-GIB = "/Game/Aegis/Characters/Enemies/Rusher/Gibs/SM_Rusher_Gib_"
+# Each enemy type has its own pieces, cut from its own model (Tools/Content/make_gibs.py); the Rusher wears SK_Ch1_Fedai.
+GIB = "/Game/Aegis/Characters/Enemies/Ch1_Cartel/Fedai/Gibs/SM_Ch1_Fedai_Gib_"
 RESULTS = []
 
 
@@ -140,7 +141,17 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
         c.remove(e)   # a weak enemy left standing here would take the next case's shot
         return e
     gibs0 = {g.get_name() for g in c.gibs()}
+    hp0 = e.get_health()
     yield from tap_fire(c)
+    # Wraith spread can miss a small target (a hand): a miss is not what this case tests, so aim and tap again.
+    for _ in range(3):
+        yield from wait(c, 0.05)
+        if not unreal.SystemLibrary.is_valid(e) or e.is_dead() or e.get_health() < hp0:
+            break
+        if c.aim_at_limb(e, [aimed], want) is None:
+            break
+        yield
+        yield from tap_fire(c)
     dbg = ""
     if "Torso" in label:
         rot = c.pc.get_control_rotation()
@@ -168,17 +179,35 @@ def kill_case(c, label, bones, want, expect_limbs, piece):
     return e
 
 
+def check_own_pieces():
+    """Every enemy type's gib pieces come from its own model (not an older enemy's)."""
+    ar = unreal.AssetRegistryHelpers.get_asset_registry()
+    wrong = []
+    for a in ar.get_assets_by_path("/Game/Aegis/Characters", recursive=True):
+        if str(a.asset_class_path.asset_name) != "AegisEnemyData":
+            continue
+        d = a.get_asset()
+        mesh = d.get_editor_property("character_mesh")
+        own = mesh.get_path_name().rsplit("/", 1)[0] if mesh and mesh.get_path_name().startswith("/Game/Aegis/") else str(a.package_name).rsplit("/", 1)[0]
+        for p in d.get_editor_property("gib_pieces"):
+            m = p.get_editor_property("mesh")
+            if not m or not m.get_path_name().startswith(own + "/Gibs/"):
+                wrong.append("%s:%s" % (a.asset_name, m.get_name() if m else None))
+    check("Every enemy type drops pieces of its own model (gibs in <model folder>/Gibs)", not wrong, "wrong %s" % wrong[:6])
+
+
 def scenario(c):
     yield
     c.console("aegis.AI.Freeze 1")
     c.console("aegis.God 1")
     c.console("aegis.Gore 1")
+    check_own_pieces()
     for e in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase):
         e.set_actor_location(V(-2800, -2500, 92), False, True)   # the map's Rushers stay out of the line of fire
     yield
 
     # ---- Each limb comes off when the killing shot hits it ----
-    yield from kill_case(c, "Arm: killing shot on the left arm -> upperarm_l off, SM_Rusher_Gib_ArmL flies",
+    yield from kill_case(c, "Arm: killing shot on the left arm -> upperarm_l off, its own SM_Ch1_Fedai_Gib_ArmL flies",
                          ["lowerarm_l", "hand_l", "upperarm_l"], "upperarm_l", ["upperarm_l"], "ArmL")
     yield from kill_case(c, "Arm: right arm -> upperarm_r",
                          ["lowerarm_r", "hand_r", "upperarm_r"], "upperarm_r", ["upperarm_r"], "ArmR")
@@ -260,7 +289,9 @@ def scenario(c):
     p0 = g.get_pool_count()
     unreal.AegisDamageLibrary.apply_damage(c.pawn, e, 99999.0, unreal.GameplayTag(), None)
     yield from wait(c, gs.get_editor_property("pool_delay") + 0.5)
-    check("A corpse bleeds out into a pool", g.get_pool_count() > p0, "pools %d -> %d" % (p0, g.get_pool_count()))
+    pel = e.mesh.get_socket_location("pelvis") if unreal.SystemLibrary.is_valid(e) else None
+    check("A corpse bleeds out into a pool", g.get_pool_count() > p0, "pools %d -> %d (dead %s, pelvis %s)"
+          % (p0, g.get_pool_count(), e.is_dead() if unreal.SystemLibrary.is_valid(e) else None, pel))
     check("Droplet budget kept (%d max)" % gs.get_editor_property("max_droplets"), g.get_live_droplets() <= gs.get_editor_property("max_droplets"),
           "%d live" % g.get_live_droplets())
     e.get_editor_property("mesh").set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)

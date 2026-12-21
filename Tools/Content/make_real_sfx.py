@@ -126,11 +126,21 @@ SFX = {
     "SFX_GlassCannon_Charge": lambda: mix(1.2, L("sci50_teleport_02", 0, 0, 1.0, length=1.15), L(G + "EnemyDestroyed_01", 0, -5, 1, length=1.15, rev=True)),
     "SFX_GlassCannon_Shot": lambda: mix(.9, L(X + "Punch-Close_03"), L("bang_cannon_04", 0, -6), L("sci60_sfx_03b", 0, -9, .8)),
     "SFX_Glory_BladeOut": lambda: mix(.55, L("swords_sword_6", .05, 0), L("mw_metal_spring_02", 0, -9, 1.1), L(S2 + "switch_01", 0, -5)),
-    "SFX_Glory_HeadPop": lambda: mix(.7, L(G + "ImpactHeadshot_04"), L("squish_impactsplat01_mp3", .01, -3), L(B + "wood_breaking_04", 0, -10, .8)),
-    "SFX_Glory_Punch": lambda: mix(.45, L(G + "MeleeImpact_02"), L("impact_qubodupImpactMeat02", 0, -4), L(B + "wood_breaking_01", .01, -15, .8)),
-    "SFX_Glory_Rip": lambda: mix(.9, L("squish_impactsplat06_mp3"), L(B + "wood_breaking_03", .02, -9, .75), L("water_slime_13", .16, -5, .85), L(G + "MeleeImpact_03", 0, -5)),
-    "SFX_Glory_Stab": lambda: mix(.45, L("water_slime_04", .01, 0), L("impact_qubodupImpactMeat01", 0, -4), L("swords_sword_4", 0, -13, start=.12)),
-    "SFX_Glory_StockHit": lambda: mix(.3, L(G + "MeleeImpact_01"), L("impact_qubodupImpactWood", 0, -5)),
+    # Glory kills (Nebil 20.12.2026: "tam o brutal hissi vermiyor"): each hit = impact + bone crunch (slices of the
+    # splat_crack / wood_crack recordings) + wet flesh + a low body thump (grenade thump pitched down, low-passed) + a wet tail.
+    "SFX_Glory_HeadPop": lambda: mix(1.1, L(G + "ImpactHeadshot_04"), L("squish_impactsplat01_mp3", .01, -2), L("splat_crack12_mp3", 0, 0, .7, start=.14, length=.18, trim=False),
+                                     L("splat_crack11_mp3", .03, -1, .75, start=.06, length=.16, trim=False), L(B + "wood_breaking_04", 0, -9, .75), L(W + "thump_02", 0, -9, .6, lp=200, length=.7),
+                                     L("squish_impactsplat02_mp3", .12, -7, .9), L("water_slime_11", .35, -10, .9)),
+    "SFX_Glory_Punch": lambda: mix(.7, L(G + "MeleeImpact_02"), L("impact_qubodupImpactMeat02", 0, -3), L("splat_crack12_mp3", .005, 0, .8, start=.14, length=.16, trim=False),
+                                   L("wood_crack05_mp3", .01, -5, .7, start=.26, length=.3, trim=False), L(W + "thump_02", 0, -10, .65, lp=220, length=.6), L("squish_impactsplat07_mp3", .02, -7)),
+    "SFX_Glory_Rip": lambda: mix(1.3, L("mw_wood_cracking_01", 0, -8, .6), L("squish_impactsplat06_mp3", .12), L("splat_crack12_mp3", .12, 0, .75, start=.56, length=.2, trim=False),
+                                 L("splat_crack11_mp3", .2, -2, .8, start=1.08, length=.2, trim=False), L(B + "wood_breaking_03", .13, -9, .7), L("squish_impactsplat05_mp3", .25, -5, .9),
+                                 L(G + "MeleeImpact_03", .12, -5), L(W + "thump_01", .12, -11, .65, lp=220, length=.6), L("water_slime_13", .4, -5, .85), L("water_slime_09", .7, -10, .9)),
+    "SFX_Glory_Stab": lambda: mix(.8, L("squish_impactsplat03_mp3"), L("impact_qubodupImpactMeat01", 0, -3), L(G + "ImpactHeadshot_02", 0, -6, .8),
+                                  L("splat_crack11_mp3", .02, -2, .8, start=.07, length=.14, trim=False), L(W + "thump_01", 0, -12, .7, lp=250, length=.5),
+                                  L("water_slime_04", .10, -4, .85), L("swords_sword_4", 0, -15, start=.12)),
+    "SFX_Glory_StockHit": lambda: mix(.6, L(G + "MeleeImpact_01"), L("impact_qubodupImpactWood", 0, -6), L("splat_crack11_mp3", .005, 0, .85, start=.5, length=.14, trim=False),
+                                      L("impact_qubodupImpactMeat01", 0, -6), L(W + "thump_03", 0, -11, .7, lp=250, length=.5), L("squish_impactsplat08_mp3", .03, -10)),
     "SFX_Land_Metal": lambda: mix(.6, L("lyra__Movement_Land-Generic_01"), L("sfx1_metal_09", 0, -5), L("mw_metal_sheet_05", .02, -14, .8)),
     "SFX_Slam_Hydraulic": lambda: mix(1.7, L(X + "Punch-Close_04"), L(W + "whack_02", 0, -3), L(S2 + "air_02", .03, -11), L(B + "rock_falling_01", .16, -10, .85), L(S2 + "stones_02", .5, -16)),
     "UI/SFX_UI_Hover": lambda: mix(.09, L(G + "UI_SubMenu_Highlight_01")),
@@ -144,7 +154,7 @@ SFX = {
 
 # The old synthesised versions of these were too loud or too harsh; offsets in dB against the old level.
 ADJUST = {"SFX_OffScreenWarning": -9, "SFX_Chrono_Heartbeat": -5, "SFX_GlassCannon_Charge": -4, "SFX_Slam": 1,
-          "SFX_Glory_": 1.5, "SFX_GlassCannon_Shot": 2, "Step_Water": -6, "Step_Splash": -4, "Step_Metal": -2, "Step_Wood": -4,
+          "SFX_Glory_": 3, "SFX_GlassCannon_Shot": 2, "Step_Water": -6, "Step_Splash": -4, "Step_Metal": -2, "Step_Wood": -4,
           "UI_Start": -5, "UI_Select": -3, "UI_Back": -3}
 
 

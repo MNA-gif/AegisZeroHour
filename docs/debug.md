@@ -1,5 +1,37 @@
 # Debug log (newest on top)
 
+## 20.12.2026 · Nebil · Accessibility game speed lost after the first kill
+- **When I:** checked the project against the game-feel skill ("one owner of game speed, restore the speed that was there before").
+- **I expected:** the GDD §13 game speed option (50-100 %) to slow the whole game.
+- **But:**
+  - It was applied only when the slider moved in the menu: a level load started at 1.0.
+  - The first kill hit-stop and every Chrono-Reflex end set the world back to 1.0 (`SetGlobalTimeDilation(this, 1.f)`).
+  - `GetEffectiveGameSpeed` read the difficulty data without a null check.
+- **My prompt:** "bu skillere göre yaptığımız her şeyi bi düzenle" → items 1, 2, 5, 7.
+- **The fix:**
+  - `UAegisAccessibilityLibrary::SetWorldTimeScale(ctx, effect)` is now the one place that writes the world dilation: game speed × effect.
+  - Hit-stop, Chrono and `ApplyGameSpeed` go through it, and the player applies the game speed at BeginPlay.
+- **Did it work?** Yes: `test_fps` measured the dilation at each step:
+
+  | When | Dilation |
+  |---|---|
+  | Game speed applied | 0.70 |
+  | During the hit-stop | 0.028 |
+  | After the hit-stop | 0.70 |
+  | Chrono on | 0.175 |
+  | After Chrono | 0.70 |
+
+  `chrono` 19/19, `feel` 11/11 and `access` 11/11 still pass.
+
+## 20.12.2026 · Nebil · Warden Frost dies to one bullet / before the fight
+- **When I:** let the ch2play bot play the Frost yard (plates on the boss since 1e9863e).
+- **I expected:** Frost (4000 hp) to be a 3-phase fight after all three laser terminals are hacked.
+- **But:** a damage hook logged one Wraith hit of 4752.8 just after "plate ChestFront broke, weak point open": Frost died in 1 s. After that fix he still died during the laser phase: he walked out through the first open strip.
+- **Output Log:** `BP_Boss_Frost_C_1 plate ChestFront broke, weak point open` then `killed by BP_AegisPlayer_C_0` 0.07 s later.
+- **My prompt:** play the game like a human, clear the chapters, fix what you find.
+- **The fix:** `ProcessPelletHit` uses the one-hit weak point (`bWeakPointKills`) only for non-bosses; bosses take x2. `AAegisFrostArena` holds Frost behind the laser line with a 0 damage multiplier until `LaserGrid->IsFullyOpen()`.
+- **Did it work?** Yes: 0 hits on Frost before the grid fell, then beaten by shooting in 26 s, report opened at the exit.
+
 ## 16.12.2026 · Kartal · Player cannot move after New Game from the main menu
 - **When I:** chose New Game -> Operator in the main menu (PIE) and Ch1 loaded.
 - **I expected:** the player to move and jump with the keyboard and mouse.

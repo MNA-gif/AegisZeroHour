@@ -4,6 +4,286 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
+## 21.12.2026 · Nebil · Ch2 world pass: facility surfaces, structure, real lamps, yard rim, wayfinding
+
+**Done:** L_Ch2 was a grey box: the same 4-5 cubes and materials everywhere (226 snow floors, 128 diamond plates, 80+ flat concrete walls), lights hanging in the air, a flat beige yard whose surface trees floated over a gap, and no wayfinding. New `Tools/Env/dress_ch2_world.py`, the same recipe as Chapter 1, in parts (each removes only its own actors):
+- `materials()` makes 12 world-space instances of `M_PortWeathered` (`MI_ArcticW_*`): frost creeping up from the floor, one look per zone.
+  - Z3: lab white with a steel-blue tint.
+  - Z5: dark concrete with a red security band.
+  - Z7: concrete with a teal band.
+  - Z6: yard concrete.
+  - Also concrete floors, galvanized steel, grating, and the T1 hold.
+  - Physical materials are set (metal / concrete, with `override_phys_material`), so footsteps and impacts keep their surface sounds.
+- `surfaces()` re-materials 141 grey-box pieces. Only slot 0 changes; size and collision stay. The big hall floors are concrete, because the grating sparkled.
+- `structure()` breaks up the flat walls:
+  - Z3: pilasters, ceiling beams, pipes.
+  - Z2: tunnel support arches, a pipe run, a cable tray.
+  - Z1: shaft girders and columns.
+  - Z4: ceiling girders.
+  - Z5 / Z7: bays and beams.
+  - T1: hold ribs.
+- `yard()` (Z6):
+  - buttresses and pipes;
+  - a rock rim from the wall tops up to the snowfield (Frostscape cliffs over backing boxes), so nothing floats any more;
+  - snow drifts at the foot of the walls.
+- `fixtures()`: every floating fill light gets a caged ceiling lamp or a wall security light, and the old light stays at 80 %. Z5 and Z7 get ceiling lamps.
+- `details()`: lane and aisle lines, hazard edges, 8 zone signs, Helios posters.
+- `wayfinding()`: 15 amber floor arrows along the `ch2play` route and 8 exit beacons.
+- `grading()`: `W0_PostProcess_Cold` gets contrast 1.08, grain 0.1, vignette 0.5.
+- 536 actors in total, tag `ArtPass_Ch2`, folder `ArtPass_Ch2/*`, all with no collision (checked: 0 with collision).
+- Screenshots: `docs/levels/ch2_world_z3_cryohall.png`, `ch2_world_z6_yard.png`, `ch2_world_z2_tunnel.png`.
+
+**Tested:**
+- `ch2` 41/41.
+- `ch2play` 7/8. The bot played the plane to the control room in 400-447 s, with all arenas, hacks, Frost and the exit report.
+- The one failure: in both runs the bot falls into the turbine pit on the way to Z4 platform 3, at (20578, -140). It falls the same way with all 536 new actors hidden (run from `Z4 landing`), so the fall comes from before this pass.
+- Editor screenshots of Z2, Z3, Z6, Z7 and T1.
+
+**Not tested:**
+- The look in PIE / packaged: `capture_image` could not grab the game viewport, so all screenshots are from the editor camera.
+- Frame rate with the 69 new lights; most have no shadows.
+- Footstep sounds on the new floors in play.
+
+**Next:**
+- Find why the Z4 platform 3 jump fails: is it the bot's blade timing or the platform layout?
+- Chapter 1's `MI_PortW_*` instances also have the default physical material (since the 16.12 art pass), so Chapter 1 floors play default footsteps.
+
+**Problems:** see Next.
+
+---
+
+## 20.12.2026 (16) · Nebil · Workbench before each boss, real bench mesh
+
+**Done:**
+- `Tools/Env/add_boss_benches.py` places a second workbench before each boss:
+  - Ch1 `F1_Pier_Workbench_BeforeBoss` (18550, -1420, 0): on the T4 quay before checkpoint 05, outside the F1 boss start volume (x 19400).
+  - Ch2 `Z5_Workbench_BeforeBoss` (25500, -880, -2400): in the Z5 pod room next to checkpoint 05, before the Z6 start volume (x 26100).
+  - Each one has a warm lamp `<bench>_Light` (120, radius 400).
+- All 4 benches (also A1 and T1) now use the Tripo mesh `SM_Aegis_Workbench` (×1.1, 57 × 110 × 106 cm). Before, they were gray-box cubes; the mesh was imported but never used.
+- GDD §4.11 lists the new benches (T0, T0b, T1b).
+- New check `s_benches` in `test_ch1` / `test_ch2`: 2 benches, the boss one outside the boss start volume, and each one opens the mod menu when you stand in front and hold Interact.
+- `test_ch2` "Kerem's pod" now waits for the alarm and the story line together. The alarm can already be on from an earlier visit to Z5.
+
+**Tested:**
+- `ch2` 41/41.
+- `ch1` 38/39: the only failure is the old crane-walkway Rusher test.
+- All 4 benches opened the menu after 24 frames of holding Interact.
+- Editor screenshot of the Z5 bench.
+
+**Not tested:**
+- The bench and lamp look in the lit game (only an editor screenshot).
+- Buying a mod at the new benches in a real playthrough. Buying itself is covered by `mods` / `upgrade` with a spawned bench.
+
+**Next:** none.
+
+**Problems:** none new.
+
+---
+
+ · Nebil · Skill pass: game speed fix, aim look scale, FPS test suite, chapter pacing tables
+
+**Done:** checked the game against the new gamedev skills (fps-shooter, game-feel, level-design). Nebil picked items 1, 2, 5 and 7.
+- **(1) Game speed bug** (see debug.md): `UAegisAccessibilityLibrary::SetWorldTimeScale` is the one owner of the world time dilation. The game speed option now survives hit-stops and Chrono, and is applied at level start.
+- **(2) Aim look scale:** while aiming, look speed is multiplied by tan(aim FOV/2) / tan(hip FOV/2): Kodiak ×1.8 zoom → 0.466. The strength is in `UAegisWeaponRules::AimLookScaleStrength` (1 = full, 0 = off).
+- **(5) `Tools/Tests/test_fps.py`** (new suite `fps`):
+  - TTK table: 5 weapons × 28 enemies, effective HP = health + armor. Written to `Saved/Tests/fps_ttk_table.txt`.
+  - Bands:
+    - fodder ≤ 1 s with the best weapon, ≤ 1.5 s with the Wraith;
+    - heavies 0.5–6 s;
+    - bosses ≥ 5 s.
+  - Wraith fire rate at 30 / 60 / 144 FPS.
+  - A point-blank hit.
+  - The aim look scale.
+  - Game speed through a hit-stop and Chrono.
+- **(7) `Tools/Levels/chapter_beats.py`:** Ch1 (14 beats, from the LDD pacing chart) and Ch2 (9 beats, from GDD §7.2).
+  - New check `s_pacing` in `test_ch1` / `test_ch2`. It checks the level-design skill rules:
+    - the chapter opens with a teach beat;
+    - at most 2 spikes in a row;
+    - a rest and a checkpoint right before the climax.
+  - It also checks that the table matches the built level: zones, every arena director, checkpoints.
+  - Ch1 has one allowed exception, with its reason: the burning sprint T4 leads straight into the boss (LDD intent); checkpoints 05/06 give the save.
+
+**Tested:**
+- C++ build succeeded.
+- `fps` 10/10.
+- `ch2` 38/38.
+- `ch1` 35/36: the only failure is the old crane-walkway Rusher at hold distance, which already failed in (14).
+- `chrono` 19/19, `feel` 11/11, `access` 11/11.
+
+**Not tested:**
+- How the scaled aim look feels with a real mouse.
+- Game speed in a packaged build.
+
+**Next:**
+- Not picked yet:
+  - (3) recoil as a decaying offset;
+  - (4) first-shot accuracy and growing spread;
+  - (6) volume sliders on a dB curve.
+- Decide whether T4 → F1 should get a rest beat.
+
+**Problems:** the crane-walkway melee test (Yard) still fails: the Rusher stops 500–900 cm away.
+
+---
+
+## 20.12.2026 (14) · Nebil · Ch1 dry dock pit filled in
+
+**Done:** The E1 dry dock pit is gone (Nebil: "o kuru havuzu kaldır, çok gereksiz ve bug yapıyor"). `Tools/Content/fill_ch1_drydock.py` deleted nothing. It moved the pit floor and everything in the pit up 600 cm (63 actors).
+- **Floor:** level with the quay at 0.
+- **Hull containers:** now cover on the floor; the 2-high rows are 500 high.
+- **Exit steps:** both sets became 2-step towers (250 / 500).
+- **Containers moved:** two moved to open the floor (an SE 2-high block and an E low cover).
+- **Enemies and stash:** the lookout, guard, perch, patrol, Nano stash (still on the hull top, so the budget is unchanged) and `Spawn_03` were moved onto the new surfaces.
+- **Pit lamps:** the 4 wall lamps stand on new poles.
+- **Hidden under the floor:** the pit walls, buttresses, pipes and sign. They are kept, so this can be undone.
+- **World pass:** `build_ch1_world.py` no longer has a dry gap in the sea there. Sea and quay rebuilt.
+- **Tests:**
+  - `test_ch1` now checks the filled floor, the towers and the hull lookout at 500.
+  - `test_ch1play` has no pit; its "T3 ramp down" point moved to the open floor (10450, 2700).
+
+**Tested:**
+- `ch1play` 5/5: helipad in 209 s, E1 Storm won in 13 s, 0 stuck spots. Before this change all 4 runs got stuck in the pit.
+- `ch1` 33/34.
+- Traces: the heights are as built.
+- Screenshot: `docs/levels/ch1_drydock_filled.png`.
+
+**Not tested:**
+- A human E1 fight on the new floor.
+
+**Problems:** `ch1` "a melee enemy on the crane walkway gets down to the player" failed 2× (Yard, not the dry dock). The Rusher reaches the ground but stops at 527 / 775 cm against a 500 limit, and the navmesh path is clean, so it is hold distance or token behaviour. Not fixed yet.
+
+---
+
+## 20.12.2026 (13) · Nebil · Ch1 Yard rebuilt as a 3-layer arena; world-pass collision fix
+
+**Done:** The Yard redesign was built (`docs/levels/Ch1_Yard_Redesign.md`, "As built"): `Tools/Content/build_ch1_yard_arena.py`, 39 actors in `B_Yard/Arena`.
+- **Layers:** ground 0, terraces 250 (west strip + south terrace, joined to the loading dock), high level 500 (stack + new 28 m bridge + the crane walkway), all in one loop.
+- **Landmark:** a gantry over the tanker with a red hanging container.
+- **Cover:** 6 pairs of 111 cm barriers.
+- **Spawn:** `Storm_Spawn_02` moved up onto the terrace.
+- **Patrol:** the yard patrol's south leg now runs on the terrace.
+- **Lamps:** the yard lamps went 120 -> 85; the gate stays the brightest.
+- **No new loot:** the GDD stash budget is fixed, and pickups cannot be placed.
+
+**Fixed (world pass, entry 12):** every world-pass decoration still had collision (`set_collision_enabled()` does not stick on a placed actor in the editor; `set_collision_profile_name("NoCollision")` does). The sea at z -150 was solid, so you could walk on water and the dry dock pit's exit steps had a ceiling. Now only the fire barrels are solid. The sea's gap over the pit now runs to y 1750 (the pit's north containers reach 1700). Quay walls were rebuilt: 23.
+
+**Tested:**
+- `ch1` 34/34. The first run had a fail: the stack ramp's solid base hid `Spawn_03` from the arena entry, so the base became 2 pillars.
+- Editor NavMesh: complete paths from the yard ground to the terraces, the stack, the bridge, the walkway and the moved spawn.
+- Traces: the surface heights are as built.
+- `ch1play`: the Yard Storm fight was won in 39-51 s in all 4 runs.
+- Screenshots: `docs/levels/ch1_yard_topdown_after.png`, `ch1_yard_from_dock_after.png`.
+
+**Not tested:**
+- A human Storm fight on each layer.
+- Whether the Glass Cannons use the bridge.
+
+**Problems:** `ch1play` 4/5 (or 3/5) in all 4 runs after the Yard build. During the E1 dry dock fight the bot drops into the pit's **west channel** (x 10000-10375, between the pit wall and the 5 m hull container column). Its straight-line pit exit then fails 4 times, and it ends up trying to jump the 6 m NW wall: STUCK -> teleported, and the E1 arena is not finished. The same bot passed once right after the world pass. I tried a bot change (SW exit via the channel's south end); it did not help and was reverted. Whether a human can get out of the channel without a double jump onto the 5 m column has not been checked.
+**Next:**
+- Fix the dry dock west channel: a level fix (steps or a ladder out of the channel) is safer for players than a bot change.
+- Then play the Yard once by hand.
+
+## 20.12.2026 (12) · Nebil · Ch1 world pass: harbour sea, quay walls, wayfinding, city backdrop
+
+**Done:** L_Ch1 floated in a black void (no sea, empty sides, the escape boat hanging in the air, no clear way forward). New world pass, all of it in the outliner folder `WorldPass/*` (labels `WP_*`), built by `Tools/Content/build_ch1_world.py` (one function per part, each clears only its own folder, so it can be re-run):
+- **Sea:** 7 big planes at z -150 with the new `M_HarbourWater` / `MI_HarbourWater_Ch1` (dark, glossy, two panning wave normals in world space). The dry dock pit and the customs lower floor are left dry.
+- **Quay walls:** 27 concrete faces (`MI_PortW_DockConcrete`) from every outer slab edge down into the water.
+- **Boat:** `TripoDressing_F1_Pier_EscapeBoat_StandIn_913` lowered 52 cm, so it sits in the water.
+- **Atmosphere:** fog takes its colour from the night HDRI cubemap; volumetric fog scatters more; the moon has volumetric scattering 2. Old values are printed by `atmosphere()`.
+- **Wayfinding:** 30 amber floor arrows (decal `M_FloorArrow`) at every turn of the critical path plus one every 15 m; 12 amber beacons with lights over the area exits. Both are taken from the bot route `ROUTE` in `test_ch1play.py`.
+- **Landmarks:** 6 burning-barrel spots (Tripo fuel barrels, Vefects `NS_Fire_Floor_01`, a warm shadowed light): Yard, Plaza, Customs, Dock N, Quay, Pier.
+- **Backdrop:** a city skyline on the north and south shores (81 towers with the lit-window material `M_CityWindows`, red aviation lights), a container terminal with 6 gantry cranes, and 3 ships at anchor.
+- Textures and materials are generated by `Tools/Content/ch1_world_assets.py` into `/Game/Aegis/Environment/World`.
+
+Plan only, nothing built: `docs/levels/Ch1_Yard_Redesign.md` (Doom-style 3-layer arena for the Yard, with a top-down).
+**Tested:** `ch1` 34/34; `ch1play` 5/5. The bot played bridge -> helipad in 225 s, with no stuck spot, no fall into the sea, and all 5 arenas fought. Editor screenshots: the pier and boat, the city from the quay, the overview.
+**Next:**
+- Walk through it once in PIE and judge it: arrow brightness, how much the city stands out, fog.
+- OK the Yard redesign plan, then build it.
+- Then the Plaza and the Drydock with the same recipe.
+**Problems:** the sea is a plane without collision; a fall off the quay still lands on the old sea bed (z -320), as before. Not yet tested in PIE: performance with volumetric fog plus the 340 new actors (all have shadows off except the fire lights).
+
+## 20.12.2026 (11) · Nebil · Ch1 helicopter: main rotor spins round its hub
+
+**Done:** The MH-6 main rotor swung round the mast instead of spinning in place. `DA_HelipadScene_Ch1.MainRotorPivot` was the centre of the rotor mesh's bounding box (-12, 4, 203); with 5 blades that box is not centred on the hub. A circle fit through the 5 blade tips gives the hub at (-10.5, -22.0) (tips 318.4-318.7 cm from it, and the RotorHub mesh sits at -10.6, -21.8): `MainRotorPivot` is now (-10.5, -22, 203). Tail rotor pivot was already right (tip circle centre = (4, -381.5, 177.9)). No code change (the C++ default in `AegisHelipadSceneData.h` still says -12, 4: only used for a new data asset).
+**Tested:** L_Ch1 in the editor, rotor pivot turned through 5 angles: the hub point stays put (0.0 cm); the old point travelled on a 64 cm circle.
+**Next:** watch the helicopter scene at the end of Ch1 once.
+**Problems:** none.
+
+## 20.12.2026 (10) · Nebil · Every enemy drops pieces of its own model when it is dismembered
+
+**Done:** All 28 enemy / boss data assets still used the three old limb sets (`SM_Rusher_Gib_*`, `SM_Support_Gib_*`, `SM_GlassCannon_Gib_*`) cut from the old models, so a Tripo enemy dropped an old enemy's arm or head. `Tools/Content/make_gibs.py` was run on each enemy's own `CharacterMesh` (new `Tools/Content/regib_all_enemies.py`): 140 new pieces in `<model folder>/Gibs/SM_<model>_Gib_*` (Paragon Kallari / Belica: in the data asset's folder), and every `GibPieces` entry points to them. The old three sets are no longer used (left in place, recycle later). `test_gore.py`: new check that every enemy type's pieces come from its own model; the Rusher cases expect `SM_Ch1_Fedai_Gib_*`.
+**Tested:** asset check: 0 data assets still point to an old piece; piece sizes look right (arms 33-50 cm, legs 55-71 cm, heads 10-23 cm). The `gore` / `glory` suites were NOT run: the user was in PIE (main menu), so the run was cancelled.
+**Next:** run `gore` and `glory`; shoot a limb off a few Ch1 / Ch2 enemies and look. Odd pieces to check: `SM_Ch2_CryoJuggernaut_Gib_Head` (only 124 triangles, most of the helmet may be skinned to the neck), `SM_Boss_Malik_Gib_ArmR` (72 cm, the weapon is part of the mesh), Paragon Kallari / Belica arms (100-147 cm: blades / hair in the mesh).
+**Problems:** none known.
+
+## 20.12.2026 (9) · Nebil · Glory kill sounds more brutal (bone crunch, wet flesh, body thump)
+
+**Done:** The glory kill hits (`SFX_Glory_Stab / Punch / StockHit / Rip / HeadPop`, also used by `DA_Gore` for limb-off / head-off) were rebuilt in `Tools/Content/make_real_sfx.py` from the CC0 recordings already used: each hit now stacks the impact, a bone crunch (short slices of qubodup's crack recordings), wet flesh (squish / slime), a low body thump (Lyra grenade thump pitched down and low-passed) and a wet tail; 0.6-1.3 s instead of 0.3-0.9 s, +1.5 dB. Low (<200 Hz) energy went from 13-58 % to 44-65 % of the sound, the cracks stay on top. BladeOut unchanged.
+`import_real_sfx.py` now runs only as `__main__`: an `exec` with a module name had reimported every SFX (and crashed the editor on a UObject ref-count assert); the extra reimports were reverted with git.
+**Tested:** suites `glory` 53/53; `gore` 17/18 (the known "corpse bleeds out into a pool" failure, open since before). Asset registry: all five are still referenced by `DA_FPRig` (Rip / HeadPop also by `DA_Gore`). Duration, class SC_Player and volume checked after the import.
+**Next:** listen in a real glory kill. Too much? Lower the thump numbers (the `W + "thump_0x"` layers) or `ADJUST["SFX_Glory_"]` and run `make_real_sfx.py <wav folder> Glory` + `import_real_sfx.run(("SFX_Glory_",))`.
+**Problems:** the source WAV folder lives in the session scratchpad (`scratchpad/wav`), not in the repo.
+
+## 20.12.2026 (8) · Nebil · Player hurt feedback (Doom style): edge flash, direction arcs, grunts, low health state, view punch, visor crack
+
+**Done:** Taking damage only gave a small camera shake. Now (numbers in `DA_FeelTuning` "Hurt" and `DA_HUD` "Hurt"):
+(1) edge flash, blue while the plates take the hit, red when health does, stronger for bigger hits (0.4 s);
+(2) red arcs around the crosshair pointing at the attacker, they follow him for 1.2 s (up to 6);
+(3) sounds: Kaelen's pain grunts (6 light, 4 heavy for 25+ damage, at most one per 2.5 s, generated with his ElevenLabs voice, split/trimmed by `Tools/Content/trim_vo.py`), metal tick on a plate hit (`SFX_Chain_Hit`), metal crack when a plate breaks (`SFX_Break_Metal`);
+(4) low health under 25 %: red screen edge beating with a heartbeat (`SFX_Hurt_Heartbeat`, a non-looping copy of the Chrono heartbeat), wounded breathing every 7 s, pale colours + vignette (own `HurtPostProcess` component, so it does not fight Chrono), world sounds muffled (`MIX_LowHealth`, SC_World low-pass 2500 Hz);
+(5) view punch away from the attacker for hits of 12+ damage (max 3°, scaled by the camera shake option);
+(6) glass crack on the visor when a plate breaks (four mirrored looks), visor interference bars when the last plate goes.
+The HUD listens to the player's `OnDamaged` / `OnArmorPlateLost`. Textures `T_HurtEdge`, `T_VisorCrack` made by `Tools/Content/make_hurt_textures.py`.
+**Tested:** PIE L_Ch1 hits from the right / front-left / behind: arcs at 90 / -60 / 180, blue then red flash, punch 1.5-2.8°, `au.DumpActiveSounds` lists SFX_Chain_Hit, VO_Kaelen_Hurt_*, SFX_Break_Metal, VO_Kaelen_HurtHeavy_*, heartbeat and VO_Kaelen_LowBreath_01. Screenshots: Saved/VibeUE/Captures/capture-game-20261220-184221.png (arc + crack), -184305.png (low health + crack + arc). Found and fixed: the Chrono heartbeat loops, so every beat had started another endless copy. Suites: `hud` 20/20 (5 new checks; the Bio-Gel check now heals only to half), `damage` 11/11, `feel` 11/11, `armor` 8/8, `voice` 13/13.
+**Next:** the user listens and plays: are the grunts too frequent, is the low health look too strong, is the crack too much over the aim. All in the two DAs.
+**Problems:** none known.
+
+## 20.12.2026 (7) · Nebil · Voice-over for every line already in the game (75 lines, ElevenLabs)
+
+**Done:** All 75 Turkish lines that exist in the game now have a voice: Valkyrie 10, Emre 46, Vural 8, Kaelen 4, Malik 3, Guard (log entries) 2, Terminal 2. One take each, no retries, ~2.2k of the 40k monthly ElevenLabs characters (Starter). Voices: Valkyrie = Ayse (calm female), Emre = Efe (energetic young), Vural = Seyfullah Kartal (older, deep), Kaelen = Yavuz Türkmen, Malik = Arif Yaşaroğlu, Guard = HAKAN, Terminal = Busra. Sources `Tools/Content/Audio/VO/*.mp3`, line list `Tools/Content/vo_lines.json`, assets `/Game/Aegis/Audio/VO/<Speaker>/VO_<Speaker>_<nn>` (SoundWave, class SC_Voice, so the Voice slider controls them). New data class `UAegisVoiceTable` (`DA_VoiceTable`, line text -> recording, built by `Tools/Content/make_voice_table.py`), linked in Project Settings > Aegis Gameplay > VoiceTable. `UAegisSubtitleSubsystem::Push` / `SayOnce` play the matching recording 2D (a new line of the same speaker cuts the old one) and keep the subtitle up for the whole recording; story triggers and the helipad scene wait for the recording before the next line. So every line source (story triggers, helipad scene, Valkyrie, Emre barks, weapon pickups) is voiced without per-line sound slots. Lines not built yet got no voice. Licence: `ThirdPartyLicenses/ElevenLabs_VO.md`.
+**Tested:** every line text in DA_CombatTuning, DA_CompanionTuning, DA_HelipadScene_Ch1 and all story triggers / pickups in L_Ch1 and L_Ch2 has a recording (76 uses, 0 missing). PIE: a Valkyrie and a Vural line start their recording (subtitle time = recording + 0.4 s: 2.48 s / 7.28 s), a line without a recording keeps its own time. Suites: `voice` 13/13 (2 new checks: Valkyrie lines start recordings; 75 recordings, none under 1 s), `ch1story` 10/10 (cut wait raised to 40 s, the voiced lines are longer), `emre` 19/19.
+**Radio:** Vural's 8 lines play through `SEC_Radio` (`/Game/Aegis/Audio/Mix`: `SEP_Radio_HighPass` 450 Hz -> `SEP_Radio_LowPass` 3000 Hz -> `SEP_Radio_Drive` wave-shaper 2.5, +2 dB), set as the source effect chain of every VO_Vural wave by `Tools/Content/make_radio_fx.py` (checked: chain on all 8 waves, a Vural line starts in PIE; not heard by ear).
+**Next:** listen in play (level of the voices next to music and gunfire, how strong the radio filter is); the editor was unfocused, so nothing was heard by ear. New lines need a new generation + a row in vo_lines.json + `make_voice_table.py`.
+**Problems:** a line whose text is changed later loses its voice (the table key is the text); `voice` suite check lists all 75 keys.
+
+## 20.12.2026 (6) · Nebil · Ch1 helipad scene: the evac MH-6 lands, Emre jumps out, Vural's message
+
+**Done:** The GDD §7.1 chapter-end cutscene was only subtitles (Emre and Vural spoke inside `Ch1_Story_AfterMalik` with nobody there). New `AAegisHelipadScene` (AegisUI) + data `UAegisHelipadSceneData` (AegisGameplay), asset `/Game/Aegis/Data/Story/DA_HelipadScene_Ch1`, placed by `Tools/Env/place_ch1_story.py` as `Ch1_Story_HelipadScene` on the Ch1 helipad (trigger on the jetty past the Breacher, waits for Malik dead). The helicopter (MH-6 Little Bird, Fab, Hephaestus Studio, our own graphite `MI_MH6_*` materials) flies in over the sea on a curve with bank and flare, settles on the pad with spinning rotors; Emre (BP_Emre) jumps out of the cabin, stumbles on landing (`AM_Support_GloryHit_Back_Tripo`), walks to the player (follows if the player walks on) and stops beside the line of fire (MeetSideAngle 40°, GDD §4.13), turns to him and says his line, then Vural on the radio; his lines wait until Malik's last words are over (`WaitForStory`). Then a cut: fade to black, a dark room with a dim screen and an ember, Vural types "Yemi yuttular. Sibirya'yı hazırlayın." -> "[ GÖNDERİLDİ ]" (HUD `DrawCutCard`), and the scene opens the chapter report. `AAegisChapterExit` got `bLocked`: the helipad exit no longer ends the chapter on touch while the scene is running. All numbers (flight path, times, door, jump, meet distance, cut timing, sound slots) are in the DA. Emre's two lines were removed from `Ch1_Story_AfterMalik`. Licence: `ThirdPartyLicenses/MH6_LittleBird.md`; the four MH-6 meshes are git-ignored (Fab), the MI_MH6 materials are in the repo.
+**Tested:** PIE L_Ch1, screenshots of the approach over the sea, the landed helicopter, Emre beside the player, the cut card and the report (Saved/VibeUE/Captures/capture-game-20261220-1451*.png, -1453*.png, -1454*.png). Suite `ch1story` has 3 new checks (helicopter flies in from 26 m and lands at 0 cm; Emre walks to the player, not in the aim line, exit locked; cut then report): 10/10. `ch1play` 5/5, `emre` 19/19. Emre first stood still at the landing spot: the meet point beside the player lay just off the jetty edge, outside the navmesh, and the AI dropped the order. New `AAegisCompanion::MoveNear` projects the spot onto the navmesh (1.5 m search) and reports failure; the scene then tries the other side, then straight toward the player. `MoveToHack` uses it too.
+**Sound:** `SFX_Helicopter_Rotor_Loop` (CC0, aquinn, 2.9 s seamless loop cut by `Tools/Content/make_heli_loop.py`, class SC_World) with the new `ATT_Helicopter` (full volume within 15 m, gone by 105 m) is `DA_HelipadScene_Ch1.RotorSound`: it fades in with the approach, follows the helicopter and fades out at the cut (checked in PIE: the rotor audio component plays from the approach to the cut and stops at the cut; not listened to: the editor was unfocused, so au.DumpActiveSounds showed 0). `SFX_Helicopter_FlyBy` (CC0, WuxiaScrub) imported, not used yet. Licence lines in `ThirdPartyLicenses/CC0_Sounds.md`.
+**Next:** listen to the rotor loop in play (loop seam, level next to the dialogue). The decoded sources are in `/Game/Aegis/_Scratch/HeliSrc` (not saved). 43 unused imported FBX material instances and 4 redirectors are left in `/Game/Aegis/Vehicles/MH6/Parts` (git-ignored); move them to the recycle bin when the scene is final. The user has not watched the scene yet.
+**Problems:** a member without the MH-6 meshes sees the scene without the helicopter (Emre still jumps out of thin air); steps in the licence file.
+
+## 20.12.2026 (5) · Nebil · Tripo enemies: retarget facing fix (arms/legs), MeshYaw -90
+
+**Done:** "The left arms of the enemies stay far back" came from the retarget: Paragon heroes face +Y, Tripo faces +X, and the FK chains / auto-align copied world-space directions, so Tripo arms were 50-105° and legs 25-80° off the source. RTG_Kallari/Murdock/Belica_To_Tripo now reset both retarget poses, turn the Tripo pelvis 90° to the hero's facing, auto-align every bone below it and switch the "Run IK Rig" op off. 91 `_Tripo` clips (Rusher, GlassCannon, Support, Malik, also the A_<Arch>_* clips) regenerated in place (montages keep their references). The clips now face +Y, so 26 Tripo EnemyData got MeshYaw 0 -> -90. PA_Ragdoll_Tripo rebuilt (elbow/knee hinge axes come from the new Jog_Fwd_Tripo). New re-runnable `Tools/Content/fix_tripo_retarget.py`; `setup_tripo_enemies.py` (align_retarget_pose, MESH_YAW) and `fit_armor_plates.py` (forward from the hips, not mesh_yaw) updated. test_gore: the limb kill shot aims and taps again when the Wraith spread misses a small hand target; the pool check prints the corpse state.
+**Tested:** limb direction error source vs Tripo on Jog_Fwd: Kallari arms 9° / legs 4°, Belica 3° / 6°, Murdock 8° / 4° (before 50-105° / 25-80°). PIE Ch2 with BP_Enemy Rusher/Support/GlassCannon/Elite: face the player, arms forward on the weapon, run the right way (Saved/VibeUE/Captures/capture-game-20261220-042907.png, -042917.png). Suites: enemy 17/17, elite 16/16, support 17/17, glasscannon 20/20, bosses 24/24, variants 19/19, armor 8/8, glory 53/53, takedown 9/9, detection 14/14, emre 19/19, gore 17/18.
+**Next:** the Steel / Grux / Howitzer Paragon packs are not on this PC: 34 Tripo clips of Frost, IceBreaker, CryoJuggernaut, SandClaw, PlasmaMortar and Haddad keep the old twisted retarget (now also turned by MeshYaw -90). Add the packs from Fab, then run `fix_tripo_retarget.py` again. Move /Game/Aegis/_Scratch/RetargetTest and RetargetCheck to the recycle bin.
+**Problems:** gore "A corpse bleeds out into a pool" fails: after a flesh shot the Rusher stands in a bent stagger pose; a non-bullet kill (apply_damage) from that pose throws the ragdoll 2-4 m up and it is still in the air when the pool trace runs (PoolDelay 1.2 s). A bullet kill from the same pose (peak 1.1 m) and kills from idle make a pool. Cause in the ragdoll start not found yet.
+
+## 20.12.2026 (4) · Nebil · Stash crates with a glow, loot per enemy role, 3 Bio stashes in Chapter 2
+- **Done:** `AAegisStash` uses `DA_EconomyTuning.StashMesh` (`SM_wooden_military_crate`, PolyHaven CC0, already in `ThirdPartyLicenses/ambientCG_PolyHaven.md`, scale 0.9) instead of the gray box cube, also in the editor (it loads the DA from the project settings when there is no game instance). A closed stash glows in its resource colour: overlay `M_StashGlow` (additive Fresnel edge, slow pulse, Glow 0.8) + a small shadowless light above it (120, radius 220 cm); opening it removes both. New `IsGlowing()`. `FAegisLootBaseRow` got `ArmorShardChance` and `BioFragmentChance` (Bio-Polymer fragments had no source before). `DT_LootRules` ammo / Bio-Gel / armor shard / Bio fragment: Rusher 30/12/10/0 %, Support 20/35/5/5 %, Glass Cannon 45/10/5/0 %, Elite 80/60/75/25 %. Chapter 2 got 3 Bio-Polymer stashes (1 unit each, all Exploration): `Z3_Stash_Bio_BehindTank` (behind nitrogen tank 6), `Z5_Stash_Bio_Corner`, `Z6_Stash_Bio_BehindTank` (behind big tank 0); Chapter 2 stashes now Nano 4 / Bio 4 (budget 5 / 4).
+- **Tested (PIE):** screenshots of a Bio crate (Z5, 2.5 m and 7 m) and a Nano crate (Z2, 6 m): green / blue edge glow, readable in the dark room; opening `Z5_Stash_Bio_Corner` -> Bio-Polymer 0 -> 1, glow off. Placement: no overlap, 2.5-3.8 m from walls / tanks. Suites: `loot` 22/22, `economy` 7/7, `arena` 21/21, `ch2` 36/36. `test_loot.py` now reads the Rusher row from `DT_LootRules`, allows the extra base shard on glory kill / takedown, and spawns the magnet pickup at 2.4 m (the scatter uses the same seeded stream, so new rolls had pushed it out of the 3.5 m magnet).
+- **Next:** Chapter 1 stashes are Nano 6 / Bio 3 (budget 5 / 4). The crate is olive green, so the Bio glow reads less than the Nano one; the user has not seen it in play yet.
+- **Problems:** none known.
+
+## 20.12.2026 (3) · Nebil · Boss / mortar area attacks: projected warning ring, real blast, burning fuel
+- **Done:** `AAegisMortarShell` (boss mortar rain / fuel throw / ground slam, Plasma Mortar, death blasts) no longer draws two flat engine cylinders. The warning is a decal projected on the floor (`M_TelegraphDecal`: glowing edge ring in the attack colour, fill that grows to the edge over the telegraph time, fast blink in the last 0.5 s). The blast is `NS_IndoorExplosion01` (Fab, Cinematic Indoor Explosion) sized by the radius and tinted by the attack colour (saturated, so Frost's pale blue reads blue). Malik's fuel throw leaves 6 flames of `NS_Fire_Floor_01` + a looping fire sound (Fab, Perfect Fire VFX) for 4 s, look only (no damage). All numbers and assets in the new `DA_TelegraphFX` (`UAegisTelegraphFXSettings`), linked from `DA_CombatTuning.TelegraphFX`. Both Fab packs are git-ignored like Frostscape (licence notes in `ThirdPartyLicenses/`). Suite `bosses` has two new checks (ring visible, fuel burns after the blast): 24/24; `variants` 19/19, `enemy` 17/17.
+- **Sound:** CC0 explosion `SFX_Explosion_Big` (Joth, OpenGameArt) is `DA_TelegraphFX.BlastSound`, with `ATT_Explosion` (full volume to 12 m, fades out by 72 m) and `SCON_Explosion` (at most 3 at once, oldest stops), class SC_World (checked in PIE with au.DumpActiveSounds: plays at 0.8 on the blast, next to the fuel fire loop at 0.35; listening by ear still open); 4 more CC0 variants imported (`SFX_Explosion_01..04`, not used yet). Licence: `ThirdPartyLicenses/CC0_Sounds.md`.
+- **Next:** random pick + pitch between the 5 explosion sounds (the VibeUE SoundCue service could not open the new cue `SFX_Explosion`, which is still empty and unused). The blast smoke builds over ~1 s and hangs 2-3 s: when Frost drops 6-12 shells at once the arena fills with smoke, lower `BlastSizePerRadius` if it hides too much.
+- **Problems:** a member without the two Fab packs sees the ring but no blast or fire (the DA reference is empty on their PC); they add both packs from their Fab library.
+
+## 20.12.2026 (2) · Nebil · Ch1 tidy pass: one container style, no blockout stand-ins
+- **Done:** L_Ch1 looked random: two container styles mixed (32 flat blue/orange/green blockout boxes next to 291 red Tripo containers) and blockout stand-ins built from the wrong meshes (card table = flat pillar, crates = squashed barrels, van = squashed container, forklift = squashed platform, office chairs = pillar slices, sandbags = wall slabs, crane cabin = squashed container). Each stand-in now hides its mesh (collision kept, so paths and cover are unchanged) and a real asset with no collision sits in the same box (`ArtPass/Tidy`, label `Tidy_<old label>`, stand-ins tagged `TidyHidden`). New `M_TripoPBR_Tint` (copy of M_TripoPBR_v2 + Desaturate/Tint) and `MI_Port_Container_40ft_Blue/Green/Orange/Grey`; the Tripo containers get one colour per stack/row (115 red, 70 blue, 55 green, 37 grey, 12 orange). Every second wall buttress and pipe bracket hidden (132; they had no collision). C2 crane legs painted orange steel, camp tarp corrugated steel. Backup of the old map: `Saved/Backup/ch1_tidy_20261220/`.
+- **Next:** the C2 plaza still has four plain square crane legs; a real gantry crane mesh would read better. The B1 yard is big and empty in the middle (cover only).
+- **Problems:** the ch1play bot can still get stuck in the SW corner of the dry dock pit between the container stack and the west wall (seen once in 2 runs, collision there unchanged by this pass).
+
+## 20.12.2026 · Nebil · Play-through bots for Ch1 + Ch2, two boss bugs fixed
+- **Done:** Frostscape (Fab, Standard License) installed under `Content/Frostscape/` (git-ignored, 970 MB; every member adds it from Fab, see `ThirdPartyLicenses/Frostscape.md`); L_Ch2 has 0 missing references. New suite `ch2play` (`Tools/Tests/test_ch2play.py`): a bot plays Ch2 like a player with real input from the plane to the control room (elevator, 5 arenas, door hack, turbine jumps timed against the rotor blades, 3 laser hacks guarding Emre, Frost, exit report). Dev option `builtins.aegis_ch2play_from = "<step>"` starts at a step. `ch1play` bot fixes: dry dock pit exit from the foot of the steps, pump shotgun fired once per press, gives up on a target that loses no health for 4 s.
+- **Fixed (game):** (1) a plated boss died to one bullet when a plate broke (`bWeakPointKills` also hit bosses; Frost 4000 hp took 4753 from one Wraith shot) -> bosses now take x2 on the weak point (`AegisEnemyBase.cpp`). (2) Frost walked out through the first open laser strip and was killed before the other two hacks -> `AAegisFrostArena` keeps him behind the laser line and at 0 damage until the grid is fully down (`CageMargin`, `IsBossCaged()`). After the fix: 0 hits before the grid fell, Frost beaten in 26 s.
+- **Next:** turbine platform 4 -> 5 (750 cm diagonal + rotor at x 22450) still costs the bot 1-2 falls per run; Emrecan may want a wider landing or a slower rotor there. Ammo is tight: the full bot run reached Frost with 2 + 0 kinetic rounds (he still fell in 24 s, Breacher + pickups); consider an ammo cache before the yard.
+- **Problems:** `run_suites.py` saves the open level before PIE, so restore the umaps with `git restore` after a test run.
+
 ## OPEN WORK (13.12.2026 request, Karahan) - resume here after any stop
 Quality bar: Doom Eternal / Ultrakill / Trepang2 / F.E.A.R.; verify each in PIE with screenshots.
 1. [done, pushed 75c73da] Ragdolls: jointed PA_Ragdoll_* , no stretch, no sliding corpses.

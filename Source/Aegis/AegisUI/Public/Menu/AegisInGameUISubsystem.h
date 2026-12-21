@@ -80,6 +80,9 @@ public:
 	/** Seconds between walking in and the report (lets the moment land). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Chapter") float Delay = 0.6f;
 
+	/** Walking in does nothing while locked (a scene like AAegisHelipadScene runs and ends the chapter itself). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Chapter") bool bLocked = false;
+
 	/** Ends the chapter now (tests, scripted endings). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Chapter") void EndChapter();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chapter") bool HasFired() const { return bFired; }
