@@ -34,8 +34,9 @@ OUTER = [
 
 def wall(name, x0, y0, x1, y1, n, top):
     a = eas.spawn_actor_from_class(unreal.AegisPawnBlocker, V((x0 + x1) / 2 + n[0] * THICK, (y0 + y1) / 2 + n[1] * THICK, (top + BOTTOM) / 2))
-    ex = THICK if n[0] else abs(x1 - x0) / 2 + THICK
-    ey = THICK if n[1] else abs(y1 - y0) / 2 + THICK
+    # Exactly as long as the edge: a longer one sticks 20 cm out of an inner corner and catches whoever slides along the wall.
+    ex = THICK if n[0] else abs(x1 - x0) / 2
+    ey = THICK if n[1] else abs(y1 - y0) / 2
     a.box.set_box_extent(V(ex, ey, (top - BOTTOM) / 2))
     finish(a, "SeaWall_" + name)
 

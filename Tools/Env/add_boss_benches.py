@@ -7,12 +7,12 @@
 import unreal
 
 BENCH_MESH = "/Game/Aegis/Environment/Shared/SM_Aegis_Workbench"
-BENCH_SCALE = 1.1          # 57 x 110 x 106 cm
+BENCH_SCALE = 2.0          # 104 x 200 x 193 cm, worktop at 92 cm (GDD §18.9; fix_prop_scale.py)
 LAMP_INTENSITY, LAMP_RADIUS = 120.0, 400.0
 
 BENCHES = {
     "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain":
-        ("F1_Pier_Workbench_BeforeBoss", "A1_Bridge_Workbench_ChapterStart", (18550, -1420), 0.0, "Gameplay"),
+        ("F1_Pier_Workbench_BeforeBoss", "A1_Bridge_Workbench_ChapterStart", (18550, -1442), 90.0, "Gameplay"),
     "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence":
         ("Z5_Workbench_BeforeBoss", "T1_Workbench_T1", (25500, -880), 0.0, "Gameplay"),
 }
@@ -46,7 +46,7 @@ def dress(world, bench):
 def add_light(label, bench):
     """Warm lamp over the bench so it reads in a dark room (level-blockout R7: light leads the player)."""
     p = bench.get_actor_location()
-    lamp = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(p.x, p.y, p.z + 220), unreal.Rotator(0, 0, 0))
+    lamp = eas.spawn_actor_from_class(unreal.PointLight, unreal.Vector(p.x, p.y, p.z + 290), unreal.Rotator(0, 0, 0))
     lamp.set_actor_label(label + "_Light")
     lamp.set_folder_path("Gameplay")
     c = lamp.light_component

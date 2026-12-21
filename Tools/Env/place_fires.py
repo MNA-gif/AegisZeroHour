@@ -10,6 +10,7 @@ EAS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 FIRE_LIGHTS = {
     # label part: (data asset, scale, radius cm, height above the surface, what it burns on)
     "Camp_Fire": ("/Game/Aegis/Data/Environment/DA_Fire_Barrel", 0.8, 0.0, -6.0, "barrel"),
+    "WP_FireLight_": ("/Game/Aegis/Data/Environment/DA_Fire_Barrel", 0.8, 0.0, -6.0, "barrel"),
     "FireOnWater_": ("/Game/Aegis/Data/Environment/DA_Fire_Fuel", 1.0, 260.0, 4.0, "sea"),
 }
 # Lights the dressing scripts already replaced with another light at the same spot (one fire per spot).
@@ -45,12 +46,35 @@ def surface_below(world, loc, ignore):
     return None, None
 
 
+def old_flames(actors):
+    """The first Niagara flames on the WP fire barrels: replaced by the fires of this script."""
+    for a in actors:
+        if a.get_actor_label().startswith("WP_Fire_") and isinstance(a, unreal.NiagaraActor):
+            a.niagara_component.set_auto_activate(False)
+            a.niagara_component.set_visibility(False)
+            a.set_actor_hidden_in_game(True)
+            print("MODIFIED:", a.get_actor_label(), "off")
+
+
+def beacons(actors):
+    """The wayfinding lamps had 9000 cd next to 30..165 cd lamps: they burnt out walls and the player's weapon to white."""
+    for a in actors:
+        if a.get_actor_label().startswith("WP_BeaconLight_") and isinstance(a, unreal.PointLight):
+            c = a.point_light_component
+            c.set_intensity(110.0)
+            c.set_volumetric_scattering_intensity(0.8)
+            c.set_source_radius(12.0)
+            print("MODIFIED:", a.get_actor_label(), "110 cd")
+
+
 def run():
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     if not world:
         print("no editor world (stop PIE first)")
         return
     actors = EAS.get_all_level_actors()
+    old_flames(actors)
+    beacons(actors)
     by_label = {a.get_actor_label(): a for a in actors}
     lights = [a for a in actors if isinstance(a, unreal.Light) and any(k in a.get_actor_label() for k in FIRE_LIGHTS)]
     print("map:", world.get_name(), "fire lights:", len(lights))

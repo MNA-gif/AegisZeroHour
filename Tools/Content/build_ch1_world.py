@@ -355,55 +355,38 @@ PM = "/Game/Aegis/Environment/Port/Materials/"
 CONT = [PM + "MI_Port_Container_Red", PM + "MI_Port_Container_Orange", PM + "MI_Port_Container_Green", PM + "MI_Port_Container_Blue"]
 
 
+BLD = "/Game/Aegis/Environment/Buildings/SM_City_"      # Blender models, Tools/Content/setup_ch1_buildings.py
+LOW = ["MidRise", "Slab", "Mill", "Shift", "MidRise", "Slab"]
+TALL = ["Glass", "Deco", "Twin", "Round", "Slab", "Shift", "Glass", "Twin"]
+
+
 def city_row(rnd, x0, x1, y_near, depth_sign, n):
-    """Towers along a far shore: a concrete shore strip at sea level, then towers of lit windows behind it."""
-    put("Backdrop", "Shore_%d" % y_near, CUBE, ((x0 + x1) / 2, y_near + depth_sign * 2500, -200), ((x1 - x0) / 100, 50, 4),
+    """The far shore: a concrete strip at sea level, low houses at the water, towers behind them, a last hazy row at the back."""
+    put("Backdrop", "Shore_%d" % y_near, CUBE, ((x0 + x1) / 2, y_near + depth_sign * 5000, -200), ((x1 - x0) / 100, 100, 4),
         mat=PM + "MI_PortW_DockConcrete", shadows=False)
-    x = x0
     i = 0
-    while x < x1:
-        w = rnd.uniform(1800, 4200)
-        d = rnd.uniform(1800, 3500)
-        h = rnd.choice((rnd.uniform(2500, 5000), rnd.uniform(5000, 9000), rnd.uniform(9000, 16000)))
-        y = y_near + depth_sign * (1500 + rnd.uniform(0, 6000) + d / 2)
-        put("Backdrop", "Tower_%d_%02d" % (y_near, i), CUBE, (x + w / 2, y, h / 2), (w / 100, d / 100, h / 100), mat=W + "M_CityWindows", shadows=False)
-        if h > 9000 and rnd.random() < 0.7:   # aviation light on tall towers
-            put("Backdrop", "AirLight_%d_%02d" % (y_near, i), "/Engine/BasicShapes/Sphere", (x + w / 2, y, h + 120), (1.2, 1.2, 1.2),
-                mat=_glow((1.0, 0.05, 0.03), 80.0, "MI_Beacon_Red"), shadows=False)
-        x += w + rnd.uniform(200, 1500)
-        i += 1
+    for kinds, d0, d1, s0, s1, gap0, gap1 in ((LOW, 1700, 2600, 0.85, 1.15, 300, 2600), (TALL, 4600, 6400, 0.75, 1.10, 900, 4200), (TALL, 8800, 10500, 0.95, 1.35, 1200, 5200)):
+        x, last = x0 + rnd.uniform(0, 2000), None
+        while x < x1:
+            k = rnd.choice([q for q in kinds if q != last])
+            last = k
+            s = rnd.uniform(s0, s1)
+            half = {"Twin": 2450, "Mill": 2900, "Slab": 1900}.get(k, 1650) * s
+            yaw = (0 if depth_sign > 0 else 180) + rnd.choice((0, 0, 0, 8, -8, 180))     # the long side looks at the water
+            put("Backdrop", "City_%d_%03d_%s" % (n, i, k), BLD + k, (x + half, y_near + depth_sign * rnd.uniform(d0, d1), 0), (s, s, s * rnd.uniform(0.92, 1.1)),
+                rot=(0, 0, yaw), shadows=False)
+            x += half * 2 + rnd.uniform(gap0, gap1)
+            i += 1
 
 
 def crane(x, y, yaw, n):
-    """Ship-to-shore gantry crane from boxes: 4 legs, cross beams, a boom over the water, a red light on top."""
-    rust = PM + "MI_Port_Container_Orange"
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    def P(u, v, z):   # u along the quay, v towards the water
-        return (x + u * c - v * s, y + u * s + v * c, z)
-    for u in (-900, 900):
-        for v in (-1100, 1100):
-            put("Backdrop", "Crane%d_Leg" % n, CUBE, P(u, v, 2600), (1.6, 1.6, 52), rot=(0, 0, yaw), mat=rust, shadows=False)
-        put("Backdrop", "Crane%d_Beam" % n, CUBE, P(u, 0, 5200), (1.8, 24, 2.4), rot=(0, 0, yaw), mat=rust, shadows=False)
-    put("Backdrop", "Crane%d_Boom" % n, CUBE, P(0, 2600, 5600), (20, 80, 3), rot=(0, 0, yaw), mat=rust, shadows=False)
-    put("Backdrop", "Crane%d_Cabin" % n, CUBE, P(0, 600, 5000), (6, 6, 5), rot=(0, 0, yaw), mat=PM + "MI_Port_CorrugatedSteel", shadows=False)
-    put("Backdrop", "Crane%d_Top" % n, CUBE, P(0, -400, 6600), (4, 4, 22), rot=(0, 0, yaw), mat=rust, shadows=False)
-    put("Backdrop", "Crane%d_Light" % n, "/Engine/BasicShapes/Sphere", P(0, -400, 7750), (1.0, 1.0, 1.0),
-        mat=_glow((1.0, 0.05, 0.03), 80.0, "MI_Beacon_Red"), shadows=False)
+    """Ship-to-shore gantry crane, the boom over the water."""
+    put("Backdrop", "Crane%d" % n, BLD + "Crane", (x, y, 0), rot=(0, 0, yaw), shadows=False)
 
 
-def ship(rnd, x, y, yaw, n, length=18000.0):
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    def P(u, v, z):
-        return (x + u * c - v * s, y + u * s + v * c, z)
-    put("Backdrop", "Ship%d_Hull" % n, CUBE, P(0, 0, 150), (length / 100, 28, 9), rot=(0, 0, yaw), mat=PM + "MI_Port_Rust", shadows=False)
-    put("Backdrop", "Ship%d_Bridge" % n, CUBE, P(-length / 2 + 1500, 0, 1400), (18, 26, 16), rot=(0, 0, yaw), mat=W + "M_CityWindows", shadows=False)
-    u = -length / 2 + 3200
-    while u < length / 2 - 1500:
-        h = rnd.randint(1, 4)
-        put("Backdrop", "Ship%d_Stack" % n, CUBE, P(u + 600, 0, 600 + h * 130), (12, 24, h * 2.6), rot=(0, 0, yaw), mat=rnd.choice(CONT), shadows=False)
-        u += 1350
-    put("Backdrop", "Ship%d_Mast" % n, "/Engine/BasicShapes/Sphere", P(-length / 2 + 1500, 0, 2500), (0.8, 0.8, 0.8),
-        mat=_glow((1.0, 1.0, 0.95), 40.0, "MI_Beacon_White"), shadows=False)
+def ship(rnd, x, y, yaw, n, length=18000.0, kind="ShipCargo"):
+    s = length / 18000.0
+    put("Backdrop", "Ship%d_%s" % (n, kind), BLD + kind, (x, y, SEA_Z), (s, s, s), rot=(0, 0, yaw), shadows=False)
 
 
 def backdrop():
@@ -413,11 +396,12 @@ def backdrop():
     city_row(rnd, -60000, 90000, -26000, -1, 1)   # south shore
     # container terminal on the south shore: cranes over the water, stacks behind them
     for i, x in enumerate(range(-12000, 30000, 7000)):
-        crane(x, -24000, 0, i)
-    for i in range(60):
-        put("Backdrop", "TermStack_%02d" % i, CUBE, (rnd.uniform(-14000, 32000), rnd.uniform(-27500, -25200), 130 * rnd.randint(1, 4)),
-            (12, 2.4 * rnd.randint(1, 3), 2.6 * rnd.randint(1, 4)), mat=rnd.choice(CONT), shadows=False)
+        crane(x, -24000, 180, i)
+    for i in range(46):
+        x, y, yaw = rnd.uniform(-14000, 32000), rnd.uniform(-27300, -25500), rnd.choice((0, 0, 90))
+        for k in range(rnd.randint(1, 4)):
+            put("Backdrop", "TermStack_%02d_%d" % (i, k), "/Game/Aegis/Environment/Port/Meshes/SM_Port_Container40", (x, y, k * 250), rot=(0, 0, yaw), mat=rnd.choice(CONT), shadows=False)
     ship(rnd, 5000, -15500, 0, 0)
-    ship(rnd, 30000, 15000, 180, 1, 22000)
+    ship(rnd, 30000, 15000, 180, 1, 22000, "ShipTanker")
     ship(rnd, -30000, 14000, 8, 2, 15000)
     print("CREATED: backdrop", sum(1 for a in EAS.get_all_level_actors() if str(a.get_folder_path()) == "WorldPass/Backdrop"), "actors")

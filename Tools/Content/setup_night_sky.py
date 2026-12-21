@@ -17,8 +17,9 @@ FOG_CUTOFF = 300000.0
 
 HLSL = r"""
 struct FS {
-  float h1(float3 p) { p = frac(p * 0.1031); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
-  float3 h3(float3 p) { p = frac(p * float3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return frac((p.xxy + p.yxx) * p.zyx); }
+  // + 0.37: without it cell 0 lands on 0 or 1 by rounding, which drew a seam through the clouds at d.y = 0
+  float h1(float3 p) { p = frac(p * 0.1031 + 0.37); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
+  float3 h3(float3 p) { p = frac(p * float3(0.1031, 0.1030, 0.0973) + 0.37); p += dot(p, p.yxz + 33.33); return frac((p.xxy + p.yxx) * p.zyx); }
   float vn(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);
     return lerp(lerp(lerp(h1(i), h1(i + float3(1,0,0)), f.x), lerp(h1(i + float3(0,1,0)), h1(i + float3(1,1,0)), f.x), f.y),
                 lerp(lerp(h1(i + float3(0,0,1)), h1(i + float3(1,0,1)), f.x), lerp(h1(i + float3(0,1,1)), h1(i + float3(1,1,1)), f.x), f.y), f.z); }
@@ -89,7 +90,7 @@ float lit = saturate(dot(normalize(mp + (rough - 0.5) * 0.25), normalize(float3(
 float3 moon = MoonColor * lerp(0.42, 1.0, 1.0 - 0.75 * maria) * (0.72 + 0.5 * rough) * lit;
 sky = lerp(sky, moon, disc);
 float halo = exp(-ang * 9.0) * 0.10 + exp(-ang * 34.0) * 0.35;
-col += MoonColor * halo * 0.16 * (1.0 - disc);
+col += MoonColor * halo * 0.09 * (1.0 - disc);
 
 // Aurora.
 [branch] if (Aurora > 0.001)
@@ -115,7 +116,7 @@ float cn2 = s.fbm(float3(cp * CloudScale * 0.35 + Wind.xy * t * 0.5 + 9.0, 3.0),
 float dens = smoothstep(1.0 - CloudCover, 1.25 - CloudCover, cn * 0.75 + cn2 * 0.55);
 float thick = smoothstep(1.02 - CloudCover, 1.5 - CloudCover, cn * 0.75 + cn2 * 0.55);
 float3 cc = CloudColor * (0.55 + 0.9 * (1.0 - thick));
-cc += MoonColor * (exp(-ang * 3.2) * 0.10 + exp(-ang * 11.0) * 0.22) * (1.0 - 0.75 * thick);         // silver lining
+cc += MoonColor * (exp(-ang * 3.2) * 0.05 + exp(-ang * 11.0) * 0.13) * (1.0 - 0.75 * thick);         // silver lining
 cc += Glow * (0.18 + 0.82 * side) * pow(1.0 - up, 3.0) * 0.8;                                         // lit by the town from below
 dens *= smoothstep(-0.02, 0.10, d.z);
 col = lerp(col + sky * smoothstep(0.0, 0.16, d.z) * (1.0 - haze), cc, dens * 0.96);
@@ -123,17 +124,17 @@ return max(col, 0.0) * Brightness;
 """
 
 VECTORS = {"Zenith": (0.0016, 0.0026, 0.0060), "Horizon": (0.010, 0.013, 0.022), "Glow": (0.10, 0.042, 0.014), "GlowDir": (1.0, 0.0, 0.0),
-           "BandDir": (0.55, 0.62, 0.42), "MoonDir": (0.627, -0.526, 0.574), "MoonColor": (1.35, 1.5, 1.8), "CloudColor": (0.010, 0.013, 0.020),
+           "BandDir": (0.55, 0.62, 0.42), "MoonDir": (0.627, -0.526, 0.574), "MoonColor": (2.6, 2.9, 3.4), "CloudColor": (0.010, 0.013, 0.020),
            "Wind": (0.006, 0.003, 0.0), "AuroraDir": (1.0, 0.0, 0.0)}
 SCALARS = {"Stars": 1.0, "Milky": 0.05, "MoonSize": 0.035, "Aurora": 0.0, "CloudCover": 0.45, "CloudScale": 0.9, "Brightness": 1.0}
 
 INSTANCES = {
     # Rusty Rain: broken rain clouds, cold moon over the orange port. The moon stands where the level's moon light comes from.
-    "MI_Sky_Ch1": ({"Glow": (0.11, 0.046, 0.015), "GlowDir": (1.0, 0.25, 0.0)}, {"CloudCover": 0.56, "Milky": 0.045, "MoonSize": 0.045}),
+    "MI_Sky_Ch1": ({"Glow": (0.11, 0.046, 0.015), "GlowDir": (1.0, 0.25, 0.0)}, {"CloudCover": 0.47, "Stars": 3.2, "Milky": 0.26, "MoonSize": 0.075}),
     # White Silence: clear polar night, dense stars, aurora.
-    "MI_Sky_Ch2": ({"Zenith": (0.0012, 0.0030, 0.0070), "Horizon": (0.012, 0.022, 0.034), "Glow": (0.010, 0.020, 0.022), "CloudColor": (0.010, 0.016, 0.022)},
-                   {"CloudCover": 0.30, "Stars": 1.3, "Milky": 0.075, "Aurora": 0.55, "MoonSize": 0.030}),
-    "MI_Sky_Menu": ({}, {"CloudCover": 0.50, "MoonSize": 0.045}),
+    "MI_Sky_Ch2": ({"MoonDir": (-0.785, -0.453, 0.423), "AuroraDir": (1.0, 0.2, 0.0), "Zenith": (0.0012, 0.0030, 0.0070), "Horizon": (0.012, 0.022, 0.034), "Glow": (0.010, 0.020, 0.022), "CloudColor": (0.010, 0.016, 0.022)},
+                   {"CloudCover": 0.30, "Stars": 3.4, "Milky": 0.30, "Aurora": 0.9, "MoonSize": 0.050}),
+    "MI_Sky_Menu": ({}, {"CloudCover": 0.45, "Stars": 3.0, "Milky": 0.24, "MoonSize": 0.070}),
 }
 LEVELS = {"/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain": "MI_Sky_Ch1", "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence": "MI_Sky_Ch2",
           "/Game/Aegis/Levels/L_MainMenu": "MI_Sky_Menu"}
@@ -224,7 +225,7 @@ def place(level, mi_name):
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     c.set_static_mesh(load("/Engine/BasicShapes/Sphere"))
     c.set_material(0, load(MAT + "/" + mi_name))
-    c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    c.set_collision_profile_name("NoCollision")      # not only set_collision_enabled: a StaticMeshActor went back to BlockAll and no pawn could spawn inside the dome
     for k, v in {"cast_shadow": False, "can_ever_affect_navigation": False, "affect_distance_field_lighting": False, "affect_dynamic_indirect_lighting": False,
                  "visible_in_ray_tracing": False, "visible_in_reflection_captures": False, "visible_in_real_time_sky_captures": False}.items():
         try:

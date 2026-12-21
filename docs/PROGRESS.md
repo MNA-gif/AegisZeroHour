@@ -11,12 +11,36 @@ Format per entry: date · name · Done / Next / Problems.
 3. [done] Bosses: intro close-up, nobody falls into the sea (§18.2)
 4. [done] Ch2 boss laser grid (§18.3)
 5. [done] Takedown and glory kill animations, execution marker (§18.7, §18.8)
-6. [next] Night sky with stars (§18.4): `Tools/Content/setup_night_sky.py` is written, not run yet
-7. Explosive red barrels (§18.5): actor and content done, `Tools/Env/place_explosive_barrels.py` not run yet
-8. Gore sounds from free, no-login sites (§18.6): candidates found on OpenGameArt (CC0), ask before each download
-9. Prop scale (§18.9)
-10. Dialogue ducking (§18.10): code done, mastered voice lines not imported yet (`import_mastered_vo.py`)
-11. Ch1 buildings remodelled in Blender, models in the repo (§18.11)
+6. [done] Night sky with stars (§18.4)
+7. [done] Explosive red barrels (§18.5)
+8. [next] Gore sounds from free, no-login sites (§18.6): candidates found on OpenGameArt (CC0), ask before each download
+9. [done] Prop scale (§18.9)
+10. [done] Dialogue ducking and mastered voices (§18.10)
+11. [done] Ch1 buildings remodelled in Blender, models in the repo (§18.11)
+
+---
+
+## 22.12.2026 · Karahan · Playtest revision, part 2: sky, barrels, buildings, prop scale, voices
+
+**Done:**
+- **Sky:** procedural night sky in both chapters and the menu (three star layers, Milky Way, moon, drifting clouds; aurora over the Arctic). `Tools/Content/setup_night_sky.py`.
+- **Red barrels:** 34 in Ch1, 20 in Ch2. Boiling fireball that cools to black smoke, torn metal, limbs and blood; light and medium enemies die in one blast. The burning barrels have real flames now.
+- **Chapter 1 buildings (Blender):** two skylines with cranes and ships; customs hall, port office (second storey, fire escape) and pier gatehouse with windows, cornices, signs, interiors and furniture. Sources and FBX in `Tools/Content/Models/Buildings`, import `setup_ch1_buildings.py`, placement `Tools/Env/place_ch1_buildings.py`.
+- **Prop scale:** workbench top at 92 cm (was 46), chests, crates and the generator at real size, new chairs / desks / lockers. `Tools/Env/fix_prop_scale.py` can be run again.
+- **Voices:** 75 mastered lines imported; music x0.35 and ambience x0.63 while a line is spoken.
+- **Bosses:** area attacks struck twice (two circles, double damage), fixed. Without the marketplace fire / explosion packs the blasts and the burning fuel had no look at all: they now fall back to our own fireball and flames.
+- **Arenas:** the 4 s breather between waves no longer delays the first wave (`FirstWaveDelay` 1.2 s).
+
+- **Sea walls:** they stuck 20 cm out of the inner corners at the end of the pier and caught whoever slid along them; they now end exactly on the edge.
+- **Test runner:** `run_suites.py` was called again from inside `load_level` and saved / started PIE in the middle of the load (two editor crashes, one 49 GB memory leak). It is guarded now. `builtins.aegis_ch1_only` runs single Ch1 scenarios.
+
+**Tested (PIE):** `ch1` 41/41 (first time without a failure; includes the new ducking check), `ch1play` 5/5, `ch2` 41/41, `arena` 21/21, `bosses` 24/24, `bossintro` 10/10, `emre` 29/29, `enemy` 17/17, `glory` 56/56, `gore` 19/19, `barrel` 12/12, `voice` 13/13. Screenshots of every new building, bench and crate stack looked at.
+
+**Problems:**
+- `ch2play` 7/8: the bot still falls into the turbine pit once on the way to Z4 platform 3 (known since 21.12.2026) and gets across on the second try.
+- The marketplace packs Vefects Free Fire and CinematicIndoorExplosion are not on this PC and not in git: do not save `DA_TelegraphFX` here, it would clear their references.
+
+**Next:** gore sounds (§18.6), then a full playtest by Karahan.
 
 ---
 

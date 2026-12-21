@@ -63,3 +63,6 @@ Tools/Content/Models/Tripo/**/*.fbm/
 # Local work folders (test imports, Python cache)
 Content/Aegis/_Scratch/
 __pycache__/
+
+# Blender backup copies
+*.blend1

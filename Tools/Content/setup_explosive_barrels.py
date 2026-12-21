@@ -73,6 +73,52 @@ def torn_metal():
     return instance(m, "MI_Barrel_Torn"), instance(m, "MI_Barrel_Charred", {"Color": (0.02, 0.016, 0.014)}, {"Soot": 0.8, "Roughness": 0.85})
 
 
+FIREBALL = """
+struct FN { float h(float3 p) { p = frac(p * 0.1031 + 0.37); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
+  float vn(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(lerp(h(i), h(i + float3(1,0,0)), f.x), lerp(h(i + float3(0,1,0)), h(i + float3(1,1,0)), f.x), f.y),
+                lerp(lerp(h(i + float3(0,0,1)), h(i + float3(1,0,1)), f.x), lerp(h(i + float3(0,1,1)), h(i + float3(1,1,1)), f.x), f.y), f.z); }
+  float fbm(float3 p) { float s = 0.0; float a = 0.5; for (int k = 0; k < 5; k++) { s += a * abs(vn(p) * 2.0 - 1.0); p = p * 2.07 + 13.1; a *= 0.52; } return s; } };
+FN fn;
+float2 p = (UV - 0.5) * 2.0;
+float r = length(p);
+float3 n = float3(p, sqrt(saturate(1.0 - r * r)));                    // the card shows the front of a ball
+float3 q = n * 1.7 + float3(Seed, Seed * 1.7, -Age * 1.6);
+float boil = fn.fbm(q + 0.6 * fn.vn(q * 1.3 + 4.0));                  // billows: creases between round lobes
+float lump = fn.vn(n * 1.6 + Seed * 3.1);
+float R = 0.52 + 0.34 * lump + 0.18 * boil;                          // ragged outline
+float body = smoothstep(R, R - 0.30, r);
+float heat = saturate(0.92 - Age * 1.35 + (0.46 - boil) * 1.5 + (0.30 - r) * 0.5);
+float3 fire = lerp(float3(0.10, 0.006, 0.0), float3(1.0, 0.16, 0.015), smoothstep(0.05, 0.45, heat));
+fire = lerp(fire, float3(1.0, 0.62, 0.20), smoothstep(0.45, 0.8, heat));
+fire = lerp(fire, float3(1.0, 0.92, 0.70), smoothstep(0.8, 1.0, heat));
+float glow = pow(heat, 2.2) * Intensity;
+float3 smoke = float3(0.020, 0.018, 0.017) * (0.5 + 0.9 * (1.0 - boil));
+float a = body * (1.0 - smoothstep(0.55, 1.0, Age)) * Fade;
+return float4((fire * glow * Tint + smoke * (1.0 - heat)) * a, a * lerp(0.92, 0.75, heat));
+"""
+
+
+def fireball_material():
+    m = fresh_material("M_Fireball")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    uv = node(m, unreal.MaterialExpressionTextureCoordinate, -900, -100)
+    fade = node(m, unreal.MaterialExpressionDepthFade, -900, 300, fade_distance_default=60.0)
+    c = custom(m, -500, 0, FIREBALL, [("UV", uv), ("Seed", sparam(m, "Seed", 0.0, -900, 0)), ("Age", sparam(m, "Age", 0.0, -900, 100)),
+                                      ("Intensity", sparam(m, "Intensity", 9.0, -900, 200)), ("Fade", fade), ("Tint", vparam(m, "Tint", (1.0, 1.0, 1.0), -900, 400))], unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    rgb = node(m, unreal.MaterialExpressionComponentMask, -250, -40, r=True, g=True, b=True, a=False)
+    al = node(m, unreal.MaterialExpressionComponentMask, -250, 80, r=False, g=False, b=False, a=True)
+    MEL.connect_material_expressions(c, "", rgb, "")
+    MEL.connect_material_expressions(c, "", al, "")
+    to_prop(m, rgb, P.MP_EMISSIVE_COLOR)
+    to_prop(m, al, P.MP_OPACITY)
+    save_material(m)
+    print("fireball pixel instructions:", MEL.get_statistics(m).num_pixel_shader_instructions)
+    return m
+
+
 def run_barrels():
     red, black = torn_metal()
     scorch = scorch_material()
@@ -102,7 +148,7 @@ def run_barrels():
     boom = load("/Game/Aegis/Audio/SFX/Explosion/SFX_Explosion")
     data_asset("DA_ExplosiveBarrel", unreal.AegisExplosiveData, {
         "explosion_fx": load("/Game/Effects/Particles/Explosion/NS_Grenade_Explosion"), "shock_fx": load("/Game/Aegis/Data/DA_SlamFX"),
-        "scorch_decal": scorch, "fireball_material": load(MAT + "/M_FireFlame"), "after_fire": wreck,
+        "scorch_decal": scorch, "fireball_material": fireball_material(), "fireball_cards": 8, "fireball_size": 380.0, "fireball_seconds": 1.5, "fireball_intensity": 3.2, "after_fire": wreck,
         "explosion_sound": load("/Game/Aegis/Audio/SFX/Explosion/SFX_Explosion_Big"), "metal_sound": load("/Game/Aegis/Audio/SFX/SFX_Break_Metal")})
     print("EXPLOSIVE BARREL CONTENT DONE: pieces", len(pieces), "boom", boom is not None)
 
