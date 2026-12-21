@@ -16,6 +16,7 @@
   `D:/UE_5.8/Engine/Build/BatchFiles/Build.bat AegisZeroHourEditor Win64 Development -Project="<path>/AegisZeroHour.uproject" -WaitMutex`
   (close the editor or use Live Coding carefully; ask before closing the editor).
 - Ask before every download (name, source, licence, size); never delete permanently.
+  Karahan 22.12.2026: standing approval for free downloads and for closing the editor; do not ask, record source + licence in `ThirdPartyLicenses/`.
 - **Quality bar (Nebil 13.12.2026):** no demo-level work. Every feature must be at its best possible quality (reference: Doom Eternal, Ultrakill, Trepang2, F.E.A.R.) before it is called done: play it in PIE, look at screenshots, fix what looks or feels off.
 - **Never stop half-way:** do not end the conversation with "done" while a requested feature is not at its best, and do not end it with "not done yet" for features left. Keep working until everything requested is done.
 - **Usage limit (Karahan 13.12.2026):** when a usage limit stops the work, continue automatically from where it stopped as soon as the limit refills, without waiting to be asked. To make that possible, keep the open task list and the next step written at the top of `docs/PROGRESS.md` (update it after every finished step, not only at session end).

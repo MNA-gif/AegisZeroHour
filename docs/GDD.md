@@ -1477,6 +1477,58 @@ Referans: BioShock Infinite'teki Elizabeth (kaynak atma, oyuncuyu asla engelleme
 - Kaynak dosyalar (.blend + .fbx) repoya yüklenir (`Tools/Content/Models/Buildings/`), içeri aktarma bir betikle yapılır; mevcut binaların konum/boyut/çarpışması korunur.
 
 
+## 19. OYUN TESTİ REVİZYONU 2 — 22.12.2026 (Karahan)
+
+Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**.
+
+### 19.1 Silahlar [ZORUNLU]
+- **Wraith (SMG):** atış hızı dörtte bir düşer: 820 → **615 RPM**.
+- **Breacher (pompalı):** orta sınıf bir düşman gövdeye **2**, kafaya **1** atışta ölür (0–10 m). Ölümcül atış düşmanı **50 cm** geriye savurur; ölümcül kafa atışında kafa parçalanır. Vuruş sarsıcıdır: kısa hit-stop, kamera sarsıntısı, kan bulutu, ağır ses.
+- **Nişan (sağ tık):** kamera hiçbir silahta modelin içine girmez; nişangâh ekran ortasındadır.
+- **Yürüme:** kollar ve silah titremez; adımla uyumlu, yumuşak ve düşük genlikli tek bir salınım vardır.
+
+### 19.2 Düşman okunabilirliği [ZORUNLU]
+- Düşman modelinin tamamını boyayan renkler kaldırılır (vurulunca beyaz, saldırıdan önce sarı).
+- Saldırı uyarısı: silahın ya da vuran elin ucunda kısa, küçük, **sarı bir mercek parlaması** (0,25–0,35 sn). Göze batmaz.
+- §5.2'deki "telegraph" kuralının süresi değişmez, yalnızca görüntüsü değişir. Glory Kill işareti (§18.8) kalır.
+
+### 19.3 Ragdoll [ZORUNLU]
+- Ceset hiçbir durumda havada donmaz: fizik ancak vücut yerde ve durgunken kapanır; kapanırken konum değişmez (ışınlanma yok).
+- Vücudun ağırlığı vardır: gerçekçi parça kütleleri, eklem sınırları ve sönüm; ölümden sonraki ilk an kaslar kısmen direnir (Euphoria benzeri: dizler çözülür, eller yaraya ya da yere gider), sonra gevşer.
+
+### 19.4 Kan ve mermi izleri [ZORUNLU]
+- Mavi kan tamamen kaldırılır. Sibernetik düşmanlar da kırmızı kan ve kıvılcım verir.
+- Yerdeki ve duvardaki kan boya gibi durmaz: ince kenar, koyulaşan orta, pürüzlülük farkı (ıslak parlaklık), damlacıklar, zamanla kuruma.
+- Mermi izleri derinlikli görünür (parallax): delik, kırık kenar, yüzeye göre beton / metal / ahşap / cam / buz türleri.
+
+### 19.5 Harita sınırları ve ışıklar [ZORUNLU]
+- Oyuncu hiçbir bölümde haritanın dışına çıkamaz (görünmez duvarlar; mermiler geçer).
+- Havada asılı duran ışık kaynağı kalmaz: her ışığın bir armatürü olur ya da ışık kaldırılır; parlaklık sahneye göre kısılır.
+
+### 19.6 Kontrol tanıtımı [ZORUNLU]
+- Bölüm 1'in başında tuşları tanıtan bir HUD kartı: hareket, koşma, kayma, atılma, çift zıplama, nişan, yakın dövüş, **Chrono-Reflex**, Glory Kill, gizli öldürme, etkileşim. Tuşlar gerçek atamalardan okunur.
+- Chrono-Reflex ilk kez kullanılabilir olduğunda ve ilk ihtiyaç anında ayrıca hatırlatılır. Duraklatma menüsünde aynı liste bulunur.
+
+### 19.7 Atmosfer [ZORUNLU]
+- Her bölümün kendi hava kimliği vardır; efekt yoğunluğu bugünkünün **en az 2 katı**.
+- **Bölüm 1:** daha hızlı ve oyuncunun yüzüne doğru eğimli yağmur, ekranda akan damlalar, silahın üzerinde su damlaları, sıçramalar, zeminde akan su, sis, uzak şimşek.
+- **Bölüm 1 finali:** helikopter inerken yer sarsılır, rüzgâr iter, su ve toz halkası yayılır, çevredeki parçalar savrulur.
+- **Bölüm 2:** kar fırtınası, savrulan kar, nefes buharı, vizörde buzlanma.
+- **Bölüm 3:** altın ışık huzmeleri, uçuşan kum, sıcak hava dalgalanması, kum fırtınası.
+
+### 19.8 Bölüm 2 başlangıcı [ZORUNLU]
+- İniş alanı bir buzul gibi hissettirir: buzul duvarları, buz sivrileri, çatlaklar, kar yığınları, donmuş araç ve kamp kalıntıları, uzakta dağ silueti (Blender modelleri repoda).
+
+### 19.9 Yeni infazlar [ZORUNLU]
+- Kafa koparma (mevcut, **değiştirilmez**) örnek alınır. Eklenecekler: kol koparma (iki yeni tür), **bacak koparma**, **yere itip kafasını ezme**, boğaz / gövde parçalama. Üslup acımasız ve ağırdır.
+
+### 19.10 NVIDIA DLSS ve Reflex [ZORUNLU]
+- Ayarlar menüsünde DLSS (Kapalı / Kalite / Dengeli / Performans / Ultra Performans / DLAA) ve Reflex (Kapalı / Açık / Açık + Boost). Desteklenmeyen kartta seçenek gri görünür ve oyun mevcut yöntemle (TSR) çalışır.
+
+### 19.11 Bölüm 3 [ZORUNLU]
+- §7.3 eksiksiz uygulanır; kalite en az Bölüm 1 ve 2 kadardır.
+
+
 ---
 
-*Doküman sonu. Sürüm 2.1 (21.12.2026: §18 oyun testi revizyonu eklendi). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*
+*Doküman sonu. Sürüm 2.2 (22.12.2026: §19 oyun testi revizyonu 2 eklendi; 21.12.2026: §18). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*

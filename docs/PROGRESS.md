@@ -4,20 +4,23 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
-## OPEN LIST (Karahan, 21.12.2026 request, GDD §18) — work top to bottom, one commit each
+## OPEN LIST (Karahan, 22.12.2026 request, GDD §19) — work top to bottom, one commit + push each, no questions to the user
 
-1. [done] Feel / gore pass, enemy waves
-2. [done] Emre companion AI 2.0 (§18.1)
-3. [done] Bosses: intro close-up, nobody falls into the sea (§18.2)
-4. [done] Ch2 boss laser grid (§18.3)
-5. [done] Takedown and glory kill animations, execution marker (§18.7, §18.8)
-6. [done] Night sky with stars (§18.4)
-7. [done] Explosive red barrels (§18.5)
-8. [done] Gore sounds (§18.6): 39 sounds in 8 sets from CC0 recordings
-12. [next] Full playtest by Karahan; then fix what comes out of it
-9. [done] Prop scale (§18.9)
-10. [done] Dialogue ducking and mastered voices (§18.10)
-11. [done] Ch1 buildings remodelled in Blender, models in the repo (§18.11)
+1. [next] Weapons: Wraith 615 RPM, Breacher power + impact, ADS clipping, walking arm shake (§19.1)
+2. [ ] Enemy tints removed, yellow lens flare before an attack (§19.2)
+3. [ ] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
+4. [ ] Blood look, no blue blood, parallax bullet holes (§19.4)
+5. [ ] Invisible walls, floating bright lights in Ch1 (§19.5)
+6. [ ] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
+7. [ ] Ch1 rain, drops on screen and weapon, helicopter landing (§19.7)
+8. [ ] Atmosphere pass of every chapter, at least 2x (§19.7)
+9. [ ] Ch2 start: glacier (§19.8)
+10. [ ] New glory kills: leg rip, arm rip, head stomp; keep the head rip as it is (§19.9)
+11. [ ] NVIDIA DLSS + Reflex (§19.10)
+12. [ ] Chapter 3 "Red Temple" complete (§7.3, §19.11)
+13. [ ] All suites, screenshots, final pass
+
+Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
