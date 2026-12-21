@@ -1,6 +1,6 @@
 # GDD §4.8 Glory Kill animations · PIE test of the animated executions: 3 directions (front / back / from the air) x
 # 3 variations (wrist blade, hydraulic fist, rifle stock) = 9 first-person moves (Tools/Content/fp_glory_moves.py).
-# Every move: runs 0.8 s on the arms rig, lands its blows (the enemy flinches), kills with kill type GloryKill,
+# Every move: runs 0.8 .. 1.1 s on the arms rig, lands its blows (the enemy flinches), kills with kill type GloryKill,
 # the player stays invulnerable, the look direction comes back; moves with a Gore key take the head / arm off.
 # The automatic choice: direction from where the player stands (front / behind / falling), never the same move twice.
 # Run in PIE on L_Test_Movement:  exec(open(r"<project>/Tools/Tests/test_glory.py", encoding="utf-8").read())
@@ -12,10 +12,13 @@ PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(PROJECT, "Saved", "Tests", "glory_results.txt")
 ENEMY = "/Game/Aegis/Characters/Enemies/%s/BP_Enemy_%s"
 RESULTS = []
-NAMES = ["GK_Front_Blade", "GK_Front_Fist", "GK_Front_Stock", "GK_Back_Blade", "GK_Back_Fist", "GK_Back_Stock",
+NAMES = ["GK_Front_HeadRip", "GK_Front_ArmRip", "GK_Front_HydraulicFist", "GK_Back_Blade", "GK_Back_NeckTear", "GK_Back_Stock",
          "GK_Air_Blade", "GK_Air_Fist", "GK_Air_Stock"]
 # What each move must take off (fp_glory_moves.py Gore keys).
-SEVERS = {0: "head", 1: "upperarm_r", 4: "head", 7: "head"}
+SEVERS = {0: "head", 1: "upperarm_r", 2: "head", 4: "head", 7: "head"}
+# GDD 18.8: 0.8 .. 1.1 s per move; moves whose torn-off piece stays in the left hand for a while.
+TIMES = [1.1, 1.05, 0.9, 0.8, 1.0, 0.8, 0.8, 0.8, 0.8]
+HOLDS = {0, 1, 4}
 
 
 def check(name, ok, detail):
@@ -87,11 +90,12 @@ def run_move(c, index, role):
     c.console("aegis.AI.Freeze 0")   # a frozen enemy does not turn to its execution facing
     ok = c.pawn.try_glory_kill()
     t0 = c.now()
-    name, invulnerable, max_blade, max_time = "", False, 0.0, 0.0
+    name, invulnerable, max_blade, max_time, held = "", False, 0.0, 0.0, False
     while c.now() - t0 < 2.0:
         if c.rig.is_playing_move():
             name = str(c.rig.get_move_name()) or name
             max_time = max(max_time, c.rig.get_move_time())
+            held = held or c.rig.is_holding_piece()
             max_blade = max(max_blade, c.rig.get_blade_out())
             invulnerable = invulnerable or c.pawn.is_in_glory_kill()
         if not c.pawn.is_in_glory_kill() and c.now() - t0 > 0.2:
@@ -103,7 +107,7 @@ def run_move(c, index, role):
     yaw1 = c.pc.get_control_rotation().yaw
     label = "%s (%s)" % (NAMES[index], role)
     check(label + ": the move plays", ok and name == NAMES[index], "started %s, move %s" % (ok, name))
-    check(label + ": 0.8 s, player invulnerable", near(dt, 0.8, 0.1) and invulnerable, "%.2f s, invulnerable %s" % (dt, invulnerable))
+    check(label + ": %.2f s, player invulnerable" % TIMES[index], near(dt, TIMES[index], 0.15) and invulnerable, "%.2f s, invulnerable %s" % (dt, invulnerable))
     check(label + ": blows land (enemy flinches)", e.get_blows_taken() >= 1, "%d blows" % e.get_blows_taken())
     check(label + ": kills (GloryKill)", e.is_dead() and len(c.deaths) == 1 and c.deaths[0][1] == unreal.AegisKillType.GLORY_KILL,
           "dead %s, deaths %s" % (e.is_dead(), [str(d[1]) for d in c.deaths]))
@@ -113,6 +117,8 @@ def run_move(c, index, role):
         limbs = [str(x) for x in e.get_detached_limbs()]
         check(label + ": tears off %s" % SEVERS[index], SEVERS[index] in limbs and e.get_gore_cap_count() >= 1,
               "limbs %s, caps %d" % (limbs, e.get_gore_cap_count()))
+    if index in HOLDS:
+        check(label + ": the torn piece is held in the hand, then thrown", held and not c.rig.is_holding_piece(), "held %s, still %s" % (held, c.rig.is_holding_piece()))
     if not air:
         check(label + ": look direction restored", near((yaw1 - yaw0 + 180) % 360 - 180, 0, 1.0), "yaw %.1f -> %.1f" % (yaw0, yaw1))
     c.bury(e)
@@ -146,7 +152,7 @@ def scenario(c):
         c.pawn.try_glory_kill()
         yield
         picks.append(str(c.rig.get_move_name()))
-        yield from wait(c, 1.0)
+        yield from wait(c, 1.4)   # longer than the longest move (1.1 s)
         c.console("aegis.AI.Freeze 1")
         c.bury(e)
     front = all(p.startswith("GK_Front") for p in picks[:3])

@@ -109,7 +109,9 @@ def scenario(c):
           "count %d id %s mag %d pool %d/%d energy %d" % (c.inv.get_weapon_count(), c.wid(), w.get_ammo_in_magazine(),
                                                          c.inv.get_reserve(KIN), c.inv.get_reserve_cap(KIN), c.inv.get_reserve(ENE)))
 
-    # ---- Wraith: fire rate and body damage at 10 m ----
+    # ---- Wraith: fire rate and body damage at 10 m (expected values come from DA_Weapon_Wraith: they are tuning) ----
+    wd = w.get_weapon_data()
+    want_rpm, dmg, head = (wd.get_editor_property(k) for k in ("rpm", "damage", "headshot_multiplier"))
     c.place(1000.0); yield; yield
     c.aim(80.0); yield
     c.shots.clear()
@@ -117,7 +119,7 @@ def scenario(c):
     yield from wait(c, 0.2)
     n = len(c.shots)
     rpm = 60.0 * (n - 1) / (c.shots[-1][0] - c.shots[0][0]) if n > 2 else 0.0
-    check("Wraith full auto ~1100 RPM", near(rpm, 1100.0, 60.0) and 17 <= n <= 20, "%d shots in 1 s hold, %.0f RPM" % (n, rpm))
+    check("Wraith full auto fires at its data RPM", near(rpm, want_rpm, 60.0) and abs(n - want_rpm / 60.0) <= 2, "%d shots in 1 s hold, %.0f RPM (data %.0f)" % (n, rpm, want_rpm))
     check("Magazine counts down per shot", w.get_ammo_in_magazine() == 40 - n, "mag %d after %d shots" % (w.get_ammo_in_magazine(), n))
 
     # ---- View model, effects and HUD (Lyra art) ----
@@ -136,20 +138,22 @@ def scenario(c):
     check("HUD ammo counter matches magazine / pool", txt == "WRAITH | %d / %d" % (w.get_ammo_in_magazine(), c.inv.get_reserve(KIN)) and hud.get_crosshair_gap() > 0.0,
           "text '%s', crosshair gap %.1f" % (txt, hud.get_crosshair_gap()))
     body_hits = sum(1 for s in c.shots if s[1] == 1 and s[2] == 0)
-    avg = c.dummy.get_total_damage() / max(1, c.dummy.get_hit_count())
-    check("Body hit at 10 m = 14 (no falloff)", body_hits > 0 and near(avg, 14.0, 0.01) and c.dummy.get_hit_count() == body_hits,
-          "%d body hits, avg %.2f per hit, dummy hits %d" % (body_hits, avg, c.dummy.get_hit_count()))
+    head_hits = sum(1 for s in c.shots if s[2] == 1)   # the recoil climbs from the chest into the head
+    want = body_hits * dmg + head_hits * dmg * head
+    check("10 m: full damage per body hit, x headshot for heads (no falloff)", body_hits > 0 and near(c.dummy.get_total_damage(), want, 0.1)
+          and c.dummy.get_hit_count() == body_hits + head_hits,
+          "%d body + %d head hits, damage %.1f of %.1f, dummy hits %d" % (body_hits, head_hits, c.dummy.get_total_damage(), want, c.dummy.get_hit_count()))
 
     # ---- Headshot ----
     c.dummy.clear_stats(); c.aim(170.0); yield
     c.shots.clear()
     yield from tap(c, "IA_Fire")
     yield from wait(c, 0.1)
-    check("Wraith tap = one shot, headshot x2 = 28", len(c.shots) == 1 and c.shots[0][2] == 1 and near(c.dummy.get_last_damage(), 28.0, 0.01),
+    check("Wraith tap = one shot, headshot multiplier", len(c.shots) == 1 and c.shots[0][2] == 1 and near(c.dummy.get_last_damage(), dmg * head, 0.01),
           "shots %d head %s damage %.2f" % (len(c.shots), c.shots[0][2] if c.shots else "-", c.dummy.get_last_damage()))
 
     # ---- Falloff (single taps until one lands on the body) ----
-    for dist, expect, tol, label in ((3500.0, 10.5, 0.25, "Falloff at 35 m ~ 10.5 (x0.75)"), (5500.0, 7.0, 0.01, "Falloff past 50 m = 7 (x0.5)")):
+    for dist, expect, tol, label in ((3500.0, dmg * 0.75, dmg * 0.02, "Falloff at 35 m ~ x0.75"), (5500.0, dmg * 0.5, 0.01, "Falloff past 50 m = x0.5")):
         c.place(dist); yield; yield
         got = None
         for _ in range(12):

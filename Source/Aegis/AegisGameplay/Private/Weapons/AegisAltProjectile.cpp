@@ -1,6 +1,7 @@
 // GDD §6.2 Kodiak shock grenade / ARC-9 singularity · AAegisAltProjectile
 
 #include "Weapons/AegisAltProjectile.h"
+#include "Environment/AegisBreakableProp.h"
 #include "Data/AegisWeaponData.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "GAS/AegisDamageLibrary.h"
@@ -151,6 +152,7 @@ void AAegisAltProjectile::Explode()
 	const FVector Centre = GetActorLocation();
 	const float Radius = Kind == EAegisAltProjectileKind::Singularity ? Data->AltRadius : Data->AltRadius;
 	AActor* Source = Shooter.Get();
+	AAegisBreakableProp::DamageInRadius(this, Centre, Radius, Data->AltDamage);
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
 		AAegisEnemyBase* Enemy = *It;

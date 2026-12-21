@@ -242,12 +242,20 @@ bool UAegisSaveSubsystem::RespawnAtCheckpoint(AAegisPlayerCharacter* Player)
 	return true;
 }
 
+bool UAegisSaveSubsystem::MarkBossIntroSeen(FName BossId)
+{
+	bool bAlready = false;
+	SeenBossIntros.Add(FName(*(CurrentMap().ToString() + TEXT(":") + BossId.ToString())), &bAlready);
+	return bAlready;
+}
+
 void UAegisSaveSubsystem::NewGame()
 {
 	CurrentCheckpoint = NAME_None;
 	CheckpointState = nullptr;
 	CarryOver = nullptr;
 	Deaths = 0;
+	SeenBossIntros.Reset();
 	if (UAegisModSubsystem* M = UAegisModSubsystem::Get(this)) { M->ResetMods(); }
 	if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this)) { E->ResetEconomy(); }
 }

@@ -117,8 +117,20 @@ void AAegisWeaponBase::ApplyViewTransform()
 	// Kick, then the rig's motion rotating the whole model around its rest point (the hands follow through the grips).
 	const FQuat Proc = ProcRotation.Quaternion();
 	const FVector Local = -FVector(Data->ViewKickBack * Kick, 0.f, 0.f);
-	const FVector Offset = Data->ViewOffset + ProcLocation + Proc.RotateVector(Local);
-	const FQuat Rot = Proc * FRotator(Data->ViewKickPitch * Kick, 0.f, 0.f).Quaternion() * Data->ViewRotation.Quaternion();
+	// Not in GDD (Karahan 21.12.2026): aiming brings the sight window onto the eye line (barrel along the view).
+	FVector RestOffset = Data->ViewOffset;
+	FQuat RestRot = Data->ViewRotation.Quaternion();
+	if (!Data->SightOffset.IsNearlyZero() && AimAlpha > 0.f)
+	{
+		const float A = FMath::SmoothStep(0.f, 1.f, AimAlpha);
+		const FQuat AimRot = Data->AimRotation.Quaternion();
+		const FVector AimOffset = FVector(Data->AimEyeDistance, 0.f, 0.f) - AimRot.RotateVector(Data->SightOffset * Data->ViewScale);
+		RestOffset = FMath::Lerp(RestOffset, AimOffset, A);
+		RestRot = FQuat::Slerp(RestRot, AimRot, A);
+	}
+	const FVector Offset = RestOffset + ProcLocation + Proc.RotateVector(Local);
+	const FRotator KickNow(Data->ViewKickPitch * Kick, KickRot.Yaw * Kick, KickRot.Roll * Kick);
+	const FQuat Rot = Proc * KickNow.Quaternion() * RestRot;
 	ViewMesh->SetRelativeLocationAndRotation(Offset, Rot);
 }
 
@@ -560,12 +572,91 @@ void AAegisWeaponBase::FinishReload()
 	ResyncFireClock();
 }
 
+float AAegisWeaponBase::GetCurrentSpread() const
+{
+	if (!Data)
+	{
+		return 0.f;
+	}
+	float SpreadDeg = (Data->SpreadDegrees + Bloom) * GetModStats().SpreadMultiplier * FMath::Lerp(1.f, Data->AimSpreadMultiplier, AimAlpha);
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	const UAegisCharacterMovementComponent* Move = OwnerPawn ? OwnerPawn->FindComponentByClass<UAegisCharacterMovementComponent>() : nullptr;
+	const UAegisWeaponRules* Rules = Inventory ? Inventory->GetRules() : nullptr;
+	if (Move && Move->IsSliding() && Rules)
+	{
+		SpreadDeg *= Rules->SlideSpreadMultiplier;   // GDD §4.2: sliding makes the weapon more accurate
+	}
+	return SpreadDeg;
+}
+
+FVector AAegisWeaponBase::GetSightInCamera() const
+{
+	if (!Data || !ViewMesh)
+	{
+		return FVector::ZeroVector;
+	}
+	return ViewMesh->GetRelativeTransform().TransformPosition(Data->SightOffset);
+}
+
+void AAegisWeaponBase::UpdateRecoil(float DeltaSeconds)
+{
+	if (!Data)
+	{
+		return;
+	}
+	Bloom = FMath::Max(0.f, Bloom - Data->SpreadRecovery * DeltaSeconds);
+	APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	APlayerController* PC = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
+	if (!PC)
+	{
+		RecoilPending = FRotator::ZeroRotator;
+		return;
+	}
+	FRotator Add = FRotator::ZeroRotator;
+	if (RecoilPendingTime > 0.f && !RecoilPending.IsNearlyZero())
+	{
+		const float Share = FMath::Min(1.f, DeltaSeconds / RecoilPendingTime);
+		Add = RecoilPending * Share;
+		RecoilPending -= Add;
+		RecoilPendingTime = FMath::Max(0.f, RecoilPendingTime - DeltaSeconds);
+		if (RecoilPendingTime <= 0.f) { Add += RecoilPending; RecoilPending = FRotator::ZeroRotator; }
+	}
+	// Settle back once the trigger rests (not between shots of a burst).
+	const bool bResting = !bTriggerHeld || LocalTime - LastShotLocalTime > 60.0 / FMath::Max(1.f, CurrentRPM()) * 2.5;
+	if (bResting && (RecoilToRecover > 0.f || !FMath::IsNearlyZero(RecoilYawToRecover)))
+	{
+		const float Step = Data->RecoilRecoverySpeed * DeltaSeconds;
+		const float P = FMath::Min(RecoilToRecover, Step);
+		const float Y = FMath::Clamp(RecoilYawToRecover, -Step, Step);
+		RecoilToRecover -= P;
+		RecoilYawToRecover -= Y;
+		Add -= FRotator(P, Y, 0.f);
+	}
+	if (!bTriggerHeld && LocalTime - LastShotLocalTime > 0.3)
+	{
+		BurstShots = 0;
+	}
+	if (!Add.IsNearlyZero())
+	{
+		FRotator Control = PC->GetControlRotation();
+		Control.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Control.Pitch) + Add.Pitch, -89.f, 89.f);
+		Control.Yaw += Add.Yaw;
+		PC->SetControlRotation(Control);
+	}
+}
+
 void AAegisWeaponBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
 	// Own clock: DeltaSeconds already carries this actor's time dilation (Chrono Reflex, M0 step 7).
 	LocalTime += DeltaSeconds;
+	if (Data)
+	{
+		const bool bSights = bAiming && !bReloading && (Data->AltFire == EAegisAltFire::AimZoom || Data->AltFire == EAegisAltFire::AimGrenade);
+		AimAlpha = FMath::Clamp(AimAlpha + (bSights ? 1.f : -1.f) * DeltaSeconds * GetAimSpeedScale() / Data->AimRaiseTime, 0.f, 1.f);
+	}
+	UpdateRecoil(DeltaSeconds);
 	UpdateView(DeltaSeconds);
 	UpdateAlt(DeltaSeconds);
 
@@ -667,13 +758,7 @@ bool AAegisWeaponBase::FireShot()
 
 	// GDD §4.2: sliding makes the weapon more accurate.
 	const FAegisModStats Mods = GetModStats();
-	float SpreadDeg = Data->SpreadDegrees * Mods.SpreadMultiplier;
-	const UAegisCharacterMovementComponent* Move = OwnerPawn->FindComponentByClass<UAegisCharacterMovementComponent>();
-	const UAegisWeaponRules* Rules = Inventory ? Inventory->GetRules() : nullptr;
-	if (Move && Move->IsSliding() && Rules)
-	{
-		SpreadDeg *= Rules->SlideSpreadMultiplier;
-	}
+	const float SpreadDeg = GetCurrentSpread();
 	const float SpreadRad = FMath::DegreesToRadians(SpreadDeg);
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisWeaponTrace), /*bTraceComplex*/ false);
@@ -820,12 +905,22 @@ bool AAegisWeaponBase::FireShot()
 			Inventory ? Inventory->GetReserve(Data->AmmoPool) : 0);
 	}
 
-	// Recoil: a small upward camera kick.
-	if (APlayerController* PC = Cast<APlayerController>(OwnerController))
+	// Recoil (Not in GDD values, Karahan 21.12.2026): a short push up and to the side that grows over a burst; the view
+	// settles part of the way back when the trigger is let go. Aiming steadies it.
+	if (Cast<APlayerController>(OwnerController))
 	{
-		FRotator Control = PC->GetControlRotation();
-		Control.Pitch = FRotator::NormalizeAxis(Control.Pitch) + Data->RecoilPitch * Mods.RecoilMultiplier;
-		PC->SetControlRotation(Control);
+		BurstShots = (LocalTime - LastShotLocalTime) < 60.0 / CurrentRPM() * 2.5 ? BurstShots + 1 : 0;
+		LastShotLocalTime = LocalTime;
+		const float Ramp = FMath::Min(1.f + Data->RecoilRamp * BurstShots, Data->RecoilRampMax);
+		const float AimSteady = FMath::Lerp(1.f, Data->AimRecoilMultiplier, AimAlpha);
+		const float Pitch = Data->RecoilPitch * Mods.RecoilMultiplier * Ramp * AimSteady;
+		const float Yaw = Data->RecoilYaw * Mods.RecoilMultiplier * AimSteady * FMath::Clamp(FMath::FRandRange(-1.f, 1.f) + Data->RecoilYawBias, -1.f, 1.f);
+		RecoilPending += FRotator(Pitch, Yaw, 0.f);
+		RecoilPendingTime = Data->RecoilKickTime;
+		RecoilToRecover += Pitch * Data->RecoilRecoveryShare;
+		RecoilYawToRecover += Yaw * Data->RecoilRecoveryShare;
+		Bloom = FMath::Min(Bloom + Data->SpreadPerShot, Data->SpreadMax);
+		KickRot = FRotator(0.f, FMath::FRandRange(-1.f, 1.f) * Data->ViewKickYaw, FMath::FRandRange(-1.f, 1.f) * Data->ViewKickRoll);
 	}
 	if (AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(OwnerPawn))
 	{

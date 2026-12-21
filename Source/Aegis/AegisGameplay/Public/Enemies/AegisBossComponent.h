@@ -52,6 +52,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsEnraged() const { return bEnraged; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetSpeedMultiplier() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetDamageMultiplier() const;
+	/** Tests: the intro plays again (as on a second try). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void ReplayIntro() { bIntroDone = false; bEngaged = false; }
+	/** The intro scene is over: the fight starts now. */
+	void FinishIntro();
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsInIntro() const { return bInIntro; }
+	/** Its intro scene played (the HUD shows no second name card). */
+	bool HadIntro() const { return bIntroDone; }
+	/** GDD §18.2: back on the last navmesh point it stood on (fell into the sea or off the map). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") bool ReturnToSafeGround();
 	/** Tests: run one attack of the current phase now. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") bool ForceAttack(EAegisBossAttackType Type);
 
@@ -74,6 +83,7 @@ private:
 	void UpdateRun();
 	void UpdateTwin();
 	void UpdateEnd();
+	void UpdateSafety();
 	void SpawnAdds(TSubclassOf<AAegisEnemyBase> Class, int32 Count);
 	int32 CountAddsAlive() const;
 	void SpawnShell(const FVector& Where, float Delay, float Radius, float Damage, const FLinearColor& Color, bool bLeavesFire = false) const;
@@ -98,6 +108,12 @@ private:
 	int32 ShotsLeft = 0;
 	double NextShot = 0.0;
 	bool bEngaged = false;
+	bool bInIntro = false;
+	bool bIntroDone = false;
+	bool bHasSafe = false;
+	FVector LastSafe = FVector::ZeroVector;
+	double NextSafety = 0.0;
+	double OffNavSince = -1.0;
 	bool bDefeated = false;
 	bool bEnraged = false;
 	bool bAttacking = false;

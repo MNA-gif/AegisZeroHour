@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 
@@ -53,6 +54,26 @@ bool AAegisBreakableProp::ApplyBreakDamage(float Damage, FVector From, float For
 	}
 	Break(From, Force);
 	return true;
+}
+
+void AAegisBreakableProp::HitByTrace(const FHitResult& Hit, float Damage, const FVector& Dir, bool bBarrelsOnly)
+{
+	if (AAegisBreakableProp* Prop = Cast<AAegisBreakableProp>(Hit.GetActor()); Prop && (!bBarrelsOnly || Prop->ActorHasTag(TEXT("ExplosiveBarrel"))))
+	{
+		Prop->ApplyBreakDamage(Damage * (Prop->Data ? Prop->Data->BulletDamageScale : 1.f), FVector(Hit.ImpactPoint) - Dir * 60.f, 0.7f);
+	}
+}
+
+void AAegisBreakableProp::DamageInRadius(const UObject* WorldContext, const FVector& Centre, float Radius, float Damage, bool bBarrelsOnly)
+{
+	UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!W || Radius <= 0.f) { return; }
+	for (TActorIterator<AAegisBreakableProp> It(W); It; ++It)
+	{
+		const float Dist = FVector::Dist(It->Mesh->Bounds.Origin, Centre);
+		if (bBarrelsOnly && !It->ActorHasTag(TEXT("ExplosiveBarrel"))) { continue; }   // enemies must not waste the player's nitrogen tanks
+		if (!It->IsBroken() && Dist <= Radius) { It->ApplyBreakDamage(Damage * FMath::Lerp(1.f, 0.4f, Dist / Radius), Centre, 1.4f); }
+	}
 }
 
 void AAegisBreakableProp::Break(FVector From, float Force)

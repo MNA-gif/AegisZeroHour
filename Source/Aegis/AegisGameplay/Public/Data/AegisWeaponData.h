@@ -230,6 +230,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg"))
 	float RecoilPitch = 0.1f;
 
+	// Not in GDD (Karahan 21.12.2026): recoil you have to control, spread that blooms, aiming down the sights.
+	/** Random sideways kick per shot (degrees, +-), with a slight bias to one side (RecoilYawBias -1..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg")) float RecoilYaw = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "-1", ClampMax = "1")) float RecoilYawBias = 0.f;
+	/** Kick grows over a burst: x(1 + RecoilRamp * shots so far), up to x RecoilRampMax. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0")) float RecoilRamp = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "1")) float RecoilRampMax = 1.f;
+	/** The kick is applied over this time (a short push, not a snap). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0.001", Units = "s")) float RecoilKickTime = 0.04f;
+	/** After the trigger is released the view settles back by this share of the climb, at RecoilRecoverySpeed deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", ClampMax = "1")) float RecoilRecoveryShare = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg")) float RecoilRecoverySpeed = 10.f;
+	/** Spread added per shot (degrees) up to SpreadMax, shrinking at SpreadRecovery deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg")) float SpreadPerShot = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg")) float SpreadMax = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0", Units = "deg")) float SpreadRecovery = 6.f;
+	/** Aiming down the sights: spread and recoil multipliers. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0")) float AimSpreadMultiplier = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "0")) float AimRecoilMultiplier = 0.7f;
+
 	// ---------- View (first-person model and effects) ----------
 
 	/** Weapon model held in front of the camera. */
@@ -259,6 +279,19 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0"))
 	float ViewKickRecovery = 12.f;
+
+	/** Not in GDD (Karahan 21.12.2026): random roll / yaw of the model per shot (degrees, +-). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0", Units = "deg")) float ViewKickRoll = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0", Units = "deg")) float ViewKickYaw = 0.f;
+
+	/** Not in GDD (Karahan 21.12.2026): aiming down the sights. The point of the model the eye looks through (the sight
+	 *  window centre, model space); zero = the weapon only zooms. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim") FVector SightOffset = FVector::ZeroVector;
+	/** Model rotation while aiming (the barrel straight along the view). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim") FRotator AimRotation = FRotator(0.f, -90.f, 0.f);
+	/** Eye to sight distance (cm) and the time to raise the sights. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim", meta = (ClampMin = "0", Units = "cm")) float AimEyeDistance = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim", meta = (ClampMin = "0.01", Units = "s")) float AimRaiseTime = 0.16f;
 
 	/** Not in GDD (first-person arms): where the hand bones sit on the model, in the model's own space
 	 *  (Tools/Content/setup_fp_arms.py). The right hand holds the pistol grip, the left the handguard / pump / magazine. */

@@ -5,12 +5,22 @@
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Data/AegisCombatTuning.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Data/AegisEnemyData.h"
+#include "Data/AegisFeelTuning.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisFPRigComponent.h"
 #include "AegisGameplayTags.h"
 #include "Abilities/AbilityTask_WaitOwnerTime.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+
+static TAutoConsoleVariable<int32> CVarAegisTakedownForce(TEXT("aegis.Takedown.Force"), -1,
+	TEXT("Stealth takedown to play: -1 = random (never the same twice), 0.. = index in DA_FPRig Takedowns."));
 
 UGA_StealthTakedown::UGA_StealthTakedown()
 {
@@ -79,27 +89,62 @@ void UGA_StealthTakedown::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	APlayerController* PC = Cast<APlayerController>(Player->GetController());
 	if (PC)
 	{
+		SavedControlRotation = PC->GetControlRotation();
 		PC->SetIgnoreMoveInput(true);
 		PC->SetIgnoreLookInput(true);
 		bInputLocked = true;
 	}
 	Player->GetCharacterMovement()->StopMovementImmediately();
 
-	// Placeholder animation: step right behind the enemy and face its back.
+	// GDD §18.7: a first-person takedown (key data in DA_FPRig, Tools/Content/fp_glory_moves.py): glide up to its back, the
+	// hands take hold of it, the body follows them and sinks down.
+	UAegisFPRigComponent* Rig = Player->GetFPRig();
+	const UAegisFPRigData* RigData = Rig && Rig->IsRigReady() ? Rig->GetRigData() : nullptr;
+	const FAegisFPMove* Move = nullptr;
+	if (RigData && RigData->Takedowns.Num() > 0)
+	{
+		const int32 Forced = CVarAegisTakedownForce.GetValueOnGameThread();
+		int32 Index = RigData->Takedowns.IsValidIndex(Forced) ? Forced : FMath::RandRange(0, RigData->Takedowns.Num() - 1);
+		if (Index == LastMove && Forced < 0) { Index = (Index + 1) % RigData->Takedowns.Num(); }
+		LastMove = Index;
+		Move = &RigData->Takedowns[Index];
+	}
 	const FVector Back = -Enemy->GetActorForwardVector().GetSafeNormal2D();
 	const float Gap = Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Tuning->StealthTakedownStandOff;
 	FVector Dest = Enemy->GetActorLocation() + Back * Gap;
-	Dest.Z = Player->GetActorLocation().Z;
-	Player->SetActorLocation(Dest, false, nullptr, ETeleportType::TeleportPhysics);
-	if (PC)
+	float ReachExtra = 0.f;
+	const USkeletalMeshComponent* Mesh = Enemy->GetMesh();
+	if (Move && Move->StandOff > 0.f && Mesh && Mesh->GetBoneIndex(Move->TargetBone) != INDEX_NONE)
 	{
-		PC->SetControlRotation(FRotator(-10.f, (-Back).Rotation().Yaw, 0.f));
+		const FVector Bone = Mesh->GetBoneLocation(Move->TargetBone);
+		Dest = FVector(Bone.X, Bone.Y, 0.f) + Back * Move->StandOff;
+		// Never inside the body.
+		const FVector Center = Enemy->GetActorLocation();
+		const float Flat = FVector::DotProduct(FVector(Dest.X - Center.X, Dest.Y - Center.Y, 0.f), Back);
+		const float Need = Enemy->GetEnemyData() ? Enemy->GetEnemyData()->ExecutionEyeClearance : 54.f;
+		if (Flat < Need) { ReachExtra = Need - Flat; Dest += Back * ReachExtra; }
+	}
+	Dest.Z = Player->GetActorLocation().Z;
+	Enemy->SetExecutionFacing(-Back);
+	const float Duration = Move ? Move->Duration : Tuning->StealthTakedownDuration;
+	if (Move)
+	{
+		Player->StartExecutionMotion(Dest, FRotator(Move->LookPitch, (-Back).Rotation().Yaw, 0.f), Player->GetFeelTuning()->GloryKillLungeTime, Player->GetLastExecutionVariant(), true);
+		if (AAegisWeaponBase* Weapon = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr) { Weapon->CancelReload(); }
+		Rig->PlayMove(*Move, Enemy, ReachExtra);
+		Rig->OnMoveEvent.AddUniqueDynamic(this, &UGA_StealthTakedown::HandleRigEvent);
+		bRigBound = true;
+	}
+	else
+	{
+		Player->SetActorLocation(Dest, false, nullptr, ETeleportType::TeleportPhysics);
+		if (PC) { PC->SetControlRotation(FRotator(-10.f, (-Back).Rotation().Yaw, 0.f)); }
 	}
 
 	Player->OnStealthTakedownStarted.Broadcast(Enemy);
 	TellWitnesses();
 
-	UAbilityTask_WaitOwnerTime* Wait = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Tuning->StealthTakedownDuration);
+	UAbilityTask_WaitOwnerTime* Wait = UAbilityTask_WaitOwnerTime::WaitOwnerTime(this, Duration);
 	Wait->OnFinish.AddDynamic(this, &UGA_StealthTakedown::HandleFinished);
 	Wait->ReadyForActivation();
 }
@@ -121,24 +166,54 @@ void UGA_StealthTakedown::TellWitnesses()
 	}
 }
 
-void UGA_StealthTakedown::HandleFinished()
+void UGA_StealthTakedown::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* /*EventTarget*/)
 {
 	AAegisEnemyBase* Enemy = Target.Get();
-	if (Enemy && Player.IsValid())
+	if (!Player.IsValid() || !Enemy) { return; }
+	if (Event == EAegisFPEvent::Strike)
 	{
-		TellWitnesses();
-		Enemy->FinishStealthTakedown(Player.Get());
-		bKilled = true;
-		Player->OnStealthTakedown.Broadcast(Enemy);
+		// Quiet: a wound and a small jolt, no hit-stop and no flinch montage (the body is held).
+		const USkeletalMeshComponent* Mesh = Enemy->GetMesh();
+		const FVector At = Mesh && Mesh->GetBoneIndex(Bone) != INDEX_NONE ? Mesh->GetBoneLocation(Bone) : Enemy->GetActorLocation();
+		if (Strength > 0.05f) { Enemy->SpawnWoundFX(At, (Player->GetActorLocation() - At).GetSafeNormal() + FVector(0.f, 0.f, 0.3f), Strength); }
+		Player->AddCameraShake(Player->GetFeelTuning()->GloryKillShake * 0.35f);
 	}
+	else if (Event == EAegisFPEvent::Kill)
+	{
+		KillTarget();
+	}
+}
+
+void UGA_StealthTakedown::KillTarget()
+{
+	AAegisEnemyBase* Enemy = Target.Get();
+	if (!Enemy || !Player.IsValid() || bKilled) { return; }
+	TellWitnesses();
+	bKilled = true;
+	Enemy->FinishStealthTakedown(Player.Get());
+	Player->OnStealthTakedown.Broadcast(Enemy);
+}
+
+void UGA_StealthTakedown::UnbindRig()
+{
+	if (bRigBound && Player.IsValid() && Player->GetFPRig()) { Player->GetFPRig()->OnMoveEvent.RemoveDynamic(this, &UGA_StealthTakedown::HandleRigEvent); }
+	bRigBound = false;
+}
+
+void UGA_StealthTakedown::HandleFinished()
+{
+	KillTarget();   // a move without a Kill event: it dies at the end
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 }
 
 void UGA_StealthTakedown::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
 {
+	const bool bAnimated = bRigBound;
+	UnbindRig();
 	if (!bKilled)
 	{
+		if (bAnimated && Player.IsValid() && Player->GetFPRig()) { Player->GetFPRig()->StopMove(); }
 		if (AAegisEnemyBase* Enemy = Target.Get())
 		{
 			Enemy->AbortGloryKill();
@@ -150,6 +225,7 @@ void UGA_StealthTakedown::EndAbility(const FGameplayAbilitySpecHandle Handle, co
 		{
 			PC->SetIgnoreMoveInput(false);
 			PC->SetIgnoreLookInput(false);
+			if (bAnimated) { Player->StartControlBlend(FRotator(0.f, SavedControlRotation.Yaw, 0.f), Player->GetFeelTuning()->GloryKillBlendBack); }
 		}
 		bInputLocked = false;
 	}

@@ -101,6 +101,8 @@ public:
 	void NoteBulletHit(const FHitResult& Hit, const FVector& ShotDirection);
 	/** Limb bones that came off (for tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") TArray<FName> GetDetachedLimbs() const { return DetachedLimbs; }
+	/** GDD §18.5: a barrel blast. A kill tears limbs off and throws the body away; a survivor is staggered and pushed. True = it died. */
+	bool ApplyBlast(AActor* Source, const FVector& Centre, float Damage, const class UAegisExplosiveData* Blast);
 	/** Which gib bone a hit belongs to (NAME_None = torso / no piece). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FName GetLimbForHit(const FHitResult& Hit) const;
 	/** Not in GDD (Karahan 13.12.2026): the limb at Bone (or the nearest limb above it) comes off and flies along Dir
@@ -136,6 +138,10 @@ public:
 	/** Dragon's Breath: damage per second for Duration (refreshes). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void ApplyBurn(float DPS, float Duration, AActor* InInstigator);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBurning() const { return LocalTime < BurnEnd; }
+	/** GDD §18.1.3 Emre's EMP: stunned (a stagger even for enemies that never stagger), pushed away, sparking.
+	 *  A boss only loses its attack for Duration (PushVelocity is ignored). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void ApplyEmpStun(float Duration, FVector PushVelocity, class UNiagaraSystem* SparkFX);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsEmpStunned() const { return LocalTime < EmpEnd; }
 	/** Vektor gravity wave: armor and plates off at once. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void StripArmor();
 	/** Vektor gravity wave: breaks the Support bond (both ways). */
@@ -167,6 +173,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBeingExecuted() const { return bBeingExecuted; }
 	void BeginStealthTakedown(AActor* Executor) { BeginGloryKill(Executor); }
 	void FinishStealthTakedown(AActor* Executor);
+	/** GDD §18.7 / §18.8: moves the model with the executioner's hands (see FAegisFPMove::Body). */
+	void SetExecutionBody(const FVector& ExecutorLocation, const FVector& Offset, const FRotator& Turn);
+	/** Where that bone is once the body stands upright in the executioner's grip (from the reference pose). */
+	FVector GetExecutionBonePoint(FName Bone) const;
+	/** The piece the last SeverLimb made (may be gone). */
+	class AAegisGib* GetLastGib() const { return LastGib.Get(); }
 
 	// ---------- Attack ----------
 
@@ -244,6 +256,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FVector GetMuzzleLocationPublic() const { return GetMuzzleLocation(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisEnemyAbilityComponent* GetAbilities() const { return Abilities; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisBossComponent* GetBoss() const { return BossComp; }
+	/** Boss intro (GDD §18.2): no AI decisions, no walking, no attacks; the animation keeps breathing. */
+	void SetCinematicHold(bool bHold);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsCinematicHold() const { return bCinematicHold; }
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisEnemyEventSignature OnRevived;
 
 	// ---------- Alert (arena spawns, GDD §5.2) ----------
@@ -299,6 +314,9 @@ protected:
 	void SetStaggerTag(bool bOn);
 	void Die(AActor* Killer, EAegisKillType KillType, bool bHeadshot = false);
 	void DetachHitLimbs();
+	void DetachBlastLimbs();
+	UPROPERTY(Transient) TObjectPtr<const class UAegisExplosiveData> PendingBlast;
+	FVector BlastCentre = FVector::ZeroVector;
 
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Enemy") TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Enemy") TObjectPtr<UStaticMeshComponent> Head;
@@ -326,6 +344,10 @@ private:
 	EAegisAttackPhase AttackPhase = EAegisAttackPhase::None;
 	bool bGloryStaggered = false;
 	bool bBeingExecuted = false;
+	/** A takedown victim sinks down instead of being thrown. */
+	bool bLimpRagdoll = false;
+	bool bHeldInExecution = false;
+	TWeakObjectPtr<class AAegisGib> LastGib;
 	/** Execution facing (yaw) the body turns to; flinch montage end (the stagger loop waits until then). */
 	bool bHasExecFacing = false;
 	float ExecFacingYaw = 0.f;
@@ -336,6 +358,11 @@ private:
 	double HitFlashEnd = -1.0;
 	bool bRagdolled = false;
 	double BurnEnd = -1.0;
+	bool bCinematicHold = false;
+	double EmpEnd = -1.0;
+	double NextEmpSpark = 0.0;
+	UPROPERTY(Transient) TObjectPtr<class UNiagaraSystem> EmpSpark;
+	void UpdateEmp();
 	float BurnDPS = 0.f;
 	float BurnAcc = 0.f;
 	TWeakObjectPtr<AActor> BurnInstigator;
@@ -398,6 +425,33 @@ private:
 	TArray<FName> DetachedLimbs;
 	int32 GoreCaps = 0;
 	FTimerHandle PoolTimer;
+	void BleedOut(float Scale, int32 Try);
+
+	// Not in GDD (Karahan 21.12.2026): ragdoll freeze, physical hit jolt, blood on the body.
+	FTimerHandle RagdollFreezeTimer;
+	void FreezeRagdoll();
+	double HitReactStart = -1.0;
+	void StartHitReact(const FHitResult& Hit, const FVector& Dir, float Damage);
+	void UpdateHitReact();
+	void StopHitReact();
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BloodOverlay;
+	/** The blood layer is drawn by a copy of the model that follows its pose (the overlay slot stays free for the state
+	 *  glow, so a staggered enemy shows both). */
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> BloodShell;
+	float BodyBlood = 0.f;
+	float BodyBloodShown = 0.f;
+	void AddBodyBlood(float Amount);
+	void AddBodyWound(const FHitResult& Hit, float Scale);
+	int32 NextWound = 0;
+	void UpdateBodyBlood(float DeltaSeconds);
+	void RefreshOverlay();
+	bool bStateOverlayWanted = false;
+public:
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsRagdollFrozen() const { return bRagdollFrozen; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetBodyBlood() const { return BodyBloodShown; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsHitReacting() const { return HitReactStart >= 0.0; }
+private:
+	bool bRagdollFrozen = false;
 	/** Wound cap on the body and on the piece, stump stream, chunks, sound (after a limb came off). */
 	void DressCut(FName Limb, const FTransform& BoneTransform, const FVector& Dir, class AAegisGib* Gib);
 	FLinearColor CurrentColor = FLinearColor::Transparent;

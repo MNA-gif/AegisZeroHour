@@ -32,8 +32,11 @@ public:
 	/** A wound that keeps pumping for Duration (s; 0 = settings) from Bone of Comp (or Comp's origin), along LocalDir
 	 *  (component space of the bone, or world when bWorldDir). */
 	void StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float CyberShare);
+	/** Not in GDD (Karahan 21.12.2026): blood that went through the body paints the surface behind it (traced along Dir). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float CyberShare, AActor* IgnoreActor);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetExitSplatters() const { return ExitSplatters; }
 	/** A pool that grows under a body. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnPool(FVector Location, float Scale, float CyberShare);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") bool SpawnPool(FVector Location, float Scale, float CyberShare);
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetLiveDroplets() const { return Drops.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetDropletsSpawned() const { return DropsSpawned; }
@@ -41,6 +44,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSplatPoolSize() const { return Splats.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetActiveStreams() const { return Streams.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetBurstCount() const { return Bursts; }
+private:
+	int32 ExitSplatters = 0;
+public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetSparksSpawned() const { return SparksSpawned; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetPoolCount() const { return PoolDecals.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") const UAegisGoreSettings* GetSettings() const { return Settings; }

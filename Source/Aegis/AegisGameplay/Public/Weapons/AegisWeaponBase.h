@@ -44,6 +44,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsReloading() const { return bReloading; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsFullAuto() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAiming() const { return bAiming; }
+	/** Not in GDD (Karahan 21.12.2026): 0 = hip, 1 = looking through the sights. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetAimAlpha() const { return AimAlpha; }
+	/** Current spread half angle (degrees), with bloom, aim and slide. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetCurrentSpread() const;
+	/** Pitch (deg) still waiting to settle back after a burst. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetRecoilToRecover() const { return RecoilToRecover; }
+	/** Where the model's sight point is in camera space (for tests: Y and Z near 0 while aiming). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") FVector GetSightInCamera() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") int32 GetShotsFired() const { return ShotsFired; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") UStaticMeshComponent* GetViewMesh() const { return ViewMesh; }
 	/** First-person motion (bob, sway, moves) from UAegisFPRigComponent, camera space, pivot at the view offset. */
@@ -126,6 +134,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<UStaticMeshComponent> ViewMesh;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<class UPointLightComponent> MuzzleLight;
 	float Kick = 0.f;
+	// Not in GDD (Karahan 21.12.2026): recoil / bloom / sights state.
+	FRotator KickRot = FRotator::ZeroRotator;       // random model roll / yaw of the last shot
+	FRotator RecoilPending = FRotator::ZeroRotator; // view kick still to apply
+	float RecoilPendingTime = 0.f;
+	float RecoilToRecover = 0.f;                    // pitch (deg) the view settles back after the burst
+	float RecoilYawToRecover = 0.f;
+	int32 BurstShots = 0;
+	double LastShotLocalTime = -10.0;
+	float Bloom = 0.f;
+	float AimAlpha = 0.f;
+	void UpdateRecoil(float DeltaSeconds);
 	FVector ProcLocation = FVector::ZeroVector;
 	FRotator ProcRotation = FRotator::ZeroRotator;
 	float ReloadDuration = 1.f;

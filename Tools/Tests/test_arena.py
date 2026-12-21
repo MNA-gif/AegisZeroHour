@@ -130,7 +130,7 @@ def scenario(c):
     yield from wait(c, 2.5)
     dist1 = e0.get_distance_to(c.pawn) if not e0.is_actor_being_destroyed() else 0
     check("Arena Rushers target the player at once and run at him",
-          ai is not None and ai.get_target() == c.pawn and dist1 < dist0 - 300,
+          ai is not None and ai.get_target() == c.pawn and (dist1 < dist0 - 300 or dist0 < 250),   # or he is already at the player
           "target %s, distance %.0f -> %.0f cm" % (ai.get_target().get_name() if ai and ai.get_target() else None, dist0, dist1))
 
     # --- refill below the threshold ---

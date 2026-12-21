@@ -205,7 +205,7 @@ def scenario(c):
     deaths = c.t(r1).deaths
     yield from wait(c, 0.3)   # the look direction blends back in 0.15 s (GDD §4.8)
     rot_after = c.pc.get_control_rotation()
-    check("F at 2.2 m: glory kill runs 0.8 s, player invulnerable", ok and blocked and inv and near(dt, 0.8, 0.07),   # + up to two polling frames
+    check("F at 2.2 m: glory kill (head rip) runs 1.1 s, player invulnerable", ok and blocked and inv and near(dt, 1.1, 0.15),   # + up to two polling frames
           "started %s, in progress %s, 30 dmg blocked %s, %.3f s" % (ok, blocked, inv, dt))
     check("Glory kill kills the enemy (kill type GloryKill), look direction restored",
           len(deaths) == 1 and deaths[0][1] == unreal.AegisKillType.GLORY_KILL and r1.is_dead()

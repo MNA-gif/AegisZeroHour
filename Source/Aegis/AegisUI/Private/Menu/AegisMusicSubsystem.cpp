@@ -3,6 +3,7 @@
 #include "Menu/AegisMusicSubsystem.h"
 
 #include "Arena/AegisArenaDirector.h"
+#include "Combat/AegisSubtitleSubsystem.h"
 #include "Components/AudioComponent.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Enemies/AegisEnemyBase.h"
@@ -79,7 +80,7 @@ void UAegisMusicSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// Both layers start on the same frame so they stay in time.
 	if (ExploreComp) { ExploreComp->Play(); }
 	if (CombatComp) { CombatComp->Play(); CombatComp->SetVolumeMultiplier(0.001f); }
-	if (AmbienceComp) { AmbienceComp->FadeIn(3.f, Audio->AmbienceVolume); }
+	if (AmbienceComp) { AmbienceBase = AmbienceComp->VolumeMultiplier; AmbienceComp->FadeIn(3.f, Audio->AmbienceVolume); }
 	MasterFade = 0.f;
 	bStarted = ExploreComp || CombatComp || AmbienceComp;
 }
@@ -144,6 +145,13 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 	const bool bPaused = GetWorld() && GetWorld()->IsPaused();
 	PauseDuck = FMath::FInterpConstantTo(PauseDuck, bPaused ? S->PausedLevel : 1.f, Dt, 2.f);
 	MasterFade = FMath::FInterpConstantTo(MasterFade, bEnding ? 0.f : 1.f, Dt, bEnding ? 0.8f : 0.4f);
+
+	// Speech comes first: music and ambience step back while a line plays.
+	const UAegisSubtitleSubsystem* Voice = UAegisSubtitleSubsystem::Get(this);
+	if (Voice && Voice->IsVoicePlaying()) { VoiceHold = S->VoiceDuckHold; }
+	else { VoiceHold -= Dt; }
+	const float DuckTarget = VoiceHold > 0.f ? 1.f : 0.f;
+	VoiceDuck = FMath::FInterpConstantTo(VoiceDuck, DuckTarget, Dt, 1.f / (DuckTarget > VoiceDuck ? S->VoiceDuckAttack : S->VoiceDuckRelease));
 	ApplyVolumes();
 }
 
@@ -154,7 +162,9 @@ void UAegisMusicSubsystem::ApplyVolumes()
 	const float C = FMath::Clamp(CombatLevel, 0.f, 1.f);
 	const float CombatGain = FMath::Sin(C * HALF_PI);
 	const float ExploreGain = FMath::Lerp(1.f, S->ExploreUnderCombat, FMath::Sin(C * HALF_PI));
-	const float M = MasterFade * PauseDuck;
+	const float M = MasterFade * PauseDuck * FMath::Lerp(1.f, S->MusicUnderVoice, VoiceDuck);
+	MusicGain = M;
+	if (AmbienceComp && !bEnding) { AmbienceComp->SetVolumeMultiplier(FMath::Max(0.001f, AmbienceBase * FMath::Lerp(1.f, S->AmbienceUnderVoice, VoiceDuck))); }
 	if (ExploreComp) { ExploreComp->SetVolumeMultiplier(FMath::Max(0.001f, ExploreGain * M)); }
 	if (CombatComp) { CombatComp->SetVolumeMultiplier(FMath::Max(0.001f, CombatGain * M)); }
 }

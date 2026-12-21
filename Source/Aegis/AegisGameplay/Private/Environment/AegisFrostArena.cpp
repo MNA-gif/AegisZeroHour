@@ -72,6 +72,11 @@ void AAegisFrostArena::Tick(float DeltaSeconds)
 	// GDD §7.2 phase 1: Frost waits behind the laser until Emre has hacked all three terminals. One open strip is a gap in
 	// the line, not an open yard (20.12.2026 play test: he walked out through the first open strip and died before the
 	// other two terminals were hacked). He is held on his side and takes no damage until the grid is fully down.
+	// GDD §18.3: Emre starts on the terminals by himself and the HUD says what to do (after the intro scene).
+	if (LaserGrid && bWoken && bAlive && !(BC && BC->IsInIntro()) && !LaserGrid->IsObjectiveActive() && !LaserGrid->IsFullyOpen())
+	{
+		LaserGrid->SetObjectiveActive(true);
+	}
 	const bool bCage = bAlive && LaserGrid && CageSide != 0.f && !LaserGrid->IsFullyOpen();
 	if (bCage != bCaged)
 	{

@@ -95,6 +95,11 @@ void UAegisAttributeSet_Vitals::ResolveDamage(const FGameplayEffectModCallbackDa
 	Result.HealthDamage = Damage - Result.ArmorDamage;
 
 	SetArmor(OldArmor - Result.ArmorDamage);
+	// GDD §18.1.3: a lethal hit may put the player on the ground instead (Emre revives him).
+	if (Combatant && GetHealth() - Result.HealthDamage <= 0.f && Combatant->TryPreventDeath(Result))
+	{
+		Result.HealthDamage = FMath::Max(0.f, GetHealth() - 1.f);
+	}
 	SetHealth(FMath::Clamp(GetHealth() - Result.HealthDamage, 0.f, GetMaxHealth()));
 
 	Result.PlatesLeft = AegisPlatesFor(GetArmor(), PlateSize);

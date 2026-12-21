@@ -8,6 +8,7 @@ namespace AegisTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Dash, "State.Invulnerable.Dash");
 	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Execution, "State.Invulnerable.Execution");
 	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Cheat, "State.Invulnerable.Cheat");
+	UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Scripted, "State.Invulnerable.Scripted");
 	UE_DEFINE_GAMEPLAY_TAG(State_Chrono_Active, "State.Chrono.Active");
 	UE_DEFINE_GAMEPLAY_TAG(State_Overdrive_Active, "State.Overdrive.Active");
 

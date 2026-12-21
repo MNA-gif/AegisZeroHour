@@ -53,6 +53,14 @@ public:
 	/** Music level while a full-screen menu pauses the game. */
 	UPROPERTY(EditAnywhere, Config, Category = "Music", meta = (ClampMin = 0, ClampMax = 1)) float PausedLevel = 0.45f;
 
+	/** GDD §18.10: levels while somebody speaks, and how fast they go down / come back. */
+	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0, ClampMax = 1)) float MusicUnderVoice = 0.35f;
+	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0, ClampMax = 1)) float AmbienceUnderVoice = 0.63f;
+	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0.01)) float VoiceDuckAttack = 0.15f;
+	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0.01)) float VoiceDuckRelease = 0.8f;
+	/** The music waits this long after a line, so it does not pump between two lines. */
+	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0)) float VoiceDuckHold = 0.35f;
+
 	static const UAegisAudioSettings* Get() { return GetDefault<UAegisAudioSettings>(); }
 	const FAegisChapterAudio* FindChapter(int32 Chapter) const;
 };
@@ -77,6 +85,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Music") float GetCombatTarget() const { return CombatTarget; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Music") float GetCombatLevel() const { return CombatLevel; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Music") bool IsMusicPlaying() const;
+	/** 0 = normal, 1 = fully ducked under a voice line. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Music") float GetVoiceDuck() const { return VoiceDuck; }
+	/** What the music components play at now (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Music") float GetMusicGain() const { return MusicGain; }
 	/** Forces combat music on (>= 0) or back to automatic (< 0) (tests, scripted scenes). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Music") void SetCombatOverride(float Level) { Override = Level; }
 
@@ -94,6 +106,10 @@ private:
 	float CombatLevel = 0.f;
 	float PauseDuck = 1.f;
 	float MasterFade = 1.f;
+	float VoiceDuck = 0.f;
+	float VoiceHold = 0.f;
+	float MusicGain = 1.f;
+	float AmbienceBase = 1.f;
 	float Override = -1.f;
 	float ThreatTimer = 0.f;
 	double LastThreat = -100.0;

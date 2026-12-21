@@ -30,6 +30,9 @@ BOSSES = {
             "AM_Malik_ShotgunFire_Tripo": "SpreadShot",        # Breacher burst with kick
             "AM_Malik_FuelThrow_Tripo": "TazerTrap",           # under-arm throw of the fuel canister
             "AM_Malik_HookWindup_Tripo": "Cast",               # arm back for the hook throw
+            "AM_Malik_LevelStart_Tripo": "LevelStart",         # intro scene (setup_boss_intro.py): lands, gets up, takes aim
+            "AM_Malik_WatchingYou_Tripo": "Emote_Taunt_WatchingYou_T1",
+            "AM_Malik_LeanOnGun_Tripo": "Emote_Taunt_LeanOnGun_T2",
         },
         # FuelThrow fires at once (its telegraph is the flight time), so it has a wind-up only.
         "attacks": {T.SHOTGUN_BURST: ("AM_Malik_ShotgunWindup_Tripo", "AM_Malik_ShotgunFire_Tripo"),

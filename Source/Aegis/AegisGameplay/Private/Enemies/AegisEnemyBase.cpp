@@ -2,6 +2,9 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Data/AegisExplosiveData.h"
+#include "Environment/AegisBreakableProp.h"
+#include "AnimationRuntime.h"
 #include "Enemies/AegisEnemyAbilityComponent.h"
 #include "Enemies/AegisBossComponent.h"
 #include "Combat/AegisSubtitleSubsystem.h"
@@ -45,6 +48,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "AIController.h"
+#include "BrainComponent.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -87,6 +91,8 @@ AAegisEnemyBase::AAegisEnemyBase()
 	};
 
 	// Capsule -90..90: body -90..60, head centre 80.
+	// Floor blood must not be projected onto whoever walks over it (blood on a body is the BloodShell).
+	GetMesh()->bReceivesDecals = false;
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(Capsule);
 	Body->SetStaticMesh(CylinderMesh.Object);
@@ -236,7 +242,12 @@ void AAegisEnemyBase::UpdateActionMontage()
 	{
 		Want = 4;
 	}
-	else if (IsStaggered() || bGloryStaggered || bBeingExecuted)
+	else if (bBeingExecuted)
+	{
+		// GDD §18.8: the player's grip pulls it upright out of its stagger bow; the move's Body keys bend it from there.
+		Want = 0;
+	}
+	else if (IsStaggered() || bGloryStaggered)
 	{
 		Want = 3;
 	}
@@ -477,6 +488,7 @@ void AAegisEnemyBase::InitArmorPlates()
 	auto MakePart = [&](UStaticMesh* PartMesh, const FName& Bone, const FTransform& Local, const TCHAR* Tag) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->bReceivesDecals = false;
 		C->SetStaticMesh(PartMesh);
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // found by the shot's ray (ProcessPelletHit), not by collision
@@ -596,8 +608,19 @@ float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& Sh
 	{
 		if (const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr)
 		{
-			const float S = GS->HitBurstStrength * FMath::Clamp(Damage / GS->HitDamageRef, 0.5f, 2.f) * Scale * (bDead ? GS->CorpseBurstScale : 1.f);
+			const float S = FMath::Max(GS->MinHitBurstStrength * Scale, GS->HitBurstStrength * FMath::Clamp(Damage / GS->HitDamageRef, 0.5f, 2.f) * Scale)
+				* (bDead ? GS->CorpseBurstScale : 1.f);
 			SpawnWoundFX(Hit.ImpactPoint, ShotDirection, S, Cyber);
+			if (IsGoreAllowed())
+			{
+				if (UAegisGoreSubsystem* Gore = UAegisGoreSubsystem::Get(this, EnemyData->Gore))
+				{
+					Gore->SpawnExitSplatter(Hit.ImpactPoint, ShotDirection, S * EnemyData->BloodScale, Cyber >= 0.f ? Cyber : EnemyData->CyberFluidShare,
+						const_cast<AAegisEnemyBase*>(this));
+				}
+				const_cast<AAegisEnemyBase*>(this)->AddBodyBlood(GS->BodyBloodPerHit * FMath::Clamp(Damage / GS->HitDamageRef, 0.5f, 2.f) * Scale);
+				const_cast<AAegisEnemyBase*>(this)->AddBodyWound(Hit, FMath::Clamp(Damage / GS->HitDamageRef, 0.7f, 1.6f) * FMath::Max(Scale, 0.6f));
+			}
 		}
 	};
 	if (!bDead)
@@ -605,6 +628,7 @@ float AAegisEnemyBase::ProcessPelletHit(const FHitResult& Hit, const FVector& Sh
 		LastShotPoint = Hit.ImpactPoint;
 		LastShotDir = ShotDirection.GetSafeNormal();
 		LastShotTime = LocalTime;
+		StartHitReact(Hit, ShotDirection, Damage);
 	}
 	if (bDead || Plates.IsEmpty() || !EnemyData || EnemyData->bPlatesFollowArmor)
 	{
@@ -861,6 +885,36 @@ void AAegisEnemyBase::ApplyStagger(float Duration)
 	OnStaggered.Broadcast(Duration, false);
 }
 
+void AAegisEnemyBase::ApplyEmpStun(float Duration, FVector PushVelocity, UNiagaraSystem* SparkFX)
+{
+	if (bDead || bBeingExecuted || Duration <= 0.f) { return; }
+	EmpSpark = SparkFX;
+	EmpEnd = FMath::Max(EmpEnd, LocalTime + Duration);
+	NextEmpSpark = LocalTime;
+	CancelAttack();
+	if (IsChaining()) { CancelChain(); }
+	if (BossComp) { return; }   // a boss only loses its swing
+	// A stagger for every class (EMP fries the suit), not a glory stagger: no execution window.
+	if (!bGloryStaggered)
+	{
+		StaggerEndTime = FMath::Max(StaggerEndTime, LocalTime + Duration);
+		SetStaggerTag(true);
+		OnStaggered.Broadcast(Duration, false);
+	}
+	if (!PushVelocity.IsNearlyZero()) { LaunchCharacter(PushVelocity, true, true); }
+}
+
+void AAegisEnemyBase::UpdateEmp()
+{
+	if (LocalTime >= EmpEnd || bDead || !EmpSpark || LocalTime < NextEmpSpark || !GetMesh()) { return; }
+	NextEmpSpark = LocalTime + FMath::FRandRange(0.08f, 0.25f);
+	static const FName Bones[] = { TEXT("head"), TEXT("spine_03"), TEXT("hand_l"), TEXT("hand_r"), TEXT("pelvis"), TEXT("calf_l"), TEXT("calf_r") };
+	const FName Bone = Bones[FMath::RandRange(0, UE_ARRAY_COUNT(Bones) - 1)];
+	const FVector At = GetMesh()->DoesSocketExist(Bone) ? GetMesh()->GetSocketLocation(Bone) : GetActorLocation();
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, EmpSpark, At, FRotator(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(0.f, 360.f), 0.f),
+		FVector(0.5f), true, true, ENCPoolMethod::AutoRelease);
+}
+
 void AAegisEnemyBase::BeginGloryStagger()
 {
 	bGloryStaggered = true;
@@ -947,7 +1001,8 @@ void AAegisEnemyBase::ReactToBlow(FName Bone, const FVector& Dir, float Strength
 	const bool bFromBehind = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), Dir.GetSafeNormal2D()) > 0.2f;
 	UAnimMontage* Montage = bFromBehind ? EnemyData->GloryHitBackMontage : EnemyData->GloryHitFrontMontage;
 	UAnimInstance* Anim = SkelMesh ? SkelMesh->GetAnimInstance() : nullptr;
-	if (Montage && Anim && bUsesCharacterMesh)
+	// Held by the player: the move's Body keys do the jolts, a full-body flinch would throw it out of the hands.
+	if (Montage && Anim && bUsesCharacterMesh && !bHeldInExecution)
 	{
 		const float Rate = FMath::Clamp(0.9f + 0.25f * Strength, 0.8f, 1.6f);
 		Anim->Montage_Play(Montage, Rate);
@@ -1019,6 +1074,7 @@ bool AAegisEnemyBase::SeverLimb(FName Bone, FVector Dir, float SpeedScale)
 	const FName Limb = Piece->Bone;
 	const FTransform BoneTransform = SkelMesh->GetSocketTransform(Limb, RTS_World);
 	SkelMesh->HideBoneByName(Limb, PBO_Term);
+	if (BloodShell) { BloodShell->HideBoneByName(Limb, PBO_Term); }
 	DetachedLimbs.Add(Limb);
 	Dir = Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal();
 	FActorSpawnParameters Params;
@@ -1029,6 +1085,7 @@ bool AAegisEnemyBase::SeverLimb(FName Bone, FVector Dir, float SpeedScale)
 		const FVector Velocity = (Dir * EnemyData->GibSpeed + FVector::UpVector * EnemyData->GibUpSpeed) * SpeedScale + GetVelocity();
 		Gib->Launch(Piece->Mesh, BoneTransform.GetScale3D(), Velocity, FMath::VRand() * EnemyData->GibSpin, EnemyData->GibLifeTime);
 	}
+	LastGib = Gib;
 	DressCut(Limb, BoneTransform, Dir, Gib);
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s lost %s"), *GetName(), *Limb.ToString());
 	return true;
@@ -1153,9 +1210,36 @@ void AAegisEnemyBase::FinishStealthTakedown(AActor* Executor)
 	Die(Executor, EAegisKillType::StealthTakedown);
 }
 
+FVector AAegisEnemyBase::GetExecutionBonePoint(FName Bone) const
+{
+	const USkeletalMeshComponent* SkelMesh = GetMesh();
+	const USkeletalMesh* Asset = SkelMesh ? SkelMesh->GetSkeletalMeshAsset() : nullptr;
+	const int32 Index = Asset ? Asset->GetRefSkeleton().FindBoneIndex(Bone) : INDEX_NONE;
+	if (Index == INDEX_NONE || !EnemyData) { return GetActorLocation(); }
+	FTransform T = FTransform::Identity;
+	for (int32 i = Index; i != INDEX_NONE; i = Asset->GetRefSkeleton().GetParentIndex(i)) { T *= Asset->GetRefSkeleton().GetRefBonePose()[i]; }
+	const FTransform MeshToActor(FRotator(0.f, EnemyData->MeshYaw, 0.f), EnemyData->MeshOffset, SkelMesh->GetRelativeScale3D());
+	// Fighters stand a little bent forward and lower than the reference pose.
+	return GetActorTransform().TransformPosition(MeshToActor.TransformPosition(T.GetLocation()) + FVector(12.f, 0.f, -6.f));
+}
+
+void AAegisEnemyBase::SetExecutionBody(const FVector& ExecutorLocation, const FVector& Offset, const FRotator& Turn)
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (bDead || !SkelMesh || !EnemyData || !bUsesCharacterMesh) { return; }
+	bHeldInExecution = true;
+	const FQuat Frame = FRotator(0.f, (GetActorLocation() - ExecutorLocation).GetSafeNormal2D().Rotation().Yaw, 0.f).Quaternion();
+	const FQuat Q = Frame * Turn.Quaternion() * Frame.Inverse();
+	const FTransform Base = FTransform(FRotator(0.f, EnemyData->MeshYaw, 0.f), EnemyData->MeshOffset) * FTransform(GetActorQuat(), GetActorLocation());
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	SkelMesh->SetWorldLocationAndRotation(Feet + Q.RotateVector(Base.GetLocation() - Feet) + Frame.RotateVector(Offset), Q * Base.GetRotation());
+}
+
 void AAegisEnemyBase::AbortGloryKill()
 {
+	bHeldInExecution = false;
 	bBeingExecuted = false;
+	if (bUsesCharacterMesh && EnemyData && GetMesh()) { GetMesh()->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f)); }
 	bHasExecFacing = false;
 	ReactEndTime = -1.0;
 	ShownAnimAction = 255;
@@ -1681,6 +1765,13 @@ void AAegisEnemyBase::FireRangedShot(AActor* Target, float DamageMultiplier)
 	const FVector ShotDir = FMath::VRandCone(AimDir, FMath::DegreesToRadians(D->RangedSpreadDegrees));
 	FVector End;
 	const bool bHit = TraceShot(Muzzle, ShotDir, Target, End);
+	if (!bHit)
+	{
+		// A shot that missed the player can still set off a barrel.
+		FHitResult Prop;
+		FCollisionQueryParams PropQ(SCENE_QUERY_STAT(AegisEnemyShotProp), false, this);
+		if (GetWorld()->LineTraceSingleByChannel(Prop, End - ShotDir * 30.f, End + ShotDir * 10.f, ECC_Visibility, PropQ)) { AAegisBreakableProp::HitByTrace(Prop, EnemyData->RangedDamage, ShotDir, true); }
+	}
 
 	if (bHit)
 	{
@@ -1817,7 +1908,11 @@ bool AAegisEnemyBase::Revive(float HealthFraction)
 		SkelMesh->SetCollisionObjectType(ECC_Pawn);
 		SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 		SkelMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-		for (const FName Bone : DetachedLimbs) { SkelMesh->UnHideBoneByName(Bone); }
+		for (const FName Bone : DetachedLimbs)
+		{
+			SkelMesh->UnHideBoneByName(Bone);
+			if (BloodShell) { BloodShell->UnHideBoneByName(Bone); }
+		}
 		DetachedLimbs.Reset();
 	}
 	else
@@ -2063,6 +2158,57 @@ FName AAegisEnemyBase::GetLimbForHit(const FHitResult& Hit) const
 	return NAME_None;
 }
 
+bool AAegisEnemyBase::ApplyBlast(AActor* Source, const FVector& Centre, float Damage, const UAegisExplosiveData* Blast)
+{
+	if (bDead || !Blast) { return false; }
+	FVector Out = (GetActorLocation() - Centre).GetSafeNormal();
+	if (Out.IsNearlyZero()) { Out = -GetActorForwardVector(); }
+	SetRagdollDirection(Out + FVector(0.f, 0.f, 0.55f));
+	PendingBlast = Blast;
+	BlastCentre = Centre;
+	UAegisDamageLibrary::ApplyDamage(Source, this, Damage, AegisTags::Damage_Type_Fire);
+	PendingBlast = nullptr;
+	if (bDead) { return true; }
+	bHasRagdollDir = false;
+	if (!GetBoss() && !IsCinematicHold())
+	{
+		ApplyStagger(Blast->StaggerSeconds);
+		LaunchCharacter((Out.GetSafeNormal2D() + FVector(0.f, 0.f, 0.5f)) * Blast->EnemyPush, true, true);
+	}
+	return false;
+}
+
+void AAegisEnemyBase::DetachBlastLimbs()
+{
+	// GDD §18.5: a blast tears 2-4 limbs off, the nearest ones first, and throws blood over everything around the body.
+	if (!PendingBlast || !EnemyData || !IsGoreAllowed() || !GetMesh()) { return; }
+	TArray<TPair<float, FName>> Near;
+	for (const FAegisGibPiece& P : EnemyData->GibPieces)
+	{
+		if (P.Mesh && !DetachedLimbs.Contains(P.Bone)) { Near.Add({ FVector::Dist(GetMesh()->GetBoneLocation(P.Bone), BlastCentre) + FMath::FRandRange(-45.f, 45.f), P.Bone }); }
+	}
+	Near.Sort([](const TPair<float, FName>& A, const TPair<float, FName>& B) { return A.Key < B.Key; });
+	const int32 Want = FMath::RandRange(PendingBlast->LimbsMin, FMath::Max(PendingBlast->LimbsMin, PendingBlast->LimbsMax));
+	const FVector Out = (GetActorLocation() - BlastCentre).GetSafeNormal2D();
+	int32 Cut = 0;
+	for (int32 i = 0; i < Near.Num() && Cut < Want; ++i)
+	{
+		const FVector Dir = (Out + FMath::VRand() * 0.55f + FVector(0.f, 0.f, 0.45f)).GetSafeNormal();
+		if (SeverLimb(Near[i].Value, Dir, PendingBlast->LimbSpeed * FMath::FRandRange(0.75f, 1.25f))) { ++Cut; }
+	}
+	const FVector Chest = GetActorLocation() + FVector(0.f, 0.f, 25.f);
+	SpawnWoundFX(Chest, (Out + FVector(0.f, 0.f, 0.5f)).GetSafeNormal(), PendingBlast->BloodStrength);
+	SpawnWoundFX(Chest, FVector::UpVector, PendingBlast->BloodStrength * 0.7f);
+	if (UAegisGoreSubsystem* Gore = UAegisGoreSubsystem::Get(this, EnemyData->Gore))
+	{
+		for (int32 i = 0; i < PendingBlast->WallSplatters; ++i)
+		{
+			const FVector Dir = (Out * (i % 2 ? 1.f : 0.3f) + FMath::VRand() * 0.9f + FVector(0.f, 0.f, i % 2 ? 0.1f : -0.6f)).GetSafeNormal();
+			Gore->SpawnExitSplatter(Chest, Dir, PendingBlast->BloodStrength, EnemyData->CyberFluidShare, this);
+		}
+	}
+}
+
 void AAegisEnemyBase::DetachHitLimbs()
 {
 	if (CVarAegisGore.GetValueOnGameThread() <= 0 || UAegisAccessibilityLibrary::Get()->bViolenceFilter || !EnemyData || !bUsesCharacterMesh || ShotHitsFrame != GFrameCounter)
@@ -2219,9 +2365,15 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 	UpdateLook();
 	UpdateActionMontage();
 
+	StopHitReact();
+	if (const UAegisGoreSettings* DeathGS = EnemyData ? EnemyData->Gore.Get() : nullptr)
+	{
+		AddBodyBlood(KillType == EAegisKillType::GloryKill ? DeathGS->BodyBloodOnGloryKill : DeathGS->BodyBloodOnDeath);
+	}
 	// Dismemberment only on a shot kill (not on glory kills or takedowns); behaviour does not change.
 	if (KillType == EAegisKillType::Normal)
 	{
+		DetachBlastLimbs();
 		DetachHitLimbs();
 		StartRagdoll();
 	}
@@ -2235,22 +2387,39 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 		StartRagdoll();
 	}
 
+	else if (KillType == EAegisKillType::StealthTakedown)
+	{
+		// GDD §18.7: it goes limp in the player's arms and sinks to the floor.
+		bLimpRagdoll = true;
+		StartRagdoll();
+	}
+
 	// Not in GDD (Karahan 13.12.2026): the body bleeds out into a pool once it has settled.
 	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
 	if (GS && GS->PoolDelay > 0.f && IsGoreAllowed())
 	{
 		const float Scale = EnemyData->BloodScale * ((DetachedLimbs.Num() > 0 || KillType == EAegisKillType::GloryKill) ? 1.f : 0.65f);
-		GetWorldTimerManager().SetTimer(PoolTimer, FTimerDelegate::CreateWeakLambda(this, [this, Scale]()
-		{
-			if (UAegisGoreSubsystem* Gore = UAegisGoreSubsystem::Get(this, EnemyData->Gore))
-			{
-				USkeletalMeshComponent* M = GetMesh();
-				const FName Pelvis(TEXT("pelvis"));
-				const FVector At = (M && M->GetBoneIndex(Pelvis) != INDEX_NONE) ? M->GetBoneLocation(Pelvis) : GetActorLocation();
-				Gore->SpawnPool(At, Scale, EnemyData->CyberFluidShare);
-			}
-		}), GS->PoolDelay, false);
+		BleedOut(Scale, 0);
 	}
+}
+
+void AAegisEnemyBase::BleedOut(float Scale, int32 Try)
+{
+	// The pool belongs where the body comes to rest: a corpse that is still in the air or sliding is asked again.
+	const float Wait = Try == 0 ? EnemyData->Gore->PoolDelay : 0.25f;
+	GetWorldTimerManager().SetTimer(PoolTimer, FTimerDelegate::CreateWeakLambda(this, [this, Scale, Try]()
+	{
+		UAegisGoreSubsystem* Gore = EnemyData ? UAegisGoreSubsystem::Get(this, EnemyData->Gore) : nullptr;
+		if (!Gore) { return; }
+		USkeletalMeshComponent* M = GetMesh();
+		const FName Pelvis(TEXT("pelvis"));
+		const bool bBone = M && M->GetBoneIndex(Pelvis) != INDEX_NONE;
+		const bool bMoving = bRagdolled && !bRagdollFrozen && bBone && M->GetPhysicsLinearVelocity(Pelvis).Size() > 90.f;
+		if ((bMoving && Try < 12) || !Gore->SpawnPool(bBone ? M->GetBoneLocation(Pelvis) : GetActorLocation(), Scale, EnemyData->CyberFluidShare))
+		{
+			if (Try < 20) { BleedOut(Scale, Try + 1); }
+		}
+	}), FMath::Max(0.05f, Wait), false);
 }
 
 void AAegisEnemyBase::StartRagdoll()
@@ -2273,18 +2442,26 @@ void AAegisEnemyBase::StartRagdoll()
 	SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	SkelMesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	SkelMesh->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
-	SkelMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+	// Not in GDD (Karahan 22.12.2026): a corpse does not collide with its own limbs. The capsules overlap in most lying
+	// poses and pushed each other apart for ever: the body crept over the floor at 2 m/s ("breakdance"). Now it is at
+	// rest about 1.2 s after death.
+	SkelMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
 	const FVector RunVelocity = GetVelocity().GetClampedToMaxSize(EnemyData->RagdollMaxSpeed) * EnemyData->RagdollKeepVelocity;
 	if (EnemyData->RagdollPhysMaterial)
 	{
 		SkelMesh->SetPhysMaterialOverride(EnemyData->RagdollPhysMaterial);
 	}
+	StopHitReact();
 	SkelMesh->SetAllBodiesSimulatePhysics(true);
 	SkelMesh->SetSimulatePhysics(true);
 	SkelMesh->SetAllBodiesPhysicsBlendWeight(1.f);
+	if (EnemyData->RagdollFreezeTime > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(RagdollFreezeTimer, this, &AAegisEnemyBase::FreezeRagdoll, EnemyData->RagdollFreezeTime, false);
+	}
 	SkelMesh->WakeAllRigidBodies();
 	const float Scale = 1.f + FMath::Min(EnemyData->RagdollOverkillMax, GetMaxHealth() > 0.f ? LastHitDamage / GetMaxHealth() : 0.f);
-	const FVector Impulse = Dir * EnemyData->RagdollImpulse * Scale + FVector::UpVector * EnemyData->RagdollUpImpulse;
+	const FVector Impulse = bLimpRagdoll ? Dir * 40.f : Dir * EnemyData->RagdollImpulse * Scale + FVector::UpVector * EnemyData->RagdollUpImpulse;
 	// Momentum + push together never above the cap (a sprinting enemy hit by a blast still drops near where it died).
 	const FVector WholeBody = (RunVelocity + Impulse * EnemyData->RagdollWholeBodyShare).GetClampedToMaxSize(EnemyData->RagdollMaxSpeed);
 	// The whole body moves together (momentum + most of the push); the hit bone gets the rest, so the body twists
@@ -2296,6 +2473,179 @@ void AAegisEnemyBase::StartRagdoll()
 	}
 	bRagdolled = true;
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s ragdoll (impulse %.0f cm/s)"), *GetName(), Impulse.Size());
+}
+
+void AAegisEnemyBase::FreezeRagdoll()
+{
+	// Not in GDD (Karahan 21.12.2026): a settled corpse keeps its pose. The bodies turn kinematic where they are and the
+	// animation no longer moves them, so the body stops twitching ("breakdance") and costs nothing.
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!bRagdolled || bRagdollFrozen || !SkelMesh)
+	{
+		return;
+	}
+	SkelMesh->bPauseAnims = true;
+	SkelMesh->KinematicBonesUpdateType = EKinematicBonesUpdateToPhysics::SkipAllBones;
+	SkelMesh->bBlendPhysics = true;
+	SkelMesh->SetAllBodiesSimulatePhysics(false);
+	SkelMesh->SetAllBodiesPhysicsBlendWeight(1.f);
+	SkelMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+	bRagdollFrozen = true;
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s ragdoll frozen"), *GetName());
+}
+
+void AAegisEnemyBase::StartHitReact(const FHitResult& Hit, const FVector& Dir, float Damage)
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!EnemyData || EnemyData->HitReactBlend <= 0.f || !bUsesCharacterMesh || !SkelMesh || !SkelMesh->GetPhysicsAsset()
+		|| bDead || bBeingExecuted || bRagdolled || SkelMesh->GetBoneIndex(EnemyData->HitReactBone) == INDEX_NONE)
+	{
+		return;
+	}
+	// The bones below the spine simulate, blended over the animation: the hit bone is pushed and the body sways back.
+	if (HitReactStart < 0.0)
+	{
+		SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		SkelMesh->SetAllBodiesBelowSimulatePhysics(EnemyData->HitReactBone, true, /*bIncludeSelf*/ false);
+	}
+	HitReactStart = LocalTime;
+	SkelMesh->SetAllBodiesBelowPhysicsBlendWeight(EnemyData->HitReactBone, EnemyData->HitReactBlend, false, /*bIncludeSelf*/ false);
+	FName Bone = Hit.GetComponent() == SkelMesh ? Hit.BoneName : NAME_None;
+	if (Bone == NAME_None || !SkelMesh->GetBodyInstance(Bone) || !SkelMesh->BoneIsChildOf(Bone, EnemyData->HitReactBone))
+	{
+		Bone = SkelMesh->FindClosestBone(Hit.ImpactPoint, nullptr, 0.f, /*bRequirePhysicsAsset*/ true);
+	}
+	if (FBodyInstance* BI = Bone != NAME_None ? SkelMesh->GetBodyInstance(Bone) : nullptr; BI && BI->IsInstanceSimulatingPhysics())
+	{
+		const float Scale = FMath::Clamp(Damage / 20.f, 0.5f, 2.5f);
+		SkelMesh->AddImpulse(Dir.GetSafeNormal() * EnemyData->HitReactImpulse * Scale, Bone, /*bVelChange*/ true);
+	}
+}
+
+void AAegisEnemyBase::UpdateHitReact()
+{
+	if (HitReactStart < 0.0 || !EnemyData)
+	{
+		return;
+	}
+	const float T = static_cast<float>(LocalTime - HitReactStart) / EnemyData->HitReactTime;
+	if (T >= 1.f || bDead || bBeingExecuted)
+	{
+		StopHitReact();
+		return;
+	}
+	if (USkeletalMeshComponent* SkelMesh = GetMesh())
+	{
+		SkelMesh->SetAllBodiesBelowPhysicsBlendWeight(EnemyData->HitReactBone, EnemyData->HitReactBlend * FMath::Square(1.f - T), false, false);
+	}
+}
+
+void AAegisEnemyBase::StopHitReact()
+{
+	if (HitReactStart < 0.0)
+	{
+		return;
+	}
+	HitReactStart = -1.0;
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (SkelMesh && EnemyData && !bRagdolled)
+	{
+		SkelMesh->SetAllBodiesBelowSimulatePhysics(EnemyData->HitReactBone, false, false);
+		SkelMesh->SetAllBodiesBelowPhysicsBlendWeight(EnemyData->HitReactBone, 0.f, false, false);
+		if (!bDead)
+		{
+			SkelMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		}
+	}
+}
+
+void AAegisEnemyBase::AddBodyBlood(float Amount)
+{
+	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
+	if (!GS || !GS->BodyBloodOverlay || !bUsesCharacterMesh || Amount <= 0.f || !IsGoreAllowed())
+	{
+		return;
+	}
+	if (!BloodOverlay)
+	{
+		BloodOverlay = UMaterialInstanceDynamic::Create(GS->BodyBloodOverlay, this);
+		BloodOverlay->SetScalarParameterValue(TEXT("BloodSeed"), FMath::FRand() * 100.f);
+		BloodOverlay->SetScalarParameterValue(TEXT("BloodAmount"), 0.f);
+	}
+	if (!BloodShell && GetMesh() && GetMesh()->GetSkeletalMeshAsset())
+	{
+		USkeletalMeshComponent* SkelMesh = GetMesh();
+		BloodShell = NewObject<USkeletalMeshComponent>(this, TEXT("BloodShell"));
+		BloodShell->SetupAttachment(SkelMesh);
+		BloodShell->SetSkeletalMeshAsset(SkelMesh->GetSkeletalMeshAsset());
+		BloodShell->SetLeaderPoseComponent(SkelMesh);
+		BloodShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BloodShell->SetCastShadow(false);
+		BloodShell->SetReceivesDecals(false);
+		BloodShell->SetCanEverAffectNavigation(false);
+		for (int32 i = 0; i < BloodShell->GetNumMaterials(); ++i)
+		{
+			BloodShell->SetMaterial(i, BloodOverlay);
+		}
+		BloodShell->RegisterComponent();
+		for (const FName Bone : DetachedLimbs) { BloodShell->HideBoneByName(Bone, PBO_Term); }
+	}
+	BodyBlood = FMath::Min(GS->BodyBloodMax, BodyBlood + Amount);
+	RefreshOverlay();
+}
+
+void AAegisEnemyBase::AddBodyWound(const FHitResult& Hit, float Scale)
+{
+	// The layer's material works in the model's reference pose (PreSkinnedPosition): carry the hit point from the posed
+	// bone into the same bone's reference pose.
+	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!BloodOverlay || !GS || !SkelMesh || !SkelMesh->GetSkinnedAsset())
+	{
+		return;
+	}
+	FName Bone = Hit.GetComponent() == SkelMesh ? Hit.BoneName : NAME_None;
+	int32 BoneIndex = Bone != NAME_None ? SkelMesh->GetBoneIndex(Bone) : INDEX_NONE;
+	if (BoneIndex == INDEX_NONE || Bone == TEXT("root"))
+	{
+		Bone = SkelMesh->FindClosestBone(Hit.ImpactPoint, nullptr, 0.f, /*bRequirePhysicsAsset*/ true);
+		BoneIndex = Bone != NAME_None ? SkelMesh->GetBoneIndex(Bone) : INDEX_NONE;
+	}
+	if (BoneIndex == INDEX_NONE)
+	{
+		return;
+	}
+	const FVector OnBone = SkelMesh->GetBoneTransform(BoneIndex).InverseTransformPosition(Hit.ImpactPoint);
+	const FTransform RefCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(SkelMesh->GetSkinnedAsset()->GetRefSkeleton(), BoneIndex);
+	const FVector Ref = RefCS.TransformPosition(OnBone);
+	const float Radius = GS->BodyWoundRadius * Scale * FMath::FRandRange(0.8f, 1.25f);
+	BloodOverlay->SetVectorParameterValue(*FString::Printf(TEXT("Wound%d"), NextWound), FLinearColor(Ref.X, Ref.Y, Ref.Z, Radius));
+	NextWound = (NextWound + 1) % 8;
+}
+
+void AAegisEnemyBase::UpdateBodyBlood(float DeltaSeconds)
+{
+	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
+	if (!BloodOverlay || !GS || BodyBloodShown >= BodyBlood)
+	{
+		return;
+	}
+	BodyBloodShown = FMath::Min(BodyBlood, BodyBloodShown + DeltaSeconds * GS->BodyBloodMax / GS->BodyBloodSpreadTime);
+	BloodOverlay->SetScalarParameterValue(TEXT("BloodAmount"), BodyBloodShown);
+}
+
+void AAegisEnemyBase::RefreshOverlay()
+{
+	// One overlay slot: the state glow (telegraph / glory stagger / bond) wins while it shows, else the blood layer.
+	if (!bUsesCharacterMesh || !GetMesh())
+	{
+		return;
+	}
+	UMaterialInterface* Want = (bStateOverlayWanted && OverlayMaterial) ? OverlayMaterial.Get() : nullptr;
+	if (GetMesh()->GetOverlayMaterial() != Want)
+	{
+		GetMesh()->SetOverlayMaterial(Want);
+	}
 }
 
 void AAegisEnemyBase::ApplyHitReaction(const FAegisDamageResult& /*Result*/)
@@ -2316,11 +2666,33 @@ void AAegisEnemyBase::ApplyHitReaction(const FAegisDamageResult& /*Result*/)
 
 // ---------------------------------------------------------------- Tick / look
 
+void AAegisEnemyBase::SetCinematicHold(bool bHold)
+{
+	if (bCinematicHold == bHold) { return; }
+	bCinematicHold = bHold;
+	AAIController* AI = Cast<AAIController>(GetController());
+	if (bHold)
+	{
+		CancelAttack();
+		if (IsChaining()) { CancelChain(); }
+		if (AI) { AI->StopMovement(); }
+		GetCharacterMovement()->StopMovementImmediately();
+	}
+	if (UBrainComponent* Brain = AI ? AI->GetBrainComponent() : nullptr)
+	{
+		if (bHold) { Brain->PauseLogic(TEXT("Cinematic")); }
+		else { Brain->ResumeLogic(TEXT("Cinematic")); }
+	}
+}
+
 void AAegisEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	LocalTime += DeltaSeconds;
 	UpdateFootsteps(DeltaSeconds);
+	UpdateHitReact();
+	UpdateBodyBlood(DeltaSeconds);
+	UpdateEmp();
 
 	if (!bDead && bBeingExecuted && bHasExecFacing && EnemyData)
 	{
@@ -2356,9 +2728,12 @@ void AAegisEnemyBase::Tick(float DeltaSeconds)
 				UAegisDamageLibrary::ApplyDamage(BurnInstigator.Get(), this, Damage, AegisTags::Damage_Type_Fire, nullptr, false);
 			}
 		}
-		UpdateAim();
-		UpdateAttack();
-		UpdateChain(DeltaSeconds);
+		if (!bCinematicHold)
+		{
+			UpdateAim();
+			UpdateAttack();
+			UpdateChain(DeltaSeconds);
+		}
 	}
 	UpdateAimLaser();
 	UpdateChainLine();
@@ -2383,18 +2758,31 @@ void AAegisEnemyBase::UpdateLook()
 	{
 		Color = EnemyData->BodyColor * 0.3f;
 	}
+	else if (bBeingExecuted)
+	{
+		// GDD §18.8: no state colour in the player's hands: the face and the wounds are what counts.
+		Color = FLinearColor::White;
+		Glow = 0.f;
+	}
 	else if (LocalTime < BurnEnd)
 	{
 		const float Flicker = 0.6f + 0.4f * FMath::Sin(static_cast<float>(LocalTime) * 25.f);
 		Color = FLinearColor(1.f, 0.35f, 0.05f);
 		Glow = 3.f * Flicker;
 	}
+	else if (LocalTime < EmpEnd)
+	{
+		// GDD §18.1.3: electric blue crackle while EMP-stunned.
+		const float Crackle = FMath::FRand() < 0.35f ? 1.f : 0.3f;
+		Color = FLinearColor(0.1f, 0.45f, 1.f);
+		Glow = 1.6f * Crackle;
+	}
 	else if (LocalTime < HitFlashEnd)
 	{
 		Color = EnemyData->HitFlashColor;
 		Glow = EnemyData->HitFlashGlow;
 	}
-	else if (bGloryStaggered || bBeingExecuted)
+	else if (bGloryStaggered)
 	{
 		// Flickering orange glow (GDD §4.8).
 		const float Pulse = 0.65f + 0.35f * FMath::Sin(static_cast<float>(LocalTime) * 18.f);
@@ -2432,8 +2820,8 @@ void AAegisEnemyBase::UpdateLook()
 		// On a character model the state shows as a glowing overlay; none in the normal state.
 		if (bUsesCharacterMesh && GetMesh())
 		{
-			const bool bShowOverlay = OverlayMaterial && !bDead && (Glow > 0.f || IsStaggered());
-			GetMesh()->SetOverlayMaterial(bShowOverlay ? OverlayMaterial.Get() : nullptr);
+			bStateOverlayWanted = OverlayMaterial && !bDead && !bBeingExecuted && (Glow > 0.f || IsStaggered());
+			RefreshOverlay();
 		}
 	}
 }

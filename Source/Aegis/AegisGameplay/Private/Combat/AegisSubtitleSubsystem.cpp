@@ -80,6 +80,15 @@ float UAegisSubtitleSubsystem::GetVoiceDuration(const FText& Text) const
 	return Sound ? Sound->GetDuration() + Table->SubtitleTail : 0.f;
 }
 
+bool UAegisSubtitleSubsystem::IsVoicePlaying() const
+{
+	for (const TPair<FName, TWeakObjectPtr<UAudioComponent>>& V : ActiveVoices)
+	{
+		if (V.Value.IsValid() && V.Value->IsPlaying()) { return true; }
+	}
+	return false;
+}
+
 float UAegisSubtitleSubsystem::PlayVoice(FName Speaker, const FText& Text)
 {
 	const UAegisVoiceTable* Table = GetVoiceTable();

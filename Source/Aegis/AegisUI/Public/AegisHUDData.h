@@ -39,7 +39,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText GloryKillPromptText = NSLOCTEXT("Aegis", "HUDGloryPrompt", "[F] Glory Kill");
 	/** GDD §4.8: flickering diamond icon over a glory-staggered enemy. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill") FLinearColor GloryIconColor = FLinearColor(1.f, 0.45f, 0.05f, 1.f);
+	/** GDD §18.8: half size of the execution marker (1080p px): far away / in reach. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "1")) float GloryIconSize = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "1")) float GloryMarkerSizeFar = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "1")) float GloryMarkerSizeNear = 42.f;
+	/** Turns per second of the outer frame. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill") float GloryMarkerSpin = 0.35f;
+	/** Silent takedown marker (same shape, quieter colour). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill") FLinearColor TakedownMarkerColor = FLinearColor(0.45f, 0.9f, 1.f, 1.f);
+	/** Played once when an enemy comes into execution reach. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill") TObjectPtr<class USoundBase> GloryLockSound;
 	/** Flicker speed (Hz) and how far above the head (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0")) float GloryIconFlickerHz = 9.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory Kill", meta = (ClampMin = "0")) float GloryIconHeight = 35.f;
@@ -128,6 +137,8 @@ public:
 	// ---------- Player hurt (Nebil 20.12.2026, Doom style) ----------
 	/** White mask, opaque at the screen edges and clear in the middle (Tools/Content/make_hurt_textures.py). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") TObjectPtr<class UTexture2D> HurtEdgeTexture;
+	/** Runtime font (sharp at any size) for big cards: boss names. Typeface "Bold". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<class UFont> CardFont;
 	/** Edge flash: blue while the plates take the hit, red when health does. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0.05", Units = "s")) float HurtFlashTime = 0.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor HurtArmorFlashColor = FLinearColor(0.35f, 0.75f, 1.f, 0.6f);

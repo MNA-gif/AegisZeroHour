@@ -93,7 +93,7 @@ def wait(c, seconds):
         yield
 
 
-def tap_fire(c):
+def top_up(c):
     # A tap can fire several rounds in one long frame: keep the magazine full so the next case never meets a reload.
     w = c.pawn.get_weapon_inventory().get_current_weapon()
     if w.get_ammo_in_magazine() < 12 and not w.is_reloading():
@@ -103,6 +103,10 @@ def tap_fire(c):
         if not w.is_reloading():
             break
         yield
+
+
+def tap_fire(c):
+    yield from top_up(c)
     for _ in range(120):   # a hit-stop from the last kill swallows the click
         if not c.pawn.is_in_hit_stop():
             break
@@ -115,6 +119,7 @@ def tap_fire(c):
 
 def kill_case(c, label, bones, want, expect_limbs, piece):
     """Spawns a weak Rusher, shoots the given limb, checks what came off."""
+    yield from top_up(c)   # before aiming: a reload between the aim and the shot (2 s) leaves the enemy time to straighten up
     e = c.fresh_enemy()
     for _ in range(5):
         yield
@@ -288,7 +293,10 @@ def scenario(c):
           "cut %s, caps %d, streams %d, chunks +%d" % (cut, e.get_gore_cap_count(), g.get_active_streams(), len(c.chunks()) - k0))
     p0 = g.get_pool_count()
     unreal.AegisDamageLibrary.apply_damage(c.pawn, e, 99999.0, unreal.GameplayTag(), None)
-    yield from wait(c, gs.get_editor_property("pool_delay") + 0.5)
+    # The pool appears where the body comes to rest (asked again every 0.25 s while it still slides).
+    t0 = c.now()
+    while c.now() - t0 < gs.get_editor_property("pool_delay") + 3.5 and g.get_pool_count() <= p0:
+        yield
     pel = e.mesh.get_socket_location("pelvis") if unreal.SystemLibrary.is_valid(e) else None
     check("A corpse bleeds out into a pool", g.get_pool_count() > p0, "pools %d -> %d (dead %s, pelvis %s)"
           % (p0, g.get_pool_count(), e.is_dead() if unreal.SystemLibrary.is_valid(e) else None, pel))

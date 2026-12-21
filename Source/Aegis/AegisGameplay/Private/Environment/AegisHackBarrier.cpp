@@ -4,6 +4,8 @@
 #include "AegisGameplay.h"
 #include "AegisGameplayTags.h"
 #include "AegisPlayerCharacter.h"
+#include "Combat/AegisGoreSubsystem.h"
+#include "EngineUtils.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "Interaction/AegisHackTerminal.h"
@@ -34,12 +36,16 @@ AAegisHackBarrier::AAegisHackBarrier()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 	Tags.Add(TEXT("HackBarrier"));
+	ObjectiveText = FText::FromString(TEXT("EMRE'Y\u0130 KORU \u2014 LAZER \u015EER\u0130D\u0130"));
+	StripDownText = FText::FromString(TEXT("\u015EER\u0130T KAPANDI"));
+	AllDownText = FText::FromString(TEXT("LAZER DUVARI \u0130ND\u0130"));
 }
 
 void AAegisHackBarrier::BeginPlay()
 {
 	Super::BeginPlay();
 	BuildParts();
+	if (bCables && Style == EAegisBarrierStyle::Laser) { BuildCables(); }
 }
 
 void AAegisHackBarrier::BuildParts()
@@ -146,6 +152,8 @@ void AAegisHackBarrier::OpenSegment(int32 Index)
 		UGameplayStatics::PlaySoundAtLocation(this, S, At);
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s: segment %d open (%d / %d)"), *GetName(), Index, GetOpenCount(), Segments.Num());
+	if (bObjective) { LastStrip = GetWorld()->GetTimeSeconds(); }
+	if (Style == EAegisBarrierStyle::Laser) { SparkSegment(Index); }
 	OnSegmentOpened.Broadcast(Index);
 	if (IsFullyOpen()) { OnFullyOpen.Broadcast(); }
 }
@@ -182,9 +190,138 @@ int32 AAegisHackBarrier::GetOpenCount() const
 	return N;
 }
 
+void AAegisHackBarrier::SetObjectiveActive(bool bActive)
+{
+	bObjective = bActive;
+	if (!bActive) { Current = nullptr; }
+}
+
+float AAegisHackBarrier::GetTimeSinceStrip() const
+{
+	return GetWorld() ? float(GetWorld()->GetTimeSeconds() - LastStrip) : 1000.f;
+}
+
+AAegisHackBarrier* AAegisHackBarrier::GetObjectiveBarrier(const UObject* WorldContext)
+{
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!W) { return nullptr; }
+	for (TActorIterator<AAegisHackBarrier> It(W); It; ++It)
+	{
+		if (It->bObjective && (!It->IsFullyOpen() || It->GetTimeSinceStrip() < 5.f)) { return *It; }
+	}
+	return nullptr;
+}
+
+void AAegisHackBarrier::PickTerminal()
+{
+	AAegisHackTerminal* Cur = Current.Get();
+	if (Cur && Cur->IsDone()) { Cur = nullptr; }
+	if (Cur && Cur->IsHacking()) { return; }
+	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!P) { return; }
+	// The one the player stands next to; a new pick must be clearly nearer, so Emre does not turn round half-way.
+	float Best = Cur ? FVector::Dist2D(P->GetActorLocation(), Cur->GetActorLocation()) - 1200.f : TNumericLimits<float>::Max();
+	AAegisHackTerminal* Pick = Cur;
+	for (const FAegisBarrierSegment& Seg : Segments)
+	{
+		AAegisHackTerminal* T = Seg.Terminal;
+		if (!T || T == Cur || T->IsDone()) { continue; }
+		const float D = FVector::Dist2D(P->GetActorLocation(), T->GetActorLocation());
+		if (T->IsHacking()) { Pick = T; break; }
+		if (D < Best) { Best = D; Pick = T; }
+	}
+	Current = Pick;
+	for (const FAegisBarrierSegment& Seg : Segments) { if (Seg.Terminal) { Seg.Terminal->SetCalled(Seg.Terminal == Pick, Pick != nullptr); } }
+}
+
+void AAegisHackBarrier::SparkSegment(int32 Index) const
+{
+	UAegisGoreSubsystem* Gore = GetWorld()->GetSubsystem<UAegisGoreSubsystem>();
+	if (!Gore) { return; }
+	const FAegisBarrierSegment& Seg = Segments[Index];
+	// Both posts and a few points along the strip spit sparks.
+	for (int32 i = 0; i < 10; ++i)
+	{
+		const float Y = i < 4 ? (i % 2 ? 1.f : -1.f) * Seg.Extent.Y : FMath::FRandRange(-Seg.Extent.Y, Seg.Extent.Y);
+		const FVector At = GetActorTransform().TransformPosition(Seg.Center + FVector(0.f, Y, FMath::FRandRange(-0.9f, -0.1f) * Seg.Extent.Z));
+		Gore->SpawnSparks(At, FVector(FMath::FRandRange(-0.6f, 0.6f), 0.f, 0.7f).GetSafeNormal(), 1.6f);
+	}
+}
+
+void AAegisHackBarrier::BuildCables()
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, AegisBarrier::Cube);
+	UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, AegisBarrier::LaserMaterial);
+	if (!Cube || !Mat) { return; }
+	CableDone = UMaterialInstanceDynamic::Create(Mat, this);
+	CableDone->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.08f, 0.9f, 1.f));
+	CableDone->SetScalarParameterValue(TEXT("Glow"), 0.6f);
+	CableShown.Init(-1.f, Segments.Num());
+	for (int32 i = 0; i < Segments.Num(); ++i)
+	{
+		const AAegisHackTerminal* T = Segments[i].Terminal;
+		UMaterialInstanceDynamic* Rest = UMaterialInstanceDynamic::Create(Mat, this);
+		CableRest.Add(Rest);
+		const FVector To = GetActorTransform().TransformPosition(Segments[i].Center - FVector(0.f, 0.f, Segments[i].Extent.Z));
+		const FVector From = T ? FVector(T->GetActorLocation().X, T->GetActorLocation().Y, To.Z) : To;
+		CablePoints.Add(From + FVector(0, 0, 3.f));
+		CablePoints.Add(FVector(To.X + (From.X < To.X ? -140.f : 140.f), From.Y, To.Z + 3.f));
+		CablePoints.Add(FVector(To.X + (From.X < To.X ? -140.f : 140.f), To.Y, To.Z + 3.f));
+		for (int32 p = 0; p < 4; ++p)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("Cable_%d_%d"), i, p));
+			C->SetupAttachment(Root);
+			C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true);
+			C->SetStaticMesh(Cube);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCanEverAffectNavigation(false);
+			C->SetCastShadow(false);
+			C->SetMaterial(0, p % 2 ? Rest : CableDone.Get());
+			C->SetVisibility(T != nullptr);
+			C->RegisterComponent();
+			Cables.Add(C);
+		}
+	}
+	UpdateCables();
+}
+
+void AAegisHackBarrier::UpdateCables()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (int32 i = 0; i < Segments.Num() && Cables.IsValidIndex(i * 4 + 3); ++i)
+	{
+		const AAegisHackTerminal* T = Segments[i].Terminal;
+		if (!T) { continue; }
+		// The next terminal's cable pulses, the others glow faintly.
+		const bool bCur = bObjective && Current.Get() == T && !bOpen[i];
+		CableRest[i]->SetVectorParameterValue(TEXT("Color"), bCur ? FLinearColor(1.f, 0.45f, 0.05f) : FLinearColor(1.f, 0.06f, 0.03f));
+		CableRest[i]->SetScalarParameterValue(TEXT("Glow"), bCur ? 0.35f + 0.3f * FMath::Sin(float(Now) * 5.f) : 0.12f);
+		const float F = bOpen[i] ? 1.f : T->GetProgress();
+		if (FMath::IsNearlyEqual(F, CableShown[i], 0.002f)) { continue; }
+		CableShown[i] = F;
+		const FVector* P = &CablePoints[i * 3];
+		const float L0 = FVector::Dist(P[0], P[1]), L1 = FVector::Dist(P[1], P[2]);
+		const float Done = F * (L0 + L1);
+		const auto Lay = [this](UStaticMeshComponent* C, const FVector& A, const FVector& B)
+		{
+			const float L = FVector::Dist(A, B);
+			C->SetVisibility(L > 2.f);
+			if (L <= 2.f) { return; }
+			C->SetWorldLocationAndRotation((A + B) * 0.5f, (B - A).Rotation());
+			C->SetWorldScale3D(FVector(L / 100.f, 0.09f, 0.03f));
+		};
+		const FVector M0 = FMath::Lerp(P[0], P[1], L0 > 1.f ? FMath::Clamp(Done / L0, 0.f, 1.f) : 1.f);
+		const FVector M1 = FMath::Lerp(P[1], P[2], L1 > 1.f ? FMath::Clamp((Done - L0) / L1, 0.f, 1.f) : 1.f);
+		Lay(Cables[i * 4], P[0], M0); Lay(Cables[i * 4 + 1], M0, P[1]);
+		Lay(Cables[i * 4 + 2], P[1], M1); Lay(Cables[i * 4 + 3], M1, P[2]);
+	}
+}
+
 void AAegisHackBarrier::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (IsObjectiveActive()) { PickTerminal(); }
+	if (Cables.Num() > 0) { UpdateCables(); }
 
 	// Terminals open their segments; a segment with no terminal opens with the first done terminal.
 	bool bAnyDone = false;

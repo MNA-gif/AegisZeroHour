@@ -80,6 +80,8 @@ protected:
 	bool DrawCutCard();
 	/** GDD §7.2: frost on the visor edges and the breath fogging it in the cold (AAegisSnowfall). */
 	void DrawVisorCold();
+	/** GDD §18.1: downed screen (bleed-out ring, Emre coming / reviving), supply lock edge glow, Emre's revive status. */
+	void DrawAssist(const AAegisPlayerCharacter* Player);
 	UPROPERTY(Transient) TObjectPtr<class UTexture2D> VisorFrostTex;
 	UPROPERTY(Transient) TObjectPtr<class UTexture2D> VisorBreathTex;
 	bool bVisorTexLoaded = false;
@@ -89,12 +91,23 @@ protected:
 	void DrawStyle();
 	void DrawSubtitles();
 	void DrawBosses();
+	/** GDD §18.2: cinema bars and name card. True while the scene owns the screen (no other HUD then). */
+	bool DrawBossIntro();
 	void DrawThermal(const class AAegisWeaponBase* Weapon);
 	void DrawAltFire(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
+	/** GDD §18.3: the laser grid objective (line, strip pips, what Emre does) and the ring over his terminal. */
+	void DrawHackObjective();
+	/** Sharp runtime font, centred on X; returns the size. */
+	FVector2D DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color);
 	void DrawRoleIcons();
 	void DrawUpgradeBanner(const AAegisPlayerCharacter* Player);
 	void DrawGloryIcons(const AAegisPlayerCharacter* Player);
+	/** GDD §18.8: spinning diamond with the key glyph and the time ring; Lock 0..1 = far -> in reach, Time 0..1 (< 0 = no ring). */
+	void DrawExecutionMarker(const FVector2D& At, float Lock, float Time, const FLinearColor& Tint, const FString& Key);
+	TWeakObjectPtr<AAegisEnemyBase> LockedEnemy;
+	double LockStart = -10.0;
+	bool bLastMarkerOnEdge = false;
 	void DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float S);
 public:
 	/** Last drawn subtitle strings / role icon count (tests). */
@@ -102,13 +115,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastRoleIconCount() const { return LastRoleIconCount; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastStatLineCount() const { return LastStatLineCount; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") int32 GetLastGloryIconCount() const { return LastGloryIconCount; }
+	/** The last execution marker was an arrow at the screen edge (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsLastGloryMarkerOnEdge() const { return bLastMarkerOnEdge; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastBannerText() const { return LastBannerText; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastObjectiveText() const { return LastObjectiveText; }
 protected:
 	TArray<FString> LastSubtitleTexts;
 	int32 LastRoleIconCount = 0;
 	int32 LastStatLineCount = 0;
 	int32 LastGloryIconCount = 0;
 	FString LastBannerText;
+	FString LastObjectiveText;
+	float BossBarsBottom = 0.f;
 	void DrawBossBar(class UAegisBossComponent* B, float& Y);
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);

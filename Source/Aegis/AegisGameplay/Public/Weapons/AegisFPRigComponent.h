@@ -43,6 +43,11 @@ public:
 
 	UFUNCTION() void NotifyDash();
 
+	/** GDD §18.8: the left hand holds a torn-off piece (drawn with the arms) until ThrowPiece or the end of the move. */
+	void HoldPiece(class AAegisGib* Gib, FName Bone);
+	void ThrowPiece();
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsHoldingPiece() const { return HeldPiece.IsValid(); }
+
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|FP") FAegisFPMoveEventSignature OnMoveEvent;
 
 	// ---- test / debug getters
@@ -57,6 +62,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetBladeOut() const { return BladeOut; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetBobWeight() const { return BobWeight; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsRigReady() const { return bReady; }
+	/** 0..1 weapon lowered out of view by the owner (downed, Emre's supply throw; GDD §18.1). */
+	void SetExternalHide(float Alpha) { ExternalHide = FMath::Clamp(Alpha, 0.f, 1.f); }
+	/** Arms + weapon view model off (downed: the low, tilted camera would sit inside them). */
+	void SetRigHidden(bool bHide);
 
 protected:
 	virtual void BeginPlay() override;
@@ -90,6 +99,10 @@ private:
 	void UpdateMotion(float DeltaTime);
 	void UpdateMove(float DeltaTime);
 	void UpdateArms();
+	void UpdateHeldPiece(float DeltaTime);
+	/** Pitch that keeps the target bone where the move wants it (Move.LookPitch below / above it). */
+	void TrackTarget(float DeltaTime);
+	bool bTrackLook = false;
 	void SolveArm(const FArm& Arm, const FTransform& TargetMesh, const FVector& PoleMesh, TArray<FTransform>& Local, const TArray<FTransform>& CS, float& OutError) const;
 	void ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const;
 
@@ -107,9 +120,17 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UCameraComponent> Camera;
 	TWeakObjectPtr<AActor> MoveTarget;
 	float MoveReach = 0.f;
+	TWeakObjectPtr<class AAegisGib> HeldPiece;
+	FQuat HeldRotInCamera = FQuat::Identity;
+	/** A head turns its face to the player in the fist. */
+	FQuat HeldRotShown = FQuat::Identity;
+	float HeldTime = 0.f;
+	float NextDrip = 0.f;
 	TWeakObjectPtr<AAegisWeaponBase> LastWeapon;
 
 	bool bReady = false;
+	float ExternalHide = 0.f;
+	bool bRigHidden = false;
 	TArray<FTransform> RefLocal;
 	TArray<int32> Parents;
 	TArray<int32> HiddenBones;
@@ -125,6 +146,8 @@ private:
 	bool bHaveLastControl = false;
 	FRotator Sway = FRotator::ZeroRotator;
 	FVector LastLocalVelocity = FVector::ZeroVector;
+	FVector FilteredVelocity = FVector::ZeroVector;   // world space, low-passed
+	FRotator FilteredLookSpeed = FRotator::ZeroRotator;
 	FVector Inertia = FVector::ZeroVector;
 	float BobPhase = 0.f;
 	float BobWeight = 0.f;

@@ -47,7 +47,10 @@
 #include "Sound/SoundBase.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
 #include "InputActionValue.h"
+#include "Companion/AegisPlayerAssistComponent.h"
 
 AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UAegisCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -75,6 +78,7 @@ AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectIni
 	StealthTakedownAbilityClass = UGA_StealthTakedown::StaticClass();
 	Chrono = CreateDefaultSubobject<UAegisChronoComponent>(TEXT("Chrono"));
 	FPRig = CreateDefaultSubobject<UAegisFPRigComponent>(TEXT("FPRig"));
+	Assist = CreateDefaultSubobject<UAegisPlayerAssistComponent>(TEXT("Assist"));
 	ChronoAbilityClass = UGA_ChronoReflex::StaticClass();
 
 	// First person: the body turns with the controller yaw, the camera follows pitch.
@@ -371,6 +375,32 @@ void AAegisPlayerCharacter::ExecutionBlow(float Strength)
 	StartHitStop(Feel->GloryKillHitStop * FMath::Min(1.f, 0.5f * Strength));
 }
 
+void AAegisPlayerCharacter::SetExecutionLookPitch(float Pitch, float DeltaSeconds)
+{
+	ExecLookTo.Pitch = Pitch;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && ExecMoveTime >= ExecMoveDuration)
+	{
+		FRotator R = PC->GetControlRotation().GetNormalized();
+		R.Pitch = FMath::FInterpTo(R.Pitch, Pitch, DeltaSeconds, 9.f);
+		PC->SetControlRotation(R);
+	}
+}
+
+FString AAegisPlayerCharacter::GetExecuteKeyName() const
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	const UEnhancedInputLocalPlayerSubsystem* Input = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
+	if (Input && ExecuteAction)
+	{
+		for (const FKey& Key : Input->QueryKeysMappedToAction(ExecuteAction))
+		{
+			if (!Key.IsGamepadKey()) { return Key.GetDisplayName(false).ToString(); }
+		}
+	}
+	return TEXT("F");
+}
+
 void AAegisPlayerCharacter::StartControlBlend(const FRotator& To, float Time)
 {
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -501,6 +531,11 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 	UpdateSlideSparks();
 	SyncMovementToAbilitySystem();
 	UpdateInteract(DeltaSeconds);
+	if (FPRig && Assist)
+	{
+		FPRig->SetExternalHide(Assist->GetWeaponHide());
+		FPRig->SetRigHidden(Assist->GetDownedAlpha() > 0.35f);   // GDD §18.1.3: on the ground, no gun in view
+	}
 }
 
 bool AAegisPlayerCharacter::IsInGloryKill() const
@@ -508,9 +543,19 @@ bool AAegisPlayerCharacter::IsInGloryKill() const
 	return AbilitySystem && AbilitySystem->HasMatchingGameplayTag(AegisTags::State_Invulnerable_Execution);
 }
 
+bool AAegisPlayerCharacter::IsActionLocked() const
+{
+	return IsInGloryKill() || (Assist && Assist->IsActionLocked());
+}
+
+bool AAegisPlayerCharacter::TryPreventDeath(const FAegisDamageResult& /*Result*/)
+{
+	return Assist && Assist->TryEnterDowned();
+}
+
 bool AAegisPlayerCharacter::TryGloryKill()
 {
-	return AbilitySystem && GloryKillAbilityClass && !IsInGloryKill() && AbilitySystem->TryActivateAbilityByClass(GloryKillAbilityClass);
+	return AbilitySystem && GloryKillAbilityClass && !IsActionLocked() && AbilitySystem->TryActivateAbilityByClass(GloryKillAbilityClass);
 }
 
 void AAegisPlayerCharacter::UpdateSlideKick()
@@ -781,7 +826,8 @@ void AAegisPlayerCharacter::UpdateLowHealth(float DeltaSeconds)
 	const float Ratio = Max > 0.f ? GetHealth() / Max : 1.f;
 	const bool bLow = GetHealth() > 0.f && Feel->LowHealthFraction > 0.f && Ratio < Feel->LowHealthFraction;
 	// Stronger the lower health goes: half at the threshold, full near zero.
-	const float Target = bLow ? FMath::Lerp(0.5f, 1.f, 1.f - Ratio / Feel->LowHealthFraction) : 0.f;
+	float Target = bLow ? FMath::Lerp(0.5f, 1.f, 1.f - Ratio / Feel->LowHealthFraction) : 0.f;
+	if (Assist && Assist->IsDowned()) { Target = 1.f; }   // GDD §18.1.3: grey and red on the ground
 	LowHealthAlpha = FMath::FInterpConstantTo(LowHealthAlpha, Target, DeltaSeconds, Feel->LowHealthFadeSpeed);
 
 	if (bLow != bLowHealthMixOn)
@@ -836,6 +882,7 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 		Result.IncomingDamage, Result.ArmorDamage, Result.HealthDamage, Result.bBlocked ? TEXT(" (blocked)") : TEXT(""),
 		GetHealth(), GetArmor(), Result.PlatesLeft);
 
+	if (Result.bBlocked && Assist && Assist->IsAssistInvulnerable()) { Assist->NoteBlockedHit(); }
 	OnDamaged.Broadcast(Result);
 	AddCameraShake(FMath::Min(Result.IncomingDamage * GetFeelTuning()->DamageShakePerPoint, GetFeelTuning()->MaxShake));
 	PlayHurtFeedback(Result);
@@ -892,7 +939,9 @@ void AAegisPlayerCharacter::FellOutOfWorld(const UDamageType& DmgType)
 	if (!IsDead())
 	{
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s fell out of the world at z %.0f"), *GetName(), GetActorLocation().Z);
+		if (Assist) { Assist->bNoDownedNow = true; }   // a fall into the void is never a downed state
 		UAegisDamageLibrary::ApplyDamage(this, this, 1.0e6f, AegisTags::Damage_Type_Kinetic);
+		if (Assist) { Assist->bNoDownedNow = false; }
 		if (!IsDead())
 		{
 			// God mode / i-frames: put the player back at once instead of leaving him stuck under the map.
@@ -926,6 +975,12 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 		// Walk bob, strafe roll, landing dip and the camera keys of melee / glory kill moves.
 		Offset += FPRig->GetCameraRotationOffset();
 		OffsetLocation = FPRig->GetCameraLocationOffset();
+	}
+	if (Assist)
+	{
+		// GDD §18.1.3: on the ground the view lies low and tilted.
+		Offset += Assist->GetCameraRotationOffset();
+		OffsetLocation += Assist->GetCameraLocationOffset();
 	}
 	Offset.Pitch += HurtPunchPitch;
 	Offset.Yaw += HurtPunchYaw;
@@ -1003,7 +1058,7 @@ void AAegisPlayerCharacter::Input_ToggleSuppressor()
 void AAegisPlayerCharacter::Input_Move(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (!Controller)
+	if (!Controller || (Assist && Assist->IsMoveLocked()))
 	{
 		return;
 	}
@@ -1017,21 +1072,23 @@ void AAegisPlayerCharacter::Input_Move(const FInputActionValue& Value)
 void AAegisPlayerCharacter::Input_Look(const FInputActionValue& Value)
 {
 	// GDD §12 settings: mouse / stick sensitivity and inverted Y (UAegisUserOptions).
+	if (Assist && Assist->IsLookLocked()) { return; }   // GDD §18.1.2: the view is on Emre during his throw
 	const UAegisUserOptions* Options = UAegisUserOptions::Get();
-	const FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity * GetAimLookScale();
+	FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity * GetAimLookScale();
+	if (Assist && Assist->IsDowned()) { Axis *= 0.45f; }   // on the ground: slow, heavy looking around
 	AddControllerYawInput(Axis.X);
 	AddControllerPitchInput(Options->bInvertY ? -Axis.Y : Axis.Y);
 }
 
 void AAegisPlayerCharacter::Input_JumpPressed()
 {
-	if (IsInGloryKill()) { return; }
+	if (IsActionLocked()) { return; }
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->JumpPressed(); }
 }
 
 void AAegisPlayerCharacter::Input_SlidePressed()
 {
-	if (IsInGloryKill()) { return; }
+	if (IsActionLocked()) { return; }
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
 	{
 		// GDD §13 toggle option: one press starts the slide, the next one ends it.
@@ -1048,23 +1105,23 @@ void AAegisPlayerCharacter::Input_SlideReleased()
 
 void AAegisPlayerCharacter::Input_DashPressed()
 {
-	if (IsInGloryKill()) { return; }
+	if (IsActionLocked()) { return; }
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->DashPressed(); }
 }
 
-void AAegisPlayerCharacter::Input_FirePressed()      { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->StartFire(); } }
+void AAegisPlayerCharacter::Input_FirePressed()      { if (WeaponInventory && !IsActionLocked()) { WeaponInventory->StartFire(); } }
 void AAegisPlayerCharacter::Input_FireReleased()     { if (WeaponInventory) { WeaponInventory->StopFire(); } }
 void AAegisPlayerCharacter::Input_FireHeld()
 {
 	// A press during a glory kill is ignored; holding the trigger through it must not leave the weapon silent afterwards.
-	if (WeaponInventory && !WeaponInventory->IsFireHeld() && !IsInGloryKill())
+	if (WeaponInventory && !WeaponInventory->IsFireHeld() && !IsActionLocked())
 	{
 		WeaponInventory->StartFire();
 	}
 }
 void AAegisPlayerCharacter::Input_AltFirePressed()
 {
-	if (!WeaponInventory || IsInGloryKill()) { return; }
+	if (!WeaponInventory || IsActionLocked()) { return; }
 	const AAegisWeaponBase* W = WeaponInventory->GetCurrentWeapon();
 	// GDD §13 toggle option for aiming: the second press leaves the aim (unless it is the shock grenade's double tap).
 	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt() && W->IsAiming() && !W->WouldDoubleTap())
@@ -1082,13 +1139,13 @@ void AAegisPlayerCharacter::Input_AltFireReleased()
 	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt()) { return; }
 	WeaponInventory->AltFireReleased();
 }
-void AAegisPlayerCharacter::Input_Reload()           { if (WeaponInventory && !IsInGloryKill()) { WeaponInventory->Reload(); } }
+void AAegisPlayerCharacter::Input_Reload()           { if (WeaponInventory && !IsActionLocked()) { WeaponInventory->Reload(); } }
 
 void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)
 {
 	// Key 1 = value 1 = slot index 0.
 	const int32 Slot = FMath::RoundToInt32(Value.Get<float>()) - 1;
-	if (WeaponInventory && Slot >= 0)
+	if (WeaponInventory && Slot >= 0 && !IsActionLocked())
 	{
 		WeaponInventory->EquipSlot(Slot);
 	}
@@ -1097,6 +1154,7 @@ void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)
 void AAegisPlayerCharacter::Input_Execute()
 {
 	// GDD §4.1 F: glory kill first (a staggered enemy), else a stealth takedown, else a stock bash.
+	if (Assist && Assist->IsActionLocked()) { return; }
 	if (!TryGloryKill() && !TryStealthTakedown())
 	{
 		TryMelee();
@@ -1106,7 +1164,7 @@ void AAegisPlayerCharacter::Input_Execute()
 bool AAegisPlayerCharacter::TryMelee()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!FPRig || !FPRigData || !CombatTuning || IsInGloryKill() || FPRig->IsPlayingMove() || Now < MeleeReadyTime)
+	if (!FPRig || !FPRigData || !CombatTuning || IsActionLocked() || FPRig->IsPlayingMove() || Now < MeleeReadyTime)
 	{
 		return false;
 	}
@@ -1203,6 +1261,7 @@ void AAegisPlayerCharacter::DoMeleeHit()
 			UGameplayStatics::PlaySoundAtLocation(this, T->MeleeWorldHitSound, WorldHit.ImpactPoint);
 		}
 		AddCameraShake(T->MeleeShake * 0.5f);
+		AAegisBreakableProp::HitByTrace(WorldHit, 40.f, Fwd);
 		if (UPrimitiveComponent* C = WorldHit.GetComponent(); C && C->IsSimulatingPhysics())
 		{
 			C->AddImpulseAtLocation(Fwd * T->MeleeKnockback * 20.f, WorldHit.ImpactPoint);
@@ -1212,12 +1271,12 @@ void AAegisPlayerCharacter::DoMeleeHit()
 
 bool AAegisPlayerCharacter::TryStealthTakedown()
 {
-	return AbilitySystem && StealthTakedownAbilityClass && !IsInGloryKill() && AbilitySystem->TryActivateAbilityByClass(StealthTakedownAbilityClass);
+	return AbilitySystem && StealthTakedownAbilityClass && !IsActionLocked() && AbilitySystem->TryActivateAbilityByClass(StealthTakedownAbilityClass);
 }
 
 AAegisEnemyBase* AAegisPlayerCharacter::GetStealthTakedownTarget() const
 {
-	return IsInGloryKill() ? nullptr : UGA_StealthTakedown::FindTarget(this);
+	return IsActionLocked() ? nullptr : UGA_StealthTakedown::FindTarget(this);
 }
 
 void AAegisPlayerCharacter::StartInteract()
@@ -1259,7 +1318,7 @@ void AAegisPlayerCharacter::UpdateInteract(float DeltaSeconds)
 {
 	// What is under the crosshair (GDD §4.1 E "interact, hold").
 	AActor* Found = nullptr;
-	if (FirstPersonCamera && CombatTuning && !IsInGloryKill())
+	if (FirstPersonCamera && CombatTuning && !IsActionLocked())
 	{
 		const FVector Start = FirstPersonCamera->GetComponentLocation();
 		const FVector End = Start + FirstPersonCamera->GetForwardVector() * CombatTuning->InteractRange;
@@ -1309,7 +1368,7 @@ bool AAegisPlayerCharacter::ToggleChrono()
 
 void AAegisPlayerCharacter::Input_Chrono()
 {
-	if (IsInGloryKill()) { return; }
+	if (IsActionLocked()) { return; }
 	ToggleChrono();
 }
 

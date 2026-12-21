@@ -11,6 +11,8 @@ namespace AegisTags
 	AEGISCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable_Execution);
 	/** Not in GDD §14.4: set by the aegis.God console command (GDD §14.6). */
 	AEGISCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable_Cheat);
+	/** Not in GDD §14.4 (Karahan 21.12.2026): Emre's supply lock, downed state, revive grace, boss intro (GDD §18.1-2). */
+	AEGISCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable_Scripted);
 	AEGISCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Chrono_Active);
 	AEGISCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Overdrive_Active);
 

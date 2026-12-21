@@ -38,6 +38,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool PushSfx(FName Key, const FText& Text, FVector Where, float Duration = 2.f, float RepeatSeconds = 2.f);
 	/** Length in seconds of the voice recording for this line text (0 when the line has none). Story sequences wait for it. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") float GetVoiceDuration(const FText& Text) const;
+	/** A recorded line is audible right now (music and ambience go down under it, GDD §18.10). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") bool IsVoicePlaying() const;
 	/** How many voice recordings were started (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") int32 GetVoicePlayCount() const { return VoicePlays; }
 	/** How many times a key was said (tests). */

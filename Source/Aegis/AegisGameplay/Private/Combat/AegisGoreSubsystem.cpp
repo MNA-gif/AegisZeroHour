@@ -151,6 +151,61 @@ void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Streng
 	}
 }
 
+void UAegisGoreSubsystem::SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float CyberShare, AActor* IgnoreActor)
+{
+	if (!Settings || Strength <= 0.f || Settings->ExitSplatterRange <= 0.f || FMath::FRand() > Settings->ExitSplatterChance)
+	{
+		return;
+	}
+	EnsureHost();
+	UWorld* World = GetWorld();
+	const UAegisGoreSettings& S = *Settings;
+	const TArray<TObjectPtr<UMaterialInterface>>& Set = S.ExitSplats.Num() > 0 && FMath::FRand() >= CyberShare ? S.ExitSplats
+		: (FMath::FRand() < CyberShare ? S.FluidSplats : S.BloodSplats);
+	if (!World || Set.Num() == 0)
+	{
+		return;
+	}
+	Dir = Dir.IsNearlyZero() ? FVector::DownVector : Dir.GetSafeNormal();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisGoreExit), false, IgnoreActor);
+	if (Host) { Params.AddIgnoredActor(Host); }
+	for (int32 R = 0; R < S.ExitSplatterRays; ++R)
+	{
+		// The first ray goes straight on, the others spread and drop a little (heavy drops fall on the way).
+		FVector RayDir = R == 0 ? Dir : FMath::VRandCone(Dir, FMath::DegreesToRadians(S.ExitSplatterCone));
+		RayDir = (RayDir + FVector(0.f, 0.f, -0.12f * R)).GetSafeNormal();
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, Location + RayDir * 5.f, Location + RayDir * S.ExitSplatterRange, ECC_Visibility, Params)
+			|| Cast<APawn>(Hit.GetActor()))
+		{
+			continue;
+		}
+		UDecalComponent* Decal = NextSplat();
+		if (!Decal)
+		{
+			return;
+		}
+		const FVector N = Hit.ImpactNormal;
+		const bool bWall = FMath::Abs(N.Z) < 0.5f;
+		FVector Along = FVector::VectorPlaneProject(RayDir, N);
+		if (bWall)
+		{
+			Along = (Along.GetSafeNormal() + FVector::DownVector * 0.8f);   // spatter runs down a wall
+		}
+		Along = Along.IsNearlyZero() ? FMath::VRand() : Along.GetSafeNormal();
+		// Nearer surfaces get the bigger, denser splatter.
+		const float Near = 1.f - FMath::Clamp(Hit.Distance / S.ExitSplatterRange, 0.f, 1.f);
+		const float Size = FMath::Min(S.ExitSplatterSize * Strength * FMath::Lerp(0.6f, 1.2f, Near) * (R == 0 ? 1.f : 0.6f), S.ExitSplatterSizeMax);
+		Decal->SetDecalMaterial(Set[FMath::RandRange(0, Set.Num() - 1)]);
+		Decal->SetWorldLocationAndRotation(Hit.ImpactPoint, FRotationMatrix::MakeFromXZ(-N, Along).ToQuat());
+		Decal->DecalSize = FVector(8.f, Size * 0.5f, Size * 0.5f * (bWall ? S.WallStretch : 1.4f));
+		Decal->SetFadeOut(S.SplatLife, S.SplatFade, false);
+		Decal->SetVisibility(true);
+		Decal->MarkRenderStateDirty();
+		++ExitSplatters;
+	}
+}
+
 void UAegisGoreSubsystem::SpawnSparks(FVector Location, FVector Dir, float Strength)
 {
 	if (!Settings || Strength <= 0.f)
@@ -179,12 +234,12 @@ void UAegisGoreSubsystem::StartStream(USceneComponent* Comp, FName Bone, const F
 	Streams.Add({ Comp, Bone, Dir.GetSafeNormal(), bWorldDir, D, D, 0.f, Strength, CyberShare });
 }
 
-void UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberShare)
+bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberShare)
 {
 	UMaterialInterface* Mat = Settings ? (CyberShare > 0.6f && Settings->FluidPool ? Settings->FluidPool.Get() : Settings->BloodPool.Get()) : nullptr;
 	if (!Mat)
 	{
-		return;
+		return false;
 	}
 	EnsureHost();
 	// Find the floor under the body.
@@ -194,11 +249,11 @@ void UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberSh
 	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
 	if (!GetWorld()->LineTraceSingleByObjectType(Hit, Location + FVector(0.f, 0.f, 30.f), Location - FVector(0.f, 0.f, 250.f), Obj))
 	{
-		return;
+		return false;
 	}
 	if (!Host)
 	{
-		return;
+		return false;
 	}
 	UDecalComponent* Decal = nullptr;
 	if (PoolDecals.Num() < Settings->MaxPools)
@@ -219,7 +274,7 @@ void UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberSh
 	}
 	if (!Decal)
 	{
-		return;
+		return false;
 	}
 	// Pools lie under the splats that land later.
 	Decal->SortOrder = -1;
@@ -230,6 +285,7 @@ void UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberSh
 	Decal->SetVisibility(true);
 	Decal->MarkRenderStateDirty();
 	Pools.Add({ Decal, 0.f, Settings->PoolSize * FMath::Max(0.3f, Scale) });
+	return true;
 }
 
 UDecalComponent* UAegisGoreSubsystem::NewDecal()

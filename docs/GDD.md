@@ -357,6 +357,8 @@ function OnEnemyKilled(enemy, killType):
 | Kaynak çarpanı | ×1,5 + 3 zırh parçası |
 | Bosslar | Glory Kill yok (yalnızca senaryolu bitirişler) |
 
+> **21.12.2026:** Arayüz ve animasyon önceliği §18.8'de.
+
 **Animasyon kütüphanesi [ZORUNLU]:** Her düşman rolü için en az 3 yön (ön / arka / yukarıdan atlayarak) × 3 varyasyon (bilek bıçağı, hidrolik yumruk, silah dipçiği) = rol başına 9 animasyon. Oyuncu yönü ve yüksekliği ile en uygun olan seçilir; aynı animasyon arka arkaya oynamaz. Kamera kontrolü kısa süreliğine alınır, animasyon bitince kamera oyuncunun animasyon öncesi baktığı yöne yumuşakça döner (0,15 sn blend).
 
 **Gore kuralı:** Düşmanlar sibernetik olduğu için kan + hidrolik sıvı + kıvılcım karışımı. Ayarlar menüsünde "Şiddet seviyesi: Tam / Azaltılmış" seçeneği bulunur.
@@ -452,6 +454,8 @@ function OnEnemyKilled(enemy, killType):
 - Bossların her biri garantili 1 Nano + 1 Biyo-Polimer düşürür (yukarıdaki tabloya dahildir).
 
 ### 4.13 Emre — yoldaş yapay zekâsı (Bölüm 2–5)
+> **21.12.2026:** Bu bölüm §18.1 ile güncellendi (Emre silahlı çatışır, kaynak verirken kamera kilitlenir, yere düşen oyuncuyu EMP ile kaldırır). Çelişen kurallarda §18.1 geçerlidir.
+
 - **Düşmanlar Emre'yi hedef almaz** ve Emre senaryo dışında ölümsüzdür. Gizlilikte düşmanlar tarafından algılanmaz (Ellie/Elizabeth modeli).
 - **[YASAK]** Emre oyuncunun yolunu kapatmaz, kapı önünde durmaz, oyuncunun nişan hattına girmez (navigasyon kaçınma + oyuncu konisi dışında kalma kuralı).
 - **Görevleri:**
@@ -1348,6 +1352,131 @@ Bu dosyayı repoda `docs/GDD.md` olarak sakla ve proje kökündeki `CLAUDE.md` d
 4. **İngilizce seslendirme:** Vural'ın küfürlü karakteri İngilizcede nasıl yerelleştirilecek? (Birebir çeviri yerine kültürel uyarlama önerilir.)
 5. **Kahkaha kaydı:** Kerem'in ses oyuncusu oyunun büyük kısmında yalnızca eski kayıtlarda ve finalde konuşur. Rol dağılımında twist ses oyuncusuna ne zaman açıklanacak? (Öneri: yalnızca final kayıt seansında.)
 
+## 18. OYUN TESTİ REVİZYONU — 21.12.2026 (Karahan)
+
+Bu bölüm 21.12.2026 oyun testinden çıkan kararları toplar. Daha eski bir bölümle çelişirse **bu bölüm geçerlidir** (ilgili bölümde not var). Sıra, uygulama sırasıdır; her madde ayrı ayrı bitirilir, PIE'de oynanarak doğrulanır ve ayrı commit'lenir.
+
+### 18.1 Emre — yoldaş yapay zekâsı 2.0 (Elizabeth modeli + gerçek çatışma) [ZORUNLU]
+Referans: BioShock Infinite'teki Elizabeth (kaynak atma, oyuncuyu asla engellememe, sahnede "canlı" durma) + The Last of Us'taki Ellie (gerçek çatışma katkısı). Emre bir eskort yükü değil, **oyuncunun ikinci silahı ve can simididir**. §4.13'teki "düşük hasarlı tabanca, asla öldürmez" kuralı **kaldırılmıştır**.
+
+**18.1.1 Silah ve çatışma**
+- Emre'nin elinde her zaman görünür bir silah vardır: kompakt makineli tabanca (Wraith'in sivil sürümü, kendi modeli, el kemiğine takılı). Kılıfsız; gizlilikte namlu aşağıda taşınır.
+- **Hedef seçimi (puanlama) [AYAR]:** oyuncuya ateş eden düşman +40, oyuncuya 8 m'den yakın yakın-dövüşçü +35, oyuncuyu kuşatan (oyuncunun görüş konisi dışında) +30, Kırılgan nişancı lazeri açık +50, canı az (%30 altı) +15, Emre'ye uzaklık −1/m. Görüş hattı yoksa elenir. Hedef 1,5 sn'de bir yeniden seçilir; hedef değiştirme 0,4 sn tepki gecikmesiyle olur (insansı).
+- **Atış:** 3–6 mermilik seriler, seriler arası 0,35–0,8 sn. İsabet olasılığı mesafeyle düşer (5 m: %75, 25 m: %35). Mermi başına 9 hasar (Operatör), DPS ≈ oyuncunun Wraith DPS'inin %30'u. **Öldürebilir.** Glory Kill için sendeleyen düşmanı **öldürmez** (oyuncuya bırakır, "Abi, senin!" barkı).
+- **Mevzi:** Emre oyuncunun 4–9 m yanında/arkasında, oyuncunun nişan konisinin (±25°) dışında, siper değeri olan bir nokta seçer (EQS benzeri örnekleme: 16 aday nokta; görüş hattı, siper yüksekliği, oyuncuya mesafe, düşmanlara mesafe puanlanır). Mevzi 2 sn'de bir değerlendirilir; yerinde iyi bir siper varsa kalır.
+- **Siper davranışı:** Siper arkasında çömelir, ateş ederken kenardan eğilir/doğrulur, şarjör değiştirirken (2,2 sn, 30 mermi) tam siper alır ve barkı vardır ("Şarjör!").
+- **Düşmanlar Emre'yi hedef almaz** (Elizabeth modeli; oyuncunun dikkati bir eskortu korumaya bölünmez). Emre ölümsüzdür; yine de mermi sesi ve yakın patlamada siper alır, sinerek "Ah! Kafamı uçuruyorlardı!" der ve çatışmaya döner, böylece sahnede canlı görünür.
+- **[YASAK]** Emre oyuncunun yolunu kapatmaz, oyuncunun nişan hattına girmez (nişan konisine girerse 0,2 sn içinde yana çekilir), kapı ağzında durmaz.
+
+**18.1.2 Kaynak verme ("Abi, tut!") — kamera kilidi**
+- **Tetik [AYAR]:** oyuncu canı ≤ %35 → can paketi; elindeki silahın toplam mermisi ≤ %20 → mermi kutusu. Bekleme: can 45 sn, mermi 30 sn (birbirinden bağımsız). Emre oyuncuya 18 m'den uzaksa önce yaklaşır.
+- **Sahne (toplam ≈ 1,3 sn):**
+  1. Emre bağırır ("Abi, tut!" / "Al şunu!" — her tür için 4+ varyasyon) ve atış animasyonuna başlar.
+  2. Oyuncunun kamerası Emre'ye **kilitlenir**: 0,25 sn'lik yumuşak dönüş (ease-out), Emre'nin göğüs hizasına bakar. Kilit boyunca oyuncu ateş edemez, dönemez; hareket edebilir.
+  3. Paket havada parlak bir iz bırakarak gelir (0,5 sn yay), oyuncu yakalar (FP sol el yakalama hareketi + ses), etki anında uygulanır: can +60 / mermi: elindeki silah havuzunun %50'si.
+  4. Kilit kalkar; kamera oyuncunun kilitten önce baktığı yöne 0,2 sn'de geri döner.
+- **Dokunulmazlık:** Kilidin başından sonuna + 0,5 sn tampon; oyuncu hiçbir kaynaktan hasar almaz (ekranda ince mavi kenar parıltısı bunu belli eder).
+- Gizlilikte, sinematiklerde ve boss intro'sunda kaynak verme yapılmaz (beklemeye alınır).
+
+**18.1.3 Yere düşme ve EMP ile kaldırma (Elizabeth "revive" modeli)**
+- Emre'nin bulunduğu bölümlerde oyuncunun canı 0'a indiğinde, kaldırma hazırsa (**bekleme 300 sn [AYAR]**) oyuncu ölmez, **yere düşer**:
+  - Kamera 0,4 sn'de yere iner (göz 45 cm), hafif yan yatar; ekran gri-kırmızı, kalp atışı sesi, bulanık kenarlar.
+  - Silah kullanılamaz, yetenek yok; yalnızca yavaşça bakınabilir ve 60 cm/sn sürünebilir.
+  - Yerdeyken oyuncu hasar almaz; **kan kaybı süresi 25 sn** (ekranda dairesel sayaç). Süre biterse normal ölüm (checkpoint).
+- **Emre'nin kurtarması:**
+  1. Emre koşarak oyuncuya yönelir ("Abi! Dayan, geliyorum!").
+  2. 8 m içine girince bir **EMP bombası** atar: 0,6 sn uçuş, patlamada mavi elektrik küresi + şok dalgası, 1200 cm yarıçap.
+  3. EMP etkisi: alandaki tüm düşmanlar **5 sn sersemler** (titrer, silah indirir, elektrik kıvılcımları), oyuncudan uzağa doğru **itilir** (merkeze yakınlık ile 600–1200 cm/sn itme, yere düşer ve kalkar). Bosslar sersemlemez, yalnızca 1,5 sn yavaşlar.
+  4. Emre oyuncunun yanına diz çöker, 2,5 sn kaldırır (oyuncu ekranında Emre'nin eli uzanır, kamera kalkar).
+  5. Oyuncu %50 can ile kalkar, 2 sn dokunulmazlık.
+- Kaldırma bekleme sürecindeyse (300 sn dolmamışsa) ölüm normaldir. HUD'da küçük bir "Emre — KALDIRMA HAZIR / 4:12" göstergesi vardır.
+- Bölüm 1'de (Emre yok) yere düşme yoktur.
+
+**18.1.4 Canlılık**
+- Boşta: etrafa bakar, silahını kontrol eder, oyuncu uzun süre durursa yorum yapar. Oyuncu ona bakınca bakışlarına karşılık verir (baş takibi).
+- Çatışma barkları: düşman uyarısı, öldürme ("İndirdim!"), oyuncu öldürünce övgü, oyuncu hasar alınca endişe. Aynı bark 20 sn içinde tekrar etmez.
+
+**Test kriterleri:**
+- [ ] Bir arenada Emre en az bir düşmanı öldürür ve oyuncunun nişan konisine 1 sn'den fazla girmez.
+- [ ] Can %35 altına düşünce 2 sn içinde kaynak verme sahnesi başlar; kilit boyunca alınan hasar 0'dır.
+- [ ] Yerdeyken EMP düşmanları sersemletir ve iter; oyuncu %50 canla kalkar; ikinci düşüş 300 sn dolmadan normal ölümdür.
+
+### 18.2 Bosslar: denize düşme ve giriş sinematiği [ZORUNLU]
+- **Denize düşme yasak:** Hiçbir oyuncu karakteri ve hiçbir boss denize/boşluğa düşemez.
+  - Rıhtım ve iskele kenarları görünmez **pawn engelleyici** duvarlarla (Pawn kanalı Block, Visibility Ignore — mermi geçer) çevrilir; 300 cm yüksekliğinde.
+  - Güvenlik ağı: Bir pawn deniz seviyesinin altına inerse (boss ve oyuncu) son güvenli zemin noktasına geri konur (oyuncu: 10 hasar + kısa siyah geçiş; boss: navmesh üzerindeki en yakın noktaya ışınlanır). Boss'un itilmesi/kancayla yer değiştirmesi asla navmesh dışına bitmez.
+- **Boss giriş sinematiği (ilk karşılaşma):**
+  - Oyuncu boss arenasına girdiğinde kontrol 4,5 sn alınır; tüm düşmanlar ve boss beklemede, oyuncu dokunulmaz.
+  - Sinema çubukları (letterbox) 0,3 sn'de açılır. Kamera **alçak açıdan** (bel hizası, yukarı bakar) boss'a yaklaşan bir dolly ile yakın çekim yapar; hafif el kamerası sarsıntısı, alan derinliği.
+  - Boss bir **hükmetme hareketi** yapar (Malik: kancasını yere vurur ve zinciri çeker; Frost: buz kalkanını yere çakar, buhar). Darbe anında kamera sarsıntısı + düşük frekanslı vuruş sesi + müzik vuruşu.
+  - İsim kartı (§8): büyük stilize tipografi, ekranın sol altından kayar: **"KAPTAN 'KANCA' MALİK — LİMANIN SAHİBİ"** / **"WARDEN FROST — BEYAZ SESSİZLİĞİN BEKÇİSİ"**.
+  - Kamera oyuncuya 0,5 sn'de geri döner, çubuklar kapanır, boss saldırıya geçer. Checkpoint'ten tekrar denemede sinematik 1,5 sn'lik kısa sürüme iner ve herhangi bir tuşla geçilebilir.
+
+### 18.3 Bölüm 2 boss enerji duvarı (lazer ızgarası) [ZORUNLU]
+- **Sorun (21.12.2026):** Lazer ızgarası hiçbir şekilde aşılamıyordu; oyuncunun ne yapacağı belirsizdi.
+- **Kural:** Faz 1'deki lazer ızgarası yalnızca Emre'nin 3 terminali hack'lemesiyle iner (§7.2). Hack, yakındaki düşmanlar yüzünden **sonsuza dek duramaz**: muhafız dalgası sırasında hack yavaşlar (×0,4) ama durmaz; Emre hack sırasında saldırıya uğramaz.
+- **Netlik:**
+  - Faz 1 başında Emre: *"Abi, bu lazerler terminallere bağlı! Ben açarım, sen beni koru!"*; VALKYRIE hedef metni: **"EMRE'Yİ KORU — LAZER ŞERİDİ 1/3"**.
+  - Her terminalden lazer şeridine giden yerde parlayan kablo ışıkları; aktif terminalin üstünde dünyaya yerleşik ilerleme halkası (yüzde).
+  - Şerit kapanınca kıvılcım + "ŞERİT KAPANDI" sesi, kalan şerit sayısı HUD'da.
+- **Test:** `ch2play` botu Frost'a erişene kadar ızgarayı aşar; insan oyuncu ilk denemede ne yapacağını 10 sn içinde anlar.
+
+### 18.4 Gökyüzü [ÖNERİLEN → ZORUNLU]
+- Her bölümün kendi gece gökyüzü küresi: prosedürel yıldız alanı (3 katman, farklı parlaklıkta, hafif titreşim), Samanyolu bandı, ay ve hâlesi, yavaş kayan bulut katmanı (yıldızların bir kısmını örter).
+- Bölüm 1 (Paslı Yağmur): yağmur bulutları arasında yer yer açıklık; ay turuncu liman ışıklarının üstünde soğuk mavi kontrast.
+- Bölüm 2 (Beyaz Sessizlik): açık kutup gecesi, yoğun yıldız + yeşil-mor kutup ışıkları (aurora), dış avlularda görünür.
+- Gökyüzü sahneyi aydınlatmaz (yalnızca görsel); pozlama ile yanmaz (emissive ≈ sahne pozlamasına göre ayarlı).
+
+### 18.5 Patlayıcı kırmızı variller [ZORUNLU]
+- Haritalardaki tüm kırmızı variller patlayıcıdır (yakıt etiketi, alev uyarı işareti, hafif hasarlı görünüm).
+- **Tetik:** Herhangi bir kurşun/patlama/yakın dövüş isabeti varili tutuşturur; 0,15 sn sonra patlar (yakındaki variller zincirleme, aralarında 0,25 sn).
+- **Etki [AYAR]:** 650 cm yarıçap. Merkezde 450 hasar, kenarda 120 (doğrusal düşüş, görüş hattı gerekmez ama duvar arkası ×0,3).
+  - Saldırgan, Destek ve Kırılgan sınıfları yarıçapın 2/3'ü içinde **tek patlamada ölür**; ölüm patlama ölümüdür: 2–4 uzuv kopar (patlama yönünde fırlar), gövdede ağır kan, büyük kan patlaması + duvar/zemin sıçratmaları.
+  - Ağır/elit/boss: hasar alır, sendeleyebilir; bosslar ×0,5.
+  - Oyuncu: kendi patlamasından en fazla 60 hasar (yakın), itme.
+- **Görsel ve ses:** Ateş topu, şok halkası, kıvılcım ve yanan parçalar, kara duman sütunu (8 sn), zeminde yanık izi, kısa süreli turuncu ışık; varil gövdesi yırtılmış halde savrulur. Patlama sesi + metal gıcırtısı, kamera sarsıntısı mesafeye göre.
+
+### 18.6 Gore ses efektleri [ZORUNLU]
+- Ayrı ses kümeleri (her biri 4+ varyasyon, rastgele perde ±%8): kemik kırılması/kopması, uzuv parçalanması (ıslak yırtılma), kan fışkırması, kanın yere sıçraması/damlaması, kafa patlaması, et darbesi (kurşun isabeti).
+- Kaynak: ücretsiz, hesap gerektirmeden indirilebilen ve ticari kullanıma izin veren siteler (CC0 / kendi serbest lisansı). Her ses için kaynak + lisans `ThirdPartyLicenses/` içinde kayıt altına alınır.
+- Ses sınıfı SFX, gore sesleri mesafeyle hızlı söner (yakın 25 m), aynı anda en fazla 6 gore sesi.
+
+### 18.7 Gizli öldürme (takedown) animasyonları [ZORUNLU]
+- Arkadan gizli öldürme artık tam bir birinci şahıs sahnesidir (toplam 1,6 sn, oyuncu dokunulmaz):
+  1. Kaelen'in sol eli düşmanın ağzını kapatır/boynunu kavrar (kamera hafifçe düşmana çekilir).
+  2. Sağ el bilek bıçağıyla boyun/kaburgaya saplar (2 varyasyon: boyun, sırt); kan fışkırır, düşman çırpınır.
+  3. Düşman sessizce yere indirilir (kamera aşağı eşlik eder), ragdoll'a geçer.
+- Düşman tarafında senkron tepki animasyonu (kasılma, çırpınma, diz çökme). Oyuncu ve düşman birbirine göre hizalanır (arkada 70 cm).
+- Ses: boğuk nefes, bıçak saplanma, kemik çatırtısı (18.6), sessiz yere iniş.
+
+### 18.8 Glory Kill arayüzü ve animasyonları [ZORUNLU]
+- **Arayüz:** "GLORY KILL (F)" yazısı kaldırılır. Yerine sendeleyen düşmanın başının üstünde dünyaya bağlı bir **infaz işareti**:
+  - Dönen, nabız atan turuncu elmas çerçeve + ortasında tuş glifi [F]; çerçevenin etrafında kalan sendeleme süresini gösteren dairesel bir sayaç.
+  - Menzile (250 cm) girince işaret büyür, beyazlaşır ve hafif "kilit" sesi çalar; menzil dışında yarı saydam.
+  - Ekran kenarındaysa ekran kenarına yapışan bir ok olarak görünür.
+- **Animasyonlar** (§4.8 kütüphanesini günceller, öncelik sırasıyla):
+  1. **Kafa koparma (ön):** sol el kafayı saçından/kaskından kavrar, sağ yumruk göğse çakar, sol el kafayı gövdeden koparır; boyundan kan fışkırması (2 sn), kafa elde kalır sonra atılır.
+  2. **Hidrolik yumruk (ön):** yüze yumruk, kafa patlar.
+  3. **Bıçak (arka):** ense/sırta bilek bıçağı, düşman öne çöker.
+  4. **Uzuv koparma (yan):** kolu yakalayıp omuzdan koparma, kolu düşmana vurma.
+- Kamera: tek ve sert bir kamera hareketi, 0,8–1,1 sn, sonunda 0,15 sn blend ile önceki bakışa döner (§4.8).
+
+### 18.9 Çevre nesnelerinin ölçeği [ZORUNLU]
+- Workbench, masa, sandalye, dolap vb. çevre nesneleri gerçek dünya ölçüsüne getirilir (oyuncu göz yüksekliği 170 cm):
+  - Workbench tezgâh yüzeyi 95 cm, masa 75 cm, sandalye oturağı 45 cm, kapı 210 cm, dolap 180–200 cm.
+- Ölçek, nesnenin mesh sınırlarından otomatik ölçülerek düzeltilir; düzeltme betiği tekrar çalıştırılabilir olmalı.
+
+### 18.10 Diyalog ve müzik dengesi [ZORUNLU]
+- Bir seslendirme çalarken müzik **−9 dB** (×0,35), ortam −4 dB (×0,63) kısılır (ducking). Atak 0,15 sn, bırakma 0,8 sn.
+- Seslendirme sınıfı her zaman 2D, merkezde, sıkıştırmalı ve +2 dB; telsiz konuşmaları hafif bant geçiren filtreli.
+- Ayarlar menüsündeki Ses (Voice) kaydırıcısı ducking'i değiştirmez.
+
+### 18.11 Bölüm 1 binaları [ZORUNLU]
+- Bölüm 1'deki kutu görünümlü binalar Blender'da yeniden modellenir: pencere çerçeveleri ve girintileri, kat silmeleri, çatı parapetleri ve korkulukları, yangın merdivenleri, borular, klima üniteleri, pahlı kenarlar, kapı girintileri ve sundurmalar.
+- Orta detay (bina başına 2–8k üçgen), oyunun mevcut liman malzemeleri (M_PortWeathered) ile uyumlu UV'ler (dünya ölçekli kutu UV).
+- Kaynak dosyalar (.blend + .fbx) repoya yüklenir (`Tools/Content/Models/Buildings/`), içeri aktarma bir betikle yapılır; mevcut binaların konum/boyut/çarpışması korunur.
+
+
 ---
 
-*Doküman sonu. Sürüm 2.0. Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*
+*Doküman sonu. Sürüm 2.1 (21.12.2026: §18 oyun testi revizyonu eklendi). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*

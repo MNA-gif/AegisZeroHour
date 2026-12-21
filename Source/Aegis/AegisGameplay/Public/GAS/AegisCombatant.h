@@ -53,4 +53,6 @@ class AEGISGAMEPLAY_API IAegisCombatant
 public:
 	virtual const UAegisVitalsTuning* GetVitalsTuning() const = 0;
 	virtual void HandleDamageResult(const FAegisDamageResult& Result) = 0;
+	/** A hit is about to kill: return true to keep 1 health instead (GDD §18.1.3 downed state). */
+	virtual bool TryPreventDeath(const FAegisDamageResult& Result) { return false; }
 };

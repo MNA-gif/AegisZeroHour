@@ -10,6 +10,8 @@
 
 class AAegisEnemyBase;
 class UAnimMontage;
+class USoundBase;
+class UAegisSlamFXSettings;
 
 UENUM(BlueprintType)
 enum class EAegisBossAttackType : uint8
@@ -73,6 +75,23 @@ struct AEGISGAMEPLAY_API FAegisBossPhase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bKillsEmre = false;
 };
 
+/** One moment of the intro (GDD §18.2): a montage and / or a sound at Time; the impact shakes the camera and cracks the floor. */
+USTRUCT(BlueprintType)
+struct AEGISGAMEPLAY_API FAegisBossIntroBeat
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Time = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UAnimMontage> Montage;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PlayRate = 1.f;
+	/** The montage starts at this second. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float StartAt = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<USoundBase> Sound;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Volume = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Pitch = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bImpact = false;
+};
+
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisBossData : public UPrimaryDataAsset
 {
@@ -93,6 +112,32 @@ public:
 	/** The boss sends its reinforcements at the player, never anyone else. Max adds alive at the same time. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss") int32 MaxAdds = 4;
 	/** Bosses cannot be glory killed or staggered by the player (GDD §4.5 table). */
+
+	// ----- Intro (GDD §18.2). Distances and heights are in capsule half heights, so every boss size frames the same. -----
+	/** 0 = no intro. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (ClampMin = "0", Units = "s")) float IntroSeconds = 4.5f;
+	/** Second and later tries of the same boss (any key skips it). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (ClampMin = "0.6", Units = "s")) float IntroShortSeconds = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") TArray<FAegisBossIntroBeat> IntroBeats;
+	/** The name card slides in at this time (on the impact). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (ClampMin = "0", Units = "s")) float IntroCardTime = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroStartDistance = 5.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroEndDistance = 2.1f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroStartHeight = -0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroEndHeight = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (Units = "deg")) float IntroOrbit = 26.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroStartFov = 58.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroEndFov = 44.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroFstop = 2.8f;
+	/** He drops in from this high and lands on the impact beat (0 = he just stands there). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (ClampMin = "0", Units = "cm")) float IntroDropHeight = 0.f;
+	/** Scene brightness during the shot (the levels are lit for play: lamps behind the boss burn out in a close-up). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroExposureGain = 0.3f;
+	/** Key light on the boss, from the side of the camera (candela). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroKeyLight = 480.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") FLinearColor IntroKeyColor = FLinearColor(0.75f, 0.87f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") TObjectPtr<UAegisSlamFXSettings> IntroImpactFX;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroImpactRadius = 450.f;
 
 	// ----- Twins (Kastor and Polluks, GDD §6 Ch4) -----
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") bool bTwin = false;

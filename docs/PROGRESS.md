@@ -4,6 +4,38 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
+## OPEN LIST (Karahan, 21.12.2026 request, GDD §18) — work top to bottom, one commit each
+
+1. [done] Feel / gore pass, enemy waves
+2. [done] Emre companion AI 2.0 (§18.1)
+3. [done] Bosses: intro close-up, nobody falls into the sea (§18.2)
+4. [done] Ch2 boss laser grid (§18.3)
+5. [done] Takedown and glory kill animations, execution marker (§18.7, §18.8)
+6. [next] Night sky with stars (§18.4): `Tools/Content/setup_night_sky.py` is written, not run yet
+7. Explosive red barrels (§18.5): actor and content done, `Tools/Env/place_explosive_barrels.py` not run yet
+8. Gore sounds from free, no-login sites (§18.6): candidates found on OpenGameArt (CC0), ask before each download
+9. Prop scale (§18.9)
+10. Dialogue ducking (§18.10): code done, mastered voice lines not imported yet (`import_mastered_vo.py`)
+11. Ch1 buildings remodelled in Blender, models in the repo (§18.11)
+
+---
+
+## 22.12.2026 · Karahan · Playtest revision, part 1: feel, Emre 2.0, bosses, executions
+
+**Done:**
+- **Feel:** steady first-person arms (soft IK), level weapon poses, real recoil and aiming through the sight (`tune_weapon_feel.py`), Wraith 820 RPM, enemy waves in the arenas, fire effects instead of bare lights.
+- **Gore:** textured spatter, exit splatter on walls, blood on the bodies, pools where the body comes to rest. Corpses no longer creep: the limbs of one ragdoll do not push each other any more (at rest after ~1.2 s).
+- **Emre 2.0:** armed and fighting from cover; throws health or ammo with a short camera lock during which the player takes no damage; the player goes down instead of dying, Emre throws an EMP grenade and revives them (300 s cooldown).
+- **Bosses:** intro close-up with a name card; blockers and a safety net keep everybody out of the sea; the laser grid of the Ch2 boss tells the player what to do and cannot stall. The Ch2 pod hall arena no longer locks the route (its leash covers its spawn points).
+- **Executions:** 9 new glory kills (head rip with the head held up to the camera, arm rip, hydraulic fist, neck tear, ...) and 3 animated takedowns. The body is moved and held by the move; the camera follows the target bone. The text prompt is replaced by a marker on the enemy (key, time ring, lock-on, edge arrow; quiet cyan version for takedowns).
+- **Explosive barrel** actor with torn metal pieces, scorch and wreck fire (not placed in the chapters yet).
+
+**Tested (PIE):** `gore` 19/19, `barrel` 12/12, `takedown` 10/10, `glory` 56/56, `upgrade` 17/17, `feel` 11/11, `fparms` 27/27, `weapons` 24/24, `enemy` 17/17, `emre` 29/29, `hud` 20/20, `damage` 11/11, `slam` 17/17, `bossintro` 10/10. Screenshots of every execution looked at.
+
+**Problems:** the chapter suites (ch1, ch1play, ch2, ch2play, bosses, arena) run after the sky and barrels are placed.
+
+---
+
 ## 21.12.2026 · Nebil · Ch2 world pass: facility surfaces, structure, real lamps, yard rim, wayfinding
 
 **Done:** L_Ch2 was a grey box: the same 4-5 cubes and materials everywhere (226 snow floors, 128 diamond plates, 80+ flat concrete walls), lights hanging in the air, a flat beige yard whose surface trees floated over a gap, and no wayfinding. New `Tools/Env/dress_ch2_world.py`, the same recipe as Chapter 1, in parts (each removes only its own actors):

@@ -12,12 +12,14 @@ LOG = os.path.join(PROJECT, "Saved", "Tests", "suites_log.txt")
 st = {"i": 0, "phase": "start", "t": time.time(), "lines": []}
 LEVELS = {"arena": "/Game/Aegis/Levels/Test/L_Test_Arena", "ch1": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
           "ch1play": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
+          "bossintro": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
           "ch1story": "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain",
           "ch2": "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence",
           "ch2play": "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence"}
 # StartPIE without a start transform spawns the pawn at 0,0,0, which is inside the floor in the chapter levels.
 STARTS = {"ch1": {"location": {"x": -17600, "y": 4000, "z": 1300}, "rotation": {"pitch": 0, "yaw": -12, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}}
 STARTS["ch1play"] = STARTS["ch1"]
+STARTS["bossintro"] = {"location": {"x": 17900, "y": -1100, "z": 120}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch1story"] = STARTS["ch1"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch2play"] = STARTS["ch2"]
@@ -39,6 +41,7 @@ def tick(dt):
     try:
         if st["i"] >= len(SUITES):
             unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 0")
+            unreal.SystemLibrary.execute_console_command(None, "aegis.Boss.Intro 1")
             log("ALL DONE")
             unreal.unregister_slate_post_tick_callback(builtins.suite_handle)
             return
@@ -51,7 +54,10 @@ def tick(dt):
             if now - st["t"] < 1.0:
                 return
             want = LEVELS.get(name, DEFAULT)
-            cur = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name().split(".")[0]
+            ew0 = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+            if ew0 is None:   # a level is still loading
+                return
+            cur = ew0.get_path_name().split(".")[0]
             if cur != want:
                 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(want)
                 return
@@ -71,7 +77,7 @@ def tick(dt):
             if os.path.exists(out(name)):
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
-            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0"):   # cvars outlive PIE: never inherit one from a hand-run script
+            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {

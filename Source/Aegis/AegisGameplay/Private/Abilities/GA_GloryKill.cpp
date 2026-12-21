@@ -143,7 +143,7 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	{
 		// The move is keyed for its target bone at StandOff from the eye: place the player from where that bone will be
 		// once the body has turned to its execution facing (bodies lean differently: Kallari's head is far forward).
-		const FVector BoneLocal = Enemy->GetActorTransform().InverseTransformPosition(EnemyMesh->GetBoneLocation(Move->TargetBone));
+		const FVector BoneLocal = Enemy->GetActorTransform().InverseTransformPosition(Enemy->GetExecutionBonePoint(Move->TargetBone));
 		const FVector Facing = Dir == 1 ? -Away : Away;
 		const FVector Bone = Enemy->GetActorLocation() + FRotator(0.f, Facing.Rotation().Yaw, 0.f).RotateVector(BoneLocal);
 		Dest = FVector(Bone.X, Bone.Y, Enemy->GetActorLocation().Z) + Away * Move->StandOff;
@@ -232,6 +232,7 @@ void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Streng
 		Player->ExecutionBlow(Strength);
 		break;
 	case EAegisFPEvent::Gore:
+	case EAegisFPEvent::Grab:
 	{
 		// The piece flies away from the player and up (a head pops up, an arm is torn off to the side).
 		const FVector Fling = (BlowDir + FVector(0.f, 0.f, 0.6f)).GetSafeNormal();
@@ -241,9 +242,16 @@ void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Streng
 			const USkeletalMeshComponent* Mesh = Enemy->GetMesh();
 			Enemy->SpawnWoundFX(Mesh && Mesh->GetBoneIndex(Bone) != INDEX_NONE ? Mesh->GetBoneLocation(Bone) : Enemy->GetActorLocation(), -BlowDir, Strength);
 		}
+		else if (Event == EAegisFPEvent::Grab && Player->GetFPRig())
+		{
+			Player->GetFPRig()->HoldPiece(Enemy->GetLastGib(), Bone);
+		}
 		Player->ExecutionBlow(Strength);
 		break;
 	}
+	case EAegisFPEvent::Throw:
+		if (UAegisFPRigComponent* Rig = Player->GetFPRig()) { Rig->ThrowPiece(); }
+		break;
 	case EAegisFPEvent::Kill:
 		Player->ExecutionStrike();
 		KillTarget();

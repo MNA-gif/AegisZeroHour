@@ -1,6 +1,7 @@
 // GDD §5.3 Mortar / Death blast · AAegisMortarShell
 
 #include "Enemies/AegisMortarShell.h"
+#include "Environment/AegisBreakableProp.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "AegisPlayerCharacter.h"
 #include "Enemies/AegisEnemyBase.h"
@@ -91,6 +92,7 @@ void AAegisMortarShell::Tick(float Dt)
 void AAegisMortarShell::Explode()
 {
 	bExploded = true;
+	AAegisBreakableProp::DamageInRadius(this, GetActorLocation(), Radius, Damage, true);
 	if (const AAegisEnemyBase* Src = Cast<AAegisEnemyBase>(Source.Get())) { UAegisSubtitleSubsystem::CaptionSound(this, Src->GetCombatTuning(), TEXT("Explosion")); }
 	if (const AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{

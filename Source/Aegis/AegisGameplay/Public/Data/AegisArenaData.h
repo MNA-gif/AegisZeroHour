@@ -59,6 +59,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
 	float SpawnInterval = 0.4f;
 
+	/** Not in GDD (Karahan 21.12.2026): pause after a group has arrived before the next group of the same wave may come
+	 *  (a wave comes in readable groups, not as a stream). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
+	float GroupInterval = 4.f;
+
+	/** Not in GDD (Karahan 21.12.2026): the arena sends no new group while the player is farther than this from its
+	 *  start volume (an arena left behind does not keep feeding enemies into the next one). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "cm"))
+	float LeashDistance = 4500.f;
+
 	/** Pause before the first and each next wave. Not in GDD. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
 	float WaveStartDelay = 2.f;

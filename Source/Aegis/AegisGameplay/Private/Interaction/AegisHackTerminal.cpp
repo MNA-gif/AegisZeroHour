@@ -21,6 +21,7 @@ void AAegisHackTerminal::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (bDone) { return; }
+	bBlocked = false;
 	if (!Hacker.IsValid())
 	{
 		for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { Hacker = *It; break; }
@@ -29,13 +30,14 @@ void AAegisHackTerminal::Tick(float Dt)
 	const AActor* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!H || !Player) { return; }
 	const UAegisCompanionTuning* T = H->GetTuning();
-	const bool bPlayerNear = FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < CallRadius;
+	const bool bPlayerNear = bManaged ? bCalled : FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < CallRadius;
 	if (!bAnnounced && bPlayerNear)
 	{
 		bAnnounced = true;
 		H->SayRandom(T->HackStartLines);
 	}
 	if (!bAnnounced) { return; }
+	bHacking = false;
 	if (FVector::Dist2D(H->GetActorLocation(), GetActorLocation()) > T->HackRadius)
 	{
 		// walk (again) to the terminal whenever the player is near: scripted moves or following may have pulled him away
@@ -47,18 +49,18 @@ void AAegisHackTerminal::Tick(float Dt)
 		return;
 	}
 	// the player has to keep the area clear
-	bBlocked = false;
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
 		// A boss is the fight's own threat (GDD §7.2 Frost phase 1: he waits behind the laser next to the terminals).
 		if (!It->IsDead() && !It->GetBoss() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat
 			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) < ProtectRadius) { bBlocked = true; break; }
 	}
-	if (bBlocked) { return; }
-	Progress += Dt;
+	bHacking = true;
+	Progress += Dt * (bBlocked ? BlockedRate : 1.f);
 	if (Progress >= HackSeconds)
 	{
 		bDone = true;
+		bHacking = false;
 		H->SayRandom(T->HackDoneLines);
 		H->bFollowing = true;
 		OnHacked.Broadcast();

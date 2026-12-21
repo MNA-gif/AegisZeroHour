@@ -1,7 +1,7 @@
 import unreal, math
 # GDD §4.8 Glory Kill animations · first-person arms (Karahan 13.12.2026: the main character's arms must be visible,
 # the weapon must move, melee = stock bash). Builds /Game/Aegis/Data/DA_FPRig (UAegisFPRigData): arms, wrist blade,
-# melee / reload moves and the 9 glory kills (Tools/Content/fp_glory_moves.py); sets hand grips and hip-carry view
+# melee / reload moves the 9 glory kills and the 3 takedowns (Tools/Content/fp_glory_moves.py); sets hand grips and hip-carry view
 # offsets on every weapon data and puts DA_FPRig on BP_AegisPlayer. Imports the glory SFX (make_gore_sfx.py).
 # Safe to run again (PIE stopped).
 #
@@ -207,6 +207,7 @@ def build_glory_kills(rig):
     exec(open(src, encoding="utf-8").read(), ns)
     moves = ns["build"](ns["sounds"]())
     rig.set_editor_property("glory_kills", moves)
+    rig.set_editor_property("takedowns", ns["build_takedowns"](ns["sounds"]()))
     print("glory kills:", len(moves), [str(m.get_editor_property("name")) for m in moves])
 
 
@@ -277,3 +278,6 @@ def depth_scale():
 
 
 depth_scale()
+
+# The feel pass (Karahan 21.12.2026) owns the final view offsets, recoil and sights: put them back after the grips above.
+exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "Tools/Env/tune_weapon_feel.py", encoding="utf-8").read(), {})

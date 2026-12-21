@@ -718,3 +718,16 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - `LocalFogVolume` extinction is per metre: 0.9 is a total white-out, ~0.07 leaves about 25 m of sight. Changing it on the PIE copy does not show; change it in the editor and restart PIE.
 - Editor windows floating over the Output Log "Cmd" field swallow the clicks meant for it: move them away before typing `py ...` commands.
 - `run_suites.py` hangs in the "start" phase when `NavigationSystemV1.is_navigation_being_built_or_locked` stays True (seen after many PIE starts and level saves in one session, nothing being built): restart the editor.
+- Ragdoll limbs must ignore `ECC_PhysicsBody`: with limb self-collision a corpse keeps creeping at ~2 m/s for seconds (the "breakdance"); without it, it rests after ~1.2 s.
+- Characters, armour plates, gibs and Emre need `bReceivesDecals = false`, or the blood on the floor is projected onto them.
+- A hit-stop puts the global time dilation back to 1: a script that freezes a moment for a screenshot must set the dilation every tick.
+- A body held in an execution must not play flinch montages, stagger poses or hit flashes (`bHeldInExecution`).
+- First-person hands raised above the camera (or closer than ~45 cm) stretch the sleeve into spikes; strike at camera height -3..-7 cm.
+- Tripo enemies stand 90 degrees turned in their reference pose compared to the animations: compare the posed bone with the reference bone before orienting a gib.
+- `GWhiteTexture` in the UI module needs RenderCore in `AegisUI.Build.cs`; `FCanvasTextItem` needs a real font (`FSlateFontInfo(HUDData->CardFont, size)`).
+- `get_pose_at_frame` is empty in PIE; `LaunchCharacter` does nothing in MOVE_None; the floor of L_Test_Movement ends near y 3400.
+- Sight checks from the muzzle fail behind low cover: trace from the eyes. A TextRender with yaw 0 is read from +X.
+- An arena's leash must cover its own spawn points (Ch2 pod hall soft lock: it was measured from the start volume only).
+- Decal materials: set the blend mode before the decal domain (a decal may not be opaque).
+- ElevenLabs voice lines arrive at about -27 LUFS: master them with `Tools/Content/master_vo.py`, or music drowns them.
+- In a PIE test, reload before aiming: a reload between the aim and the shot (2 s) leaves the enemy time to change its pose.

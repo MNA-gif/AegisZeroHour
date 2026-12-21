@@ -5,6 +5,9 @@
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Data/AegisWeaponData.h"
 #include "AegisPlayerCharacter.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Enemies/AegisGib.h"
+#include "Data/AegisEnemyData.h"
 #include "AegisCharacterMovementComponent.h"
 #include "AegisGameplay.h"
 #include "Animation/AnimSequence.h"
@@ -12,6 +15,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "ReferenceSkeleton.h"
@@ -116,6 +120,14 @@ void UAegisFPRigComponent::BeginPlay()
 	{
 		MoveComp->OnDashStarted.AddUniqueDynamic(this, &UAegisFPRigComponent::NotifyDash);
 	}
+}
+
+void UAegisFPRigComponent::SetRigHidden(bool bHide)
+{
+	if (bRigHidden == bHide) { return; }
+	bRigHidden = bHide;
+	if (Arms) { Arms->SetHiddenInGame(bHide, true); }
+	if (AAegisWeaponBase* W = GetWeapon(); W && W->GetViewMesh()) { W->GetViewMesh()->SetHiddenInGame(bHide, true); }
 }
 
 AAegisWeaponBase* UAegisFPRigComponent::GetWeapon() const
@@ -420,6 +432,7 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, 
 		return false;
 	}
 	Move = InMove;
+	bTrackLook = Target != nullptr;
 	bMoveActive = true;
 	MoveTime = 0.f;
 	NextEvent = 0;
@@ -431,6 +444,7 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, 
 
 void UAegisFPRigComponent::StopMove()
 {
+	ThrowPiece();
 	bMoveActive = false;
 	MoveTarget.Reset();
 }
@@ -446,6 +460,88 @@ void UAegisFPRigComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	UpdateMove(DeltaTime);
 	UpdateMotion(DeltaTime);
 	UpdateArms();
+	UpdateHeldPiece(DeltaTime);
+}
+
+void UAegisFPRigComponent::HoldPiece(AAegisGib* Gib, FName Bone)
+{
+	ThrowPiece();
+	if (!Gib || !Gib->GetPiece() || !Camera) { return; }
+	HeldPiece = Gib;
+	HeldTime = 0.f;
+	NextDrip = 0.f;
+	UStaticMeshComponent* Piece = Gib->GetPiece();
+	Piece->SetSimulatePhysics(false);
+	Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Same draw space as the arms: it stays in the hand and never sinks into a wall.
+	Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+	HeldRotInCamera = Camera->GetComponentQuat().Inverse() * Piece->GetComponentQuat();
+	HeldRotShown = HeldRotInCamera;
+	const AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get());
+	const USkeletalMeshComponent* Mesh = Enemy ? Enemy->GetMesh() : nullptr;
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	const int32 Index = Asset ? Asset->GetRefSkeleton().FindBoneIndex(Bone) : INDEX_NONE;
+	if (Bone == TEXT("head") && Index != INDEX_NONE && Enemy->GetEnemyData())
+	{
+		// The rotation it would have on an upright body that looks straight at the camera.
+		FQuat Ref = FQuat::Identity;
+		for (int32 i = Index; i != INDEX_NONE; i = Asset->GetRefSkeleton().GetParentIndex(i)) { Ref = Asset->GetRefSkeleton().GetRefBonePose()[i].GetRotation() * Ref; }
+		// Some models (Tripo) stand 90 degrees turned in their reference pose compared to the animations.
+		const FQuat Posed = Mesh->GetComponentQuat().Inverse() * Mesh->GetBoneQuaternion(Bone);
+		const float Turn = FMath::GridSnap((Posed * Ref.Inverse()).Rotator().Yaw, 90.0);
+		const FQuat PieceInBone = Mesh->GetBoneQuaternion(Bone).Inverse() * Piece->GetComponentQuat();
+		HeldRotShown = FRotator(6.f, 168.f, -7.f).Quaternion() * FRotator(0.f, Enemy->GetEnemyData()->MeshYaw + Turn, 0.f).Quaternion() * Ref * PieceInBone;
+	}
+	Gib->SetLifeSpan(20.f);
+}
+
+void UAegisFPRigComponent::ThrowPiece()
+{
+	AAegisGib* Gib = HeldPiece.Get();
+	HeldPiece.Reset();
+	if (!Gib || !Gib->GetPiece() || !Camera) { return; }
+	UStaticMeshComponent* Piece = Gib->GetPiece();
+	Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
+	Piece->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Piece->SetSimulatePhysics(true);
+	const FQuat C = Camera->GetComponentQuat();
+	Piece->SetPhysicsLinearVelocity(C.RotateVector(FVector(260.f, -330.f, 90.f)));
+	Piece->SetPhysicsAngularVelocityInDegrees(C.RotateVector(FVector(-420.f, 160.f, 240.f)));
+}
+
+void UAegisFPRigComponent::TrackTarget(float DeltaTime)
+{
+	// A staggered body is bent over and the hands pull it around: look at it, not at the horizon behind it.
+	const AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get());
+	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(GetOwner());
+	if (!bTrackLook || !Enemy || !P || !P->IsInGloryKill() || !Camera || !Enemy->GetMesh() || Enemy->GetMesh()->GetBoneIndex(Move.TargetBone) == INDEX_NONE) { return; }
+	if (Enemy->IsDead() || HeldPiece.IsValid()) { bTrackLook = false; return; }
+	const FVector To = Enemy->GetMesh()->GetBoneLocation(Move.TargetBone) - Camera->GetComponentLocation();
+	const float Flat = FMath::Max(35.f, static_cast<float>(To.Size2D()));
+	const float Angle = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(To.Z), Flat));
+	P->SetExecutionLookPitch(FMath::Clamp(Angle + FMath::Clamp(Move.LookPitch, -14.f, 0.f), -58.f, 18.f), DeltaTime);
+}
+
+void UAegisFPRigComponent::UpdateHeldPiece(float DeltaTime)
+{
+	AAegisGib* Gib = HeldPiece.Get();
+	if (!Gib || !Camera) { return; }
+	HeldTime += DeltaTime;
+	UStaticMeshComponent* Piece = Gib->GetPiece();
+	const FTransform Cam(Camera->GetComponentQuat(), Camera->GetComponentLocation());
+	// It swings a little under the fist.
+	const float Swing = 14.f * FMath::Exp(-2.2f * HeldTime) * FMath::Sin(HeldTime * 13.f);
+	const FQuat Rot = Cam.GetRotation() * FRotator(Swing * 0.6f, 0.f, Swing).Quaternion()
+		* FQuat::Slerp(HeldRotInCamera, HeldRotShown, FMath::SmoothStep(0.f, 0.14f, HeldTime));
+	const FVector Centre = Cam.TransformPosition(HandCamL.GetLocation() + Move.HoldOffset);
+	const FVector LocalCentre = Piece->GetStaticMesh() ? Piece->GetStaticMesh()->GetBounds().Origin * Piece->GetComponentScale() : FVector::ZeroVector;
+	Piece->SetWorldLocationAndRotation(Centre - Rot.RotateVector(LocalCentre), Rot, false, nullptr, ETeleportType::TeleportPhysics);
+	NextDrip -= DeltaTime;
+	if (NextDrip <= 0.f)
+	{
+		NextDrip = 0.07f;
+		if (const AAegisEnemyBase* E = Cast<AAegisEnemyBase>(MoveTarget.Get())) { E->SpawnWoundFX(Centre - FVector(0.f, 0.f, 12.f), FVector::DownVector, 0.35f); }
+	}
 }
 
 void UAegisFPRigComponent::UpdateMove(float DeltaTime)
@@ -492,6 +588,16 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 		MoveHide = Hide;
 		float Unused;
 		CamMove = PoseAt(Playing->Camera, T, Unused);
+		if (bMoveActive && Move.Body.Num() > 0)
+		{
+			// Before the hands: their target keys follow the body that is being pulled around.
+			if (AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get()))
+			{
+				const FTransform B = PoseAt(Move.Body, T, Unused);
+				Enemy->SetExecutionBody(GetOwner()->GetActorLocation(), B.GetLocation(), B.Rotator());
+			}
+		}
+		if (bMoveActive) { TrackTarget(DeltaTime); }
 		BladeOut = ScalarAt(Playing->Blade, T);
 	}
 	else
@@ -599,14 +705,21 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	}
 	const FRotator LookDelta = (Control - LastControl).GetNormalized();
 	LastControl = Control;
+	// Look speed low-passed first: mouse deltas per frame are noisy and would shake the weapon (Karahan 21.12.2026).
+	const float Filter = FMath::Min(1.f, DeltaTime * D.MotionFilterSpeed);
+	FilteredLookSpeed = FilteredLookSpeed + (FRotator(LookDelta.Pitch / DeltaTime, LookDelta.Yaw / DeltaTime, 0.f) - FilteredLookSpeed) * Filter;
 	const FRotator SwayTarget(
-		FMath::Clamp(-LookDelta.Pitch / DeltaTime * D.SwayLag, -D.SwayMax, D.SwayMax),
-		FMath::Clamp(-LookDelta.Yaw / DeltaTime * D.SwayLag, -D.SwayMax, D.SwayMax),
-		FMath::Clamp(-LookDelta.Yaw / DeltaTime * D.SwayLag * 0.6f, -D.SwayMax, D.SwayMax));
+		FMath::Clamp(-FilteredLookSpeed.Pitch * D.SwayLag, -D.SwayMax, D.SwayMax),
+		FMath::Clamp(-FilteredLookSpeed.Yaw * D.SwayLag, -D.SwayMax, D.SwayMax),
+		FMath::Clamp(-FilteredLookSpeed.Yaw * D.SwayLag * 0.6f, -D.SwayMax, D.SwayMax));
 	Sway = FMath::RInterpTo(Sway, SwayTarget, DeltaTime, D.SwaySpeed);
 
 	// --- inertia: the weapon lags against the acceleration
-	const FVector Accel = (LocalVel - LastLocalVelocity) / DeltaTime;
+	// Acceleration from the low-passed WORLD velocity, then turned into view space: turning while running no longer
+	// reads as a sideways acceleration, and frame-time noise does not shake the arms (Karahan 21.12.2026).
+	const FVector PrevFiltered = FilteredVelocity;
+	FilteredVelocity = FilteredVelocity + (Vel - FilteredVelocity) * Filter;
+	const FVector Accel = Yaw.UnrotateVector((FilteredVelocity - PrevFiltered) / DeltaTime);
 	LastLocalVelocity = LocalVel;
 	const FVector InertiaTarget = (-Accel * D.InertiaScale).GetClampedToMaxSize(D.InertiaMax);
 	Inertia = FMath::VInterpTo(Inertia, FVector(InertiaTarget.X, InertiaTarget.Y, 0.f), DeltaTime, 10.f);
@@ -644,16 +757,15 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 
 	SlideAlpha = FMath::FInterpTo(SlideAlpha, bSliding ? 1.f : 0.f, DeltaTime, 10.f);
 	CrouchAlpha = FMath::FInterpTo(CrouchAlpha, (MoveComp->IsCrouching() && !bSliding) ? 1.f : 0.f, DeltaTime, 10.f);
-	const bool bAiming = Weapon && Weapon->IsAiming();
-	const float Steady = bAiming ? 0.25f : 1.f;   // aiming keeps the sights still
+	const float Steady = Weapon ? FMath::Lerp(1.f, D.AimSteady, Weapon->GetAimAlpha()) : 1.f;   // aiming keeps the sights still
 
 	WeaponLoc = (BobLoc + Inertia + AirOffset + SpringPos + D.SlideOffset * SlideAlpha + D.CrouchOffset * CrouchAlpha) * Steady
 		+ FVector(0.f, Sway.Yaw * D.SwayShift, Sway.Pitch * D.SwayShift) * Steady
-		+ D.EquipOffset * Equip + MoveWeaponLoc + D.HiddenWeaponOffset * MoveHide;
+		+ D.EquipOffset * Equip + MoveWeaponLoc + D.HiddenWeaponOffset * FMath::Max(MoveHide, ExternalHide);
 	WeaponRot = FRotator(
-		(BobRot.Pitch + Sway.Pitch + AirPitchNow) * Steady + D.SlideRotation.Pitch * SlideAlpha + D.EquipRotation.Pitch * Equip + MoveWeaponRot.Pitch + D.HiddenWeaponRotation.Pitch * MoveHide,
-		(BobRot.Yaw + Sway.Yaw) * Steady + D.SlideRotation.Yaw * SlideAlpha + D.EquipRotation.Yaw * Equip + MoveWeaponRot.Yaw + D.HiddenWeaponRotation.Yaw * MoveHide,
-		(BobRot.Roll + Sway.Roll + StrafeRollNow * D.StrafeRoll) * Steady + D.SlideRotation.Roll * SlideAlpha + D.EquipRotation.Roll * Equip + MoveWeaponRot.Roll + D.HiddenWeaponRotation.Roll * MoveHide);
+		(BobRot.Pitch + Sway.Pitch + AirPitchNow) * Steady + D.SlideRotation.Pitch * SlideAlpha + D.EquipRotation.Pitch * Equip + MoveWeaponRot.Pitch + D.HiddenWeaponRotation.Pitch * FMath::Max(MoveHide, ExternalHide),
+		(BobRot.Yaw + Sway.Yaw) * Steady + D.SlideRotation.Yaw * SlideAlpha + D.EquipRotation.Yaw * Equip + MoveWeaponRot.Yaw + D.HiddenWeaponRotation.Yaw * FMath::Max(MoveHide, ExternalHide),
+		(BobRot.Roll + Sway.Roll + StrafeRollNow * D.StrafeRoll) * Steady + D.SlideRotation.Roll * SlideAlpha + D.EquipRotation.Roll * Equip + MoveWeaponRot.Roll + D.HiddenWeaponRotation.Roll * FMath::Max(MoveHide, ExternalHide));
 	if (Weapon)
 	{
 		Weapon->SetProceduralOffset(WeaponLoc, WeaponRot);
@@ -746,6 +858,13 @@ void UAegisFPRigComponent::SolveArm(const FArm& Arm, const FTransform& TargetMes
 	const float Reach = Arm.L1 + Arm.L2;
 	float Dist = ToT.Size();
 	const FVector Dir = Dist > 1e-3f ? ToT / Dist : FVector::ForwardVector;
+	// Soft IK (Karahan 21.12.2026): ease into full reach instead of a hard clamp (the elbow is unstable near straight).
+	const float SoftStart = Reach * (RigData ? RigData->SoftReachStart : 0.88f);
+	if (Dist > SoftStart)
+	{
+		const float Span = Reach * 0.995f - SoftStart;
+		Dist = SoftStart + Span * (1.f - FMath::Exp(-(Dist - SoftStart) / FMath::Max(1e-3f, Span)));
+	}
 	Dist = FMath::Clamp(Dist, FMath::Abs(Arm.L1 - Arm.L2) + 0.1f, Reach * 0.9995f);
 	const float A = (Arm.L1 * Arm.L1 - Arm.L2 * Arm.L2 + Dist * Dist) / (2.f * Dist);
 	const float H = FMath::Sqrt(FMath::Max(0.f, Arm.L1 * Arm.L1 - A * A));

@@ -640,6 +640,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollMaxSpeed = 1100.f;
 	/** High-friction, no-bounce material for the corpse (bodies grip the floor instead of sliding). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") TObjectPtr<class UPhysicalMaterial> RagdollPhysMaterial;
+	/** Not in GDD (Karahan 21.12.2026): the ragdoll is frozen in its pose this long after death (no twitching corpses); 0 = never. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "s")) float RagdollFreezeTime = 3.f;
+	/** Not in GDD (Karahan 21.12.2026): a hit jolts the body physically (partial physics blend from HitReactBone down). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") FName HitReactBone = TEXT("spine_01");
+	/** Physics blend weight right after a hit (0 = off) and how long it takes to fade back to the animation. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", ClampMax = "1")) float HitReactBlend = 0.45f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0.01", Units = "s")) float HitReactTime = 0.28f;
+	/** Push on the hit bone per hit (cm/s, velocity change), scaled by damage / 20 (clamped 0.5..2.5). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitReactImpulse = 380.f;
 	/** Blood: 0 = red blood only, 1 = cybernetic fluid only (the mix of both sprays from wounds). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float CyberFluidShare = 0.3f;
 	/** Blood amount scale for this enemy (bigger bodies bleed more). */

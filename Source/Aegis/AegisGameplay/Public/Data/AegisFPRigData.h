@@ -41,6 +41,10 @@ enum class EAegisFPEvent : uint8
 	Fire,
 	/** Only plays Sound. */
 	Sound,
+	/** GDD §18.8: like Gore, but the piece stays in the left hand (a torn-off head or arm). */
+	Grab,
+	/** The held piece is thrown away. */
+	Throw,
 };
 
 USTRUCT(BlueprintType)
@@ -110,6 +114,11 @@ struct FAegisFPMove
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") float LookPitch = -8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPPoseKey> Weapon;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPPoseKey> Camera;
+	/** GDD §18.8: the target's body, moved with the hands. Location: X away from the player, Y right, Z up (cm); Rotation turns
+	 *  it about its feet: Pitch + = leans toward the player, Yaw = twisted, Roll + = to the right. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPPoseKey> Body;
+	/** Where the held piece hangs: camera-space offset of its centre from the left hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") FVector HoldOffset = FVector(2.f, 3.f, -13.f);
 	/** Empty = the hand stays on its grip. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPHandKey> RightHand;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPHandKey> LeftHand;
@@ -159,6 +168,9 @@ public:
 	/** How much the elbow follows the grip pose's elbow (taken relative to the hand) instead of the fixed poles above:
 	 *  1 = the forearm rolls exactly as in the grip animation, so the glove cuff never twists apart. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ElbowFromGripPose = 0.85f;
+	/** Not in GDD (Karahan 21.12.2026): soft IK. Past this share of the arm's reach the hand eases toward full reach
+	 *  instead of snapping the arm straight (a nearly straight two-bone arm makes the elbow jump with every bob). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0.5", ClampMax = "1")) float SoftReachStart = 0.88f;
 	/** Share of the hand's roll given to the forearm twist bones (smooth wrists). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ForearmTwistShare = 0.5f;
 	/** The support hand closes its fingers like the grip hand (mirrored), with the index finger wrapped like the middle
@@ -202,6 +214,11 @@ public:
 	/** Weapon push against the acceleration (cm per cm/s^2). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway", meta = (ClampMin = "0")) float InertiaScale = 0.0005f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway", meta = (ClampMin = "0", Units = "cm")) float InertiaMax = 4.f;
+	/** Not in GDD (Karahan 21.12.2026): smoothing of the velocity / look speed the inertia and sway are made from (1/s);
+	 *  raw per-frame values carry mouse and frame-time noise that shakes the arms. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway", meta = (ClampMin = "1")) float MotionFilterSpeed = 18.f;
+	/** Share of bob / sway / inertia left while looking through the sights. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway", meta = (ClampMin = "0", ClampMax = "1")) float AimSteady = 0.1f;
 	/** Roll at full strafe speed, degrees (weapon); CameraStrafeRoll for the camera. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway") float StrafeRoll = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sway") float CameraStrafeRoll = 0.9f;
@@ -249,4 +266,6 @@ public:
 	/** GDD §4.8: 3 directions x 3 variations: index = direction * 3 + variation.
 	 *  Direction 0 front, 1 back, 2 air; variation 0 wrist blade, 1 hydraulic fist, 2 weapon stock. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> GloryKills;
+	/** GDD §4.9 / §18.7: silent takedowns from behind; one that was not just played is picked. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> Takedowns;
 };

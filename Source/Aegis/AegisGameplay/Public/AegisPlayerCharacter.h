@@ -34,6 +34,7 @@ class AAegisEnemyBase;
 class UAegisFeelTuning;
 class UAegisFPRigComponent;
 class UAegisFPRigData;
+class UAegisPlayerAssistComponent;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisDamagedSignature, const FAegisDamageResult&, Result);
@@ -74,6 +75,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat")
 	const UAegisCombatTuning* GetCombatTuning() const { return CombatTuning; }
 
+	/** GDD §18.1: Emre's help on the player's side (supply lock, downed state, revive). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Assist") UAegisPlayerAssistComponent* GetAssist() const { return Assist; }
+	/** No shooting / abilities now: glory kill, takedown, downed, Emre's supply lock. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") bool IsActionLocked() const;
 	/** True while UGA_GloryKill runs (State.Invulnerable.Execution). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat")
 	bool IsInGloryKill() const;
@@ -147,6 +152,10 @@ public:
 	/** One blow of an animated execution (Strength 1 = a full ExecutionStrike's punch). */
 	void ExecutionBlow(float Strength);
 	/** Turns the control rotation to To in Time seconds (back from the execution). */
+	/** GDD §18.8: the execution camera follows the target bone up and down (bodies crouch and are pulled around). */
+	void SetExecutionLookPitch(float Pitch, float DeltaSeconds);
+	/** Name of the key bound to the execution action ("F"). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") FString GetExecuteKeyName() const;
 	void StartControlBlend(const FRotator& To, float Time);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetLastExecutionVariant() const { return LastExecutionVariant; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") bool IsExecutionMoving() const { return ExecMoveTime < ExecMoveDuration; }
@@ -157,6 +166,7 @@ public:
 	// IAegisCombatant
 	virtual const UAegisVitalsTuning* GetVitalsTuning() const override { return VitalsTuning; }
 	virtual void HandleDamageResult(const FAegisDamageResult& Result) override;
+	virtual bool TryPreventDeath(const FAegisDamageResult& Result) override;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetHealth() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Vitals") float GetArmor() const;
@@ -273,6 +283,8 @@ protected:
 	/** First-person arms + weapon motion + melee / reload / glory kill moves. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|FP")
 	TObjectPtr<UAegisFPRigComponent> FPRig;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Assist")
+	TObjectPtr<UAegisPlayerAssistComponent> Assist;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|GAS")
 	TObjectPtr<UAbilitySystemComponent> AbilitySystem;

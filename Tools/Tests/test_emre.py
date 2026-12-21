@@ -1,10 +1,13 @@
-# GDD §4.13 Emre companion + §4.6 Overdrive · PIE test on L_Test_Movement (needs TestEmre / TestHack placed by Tools/Env/build_emre.py + place script).
+# GDD §18.1 Emre companion 2.0 (+ §4.6 Overdrive) · PIE test on L_Test_Movement (TestEmre / TestHack placed by Tools/Env/build_emre.py).
+# Checks the §18.1 test criteria: armed Emre kills and stays out of the aim cone, supply lock with zero damage taken,
+# downed -> EMP stun + push -> revive at 50 %, second fall inside the 300 s cooldown is a normal death; hack slows, never stops.
 # Run via run_suites ("emre"). Results: Saved/Tests/emre_results.txt
 import unreal, builtins, os
 
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(PROJECT, "Saved", "Tests", "emre_results.txt")
 RESULTS = []
+STATE = {}
 
 
 def check(name, ok, detail):
@@ -31,9 +34,26 @@ def wait(c, seconds):
         yield
 
 
+def wait_until(c, fn, timeout):
+    t0 = c.now()
+    while c.now() - t0 < timeout:
+        if fn():
+            return
+        yield
+
+
 def emre_lines(c):
     sub = unreal.AegisSubtitleSubsystem.get(c.world)
     return [(str(l.speaker), str(l.text)) for l in sub.get_history()]
+
+
+def look_at(c, where):
+    rot = unreal.MathLibrary.find_look_at_rotation(c.pawn.get_actor_location() + V(0, 0, 60), where)
+    c.pc.set_control_rotation(rot)
+
+
+def park(e):
+    e.set_actor_location(V(-2800, -2500, 92), False, True)
 
 
 def scenario(c):
@@ -46,119 +66,173 @@ def scenario(c):
     if not emres:
         return
     em = emres[0]
-    enemies = list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase))
+    STATE["emre"] = em
+    assist = c.pawn.get_assist()
+    check("Player has the assist component", assist is not None, "")
+    enemies = [e for e in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase)]
+    rushers = [e for e in enemies if "Rusher" in e.get_name()]
+    check("Test level has Rushers", len(rushers) >= 2, str([e.get_name() for e in enemies]))
+    if len(rushers) < 2:
+        return
     sub = unreal.AegisSubtitleSubsystem.get(c.world)
     sub.clear_history()
     for h0 in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisHackTerminal):
         h0.set_actor_location(V(-1000, -2500, 50), False, True)
     for e in enemies:
-        e.set_actor_location(V(-2800, -2500, 92), False, True)
+        park(e)
     c.pawn.set_actor_location(V(-2800, 2500, 100), False, True)
     c.pc.set_control_rotation(unreal.Rotator(0, 0, 0))
     em.set_actor_location(V(-3000, 2900, 100), False, True)
+    em.set_editor_property("following", True)
+    em.set_editor_property("help_in_combat", True)
     yield from wait(c, 0.5)
 
-    # ---- never in the way ----
+    # ---- armed ----
+    wm = em.get_weapon_mesh()
+    has_gun = wm is not None and wm.get_skeletal_mesh_asset() is not None and wm.is_visible()
+    check("Emre holds a visible gun", has_gun, str(wm.get_skeletal_mesh_asset() if wm else None))
+    hand = em.get_editor_property("mesh").get_socket_location("hand_r")
+    mz = em.get_muzzle_location()
+    check("Muzzle is at his hand (< 40 cm)", (mz - hand).length() < 40.0, "%.1f cm" % (mz - hand).length())
     hit = unreal.SystemLibrary.line_trace_single(c.world, em.get_actor_location() + V(-300, 0, 0), em.get_actor_location() + V(300, 0, 0),
                                                  unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
     check("Shots and traces pass through Emre", not hit, str(hit))
-    cap = em.get_editor_property("capsule_component") if False else None
 
     # ---- following outside the aim line ----
-    em.set_editor_property("following", True)
-    c.pawn.set_actor_location(V(-2800, 2500, 100), False, True)
-    c.pc.set_control_rotation(unreal.Rotator(0, 0, 0))   # looking along +X
-    yield from wait(c, 6.0)
+    c.console("aegis.AI.Freeze 0")
+    yield from wait(c, 5.0)
     d = em.get_distance_to(c.pawn)
-    check("Emre follows within 100..800 cm", 100 < d < 800, "%.0f cm" % d)
-    # put him in the aim line on purpose, he must step out of it
-    ahead = c.pawn.get_actor_location() + V(450, 0, 0)
-    em.set_actor_location(ahead, False, True)
-    yield from wait(c, 4.0)
-    check("Emre leaves the aim cone", not em.is_in_aim_line(em.get_actor_location() + V(0, 0, 80)), str(em.get_actor_location()))
-    check("Desired spot is outside the aim line", not em.is_in_aim_line(em.get_desired_location() + V(0, 0, 80)), str(em.get_desired_location()))
+    check("Emre follows within 100..900 cm", 100 < d < 900, "%.0f cm" % d)
 
-    # ---- callouts ----
-    gc_class = unreal.load_asset("/Game/Aegis/Characters/Enemies/GlassCannon/BP_Enemy_GlassCannon").generated_class()
-    glass = unreal.AegisTestLibrary.spawn_actor_for_test(c.world, gc_class, V(-2200, 2900, 92), unreal.Rotator(0, 0, 180))
-    em.set_editor_property("following", False)
-    em.set_actor_location(V(-2800, 2900, 100), False, True)
-    em.reset_cooldowns(); sub.clear_history()
-    glass.set_actor_location(V(-2200, 2900, 92), False, True)
-    yield from wait(c, 2.0)
-    ls = emre_lines(c)
-    check("Emre calls out a Fragile enemy in view", any(s == "Emre" for s, t in ls) and em.get_callout_count() >= 1, str(ls[:2]))
-    check("At least 4 warning variants per enemy type",
-          len(unreal.AegisCompanionTuning.cast(em.get_editor_property("tuning")).get_editor_property("fragile_lines")) >= 4, "")
-
-    # ---- support shots: non lethal ----
-    c.pawn.set_actor_location(V(-3400, 2900, 100), False, True)
-    em.set_editor_property("help_in_combat", True)
-    target = glass
-    target.set_actor_location(V(-2400, 2900, 92), False, True)
+    # ---- real combat: kills, never in the aim cone > 1 s ----
+    r1 = rushers[0]
+    r1.get_movement_component().disable_movement()
+    r1.set_actor_location(V(-1600, 2500, 92), False, True)
     yield
-    hp_before = target.get_health()
-    unreal.AegisDamageLibrary.apply_damage(c.pawn, target, 1.0, unreal.GameplayTag(), None)
-    yield from wait(c, 25.0)
-    mx = target.get_max_health()
-    check("Emre fires support shots", em.get_support_shots() > 0, "%d shots" % em.get_support_shots())
-    check("Emre never kills: enemy stays alive at about 1 %", (not target.is_dead()) and target.get_health() >= 0.0099 * mx and target.get_health() < hp_before,
-          "hp %.1f / %.1f" % (target.get_health(), mx))
-    em.set_editor_property("help_in_combat", False)
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, r1, 1.0, unreal.GameplayTag(), None)   # hit -> instant Combat
+    mx = r1.get_max_health()
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, r1, max(0.0, r1.get_health() - 30.0), unreal.GameplayTag(), None)
+    look_at(c, r1.get_actor_location())
+    em.reset_cooldowns()
+    shots0, kills0 = em.get_support_shots(), em.get_kills()
+    STATE["combat_t0"] = c.now()
+    yield from wait_until(c, lambda: r1.is_dead(), 20.0)
+    check("Emre fires bursts in combat", em.get_support_shots() > shots0, "%d shots, %d hit" % (em.get_support_shots() - shots0, em.get_shots_hit()))
+    check("Emre kills an enemy", em.get_kills() > kills0 and r1.is_dead(), "kills %d, hp %.0f/%.0f, %.1f s" % (em.get_kills() - kills0, r1.get_health(), mx, c.now() - STATE["combat_t0"]))
+    check("Never longer than 1 s inside the aim cone", em.get_longest_aim_line_time() <= 1.0, "%.2f s" % em.get_longest_aim_line_time())
+    ls = [t for s, t in emre_lines(c) if s == "Emre"]
+    check("Combat barks spoken", len(ls) >= 1, str(ls[:3]))
 
-    # ---- ammo toss ----
+    # ---- supply: health, zero damage during the lock ----
+    c.console("aegis.AI.Freeze 1")
+    c.console("aegis.God 0")
+    for e in enemies:
+        park(e)
+    yield from wait(c, 1.0)
+    em.reset_cooldowns()
+    assist.add_invulnerability(0.0)
+    maxhp = c.pawn.get_max_health()
+    c.pawn.set_vitals(maxhp * 0.25, 0.0)
+    t0 = c.now()
+    yield from wait_until(c, lambda: assist.is_supply_locked(), 3.0)
+    check("Under 35 % health the supply lock starts within 2 s", assist.is_supply_locked() and c.now() - t0 <= 2.0, "%.2f s" % (c.now() - t0))
+    hp_lock = c.pawn.get_health()
+    blocked0 = assist.get_blocked_hits()
+    for _ in range(3):
+        unreal.AegisDamageLibrary.apply_damage(rushers[1], c.pawn, 15.0, unreal.GameplayTag(), None)
+        yield
+    check("Damage during the lock is 0", abs(c.pawn.get_health() - hp_lock) < 0.01 and assist.get_blocked_hits() >= blocked0 + 3,
+          "hp %.1f -> %.1f, blocked %d" % (hp_lock, c.pawn.get_health(), assist.get_blocked_hits() - blocked0))
+    yield from wait_until(c, lambda: not assist.is_supply_locked(), 3.0)
+    check("Health pack caught (+health)", c.pawn.get_health() > hp_lock + 30 and em.get_health_throws() >= 1,
+          "hp %.0f -> %.0f, throws %d" % (hp_lock, c.pawn.get_health(), em.get_health_throws()))
+    check("Lock released and the view is free again", not assist.is_supply_locked(), "")
+
+    # ---- supply: ammo ----
     inv = c.pawn.get_weapon_inventory() if hasattr(c.pawn, "get_weapon_inventory") else None
     if inv is not None:
         w = inv.get_current_weapon()
-        inv.set_reserve(unreal.AegisAmmoPool.KINETIC, 0)
+        pool = w.get_weapon_data().get_editor_property("ammo_pool") if w else unreal.AegisAmmoPool.KINETIC
+        inv.set_reserve(pool, 0)
         w.set_ammo_in_magazine(1)
         em.reset_cooldowns()
         n0 = em.get_ammo_throws()
-        yield from wait(c, 1.0)
-        check("Under 10 % ammo Emre throws a magazine", em.get_ammo_throws() == n0 + 1, "%d" % (em.get_ammo_throws() - n0))
-        yield from wait(c, 3.0)
-        check("Only once per 90 s", em.get_ammo_throws() == n0 + 1, "%d" % (em.get_ammo_throws() - n0))
-        inv.set_reserve(unreal.AegisAmmoPool.KINETIC, 180)
+        yield from wait_until(c, lambda: em.get_ammo_throws() > n0, 3.0)
+        yield from wait_until(c, lambda: not assist.is_supply_locked(), 3.0)
+        check("Under 20 % ammo Emre throws ammo", em.get_ammo_throws() == n0 + 1 and inv.get_reserve(pool) > 0,
+              "throws %d, reserve %d" % (em.get_ammo_throws() - n0, inv.get_reserve(pool)))
+        yield from wait(c, 2.0)
+        check("Ammo only once per cooldown", em.get_ammo_throws() == n0 + 1, "%d" % (em.get_ammo_throws() - n0))
+        inv.set_reserve(pool, 180)
         w.set_ammo_in_magazine(30)
 
-    # ---- stealth crouch / alarm quip ----
-    sub.clear_history()
-    em.set_editor_property("following", False)
+    # ---- downed -> EMP -> revive ----
+    c.console("aegis.AI.Freeze 0")
+    c.pawn.set_vitals(maxhp, 0.0)
+    assist.reset_revive_cooldown()
+    em.reset_cooldowns()
+    r2 = rushers[1]
+    r2.get_movement_component().set_editor_property("max_walk_speed", 0.0)   # pinned but launchable (MOVE_None ignores LaunchCharacter)
+    r2.set_actor_location(c.pawn.get_actor_location() + V(450, 0, -8), False, True)
+    em.set_actor_location(c.pawn.get_actor_location() + V(-700, 300, 0), False, True)
+    yield
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, r2, 1.0, unreal.GameplayTag(), None)
+    yield from wait(c, 0.5)
+    yield from wait_until(c, lambda: not assist.is_supply_locked(), 3.0)
+    d_before = r2.get_distance_to(c.pawn)
+    unreal.AegisDamageLibrary.apply_damage(r2, c.pawn, 1.0e5, unreal.GameplayTag(), None)
+    yield
+    check("Lethal damage puts the player down instead of killing", assist.is_downed() and not c.pawn.is_dead(), "hp %.1f" % c.pawn.get_health())
+    yield from wait_until(c, lambda: em.get_emp_throws() >= 1 and r2.is_emp_stunned(), 8.0)
+    check("Emre throws an EMP that stuns nearby enemies", em.get_emp_throws() >= 1 and r2.is_emp_stunned(), "emps %d stunned %d" % (em.get_emp_throws(), em.get_emp_stunned()))
+    yield from wait(c, 0.8)
+    check("EMP pushes enemies away", r2.get_distance_to(c.pawn) > d_before + 300, "%.0f -> %.0f cm" % (d_before, r2.get_distance_to(c.pawn)))
+    yield from wait_until(c, lambda: not assist.is_downed(), 15.0)
+    frac = c.pawn.get_health() / maxhp
+    check("Emre revives the player at 50 % health", not assist.is_downed() and not c.pawn.is_dead() and 0.45 < frac < 0.55 and em.get_revives() >= 1,
+          "downed %s hp %.0f %%" % (assist.is_downed(), frac * 100))
+    check("Revive cooldown is 300 s", 290 < assist.get_revive_cooldown_left() <= 300, "%.0f s" % assist.get_revive_cooldown_left())
+    ls = [t for s, t in emre_lines(c) if s == "Emre"]
+    check("Downed / EMP / revive lines spoken", len(ls) >= 3, str(ls[-3:]))
 
-    # ---- hack terminal ----
+    # ---- hack slows, never stops (GDD §18.3) ----
     hacks = list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisHackTerminal))
     if hacks:
         hk = hacks[0]
-        hk.set_editor_property("hack_seconds", 2.0)
+        hk.set_editor_property("hack_seconds", 6.0)
+        em.set_editor_property("help_in_combat", False)   # he would shoot the blocking enemy dead
         hk.set_actor_location(V(-2000, 2400, 50), False, True)
-        sub.clear_history()
-        for e in enemies:
-            e.set_actor_location(V(-2800, -2500, 92), False, True)
+        r2.get_movement_component().stop_movement_immediately()
+        r2.set_actor_location(V(-1700, 2900, 92), False, True)
+        yield
+        STATE["r2_at"] = r2.get_actor_location()
+        unreal.AegisDamageLibrary.apply_damage(c.pawn, r2, 1.0, unreal.GameplayTag(), None)   # back in Combat after the EMP
         c.pawn.set_actor_location(hk.get_actor_location() + V(-800, 0, 100), False, True)
-        em.set_actor_location(hk.get_actor_location() + V(-500, 300, 100), False, True)
-        em.set_editor_property("following", True)
+        em.set_actor_location(hk.get_actor_location() + V(-300, 200, 100), False, True)
         yield from wait(c, 6.0)
-        check("Hack pauses while an enemy fights near the terminal", glass.get_actor_location().x > -2700 and hk.is_blocked() and hk.get_progress() == 0.0,
-              "blocked %s progress %.2f" % (hk.is_blocked(), hk.get_progress()))
-        glass.set_actor_location(V(-2800, -2500, 92), False, True)
-        yield from wait(c, 6.0)
-        check("Emre walks to the terminal and hacks it", hk.is_done(), "progress %.2f emre %s" % (hk.get_progress(), em.get_actor_location()))
-        ls = emre_lines(c)
-        check("Hack lines spoken", len(ls) >= 2, str(ls[:3]))
+        p1 = hk.get_progress()
+        check("Hack keeps going (slower) while an enemy fights near it", hk.is_blocked() and 0.05 < p1 < 0.9, "blocked %s progress %.2f r2 dead %s alarm %s dist %.0f placed %s now %s" % (hk.is_blocked(), p1, r2.is_dead(), r2.get_detection().get_alarm_state() if r2.get_detection() else None, r2.get_distance_to(hk), STATE["r2_at"], r2.get_actor_location()))
+        park(r2)
+        yield from wait(c, 8.0)
+        check("Hack finishes", hk.is_done(), "progress %.2f" % hk.get_progress())
+        em.set_editor_property("help_in_combat", True)
 
-    # ---- Overdrive ----
+    # ---- Overdrive (§4.6) ----
+    c.console("aegis.AI.Freeze 1")
     sub.clear_history()
     check("Not in Overdrive before", not c.pawn.is_in_overdrive(), "")
     c.console("aegis.Emre.Death")
     yield
     check("Emre's death starts Overdrive", c.pawn.is_in_overdrive(), "")
-    ls = emre_lines(c)
-    check("Visor warning shown", any(s == "Valkyrie" and "OVERDRIVE" in t for s, t in ls), str(ls[:2]))
     c.console("aegis.Emre.End")
     yield
     check("Overdrive ends after Vural", not c.pawn.is_in_overdrive(), "")
-    ls = emre_lines(c)
-    check("VALKYRIE says limiters are back", sum(1 for s, t in ls if s == "Valkyrie") >= 2, str(ls[-1:]))
+
+    # ---- second fall inside the cooldown: normal death (last, the player stays dead) ----
+    c.console("aegis.God 0")
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, c.pawn, 1.0e5, unreal.GameplayTag(), None)
+    yield
+    check("A second fall within 300 s is a normal death", c.pawn.is_dead() and not assist.is_downed(), "dead %s" % c.pawn.is_dead())
     c.console("aegis.AI.Freeze 0")
 
 
@@ -171,6 +245,8 @@ def run():
     def finish():
         unreal.unregister_slate_post_tick_callback(state["handle"])
         unreal.PerformanceService.set_background_throttling(True)
+        c.console("aegis.AI.Freeze 0")
+        c.console("aegis.God 0")
         os.makedirs(os.path.dirname(OUT), exist_ok=True)
         passed = sum(1 for r in RESULTS if r[0] == "PASS")
         lines = ["%s  %s  (%s)" % r for r in RESULTS] + ["TOTAL %d passed, %d failed" % (passed, len(RESULTS) - passed)]

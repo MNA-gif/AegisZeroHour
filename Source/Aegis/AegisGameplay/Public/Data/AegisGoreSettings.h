@@ -118,6 +118,34 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hits", meta = (ClampMin = "0")) float WeakPointBurstScale = 2.5f;
 	/** A shot body (corpse) still bleeds, at this share. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hits", meta = (ClampMin = "0")) float CorpseBurstScale = 0.6f;
+	/** Not in GDD (Karahan 21.12.2026): weakest burst of a flesh hit (small calibres still spray). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hits", meta = (ClampMin = "0")) float MinHitBurstStrength = 0.6f;
+
+	// ---------- Exit splatter: what goes through the body paints the wall / floor behind it ----------
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0", Units = "cm")) float ExitSplatterRange = 380.f;
+	/** Splatter size (cm) at burst strength 1, clamped to ExitSplatterSizeMax. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0", Units = "cm")) float ExitSplatterSize = 75.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0", Units = "cm")) float ExitSplatterSizeMax = 150.f;
+	/** Chance per hit and the cone (degrees) the splatter rays spread in; ExitSplatterRays rays per hit. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0", ClampMax = "1")) float ExitSplatterChance = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0", Units = "deg")) float ExitSplatterCone = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "1")) int32 ExitSplatterRays = 2;
+	/** Big directional spatter decals (streaks); empty = the normal splats. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit") TArray<TObjectPtr<UMaterialInterface>> ExitSplats;
+
+	// ---------- Blood on the body (overlay material on the character model) ----------
+	/** Wet blood layer drawn over the model (scalar "BloodAmount" 0..1, "BloodSeed"); used with skeletal meshes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TObjectPtr<UMaterialInterface> BodyBloodOverlay;
+	/** Coverage added per flesh hit (scaled by damage / HitDamageRef), on death, on a glory kill; and the most it gets. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", ClampMax = "1")) float BodyBloodPerHit = 0.07f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", ClampMax = "1")) float BodyBloodOnDeath = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", ClampMax = "1")) float BodyBloodOnGloryKill = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", ClampMax = "1")) float BodyBloodMax = 0.92f;
+	/** Each flesh hit leaves a wound on the layer ("Wound0".."Wound7": model-space position + radius, newest 8 kept):
+	 *  blood soaks round it and runs down. Radius (cm) at HitDamageRef damage, scaled 0.7..1.6 by damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0", Units = "cm")) float BodyWoundRadius = 11.f;
+	/** The layer spreads to its new coverage over this time (blood running down). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "0.01", Units = "s")) float BodyBloodSpreadTime = 0.6f;
 
 	// ---------- Sounds ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds") TObjectPtr<USoundBase> LimbOffSound;

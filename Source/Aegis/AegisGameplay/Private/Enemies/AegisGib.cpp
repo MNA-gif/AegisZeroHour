@@ -11,6 +11,7 @@ AAegisGib::AAegisGib()
 	PrimaryActorTick.bCanEverTick = false;
 
 	Piece = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Piece"));
+	Piece->bReceivesDecals = false;
 	RootComponent = Piece;
 	Piece->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
 	// Bounces off the level, never blocks the player, enemies, the camera or bullets ...

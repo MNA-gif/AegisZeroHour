@@ -1,6 +1,7 @@
 // GDD §8 Boss summary table · UAegisBossComponent (see header)
 
 #include "Enemies/AegisBossComponent.h"
+#include "Enemies/AegisBossIntro.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Enemies/AegisMortarShell.h"
@@ -15,11 +16,15 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "HAL/IConsoleManager.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 
 static TArray<TWeakObjectPtr<UAegisBossComponent>> GActiveBosses;
+
+static TAutoConsoleVariable<int32> CVarAegisBossIntro(
+	TEXT("aegis.Boss.Intro"), 1, TEXT("Boss intro scene when a boss fight starts (GDD 18.2). 0 = off (tests)."), ECVF_Cheat);
 
 // Plays a boss attack montage on the model; Duration > 0 stretches it to that time (the telegraph).
 static void PlayBossMontage(AAegisEnemyBase* O, UAnimMontage* Montage, float Duration)
@@ -476,6 +481,56 @@ void UAegisBossComponent::UpdateEnd()
 	UE_LOG(LogAegisGameplay, Log, TEXT("Boss %s defeated"), *GetNameSafe(GetOwner()));
 }
 
+void UAegisBossComponent::FinishIntro()
+{
+	bInIntro = false;
+	NextAttack = Time + 1.0;   // no waiting around: he comes at the player
+}
+
+bool UAegisBossComponent::ReturnToSafeGround()
+{
+	AAegisEnemyBase* O = Owner();
+	if (!O || O->IsDead()) { return false; }
+	FVector To = LastSafe;
+	FNavLocation L;
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!bHasSafe)
+	{
+		if (!Nav || !Nav->ProjectPointToNavigation(O->GetActorLocation(), L, FVector(1500, 1500, 1500))) { return false; }
+		To = L.Location + FVector(0, 0, O->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
+	bChargeActive = false;
+	O->CancelAttack();
+	O->GetCharacterMovement()->StopMovementImmediately();
+	O->SetActorLocation(To + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+	OffNavSince = -1.0;
+	UE_LOG(LogAegisGameplay, Log, TEXT("Boss %s put back on safe ground %s"), *O->GetName(), *To.ToCompactString());
+	return true;
+}
+
+void UAegisBossComponent::UpdateSafety()
+{
+	AAegisEnemyBase* O = Owner();
+	if (!O || O->IsDead() || Time < NextSafety) { return; }
+	NextSafety = Time + 0.2;
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav) { return; }
+	const FVector At = O->GetActorLocation();
+	const float Half = O->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FNavLocation L;
+	if (O->GetCharacterMovement()->IsMovingOnGround() && Nav->ProjectPointToNavigation(At - FVector(0, 0, Half), L, FVector(40, 40, 60)))
+	{
+		LastSafe = At;
+		bHasSafe = true;
+		OffNavSince = -1.0;
+		return;
+	}
+	// Lower than any place it can walk back from, for a while: it fell off the arena.
+	if (!bHasSafe || At.Z > LastSafe.Z - 150.f) { OffNavSince = -1.0; return; }
+	if (OffNavSince < 0.0) { OffNavSince = Time; }
+	if (Time - OffNavSince > 1.5) { ReturnToSafeGround(); }
+}
+
 void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -494,6 +549,14 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		const bool bCombat = O->GetDetection() && O->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat;
 		if (bCombat || O->GetAlertTarget())
 		{
+			// GDD §18.2: the first look at the boss before the fight (once the player is free to be taken into it).
+			if (!bIntroDone && Data->IntroSeconds > 0.f && CVarAegisBossIntro.GetValueOnGameThread() != 0)
+			{
+				if (AAegisBossIntro::GetActive(this)) { return; }          // a twin's scene is running
+				if (!AAegisBossIntro::CanBegin(this)) { UpdateSafety(); return; }
+				bIntroDone = true;
+				bInIntro = AAegisBossIntro::Begin(this) != nullptr;
+			}
 			bEngaged = true;
 			EngageTime = Time;
 			UpdatePhase();
@@ -502,7 +565,8 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			OnEngaged.Broadcast();
 		}
 	}
-	if (bEngaged && !O->IsDead()) { UpdatePhase(); UpdateAttacks(); UpdateRun(); }
+	if (bEngaged && !bInIntro && !O->IsDead()) { UpdatePhase(); UpdateAttacks(); UpdateRun(); }
+	UpdateSafety();
 	UpdateTwin();
 	UpdateEnd();
 }

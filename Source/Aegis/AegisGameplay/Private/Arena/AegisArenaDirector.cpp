@@ -1,6 +1,7 @@
 // GDD §14.3 AAegisArenaDirector, GDD §5.2 AI Director, GDD §4.15 checkpoints (arena start / end), GDD §5.1 Elite limit per chapter
 
 #include "Arena/AegisArenaDirector.h"
+#include "Kismet/GameplayStatics.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Arena/AegisArenaDoor.h"
 #include "Arena/AegisArenaSpawnPoint.h"
@@ -85,6 +86,7 @@ void AAegisArenaDirector::StartArena()
 	{
 		return;
 	}
+	ActivatedTime = GetWorld()->GetTimeSeconds();
 	State = EAegisArenaState::Active;
 	for (AAegisArenaDoor* Door : Doors)
 	{
@@ -266,7 +268,8 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 	}
 
 	const bool bBudgetLeft = WaveSpentPoints < ScaledBudget(*Wave) && Wave->Enemies.Num() > 0;
-	if (!bSendingGroup && bBudgetLeft && (Alive.Num() == 0 || GetAlivePoints() < Wave->RefillBelowPoints))
+	if (!bSendingGroup && bBudgetLeft && (Alive.Num() == 0 || GetAlivePoints() < Wave->RefillBelowPoints)
+		&& Now >= NextGroupTime && IsPlayerInReach() && !IsOvertaken())
 	{
 		bSendingGroup = true;
 		GroupSpentPoints = 0;
@@ -282,6 +285,7 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 		if (GroupSpentPoints >= Wave->GroupPoints || WaveSpentPoints >= ScaledBudget(*Wave))
 		{
 			bSendingGroup = false;
+			NextGroupTime = Now + ArenaData->GroupInterval;
 		}
 	}
 
@@ -296,6 +300,37 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 			FinishArena(false);
 		}
 	}
+}
+
+bool AAegisArenaDirector::IsOvertaken() const
+{
+	// Not in GDD (Karahan 21.12.2026): only the newest active arena sends enemies. An arena the player ran past waits
+	// (its sent enemies keep fighting) and goes on once the newer one is cleared and the player is back in reach.
+	for (TActorIterator<AAegisArenaDirector> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && It->State == EAegisArenaState::Active && It->ActivatedTime > ActivatedTime)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AAegisArenaDirector::IsPlayerInReach() const
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player || !ArenaData || ArenaData->LeashDistance <= 0.f)
+	{
+		return true;
+	}
+	// The arena is everything between its entry and its spawn points: in a long hall the far end is still inside
+	// (22.12.2026: the pod hall locked its doors and waited for ever while the player stood at the other end).
+	FBox Box = StartVolume->Bounds.GetBox();
+	for (const AAegisArenaSpawnPoint* Point : SpawnPoints)
+	{
+		if (Point) { Box += Point->GetSpawnLocation(); }
+	}
+	return FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Player->GetActorLocation())) <= ArenaData->LeashDistance;
 }
 
 bool AAegisArenaDirector::TrySpawnOne()

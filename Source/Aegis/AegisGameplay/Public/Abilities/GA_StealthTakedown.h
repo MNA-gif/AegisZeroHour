@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Data/AegisFPRigData.h"
 #include "GA_StealthTakedown.generated.h"
 
 class AAegisEnemyBase;
@@ -37,10 +38,16 @@ public:
 
 private:
 	UFUNCTION() void HandleFinished();
+	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* EventTarget);
+	void KillTarget();
+	void UnbindRig();
 	void TellWitnesses();
 
 	TWeakObjectPtr<AAegisEnemyBase> Target;
 	TWeakObjectPtr<AAegisPlayerCharacter> Player;
 	bool bInputLocked = false;
 	bool bKilled = false;
+	bool bRigBound = false;
+	FRotator SavedControlRotation = FRotator::ZeroRotator;
+	int32 LastMove = INDEX_NONE;
 };

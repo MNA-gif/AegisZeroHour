@@ -127,9 +127,11 @@ def scenario(c):
     yield from frames(2)
     started = c.pawn.is_in_glory_kill() and not v.is_dead()
     t0 = c.now()
-    yield from wait_until(c, lambda: v.is_dead(), 3.0)
+    move = str(c.pawn.get_fp_rig().get_move_name())
+    yield from wait_until(c, lambda: not c.pawn.is_in_glory_kill(), 3.0)
     took = c.now() - t0
     yield from frames(2)
+    check("It is animated: a TD_ move on the arms rig, the body goes limp", move.startswith("TD_") and v.is_dead(), "move '%s', dead %s" % (move, v.is_dead()))
     kill = [k for k in c.kills if k[0] == v.get_name()]
     check("F behind it: a %.1f s takedown, then it dies with kill type StealthTakedown; input free again" % ct.stealth_takedown_duration,
           started and abs(took - ct.stealth_takedown_duration) < 0.15 and kill and kill[0][1] == unreal.AegisKillType.STEALTH_TAKEDOWN and not c.pawn.is_in_glory_kill(),

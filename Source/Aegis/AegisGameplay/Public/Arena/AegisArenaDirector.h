@@ -116,6 +116,14 @@ private:
 	int32 EliteSpawns = 0;
 	bool bSendingGroup = false;
 	double NextSpawnTime = 0.0;
+	double NextGroupTime = 0.0;
+	bool IsPlayerInReach() const;
+	bool IsOvertaken() const;
+	double ActivatedTime = 0.0;
+public:
+	/** Not in GDD (Karahan 21.12.2026): true while the player is too far away and no group is sent. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Arena") bool IsLeashed() const { return State == EAegisArenaState::Active && (!IsPlayerInReach() || IsOvertaken()); }
+private:
 	double WaveStartTime = 0.0;
 	FRandomStream Stream;
 };
