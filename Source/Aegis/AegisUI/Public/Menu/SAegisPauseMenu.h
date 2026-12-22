@@ -16,7 +16,7 @@ class APlayerController;
 class AEGISUI_API SAegisPauseMenu : public SCompoundWidget
 {
 public:
-	enum EScreen : int32 { Main, Save, Settings, ConfirmMenu, ConfirmDesktop, Count };
+	enum EScreen : int32 { Main, Save, Settings, Controls, ConfirmMenu, ConfirmDesktop, Count };
 
 	SLATE_BEGIN_ARGS(SAegisPauseMenu) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Owner)
@@ -53,6 +53,7 @@ private:
 	TSharedRef<SWidget> BuildMain();
 	TSharedRef<SWidget> BuildSave();
 	TSharedRef<SWidget> BuildSettings();
+	TSharedRef<SWidget> BuildControls();
 	TSharedRef<SWidget> BuildConfirm(int32 InScreen, const FText& Kicker, const FText& Title, const FText& YesLabel, const FText& YesDesc, TFunction<void()> Yes);
 	TSharedRef<SWidget> BuildStatus();
 	TSharedRef<SAegisMenuButton> AddEntry(int32 InScreen, TSharedRef<SVerticalBox> Box, const FText& Label, const FText& Desc,

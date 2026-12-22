@@ -30,6 +30,14 @@ public:
 	virtual bool IsTickableWhenPaused() const override { return true; }
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAegisInGameUISubsystem, STATGROUP_Tickables); }
 
+	/** GDD §19.6: the controls card in play (H toggles it; Chapter 1 opens it by itself at the start). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|UI") void ShowControls(bool bShow);
+	UFUNCTION(BlueprintPure, Category = "Aegis|UI") bool IsControlsShown() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|UI") TArray<FString> GetControlRows() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|UI") int32 GetControlsDone() const;
+	/** The Chrono-Reflex reminder on screen now ("" = none), and how many came up in this level. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|UI") FString GetKeyHint() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|UI") int32 GetKeyHintCount() const { return ChronoHints; }
 	UFUNCTION(BlueprintCallable, Category = "Aegis|UI") bool OpenPauseMenu();
 	/** Plays the close animation (the game resumes when it ends). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|UI") void ClosePauseMenu();
@@ -61,6 +69,20 @@ private:
 
 	TSharedPtr<SAegisPauseMenu> Pause;
 	TSharedPtr<SAegisChapterReport> Report;
+	void UpdateControls(float DeltaTime);
+	void ShowKeyHint(const FText& Title, const FText& Line, float Seconds);
+	void RemoveWidget(TSharedPtr<class SWidget>& Holder);
+	TSharedPtr<class SAegisControlsCard> Card;
+	TSharedPtr<class SWidget> CardHolder;
+	TSharedPtr<class SAegisKeyHint> Hint;
+	TSharedPtr<class SWidget> HintHolder;
+	float LevelTime = 0.f;       // s with a living pawn, not paused
+	float SinceHint = 1000.f;
+	int32 ChronoHints = 0;
+	int32 ChronoUses = 0;
+	bool bChronoWasActive = false;
+	bool bReadyHintGiven = false;
+	bool bCardOffered = false;
 	bool bBenchWasOpen = false;
 	TSharedPtr<class FAegisMenuKeyProcessor> KeyProcessor;
 	double LastClosed = -100.0;

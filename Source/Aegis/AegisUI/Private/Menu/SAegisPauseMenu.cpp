@@ -11,6 +11,7 @@
 #include "Menu/AegisFrontEndSubsystem.h"
 #include "Menu/AegisMenuWidgets.h"
 #include "Menu/AegisUIStyle.h"
+#include "Menu/SAegisControls.h"
 #include "Menu/SAegisSettingsPanel.h"
 #include "Widgets/Layout/SBackgroundBlur.h"
 #include "Widgets/Layout/SBorder.h"
@@ -55,6 +56,7 @@ void SAegisPauseMenu::Construct(const FArguments& InArgs)
 	SwitcherRef->AddSlot()[BuildMain()];
 	SwitcherRef->AddSlot()[BuildSave()];
 	SwitcherRef->AddSlot()[BuildSettings()];
+	SwitcherRef->AddSlot()[BuildControls()];
 	TWeakObjectPtr<APlayerController> WeakOwner = Owner;
 	SwitcherRef->AddSlot()[BuildConfirm(EScreen::ConfirmMenu, LOCTEXT("ToMenuKicker", "ABORT OPERATION"), LOCTEXT("ToMenuTitle", "QUIT TO MAIN MENU?"),
 		LOCTEXT("ToMenuYes", "QUIT TO MAIN MENU"), LOCTEXT("ToMenuYesD", "Progress since the last checkpoint or save is lost."),
@@ -203,6 +205,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 			const UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(Ctx());
 			return D ? DifficultyName(D->GetDifficultyIndex()) : FText::GetEmpty();
 		}));
+	AddEntry(EScreen::Main, List, LOCTEXT("ControlsE", "CONTROLS"), LOCTEXT("ControlsD", "Every key at a glance, Chrono-Reflex included."), [this]() { GoTo(EScreen::Controls); });
 	AddEntry(EScreen::Main, List, LOCTEXT("SettingsE", "SETTINGS"), LOCTEXT("SettingsD", "Video, audio, controls and accessibility."), [this]() { GoTo(EScreen::Settings); });
 	AddEntry(EScreen::Main, List, LOCTEXT("ToMenu", "QUIT TO MAIN MENU"), LOCTEXT("ToMenuD", "Leave the operation."), [this]() { GoTo(EScreen::ConfirmMenu); });
 	AddEntry(EScreen::Main, List, LOCTEXT("ToDesk", "QUIT TO DESKTOP"), LOCTEXT("ToDeskD", "Close the game."), [this]() { GoTo(EScreen::ConfirmDesktop); });
@@ -288,6 +291,20 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSettings()
 			[
 				SAssignNew(SettingsPanel, SAegisSettingsPanel).WorldContext(TWeakObjectPtr<UObject>(Owner.Get()))
 			]
+		];
+}
+
+TSharedRef<SWidget> SAegisPauseMenu::BuildControls()
+{
+	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
+	AddEntry(EScreen::Controls, List, LOCTEXT("ControlsBack", "BACK"), LOCTEXT("ControlsBackD", "Back to the pause menu."), [this]() { Back(); });
+	return SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("CtlKicker", "MOTOR CONTROL"), LOCTEXT("CtlTitle", "CONTROLS"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 30, 0, 0)[SNew(SAegisControlsCard).Owner(Owner).Live(false)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 22, 0, 0)[List]
 		];
 }
 

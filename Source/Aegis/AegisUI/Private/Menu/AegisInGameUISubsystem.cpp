@@ -16,7 +16,15 @@
 #include "Menu/AegisMenuGameMode.h"
 #include "Menu/AegisMusicSubsystem.h"
 #include "Menu/AegisUIStyle.h"
+#include "Combat/AegisChronoComponent.h"
+#include "Data/AegisSaveSubsystem.h"
+#include "Enemies/AegisDetectionComponent.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 #include "Menu/SAegisChapterReport.h"
+#include "Menu/SAegisControls.h"
+#include "Widgets/Layout/SBox.h"
 #include "Menu/SAegisPauseMenu.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "TimerManager.h"
@@ -70,6 +78,10 @@ void UAegisInGameUISubsystem::Deinitialize()
 		if (Pause.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Pause.ToSharedRef()); }
 		if (Report.IsValid()) { GEngine->GameViewport->RemoveViewportWidgetContent(Report.ToSharedRef()); }
 	}
+	RemoveWidget(CardHolder);
+	RemoveWidget(HintHolder);
+	Card.Reset();
+	Hint.Reset();
 	Pause.Reset();
 	Report.Reset();
 	Super::Deinitialize();
@@ -91,6 +103,11 @@ bool UAegisInGameUISubsystem::CanOpenPause() const
 
 bool UAegisInGameUISubsystem::HandleMenuKey(const FKey& Key)
 {
+	if (Key == EKeys::H && !Pause.IsValid() && !Report.IsValid() && LocalPC() && !LocalPC()->IsPaused())
+	{
+		const TSharedPtr<SViewport> View = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetGameViewportWidget() : nullptr;
+		if (View.IsValid() && View->HasAnyUserFocusOrFocusedDescendants()) { ShowControls(!IsControlsShown()); return true; }
+	}
 	const bool bPauseKey = Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right;
 	if (!bPauseKey || !GetWorld() || !LocalPC()) { return false; }
 	if (Pause.IsValid())
@@ -114,6 +131,114 @@ void UAegisInGameUISubsystem::Tick(float DeltaTime)
 {
 	// Esc closes an open bench in the same frame: no pause on the frame after a bench was open.
 	bBenchWasOpen = AAegisWorkbench::GetOpenBench(this) != nullptr;
+	UpdateControls(DeltaTime);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// GDD §19.6 Controls: the card at the start of Chapter 1 and the Chrono-Reflex reminders
+// ---------------------------------------------------------------------------------------------------------------------
+
+void UAegisInGameUISubsystem::RemoveWidget(TSharedPtr<SWidget>& Holder)
+{
+	if (Holder.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Holder.ToSharedRef()); }
+	Holder.Reset();
+}
+
+void UAegisInGameUISubsystem::ShowControls(bool bShow)
+{
+	bCardOffered = true;
+	if (!bShow)
+	{
+		if (Card.IsValid()) { Card->Hide(); }
+		return;
+	}
+	APlayerController* PC = LocalPC();
+	if (!PC || !GEngine || !GEngine->GameViewport || IsControlsShown()) { return; }
+	RemoveWidget(CardHolder);
+	CardHolder = SNew(SBox).Visibility(EVisibility::HitTestInvisible).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 46.f, 60.f))
+		[SAssignNew(Card, SAegisControlsCard).Owner(PC).Live(true)];
+	GEngine->GameViewport->AddViewportWidgetContent(CardHolder.ToSharedRef(), 20);
+	AegisUI::PlaySound(PC, AegisUI::ESound::Boot);
+}
+
+bool UAegisInGameUISubsystem::IsControlsShown() const { return Card.IsValid() && !Card->IsLeaving(); }
+TArray<FString> UAegisInGameUISubsystem::GetControlRows() const { return Card.IsValid() ? Card->GetRows() : TArray<FString>(); }
+int32 UAegisInGameUISubsystem::GetControlsDone() const { return Card.IsValid() ? Card->GetDone() : 0; }
+FString UAegisInGameUISubsystem::GetKeyHint() const { return Hint.IsValid() && !Hint->IsGone() ? Hint->GetText() : FString(); }
+
+void UAegisInGameUISubsystem::ShowKeyHint(const FText& Title, const FText& Line, float Seconds)
+{
+	APlayerController* PC = LocalPC();
+	const AAegisPlayerCharacter* Player = PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;
+	const TArray<FKey> Keys = Player ? Player->GetControlKeys(EAegisControl::Chrono) : TArray<FKey>();
+	if (Keys.Num() == 0 || !GEngine || !GEngine->GameViewport) { return; }
+	RemoveWidget(HintHolder);
+	HintHolder = SNew(SBox).Visibility(EVisibility::HitTestInvisible).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 330.f, 0.f, 0.f))
+		[SAssignNew(Hint, SAegisKeyHint).Key(AAegisPlayerCharacter::GetKeyLabel(Keys[0])).Title(Title).Line(Line).Seconds(Seconds)];
+	GEngine->GameViewport->AddViewportWidgetContent(HintHolder.ToSharedRef(), 21);
+	AegisUI::PlaySound(PC, AegisUI::ESound::Change);
+	SinceHint = 0.f;
+	++ChronoHints;
+}
+
+void UAegisInGameUISubsystem::UpdateControls(float DeltaTime)
+{
+	APlayerController* PC = LocalPC();
+	AAegisPlayerCharacter* Player = PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;
+	const bool bCovered = !Player || Player->IsDead() || Pause.IsValid() || Report.IsValid() || bBenchWasOpen;
+	for (const TSharedPtr<SWidget>& W : { CardHolder, HintHolder })
+	{
+		if (W.IsValid()) { W->SetVisibility(bCovered ? EVisibility::Collapsed : EVisibility::HitTestInvisible); }
+	}
+	if (Card.IsValid() && Card->IsGone()) { RemoveWidget(CardHolder); Card.Reset(); }
+	if (Hint.IsValid() && Hint->IsGone()) { RemoveWidget(HintHolder); Hint.Reset(); }
+	if (bCovered || PC->IsPaused()) { return; }
+
+	const float Real = static_cast<float>(FApp::GetDeltaTime());
+	LevelTime += Real;
+	SinceHint += Real;
+
+	// Chapter 1, at its start, not in a loaded save further in.
+	if (!bCardOffered && LevelTime > 2.5f)
+	{
+		bCardOffered = true;
+		const UAegisFrontEndSubsystem* FE = UAegisFrontEndSubsystem::Get(this);
+		if (FE && FE->GetChapterInfo(FString()).Number == 1)
+		{
+			for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+			{
+				if (FVector::Dist2D(It->GetActorLocation(), Player->GetActorLocation()) < 3000.0) { ShowControls(true); break; }
+			}
+		}
+	}
+
+	UAegisChronoComponent* Chrono = Player->GetChrono();
+	if (!Chrono) { return; }
+	const bool bActive = Chrono->IsChronoActive();
+	if (bActive && !bChronoWasActive)
+	{
+		++ChronoUses;
+		if (Hint.IsValid()) { Hint->Hide(); }
+	}
+	bChronoWasActive = bActive;
+	// Whoever has used it twice knows the key.
+	if (bActive || !Chrono->CanStartChrono() || ChronoUses >= 2 || ChronoHints >= 5 || IsControlsShown()) { return; }
+
+	int32 Fighting = 0;
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && It->GetDistanceTo(Player) < 2500.f && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat) { ++Fighting; }
+	}
+	const float Health = Player->GetHealth() / FMath::Max(1.f, Player->GetMaxHealth());
+	if (!bReadyHintGiven && Fighting > 0)
+	{
+		bReadyHintGiven = true;
+		ShowKeyHint(NSLOCTEXT("AegisControls", "HintReady", "CHRONO-REFLEX READY"), NSLOCTEXT("AegisControls", "HintReadyD", "Slow the world down. You keep your speed."), 6.f);
+	}
+	else if (SinceHint > 25.f && ((Fighting >= 1 && Health < 0.45f) || Fighting >= 4))
+	{
+		ShowKeyHint(NSLOCTEXT("AegisControls", "HintNeed", "SLOW TIME NOW"), NSLOCTEXT("AegisControls", "HintNeedD", "Chrono-Reflex is charged."), 4.f);
+	}
 }
 
 void UAegisInGameUISubsystem::EnterMenuMode(TSharedRef<SWidget> Focus)

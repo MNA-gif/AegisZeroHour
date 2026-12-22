@@ -10,9 +10,9 @@ Format per entry: date · name · Done / Next / Problems.
 2. [done] Enemy tints removed, yellow lens flare before an attack (§19.2)
 3. [done] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
 4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
-5. [next] Invisible walls, floating bright lights in Ch1 (§19.5)
-6. [ ] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
-7. [ ] Ch1 rain, drops on screen and weapon, helicopter landing (§19.7)
+5. [Ch1 done] Invisible walls, floating bright lights in Ch1 (§19.5). Left: Ch2 (run `fix_floating_lights.py` + `place_map_edges.py` there after the glacier start of point 9, then suite `edges2`), Ch3 when it exists.
+6. [done] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
+7. [next, code written 22.12. 03:56, NOT built or run yet: `UAegisAirComponent`, `DA_Air_Ch1`, `Tools/Env/bake_rain_height.py` then `Tools/Content/setup_air.py`, rotor wind in `AAegisHelipadScene::TickWind`] Ch1 rain, drops on screen and weapon, helicopter landing (§19.7)
 8. [ ] Atmosphere pass of every chapter, at least 2x (§19.7)
 9. [ ] Ch2 start: glacier (§19.8)
 10. [ ] New glory kills: leg rip, arm rip, head stomp; keep the head rip as it is (§19.9)
@@ -21,6 +21,19 @@ Format per entry: date · name · Done / Next / Problems.
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Map border, floating lights, controls card (§19.5, §19.6)
+
+**Done:**
+- **Invisible walls:** `Tools/Env/place_map_edges.py` finds the ground a player is meant to reach (navmesh that hangs together with the gameplay actors, minus the empty ground behind the zone walls) and puts pawn blockers round it, 67 m high. Bullets and sight pass. Chapter 1: 60 walls. Run it again after layout changes.
+- **Floating lights (Ch1):** the 12 amber way beacons were bare glowing balls in the air: now on wall brackets or poles, half as bright. 98 fill lights without a lamp no longer glow in the fog or mirror as bright spots in the wet ground. `Tools/Env/fix_floating_lights.py`.
+- **Controls card:** slides in at the start of Chapter 1 with the real key bindings, ticks off what was tried, big CHRONO-REFLEX [Q] block; H hides / shows it. Reminders under the crosshair in the first fight and when the player is in trouble, until it was used twice. CONTROLS page in the pause menu.
+
+**Tested (PIE):** `edges` 4/4 (1680 pushes through the border, 16 launches of the player), `controls` 9/9, `ch1` 41/41, `ch1play` 5/5 (the bot walks bridge to helipad inside the border).
+
+**Problems:** Chapter 2 has no border yet (its start is rebuilt first).
 
 ---
 
