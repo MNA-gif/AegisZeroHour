@@ -58,6 +58,7 @@ bool AAegisBreakableProp::ApplyBreakDamage(float Damage, FVector From, float For
 
 void AAegisBreakableProp::HitByTrace(const FHitResult& Hit, float Damage, const FVector& Dir, bool bBarrelsOnly)
 {
+	if (AAegisBreakableProp* Seen = Cast<AAegisBreakableProp>(Hit.GetActor()); Seen && bBarrelsOnly) { Seen->TakeEnemyFire(Damage, Hit.ImpactPoint); }
 	if (AAegisBreakableProp* Prop = Cast<AAegisBreakableProp>(Hit.GetActor()); Prop && (!bBarrelsOnly || Prop->ActorHasTag(TEXT("ExplosiveBarrel"))))
 	{
 		Prop->ApplyBreakDamage(Damage * (Prop->Data ? Prop->Data->BulletDamageScale : 1.f), FVector(Hit.ImpactPoint) - Dir * 60.f, 0.7f);
@@ -71,6 +72,7 @@ void AAegisBreakableProp::DamageInRadius(const UObject* WorldContext, const FVec
 	for (TActorIterator<AAegisBreakableProp> It(W); It; ++It)
 	{
 		const float Dist = FVector::Dist(It->Mesh->Bounds.Origin, Centre);
+		if (bBarrelsOnly && FVector::Dist2D(It->Mesh->Bounds.Origin, Centre) <= Radius + It->Mesh->Bounds.BoxExtent.X) { It->TakeEnemyFire(Damage, Centre); }
 		if (bBarrelsOnly && !It->ActorHasTag(TEXT("ExplosiveBarrel"))) { continue; }   // enemies must not waste the player's nitrogen tanks
 		if (!It->IsBroken() && Dist <= Radius) { It->ApplyBreakDamage(Damage * FMath::Lerp(1.f, 0.4f, Dist / Radius), Centre, 1.4f); }
 	}

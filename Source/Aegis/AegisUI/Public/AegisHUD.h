@@ -98,6 +98,8 @@ protected:
 	void DrawObjectiveMarkers();
 	/** GDD §18.3: the laser grid objective (line, strip pips, what Emre does) and the ring over his terminal. */
 	void DrawHackObjective();
+	/** The goal line of UAegisObjectiveSubsystem (storm, mirrors, server defence, drill pit). */
+	void DrawObjectiveLine();
 	/** Sharp runtime font, centred on X; returns the size. */
 	FVector2D DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color);
 	void DrawRoleIcons();

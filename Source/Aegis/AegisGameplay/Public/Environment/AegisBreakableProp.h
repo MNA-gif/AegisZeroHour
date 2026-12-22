@@ -25,6 +25,8 @@ public:
 
 	/** Takes damage (already scaled by the caller's kind). Force pushes the pieces (1 = data speed). Returns true if it broke now. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Breakable") virtual bool ApplyBreakDamage(float Damage, FVector From, float Force = 1.f);
+	/** An enemy's shot or shell hit it (most props do not care: enemies do not break them; GDD 7.3 server tower does). */
+	virtual void TakeEnemyFire(float Damage, const FVector& From) {}
 	/** A shot, blow or shell of anybody hit something: if it is a breakable prop it takes the damage. */
 	static void HitByTrace(const FHitResult& Hit, float Damage, const FVector& Dir, bool bBarrelsOnly = false);
 	/** A blast of anybody: every breakable prop around it takes the damage (less at the edge). */

@@ -32,6 +32,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Interaction/AegisHackTerminal.h"
 #include "Interaction/AegisObjectiveMarker.h"
+#include "Interaction/AegisObjectiveSubsystem.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisBossData.h"
 #include "Enemies/AegisDetectionComponent.h"
@@ -1535,6 +1536,7 @@ void AAegisHUD::DrawHackObjective()
 	const AAegisHackBarrier* B = AAegisHackBarrier::GetObjectiveBarrier(this);
 	APlayerController* PC = GetOwningPlayerController();
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!B && Pawn && HUDData->CardFont) { DrawObjectiveLine(); }
 	if (!B || !Pawn || !HUDData->CardFont) { return; }
 	const float S = Canvas->ClipY / 1080.f;
 	const float CX = Canvas->ClipX * 0.5f;
@@ -1611,6 +1613,42 @@ void AAegisHUD::DrawHackObjective()
 	}
 	DrawCardText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(Pr * 100.f))), 12.f, P.X, P.Y - 10.f * S, FLinearColor::White);
 	DrawCardText(FText::FromString(FString::Printf(TEXT("%.0f m"), FVector::Dist(Pawn->GetActorLocation(), T->GetActorLocation()) / 100.f)), 11.f, P.X, P.Y + R + 6.f * S, Ring);
+}
+
+void AAegisHUD::DrawObjectiveLine()
+{
+	const UAegisObjectiveSubsystem* Sub = UAegisObjectiveSubsystem::Get(this);
+	FAegisObjective O;
+	if (!Sub || !Sub->GetTop(O)) { return; }
+	const float S = Canvas->ClipY / 1080.f, CX = Canvas->ClipX * 0.5f;
+	float Y = BossBarsBottom + 14.f * S;
+	const double T = GetWorld()->GetTimeSeconds();
+	const float Beat = O.bAlarm ? 0.6f + 0.4f * FMath::Sin(T * 11.0) : 1.f;
+	LastObjectiveText = O.Line.ToString();
+	const bool bBar = O.Progress >= 0.f, bState = !O.State.IsEmpty();
+	const float Back = 700.f * S, High = (38.f + (bBar ? 18.f : 0.f) + (bState ? 24.f : 0.f)) * S;
+	for (int32 i = 0; i < 32; ++i)   // a dark band that fades out to both sides
+	{
+		const float X0 = FMath::RoundToFloat(CX - Back * 0.5f + Back * i / 32.f), X1 = FMath::RoundToFloat(CX - Back * 0.5f + Back * (i + 1) / 32.f);
+		const float F = 1.f - FMath::Abs((i + 0.5f) / 16.f - 1.f);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * FMath::Min(1.f, F * 2.f)), X0, FMath::RoundToFloat(Y - 5.f * S), X1 - X0, FMath::RoundToFloat(High));
+	}
+	DrawCardText(O.Line, 20.f, CX, Y, O.bAlarm ? O.Color * FLinearColor(1.f, 1.f, 1.f, Beat) : FLinearColor::White);
+	Y += 37.f * S;
+	if (bBar)
+	{
+		const float W = 420.f * S, K = FMath::Clamp(O.Progress, 0.f, 1.f), X = CX - W * 0.5f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), X - 2.f * S, Y - 2.f * S, W + 4.f * S, 12.f * S);
+		DrawRect(FLinearColor(O.Color.R, O.Color.G, O.Color.B, 0.22f), X, Y, W, 8.f * S);
+		DrawRect(O.Color * FLinearColor(1.f, 1.f, 1.f, Beat), X, Y, W * K, 8.f * S);
+		if (O.bPercent)
+		{
+			for (int32 i = 1; i < 4; ++i) { DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), X + W * i / 4.f - S, Y, 2.f * S, 8.f * S); }
+			DrawCardText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(K * 100.f))), 19.f, X + W + 44.f * S, Y - 11.f * S, O.Color);
+		}
+		Y += 16.f * S;
+	}
+	if (bState) { DrawCardText(O.State, 13.f, CX, Y, O.Color); }
 }
 
 void AAegisHUD::DrawObjectiveMarkers()
