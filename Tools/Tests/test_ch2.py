@@ -170,7 +170,7 @@ def s_bounds(c):
     yield from wait(c, 2.5, lambda: c.move())
     check("Invisible wall: walking north off the snowfield stops at y 5000", c.loc().y < 5000 and c.feet() > -50,
           "y %.0f feet %.0f" % (c.loc().y, c.feet()))
-    c.place(-3500, 3500, 0, 0)
+    c.place(-3500, 2600, 0, 0)               # clear snow (an ice block of the glacier stands at y 3500)
     yield from wait(c, 2.5, lambda: c.move())
     check("Invisible wall: east of the snowfield beside the shaft is closed (no walking onto empty ground)",
           -3150 < c.loc().x < -3000 and c.feet() > -50, "x %.0f y %.0f feet %.0f" % (c.loc().x, c.loc().y, c.feet()))
