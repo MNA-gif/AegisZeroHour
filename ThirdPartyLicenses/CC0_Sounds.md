@@ -57,6 +57,18 @@ Built by `Tools/Content/make_heli_loop.py` (the MP3/OGG were decoded by importin
 | SFX_Helicopter_Rotor_Loop (used: `DA_HelipadScene_Ch1.RotorSound`) | helicopter.mp3, clip 0.2-3.6 s, end crossfaded into the start | Helicopter Sounds | aquinn | https://opengameart.org/content/helicopter-sounds |
 | SFX_Helicopter_FlyBy (not used yet) | heli.ogg, faded at both ends | Helicopter SFX | WuxiaScrub | https://opengameart.org/content/helicopter-sfx |
 
+## Pistol reload and plasma blade (CC0 1.0, OpenGameArt), downloaded 22.12.2026
+
+Mixed by `Tools/Content/make_sidearm_sfx.py` into `Tools/Content/Audio/Sidearms/SFX_Pistol_*` and `SFX_Blade_*`, imported by `setup_sidearms.py` as
+`Content/Aegis/Audio/Sidearms/*`. The sounds of the blade are synthesised by the same script.
+
+| Pack | Author | Page |
+|---|---|---|
+| Gun Reload Sound Effects | bmaczero | https://opengameart.org/content/gun-reload-sound-effects |
+| Gun reload sounds | Joaken | https://opengameart.org/content/gun-reload-sounds |
+| 2 Gun Reloads | starninjas | https://opengameart.org/content/2-gun-reloads |
+| equipment clicks III | Jahalo dev | https://opengameart.org/content/equipment-clicks-iii |
+
 ## Footsteps (CC0 1.0, OpenGameArt), downloaded 22.12.2026
 
 Mixed by `Tools/Content/make_footsteps.py` into `Tools/Content/Audio/Footsteps/SFX_Foot_*` (72 WAVs), imported by `setup_footsteps.py` as

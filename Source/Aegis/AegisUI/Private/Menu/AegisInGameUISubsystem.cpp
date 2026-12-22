@@ -269,6 +269,8 @@ void UAegisInGameUISubsystem::LeaveMenuMode()
 bool UAegisInGameUISubsystem::OpenPauseMenu()
 {
 	APlayerController* PC = LocalPC();
+	const AAegisPlayerCharacter* Dead = PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;
+	if (Dead && Dead->IsDead()) { return false; }   // the death screen holds the game; the way back is running
 	if (!PC || Pause.IsValid() || Report.IsValid() || !GEngine || !GEngine->GameViewport) { return false; }
 	SAssignNew(Pause, SAegisPauseMenu)
 		.Owner(PC)

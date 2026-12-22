@@ -78,10 +78,12 @@ def scenario(c):
     yield from wait(c, 0.4)
     check("One press = one shot, full damage, the slide runs back and closes", w.get_ammo_in_magazine() == size - 1 and abs(c.dummy.get_total_damage() - dmg) < 0.1 and back > 0.6 and w.get_slide_back() < 0.05,
           "mag %d, damage %.1f, slide %.2f -> %.2f" % (w.get_ammo_in_magazine(), c.dummy.get_total_damage(), back, w.get_slide_back()))
-    t0 = c.now(); yield from press(c, "IA_Reload"); started = w.is_reloading()
+    t0 = c.now(); yield from press(c, "IA_Reload"); started = w.is_reloading(); ev = c.rig.get_events_fired()
     while w.is_reloading() and c.now() - t0 < 4: yield
     took = c.now() - t0
     check("Reload fills the magazine, takes nothing from the ammo of the rifles", started and w.get_ammo_in_magazine() == size and c.inv.get_reserve(KIN) == kin and abs(took - d.get_editor_property("reload_time")) < 0.15, "%.2f s, kinetic %d -> %d" % (took, kin, c.inv.get_reserve(KIN)))
+    n = sum(1 for e in d.get_editor_property("reload_move").get_editor_property("events") if e.get_editor_property("sound"))
+    check("Every step of the reload has its own sound", n >= 4 and c.rig.get_events_fired() - ev >= n, "%d sounds in the move, %d events" % (n, c.rig.get_events_fired() - ev))
     c.console("aegis.GiveAllWeapons"); yield
 
     # ---- knife ----
@@ -89,6 +91,7 @@ def scenario(c):
     k = c.inv.get_current_weapon(); kd = k.get_weapon_data(); light, heavy = kd.get_editor_property("light_strike"), kd.get_editor_property("heavy_strike")
     txt = c.pc.get_hud().get_ammo_text()
     check("Key 3 = knife, no ammo count in the HUD", c.wid() == "Knife" and k.is_melee() and "/" not in txt, "%s '%s'" % (c.wid(), ascii(txt)))
+    check("The blade burns", k.get_beam_lit() > 0.95, "%.2f" % k.get_beam_lit())
     ld, lb = light.get_editor_property("damage"), light.get_editor_property("back_multiplier"); hd, hb = heavy.get_editor_property("damage"), heavy.get_editor_property("back_multiplier")
 
     # The blade cuts living enemies: a frozen Rusher stands in front, facing the player (180) or away (0).
@@ -121,12 +124,15 @@ def scenario(c):
     state["foe"] = 0; yield from strike("IA_Fire", 180.0, 420.0)
     check("Out of reach = no damage", state["hurt"] == 0.0, "%.1f" % state["hurt"])
     c.place(3000); hits = []; swings = c.pawn.get_swing_count()
-    t0 = c.now()
+    t0 = c.now(); trail = 0.0
     while c.now() - t0 < 1.6:
-        IS.inject_action(I + "IA_Fire", 1.0); yield
+        IS.inject_action(I + "IA_Fire", 1.0); yield; trail = max(trail, k.get_beam_trail())
         if c.pawn.get_swing_count() > swings: swings = c.pawn.get_swing_count(); hits.append(c.now())
     gaps = [y - x for x, y in zip(hits, hits[1:])]
     check("Holding the button chains the slashes at the speed of the data", len(hits) >= 3 and all(abs(g - 60.0 / kd.get_editor_property("rpm")) < 0.12 for g in gaps), "%d swings, gaps %s" % (len(hits), ["%.2f" % g for g in gaps]))
+
+    yield from wait(c, 0.8)
+    check("A slash leaves a trail of light that fades", trail > 0.5 and k.get_beam_trail() < 0.05, "%.2f, afterwards %.2f" % (trail, k.get_beam_trail()))
 
     # ---- the other weapons keep their places ----
     got = []

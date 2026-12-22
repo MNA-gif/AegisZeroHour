@@ -83,6 +83,9 @@ private:
 		FQuat Ref = FQuat::Identity;
 		FVector Axis = FVector::UpVector;
 		float Angle = 0.f;
+		// A closed fist round a handle: the index finger does what the middle finger does (in the rifle grip it lies on the trigger).
+		FVector FistAxis = FVector::ForwardVector;
+		float FistAngle = 0.f;
 	};
 	struct FArm
 	{
@@ -119,7 +122,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shin;
 	float ElbowFromGrip = 0.85f;
 	void SolveArm(const FArm& Arm, const FTransform& TargetMesh, const FVector& PoleMesh, TArray<FTransform>& Local, const TArray<FTransform>& CS, float& OutError) const;
-	void ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const;
+	void ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local, bool bFist = false) const;
 
 	/** Hand transform in camera space at the move's time (or the grip). */
 	FTransform EvalHand(const TArray<FAegisFPHandKey>& Keys, float Time, bool bRight, float& OutCurl) const;
@@ -180,6 +183,7 @@ private:
 	float EquipWeight = 1.f;
 	int32 EquipShots = 0;
 	int32 NextEquipEvent = 0;
+	int32 NextReloadEvent = 0;
 	FVector SpringPos = FVector::ZeroVector;
 	FVector SpringVel = FVector::ZeroVector;
 	float CamSpringPos = 0.f;

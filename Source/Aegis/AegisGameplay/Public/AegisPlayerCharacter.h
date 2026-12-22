@@ -412,6 +412,10 @@ private:
 	/** Low health state: heartbeat, breathing, sound mix, post process. */
 	void UpdateLowHealth(float DeltaSeconds);
 	float HurtPunchPitch = 0.f;
+	/** 0 = alive .. 1 = lying on the ground. */
+	float DeathFall = 0.f;
+	/** A key held at the moment of death never sends its release: let go of everything the player was doing. */
+	void ReleaseEverything();
 	float HurtPunchYaw = 0.f;
 	double LastGruntTime = -100.0;
 	double LastArmorHitTime = -100.0;

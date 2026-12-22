@@ -13,7 +13,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
-#include "TimerManager.h"
+#include "Engine/World.h"
 
 UAegisSaveSubsystem* UAegisSaveSubsystem::Get(const UObject* WorldContext)
 {
@@ -42,13 +42,47 @@ void UAegisSaveSubsystem::HandlePlayerDied()
 	// Review 14.12 #1: with no checkpoint yet the player used to stay dead for ever; now the level start is the fallback.
 	if (AutoRespawnDelay > 0.f && (HasCheckpoint() || bHasLevelStart) && GetWorld())
 	{
-		GetWorld()->GetTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
-		{
-			AAegisPlayerCharacter* P = BoundPlayer.Get();
-			if (!P || !P->IsDead()) { return; }   // a test or the menu already brought the player back
-			if (!RespawnAtCheckpoint(P)) { RespawnAtLevelStart(P); }
-		}), AutoRespawnDelay, false);
+		EndDeath();
+		DeathTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UAegisSaveSubsystem::TickDeath));
 	}
+}
+
+// Not in GDD (Emrecan 22.12.2026): the game used to run on behind the death screen. Now the player falls, the world stops, and after
+// AutoRespawnDelay seconds of real time the player stands at the checkpoint and the world goes on.
+bool UAegisSaveSubsystem::TickDeath(float DeltaSeconds)
+{
+	AAegisPlayerCharacter* P = BoundPlayer.Get();
+	if (!P || !P->GetWorld() || P->GetWorld()->bIsTearingDown || !P->IsDead())   // a test, a menu or a level change already brought the player back
+	{
+		EndDeath();
+		return false;
+	}
+	DeathClock += FMath::Min(DeltaSeconds, 0.1f);
+	if (DeathClock >= DeathFreezeDelay && !bDeathPaused && !UGameplayStatics::IsGamePaused(P))
+	{
+		bDeathPaused = UGameplayStatics::SetGamePaused(P, true);
+	}
+	if (DeathClock < AutoRespawnDelay) { return true; }
+	EndDeath();
+	if (!RespawnAtCheckpoint(P)) { RespawnAtLevelStart(P); }
+	return false;
+}
+
+void UAegisSaveSubsystem::EndDeath()
+{
+	if (DeathTicker.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DeathTicker);
+		DeathTicker.Reset();
+	}
+	if (bDeathPaused && BoundPlayer.IsValid()) { UGameplayStatics::SetGamePaused(BoundPlayer.Get(), false); }
+	bDeathPaused = false;
+	DeathClock = 0.f;
+}
+
+float UAegisSaveSubsystem::GetRespawnProgress() const
+{
+	return AutoRespawnDelay > 0.f ? FMath::Clamp(DeathClock / AutoRespawnDelay, 0.f, 1.f) : 0.f;
 }
 
 FName UAegisSaveSubsystem::CurrentMap() const

@@ -92,6 +92,9 @@ public:
 	/** Development id (Wraith, Breacher, ...). Player-facing names come from ST_UI (GDD §16.1.8). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	FName WeaponId;
+	/** Name in the HUD; empty = the id. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon") FText DisplayName;
+	FString GetHUDName() const { return (DisplayName.IsEmpty() ? WeaponId.ToString() : DisplayName.ToString()).ToUpper(); }
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	EAegisAmmoPool AmmoPool = EAegisAmmoPool::Kinetic;
@@ -383,6 +386,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands") bool bOneHanded = false;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded")) FTransform LeftHandRest;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded")) float LeftHandCurl = 1.5f;
+	/** One-handed: how tight the fist closes round the handle (1 = as round the pistol grip). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded")) float RightHandCurl = 1.f;
 	/** One-handed: how far the elbows follow the turn of the hand (0 = always down and out, 1 = as in the rifle grip). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded", ClampMin = "0", ClampMax = "1")) float ElbowFromGrip = 0.1f;
 
@@ -391,6 +396,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisFPMove HeavyMove;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike LightStrike;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike HeavyStrike;
+	/** Plasma blade: the burning edge (same origin as ViewMesh). It ignites along the blade after the draw; its material reads Ignite and Swing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") TObjectPtr<class UStaticMesh> BeamMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0", Units = "s")) float BeamIgniteDelay = 0.14f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0.01", Units = "s")) float BeamIgniteTime = 0.18f;
+	/** Root and tip of the edge (model space): light and trail run between them. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") FVector BeamRoot = FVector(0.f, 11.f, -2.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") FVector BeamTip = FVector(0.f, 45.f, -3.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") FLinearColor BeamLightColor = FLinearColor(1.f, 0.16f, 0.05f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0")) float BeamLightIntensity = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0", Units = "cm")) float BeamLightRadius = 320.f;
+	/** A hit makes the light flare up to this multiple; it falls back within BeamFlashTime. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "1")) float BeamFlash = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0.01", Units = "s")) float BeamFlashTime = 0.16f;
+	/** Loop while it burns; a swing raises pitch and volume by up to these shares. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") TObjectPtr<USoundBase> BeamHum;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0")) float BeamHumVolume = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0")) float BeamHumSwingPitch = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0")) float BeamHumSwingVolume = 1.2f;
+	/** Light trail of a swing: how long it hangs in the air, and the tip speed (cm/s) at which it starts / is full. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") TObjectPtr<class UMaterialInterface> BeamTrailMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0.01", Units = "s")) float BeamTrailTime = 0.13f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0")) float BeamTrailMinSpeed = 220.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "1")) float BeamTrailFullSpeed = 700.f;
+
 	/** After this pause the combo starts again with the first swing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float ComboResetTime = 0.9f;
 

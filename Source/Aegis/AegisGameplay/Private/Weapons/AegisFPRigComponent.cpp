@@ -269,6 +269,18 @@ void UAegisFPRigComponent::InitRig()
 			}
 		}
 	}
+	for (FFinger& F : Right.Fingers)
+	{
+		F.FistAxis = F.Axis;
+		F.FistAngle = F.Angle;
+		const FString Name = Ref.GetBoneName(F.Bone).ToString();
+		if (!Name.StartsWith(TEXT("index"))) { continue; }
+		const int32 Middle = Ref.FindBoneIndex(FName(*(TEXT("middle") + Name.RightChop(5))));
+		for (const FFinger& M : Right.Fingers)
+		{
+			if (M.Bone == Middle) { F.FistAxis = M.Axis; F.FistAngle = M.Angle; }
+		}
+	}
 	bReady = Right.Hand != INDEX_NONE && Left.Hand != INDEX_NONE;
 	HandProps.Reset();
 	HandPropLocal.Reset();
@@ -691,6 +703,7 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	float Weight = 1.f;
 	PartSlide = 0.f;
 	MagazineState = 0;
+	if (!bReloadPlaying) { NextReloadEvent = 0; }
 	if (EquipClock >= 0.f)
 	{
 		// The draw move: shooting, aiming, reloading or another move cuts it short (it fades instead of snapping).
@@ -727,6 +740,10 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	{
 		Playing = (WData && WData->ReloadMove.Weapon.Num() > 0) ? &WData->ReloadMove : (WData && WData->bPistolGrip) ? &RigData->PistolReloadMove : &RigData->ReloadMove;
 		T = Weapon->GetReloadProgress() * Playing->Duration;
+		while (NextReloadEvent < Playing->Events.Num() && Playing->Events[NextReloadEvent].Time <= T)
+		{
+			if (USoundBase* Sound = Playing->Events[NextReloadEvent++].Sound) { UGameplayStatics::PlaySound2D(this, Sound); ++EventsFired; }
+		}
 		const FVector& Mag = Playing->MagazineTimes;
 		if (Mag.Z > 0.f)
 		{
@@ -787,7 +804,7 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 
 	// Hands (camera space) - from the move keys, else the weapon grips (set after the weapon is placed, in UpdateArms).
 	CurlR = CurlL = 1.f;
-	if (WData && WData->bOneHanded) { CurlL = WData->LeftHandCurl; }
+	if (WData && WData->bOneHanded) { CurlL = WData->LeftHandCurl; CurlR = WData->RightHandCurl; }
 	HandCamR = Playing && Playing->RightHand.Num() > 0 ? EvalHand(Playing->RightHand, T, true, CurlR) : FTransform::Identity;
 	HandCamL = Playing && Playing->LeftHand.Num() > 0 ? EvalHand(Playing->LeftHand, T, false, CurlL) : FTransform::Identity;
 	bHandFromMoveR = Playing && Playing->RightHand.Num() > 0;
@@ -1046,11 +1063,11 @@ FTransform UAegisFPRigComponent::EvalHand(const TArray<FAegisFPHandKey>& Keys, f
 	return FTransform(FQuat::Slerp(TA.GetRotation(), TB.GetRotation(), Alpha), FMath::Lerp(TA.GetLocation(), TB.GetLocation(), Alpha));
 }
 
-void UAegisFPRigComponent::ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const
+void UAegisFPRigComponent::ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local, bool bFist) const
 {
 	for (const FFinger& F : Arm.Fingers)
 	{
-		Local[F.Bone].SetRotation(F.Ref * FQuat(F.Axis, F.Angle * Curl));
+		Local[F.Bone].SetRotation(F.Ref * (bFist ? FQuat(F.FistAxis, F.FistAngle * Curl) : FQuat(F.Axis, F.Angle * Curl)));
 	}
 }
 
@@ -1177,7 +1194,7 @@ void UAegisFPRigComponent::UpdateArms()
 	ElbowFromGrip = bOneHand ? HeldData->ElbowFromGrip : D.ElbowFromGripPose;
 	SolveArm(Right, ToMesh(HandCamR), MeshRot.Inverse().RotateVector(D.RightElbowPole), Local, CS, HandErrorR);
 	SolveArm(Left, ToMesh(HandCamL), MeshRot.Inverse().RotateVector(D.LeftElbowPole), Local, CS, HandErrorL);
-	ApplyCurl(Right, CurlR, Local);
+	ApplyCurl(Right, CurlR, Local, bOneHand);
 	ApplyCurl(Left, CurlL, Local);
 
 	// Torso shrunk out of view; the kept bones (clavicles) are put back exactly where the reference pose has them.

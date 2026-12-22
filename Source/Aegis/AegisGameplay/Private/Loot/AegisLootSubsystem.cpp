@@ -230,10 +230,19 @@ TArray<AAegisPickup*> UAegisLootSubsystem::SpawnDrops(const TArray<EAegisLootTyp
 		// Spread around the body, resting on the floor.
 		const FVector2D Offset = FVector2D(Stream.FRandRange(-1.f, 1.f), Stream.FRandRange(-1.f, 1.f)).GetSafeNormal() * Stream.FRandRange(0.3f, 1.f) * Tuning->ScatterRadius;
 		FVector Spot = Location + FVector(Offset, 0.f);
+		// The floor, not a body: in close combat the trace met the head of the player or of the enemy, and the item stayed up there.
 		FHitResult Hit;
-		if (World->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, 100.f), Spot - FVector(0, 0, 300.f), ECC_Visibility))
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(AegisLootFloor), false);
+		for (int32 Try = 0; Try < 8 && World->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, 100.f), Spot - FVector(0, 0, 300.f), ECC_Visibility, Query); ++Try)
 		{
+			const UPrimitiveComponent* Comp = Hit.GetComponent();
+			if (Hit.GetActor() && (Hit.GetActor()->IsA<APawn>() || Hit.GetActor()->IsA<AAegisPickup>() || (Comp && Comp->IsAnySimulatingPhysics())))
+			{
+				Query.AddIgnoredActor(Hit.GetActor());
+				continue;
+			}
 			Spot = Hit.ImpactPoint;
+			break;
 		}
 		Spot.Z += Tuning->GetLook(Type).Mesh ? Tuning->HoverHeight : Tuning->GetLook(Type).Scale * 50.f + 5.f;
 

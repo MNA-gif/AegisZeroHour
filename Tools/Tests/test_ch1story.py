@@ -4,7 +4,7 @@
 # Chapter 1 checkpoint does not).
 # How to run: suite "ch1story" in Tools/Tests/run_suites.py. Results: Saved/Tests/ch1story_results.txt
 
-import unreal, builtins, os
+import unreal, builtins, os, time
 
 V = unreal.Vector
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -68,7 +68,9 @@ def scenario(c):
     yield from wait(c, 0.3)
     dead = c.pawn.is_dead()
     p0 = c.pawn.get_actor_location()
-    yield from wait(c, 0.6, lambda: unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_Move", 0.0, 1.0, 0.0))
+    t1 = time.time()          # real time: the game is paused behind the death screen
+    while time.time() - t1 < 1.2:
+        unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_Move", 0.0, 1.0, 0.0); yield
     no_input = (c.pawn.get_actor_location() - p0).length() < 20
     yield from until(c, lambda: not c.pawn.is_dead(), 6.0)
     back = not c.pawn.is_dead() and (c.pawn.get_actor_location() - start).length() < 400 

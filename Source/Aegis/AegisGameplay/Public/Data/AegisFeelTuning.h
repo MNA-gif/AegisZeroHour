@@ -50,6 +50,13 @@ public:
 	/** Camera shake per point of damage taken (degrees), capped. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float DamageShakePerPoint = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float MaxShake = 2.5f;
+
+	/** Death (Not in GDD, Emrecan 22.12.2026): the view sinks this far (cm) and tips over within DeathFallTime while the weapon drops out of view. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0", Units = "cm")) float DeathCameraDrop = 105.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death") FRotator DeathCameraTilt = FRotator(9.f, -6.f, 34.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0.05", Units = "s")) float DeathFallTime = 0.55f;
+	/** Death: the weapon and the hands are gone from the picture after this long (s), before the view falls. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0.01", Units = "s")) float DeathWeaponDropTime = 0.12f;
 	/** Camera shake is smooth noise at this speed (random values per frame looked like jitter, Karahan 22.12.2026). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "1", Units = "Hz")) float ShakeFrequency = 17.f;
 

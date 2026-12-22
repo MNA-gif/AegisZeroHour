@@ -10,6 +10,6 @@ public class AegisGameplay : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "GameplayAbilities", "GameplayTasks", "StateTreeModule", "DeveloperSettings", "Niagara", "PhysicsCore", "AegisCore" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "AIModule", "NavigationSystem", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "AIModule", "NavigationSystem", "ProceduralMeshComponent", "Slate", "SlateCore" });
 	}
 }

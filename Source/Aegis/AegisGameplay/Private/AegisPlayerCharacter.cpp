@@ -656,8 +656,11 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 	UpdateInteract(DeltaSeconds);
 	if (FPRig && Assist)
 	{
-		FPRig->SetExternalHide(Assist->GetWeaponHide());
-		FPRig->SetRigHidden(Assist->GetDownedAlpha() > 0.35f);   // GDD §18.1.3: on the ground, no gun in view
+		DeathFall = IsDead() ? FMath::Min(1.f, DeathFall + DeltaSeconds / GetFeelTuning()->DeathFallTime) : 0.f;
+		const UAegisFeelTuning* Feel = GetFeelTuning();
+		const float Dropped = FMath::Clamp(DeathFall * Feel->DeathFallTime / FMath::Max(0.01f, Feel->DeathWeaponDropTime), 0.f, 1.f);
+		FPRig->SetExternalHide(FMath::Max(Assist->GetWeaponHide(), Dropped * Dropped));
+		FPRig->SetRigHidden(Assist->GetDownedAlpha() > 0.35f || Dropped >= 1.f);   // GDD §18.1.3: on the ground, no gun in view
 	}
 }
 
@@ -1028,14 +1031,40 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 		bDiedBroadcast = true;
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s died"), *GetName());
 		// A dead player can no longer run or shoot while the respawn timer runs.
+		ReleaseEverything();
 		if (APlayerController* PC = Cast<APlayerController>(GetController())) { DisableInput(PC); }
 		GetCharacterMovement()->StopMovementImmediately();
 		OnDied.Broadcast();
 	}
 }
 
+void AAegisPlayerCharacter::ReleaseEverything()
+{
+	if (WeaponInventory)
+	{
+		WeaponInventory->StopFire();
+		WeaponInventory->AltFireReleased();
+		if (AAegisWeaponBase* Weapon = WeaponInventory->GetCurrentWeapon())
+		{
+			if (Weapon->IsAiming()) { WeaponInventory->AltFireReleased(); }
+			Weapon->CancelReload();
+		}
+	}
+	if (FPRig) { FPRig->StopMove(); }
+	if (Chrono && Chrono->IsChronoActive()) { Chrono->StopChrono(); }
+	EndHitStop();
+	StopInteract();
+	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
+	{
+		Move->SlideReleased();
+		Move->JumpReleased();
+	}
+}
+
 void AAegisPlayerCharacter::ReviveAt(const FTransform& Where)
 {
+	ReleaseEverything();
+	DeathFall = 0.f;
 	InitAttributes();
 	AppliedExtraArmor = 0.f;
 	ApplyArmorMods();
@@ -1105,6 +1134,16 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 		// GDD §18.1.3: on the ground the view lies low and tilted.
 		Offset += Assist->GetCameraRotationOffset();
 		OffsetLocation += Assist->GetCameraLocationOffset();
+	}
+	if (DeathFall > 0.f)
+	{
+		// Down on the ground, like a body that gives way. The view falls after the weapon has left the picture: the hands stay at the
+		// height of the shoulders, a falling view would show them from below.
+		const UAegisFeelTuning* Feel = GetFeelTuning();
+		const float Wait = FMath::Clamp(Feel->DeathWeaponDropTime / FMath::Max(0.01f, Feel->DeathFallTime), 0.f, 0.9f);
+		const float Fall = FMath::SmoothStep(Wait * 0.6f, 1.f, DeathFall);
+		Offset += GetFeelTuning()->DeathCameraTilt * Fall;
+		OffsetLocation += FirstPersonCamera->GetComponentQuat().UnrotateVector(FVector(0.f, 0.f, -GetFeelTuning()->DeathCameraDrop * Fall));
 	}
 	Offset.Pitch += HurtPunchPitch;
 	Offset.Yaw += HurtPunchYaw;
@@ -1412,7 +1451,9 @@ void AAegisPlayerCharacter::DoMeleeHit(const FAegisMeleeStrike& S, AAegisWeaponB
 			{
 				At = Cut.ImpactPoint;
 				E->NoteBulletHit(Cut, Fwd);
+				BladeWeapon->PlayStrikeImpact(Cut);   // sparks where the edge burns through the armour
 			}
+			BladeWeapon->FlashBeam();
 		}
 		const bool bBehind = FVector::DotProduct(E->GetActorForwardVector(), (E->GetActorLocation() - GetActorLocation()).GetSafeNormal2D()) > 0.35f;
 		UAegisDamageLibrary::ApplyDamage(this, E, T->Damage * (bBehind ? T->BackMultiplier : 1.f), AegisTags::Damage_Type_Kinetic);
