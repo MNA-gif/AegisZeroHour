@@ -187,7 +187,7 @@ def sound(name, x, y, z, label, vol=1.0, inner=400.0, fall=3000.0):
 
 # =============================================================================== the desert
 set_zone("Z0_Desert", "W0")
-put("Dig_Field", label="Field"); put("Desert_Mesas", solid=False, label="Mesas")
+put("Dig_Field", label="Field"); put("Desert_Mesas", 22000, 0, -300, 0, (1.4, 1.4, 1.25), solid=False, label="Mesas")   # ring round everything: inner radius 36400
 WALLS = ("Canyon_Wall_A", "Canyon_Wall_B", "Canyon_Wall_C")
 for i, x in enumerate(range(2100, 17000, 2600)):                                       # both sides of the canyon
     put(WALLS[i % 3], x, 6250 + rnd.uniform(-120, 120), -60, rnd.uniform(-5, 5), (1.0, 1.0, rnd.uniform(1.0, 1.25)), "Canyon")

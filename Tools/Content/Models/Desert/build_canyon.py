@@ -181,11 +181,14 @@ def crater():
             lay, gap = ledges(z, 6.0, 80 * fbm(ca * 2.2, sa * 2.2, 1.0, 3)); e1, r1 = cells(a * 9.0, z / 2600, 3.0); e2, r2 = cells(a * 30.0, z / 800, 6.0); cr = 1 - smooth(0, 0.10, e1); c2 = 1 - smooth(0, 0.08, e2)
             door = max(smooth(0.150, 0.118, abs(math.atan2(sa, ca))), smooth(0.150, 0.118, abs(math.atan2(sa, -ca))))
             out = ((r1 - 0.35) * 300 + (r2 - 0.5) * 90 + lay * 170 - gap * 50 - cr * 180 - c2 * 50 + 60 * fbm(ca * 14, sa * 14, z / 300, 4)) * face * (1 - 0.92 * door)
-            r -= out; rp.append((ca * r, sa * r, z - (30 if j == 0 else 0))); rc.append((clamp(cr * 0.8 + c2 * 0.4 + gap * 0.5) * face, 1 - face, r2, 1))
+            r -= out
+            if t < 0.10: z *= 1 - door                                              # level way in and out
+            if z < 720 and abs(ca * r) > 4800 and abs(sa * r) < 1010: r = 4800 / abs(ca)   # never into the rooms behind the doors
+            rp.append((ca * r, sa * r, z - (30 if j == 0 else 0))); rc.append((clamp(cr * 0.8 + c2 * 0.4 + gap * 0.5) * face, 1 - face, r2, 1))
         P.append(rp); C.append(rc)
     def keep(i, j):
         a = (i + .5) / na * 2 * math.pi; x, y, z = (P[i][j][0] + P[i + 1][j + 1][0]) / 2, (P[i][j][1] + P[i + 1][j + 1][1]) / 2, P[i][j][2]
-        return not (abs(y) < 505 and z < 790 and abs(x) > 4250)
+        return not (abs(y) < 505 and z < 640 and abs(x) > 4250 and j / nr >= 0.10)
     p.grid(P, C, "Rock", keep); o = p.done(angle=34, uv=0, flip=False); facing_up(o); OBJ.append(o)
 
 

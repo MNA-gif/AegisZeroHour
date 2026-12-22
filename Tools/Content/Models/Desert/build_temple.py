@@ -24,8 +24,9 @@ def keep(p, **kw):
 def block(p, o, u, v, n, a0, a1, b0, b1, d0, d1, mat, c):
     """Box in the frame o + u*a + v*b + n*d (d1 = the side that is seen)."""
     q = [p.vert(tuple(o + u * a + v * b + n * d), c) for d in (d0, d1) for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]
+    turn = u.cross(v).dot(n) * (a1 - a0) * (b1 - b0) * (d1 - d0) > 0                # the export mirrors y: a right-handed frame would come out inside out
     for f in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        p.face([q[k] for k in f], mat)
+        p.face([q[k] for k in (f[::-1] if turn else f)], mat)
 
 
 def cut(a0, a1, b0, b1, holes):
@@ -189,7 +190,8 @@ def facade():
     B = lambda a0, a1, b0, b1, d0, d1, m="Stone": block(p, o, u, v, n, a0, a1, b0, b1, d0, d1, m, c())
     door = [(1350, 2250, 0, 800)]
     stones(p, o, u, v, n, 3600, 2300, rnd, door, row=(85, 125), wide=(150, 300), jit=5, sand=lambda b: smooth(200, 0, b), chip=0.07)
-    B(-60, 3660, 0, 70, 0, 160); B(-20, 3620, 70, 120, 0, 120)
+    for a0, a1, k0, k1 in ((-60, 1330, 40, 0), (2270, 3660, 0, 40)):                # plinth, open at the door
+        B(a0, a1, 0, 70, 0, 160); B(a0 + k0, a1 - k1, 70, 120, 0, 120)
     door_steps = [(1200, 2400, 0, 24, 160, 330), (1260, 2340, 24, 48, 160, 260)]
     for s in door_steps[:1]:
         B(*s)
