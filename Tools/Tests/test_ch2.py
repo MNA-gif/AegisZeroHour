@@ -160,6 +160,12 @@ def s_start(c):
 
 def s_bounds(c):
     c.console("aegis.God 1")
+    cut = []
+    for w in c.of(unreal.AegisPawnBlocker):
+        o, e = w.get_actor_bounds(False)
+        if w.actor_has_tag("MapEdge") and o.x + e.x > 18300 and o.x - e.x < 23700 and abs(o.y) - e.y < 1900:
+            cut.append(w.get_actor_label())
+    check("Map border: no invisible wall inside the turbine gallery (it would stop the jumps)", not cut, "%s" % cut)
     c.place(-6000, 4600, 0, 90)
     yield from wait(c, 2.5, lambda: c.move())
     check("Invisible wall: walking north off the snowfield stops at y 5000", c.loc().y < 5000 and c.feet() > -50,
@@ -461,7 +467,7 @@ def s_ambience(c):
     yield from wait(c, 0.8)
     check("Inside the cargo plane the blizzard is hidden (roof over the camera)", not bl.is_active_for_camera(),
           "active %s" % bl.is_active_for_camera())
-    c.place(-4500, 2500, 0, 0)               # open snowfield (east of x -3150 there is no ground)
+    c.place(-3800, 1900, 0, 0)               # open snowfield between the ice walls (GDD 19.8)
     peak = {"b": 0.0}
 
     def sample():

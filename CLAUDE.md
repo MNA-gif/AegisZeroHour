@@ -752,3 +752,7 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - After roofs or buildings of Chapter 1 change, run `Tools/Env/bake_rain_height.py`, or it rains inside.
 - Never save `DA_HelipadScene_Ch1` on a machine without the MH-6 (Fab): the references are null there and the save wipes them. Rotor wind and the own helicopter live in `DA_RotorWash`.
 - `MaterialParameterCollection` in Python: read `get_editor_property("vector_parameters")`, the plain attribute does not exist.
+- Rebuilding a material that a level opened earlier in the same editor session uses crashed the editor twice: run the material / air setup scripts in a fresh editor on the test map, then open the level.
+- `place_map_edges.py` puts walls where the navmesh ends, and that includes jump gaps: list such areas in the level's `add` boxes, then run the play bot.
+- Own environment kits: Blender helpers in `Tools/Content/Models/kit_lib.py` (Unreal coordinates; `view()` renders a picture from inside the kit), materials with `Tools/Content/mat_lib.py`.
+- A "roof over the head" trace needs a height limit, or a plane wing 10 m up stops the snow.

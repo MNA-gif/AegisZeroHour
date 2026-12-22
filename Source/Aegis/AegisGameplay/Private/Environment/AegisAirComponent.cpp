@@ -150,7 +150,7 @@ void UAegisAirComponent::TickComponent(float Dt, ELevelTick TickType, FActorComp
 		NextRoof = Clock + 0.15f;
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisAirRoof), false, Cam->GetViewTarget());
-		bRoof = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + FVector(0.0, 0.0, 3000.0), ECC_Visibility, Params);
+		bRoof = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + FVector(0.0, 0.0, Tuning->RoofHeight), ECC_Visibility, Params);
 	}
 	Open = bFirst ? (bRoof ? 0.f : 1.f) : Step(Open, bRoof ? 0.f : 1.f, Dt, 0.6f);
 

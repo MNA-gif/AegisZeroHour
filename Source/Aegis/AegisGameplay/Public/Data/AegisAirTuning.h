@@ -46,6 +46,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Volume", meta = (ClampMin = "0.5", Units = "s")) float GustPeriod = 5.f;
 	/** Rain stops at the roofs by the height map in the material; without one the whole volume fades under a roof. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Volume") bool bFadeUnderRoof = false;
+	/** Anything higher than this above the player is no shelter (a wing, a crane). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Volume", meta = (Units = "cm")) float RoofHeight = 3000.f;
 
 	// ---------- Splashes ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splash") TObjectPtr<UStaticMesh> SplashMesh;

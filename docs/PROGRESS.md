@@ -10,17 +10,31 @@ Format per entry: date · name · Done / Next / Problems.
 2. [done] Enemy tints removed, yellow lens flare before an attack (§19.2)
 3. [done] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
 4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
-5. [Ch1 done] Invisible walls, floating bright lights in Ch1 (§19.5). Left: Ch2 (run `fix_floating_lights.py` + `place_map_edges.py` there after the glacier start of point 9, then suite `edges2`), Ch3 when it exists.
+5. [Ch1, Ch2 done] Invisible walls, floating bright lights (§19.5). Left: Ch3 when it exists (`place_map_edges.py`, suite `edges3`).
 6. [done] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
 7. [done] Ch1 rain, drops on screen and weapon, storm, helicopter landing (§19.7)
-8. [Ch1 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch2 snow / blizzard / aurora, Ch3 sand, both with `AAegisAirActor` + their own `DA_Air_*`.
-9. [ ] Ch2 start: glacier (§19.8)
+8. [Ch1, Ch2 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch3 sand (`DA_Air_Ch3`).
+9. [done] Ch2 start: glacier (§19.8)
 10. [ ] New glory kills: leg rip, arm rip, head stomp; keep the head rip as it is (§19.9)
 11. [ ] NVIDIA DLSS + Reflex (§19.10)
 12. [ ] Chapter 3 "Red Temple" complete (§7.3, §19.11)
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Chapter 2 starts on a glacier (§19.8)
+
+**Done:**
+- **The empty concrete plate is gone.** Its art came from a Fab pack that is not in the repo. Own models now (`Tools/Content/Models/Arctic`, `setup_arctic_kit.py`, `build_ch2_glacier.py`): snowfield with crevasses that glow blue, 16-25 m ice walls, seracs, spikes, drifts, a mountain range on the horizon; the cargo plane as a real hull with ramp and tail, the winch tower over the shaft, a storm-torn camp (tents, radio mast, sled, carrier with one burning headlight, guide poles). Rocks in the tunnels and the rim of the boss yard use the same ice.
+- **Air:** `DA_Air_Ch2`: snow in three depths, spindrift over the ground, gusts, frost that grows in from the rim of the visor and fogs with the breath, snow that settles on weapon and arms. Baked roof map, so it does not snow inside the facility.
+- **Map border:** 36 invisible walls. The first version had two walls in the jump gaps of the turbine gallery (found by the play bot); gaps that are part of the path are now listed in `place_map_edges.py` (`add`).
+- A wing or a crane high above the head no longer counts as a roof (`RoofHeight`).
+
+**Tested (PIE):** `ch2`, `ch2play`, `edges2` (numbers in the commit), pictures of the start, the camp, the shaft and the plane.
+
+**Problems:** none open.
 
 ---
 

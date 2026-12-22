@@ -81,7 +81,7 @@ void AAegisSnowfall::Tick(float Dt)
 		NextShelterCheck = Time + 0.2f;
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisSnowShelter), false, CamMgr->GetViewTarget());
-		bSheltered = GetWorld()->LineTraceSingleByChannel(Hit, Cam, Cam + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
+		bSheltered = GetWorld()->LineTraceSingleByChannel(Hit, Cam, Cam + FVector(0.f, 0.f, RoofHeight), ECC_Visibility, Params);
 	}
 	const bool bNow = CameraInArea(Cam) && !(bHideUnderRoof && bSheltered);
 	// The visor frosts over in a second outside, clears in three under a roof / indoors.

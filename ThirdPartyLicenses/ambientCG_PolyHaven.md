@@ -41,3 +41,15 @@ Models (1K, `Content/Aegis/Environment/Port/PolyHaven/<asset>/`) and wall / grou
 - rusty_corrugated_iron: https://polyhaven.com/a/rusty_corrugated_iron (texture)
 - asphalt_02: https://polyhaven.com/a/asphalt_02 (texture)
 - peeling_painted_wall: https://polyhaven.com/a/peeling_painted_wall (texture)
+
+## ambientCG, Chapters 2 and 3 (22.12.2026, CC0, standing approval by Karahan)
+
+2K JPG versions, page `https://ambientcg.com/view?id=<asset>`; Color, NormalDX, Roughness and AO maps.
+
+| Asset | Used for |
+|---|---|
+| Snow010A, Snow006 | glacier ground, snow caps (`Content/Aegis/Environment/Arctic/Glacier/`) |
+| Ice003, Ice004 | glacier ice, inner cracks |
+| Rock035 | rock under the ice, moraine |
+| Rock029 | red sandstone of Chapter 3 |
+| Ground054, Ground080 | desert sand of Chapter 3 |

@@ -16,7 +16,9 @@ SETUP = {
     "L_Ch1_RustyRain": dict(margin=0, gap=5, z=(-1500, 5200), floors=range(-900, 2700, 300), add=[], cut=[
         # Ground behind the zone walls: it has navmesh and hangs together with the map over the wall tops, but nothing is there.
         (-19500, -7400, -11450, 1600), (-11500, -7400, -9950, -4650), (-9400, -650, -1700, 1650), (-9050, 1350, 6600, 6600)]),
-    "L_Ch2_WhiteSilence": dict(margin=2, gap=5, z=(-3800, 4200), floors=range(-3000, 1500, 300), add=[], cut=[]),
+    "L_Ch2_WhiteSilence": dict(margin=2, gap=5, z=(-3800, 4200), floors=range(-3000, 1500, 300), cut=[],
+                               # Turbine gallery: its jump gaps are wider than the gap that is closed (walls stood in the jumps once).
+                               add=[(18200, -2100, 23800, 2100)]),
 }
 CLASSES = ("AegisPickup", "AegisWeaponPickup", "AegisStash", "AegisWorkbench", "AegisCheckpoint", "AegisHackTerminal", "AegisFuseBox", "AegisStoryTrigger",
            "AegisArenaSpawnPoint", "AegisEnemyBase", "AegisPerchPoint", "AegisObjectiveMarker", "AegisElevator", "AegisChapterExit", "PlayerStart")

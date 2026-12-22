@@ -40,6 +40,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow") float FlakeSize = 2.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow") float StreakPerSpeed = 0.006f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow") bool bHideUnderRoof = true;
+	/** Anything higher than this above the camera is no shelter (the wing of the cargo plane). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow", meta = (Units = "cm")) float RoofHeight = 700.f;
 	/** 0..1: how strongly the visor frosts over while the camera is in this area. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow", meta = (ClampMin = "0", ClampMax = "1")) float VisorFrost = 0.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Snow", meta = (Units = "s")) float BreathPeriod = 4.2f;
