@@ -4,23 +4,24 @@ Format per entry: date · name · Done / Next / Problems.
 
 ---
 
-## OPEN LIST (Karahan, 22.12.2026 request, GDD §19) — work top to bottom, one commit + push each, no questions to the user
+## OPEN LIST (Karahan, 23.12.2026 request, GDD §21) — work top to bottom, one commit + push each, no questions to the user
 
-1. [done] Weapons: Wraith 615 RPM, Breacher power + impact, ADS clipping, walking arm shake (§19.1)
-2. [done] Enemy tints removed, yellow lens flare before an attack (§19.2)
-3. [done] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
-4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
-5. [done] Invisible walls, floating bright lights, all three chapters (§19.5)
-6. [done] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
-7. [done] Ch1 rain, drops on screen and weapon, storm, helicopter landing (§19.7)
-8. [done] Atmosphere pass of every chapter, at least 2x (§19.7)
-9. [done] Ch2 start: glacier (§19.8)
-10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
-11. [done, DLSS waits for its installer] NVIDIA DLSS + Reflex (§19.10)
-12. [done] Chapter 3 "Red Temple" complete (§7.3, §19.11)
-13. [done] All suites, screenshots, final pass. Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS
+1. [open] Checkpoint brings the chapter back to that moment, death stops the world (§21.1)
+2. [open] Shotgun recoil teleport, spawns in sight / in dead ends, pistol + sword + ammo crates removed (§21.2)
+3. [open] First-person hands: new armoured arms, new hold (§21.3)
+4. [open] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
+5. [open] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
+6. [open] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
+7. [open] Chapter 3 boss KOLOS (§21.9)
+8. [open] Signatures of Malik, Frost, the twins, Vural (§21.8)
+9. [open] Final boss SERAPHIM (§21.10)
+10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
+11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
+12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
+13. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
+14. [open] All suites, play every chapter, final pass
 
-Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
 

@@ -61,6 +61,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0", Units = "s")) float MirrorHold = 0.15f;
 	/** The door opens this long after the light has reached the seal. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float SealDelay = 1.1f;
+	/** All mirrors have light: after this pause the last one turns to the seal by itself (Karahan 22.12.2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0", Units = "s")) float LastMirrorDelay = 0.7f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float SealOpenTime = 5.f;
 	/** Emre gives a hint after this long in the hall. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float MirrorHintAfter = 25.f;

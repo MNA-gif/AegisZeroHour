@@ -1,5 +1,6 @@
 // GDD §7.3 Mühür salonu · three sun mirrors. A shaft of sunlight falls on the first one; E turns a mirror by 45 degrees; a lit mirror
-// throws the light on in the direction it looks. When the beam reaches the seal, the door opens.
+// throws the light on in the direction it looks. When the beam reaches the seal, the door opens;
+// the last mirror finds the seal by itself once all three have light.
 
 #pragma once
 
@@ -98,6 +99,7 @@ private:
 	int32 Lit = 0;
 	int32 LastLit = 0;
 	float SolvedFor = 0.f;
+	float AllLitFor = 0.f;
 	float Opening = 0.f;
 	float Inside = 0.f;
 	bool bOpen = false;

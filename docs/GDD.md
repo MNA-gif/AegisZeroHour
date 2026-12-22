@@ -818,7 +818,7 @@ Kanyonun tepesinden yarı gömülü piramit kompleksi görünür; aralarında de
 - **Fırtına:** Dev kum havuzu. Ortada dönen bir kum matkabı; zemin yavaşça matkaba doğru akar (batan kum: matkabın 8 m yakınında oyuncu çekilir). Çift zıplama ve kayma zorunlu. Rezonans Dronlu Tekno-Rahipler kalkan kubbesi açar; kubbe dışarıdan delinemez, içeri girilmelidir.
 
 **Mühür salonu (9:00–10:00)**
-- Basit bir ortam bulmacası: 3 güneş aynası döndürülerek (E) ışık huzmesi kapıya yönlendirilir. Bölümün nefes alma noktası.
+- Basit bir ortam bulmacası: 3 güneş aynası döndürülerek (E) ışık huzmesi kapıya yönlendirilir. Bölümün nefes alma noktası. **(22.12.2026, Karahan)** Üç ayna da ışık alınca (3/3) son ayna kapıdaki göze kendiliğinden döner ve kapı açılır.
 - İntel kaydı (masum): Bir arkeoloğun Helios tarafından işten çıkarılmadan önce bıraktığı not.
 - **L7 holo-kaydı** salonun gizli nişindedir (isteğe bağlı): "Gözlem 14". Bozuk görüntü, Kerem bir teknisyenle konuşuyor, eli teknisyenin omzunda, 3 sn sonra kesiliyor. Kaelen'in yorumu yok. Emre yanındaysa: *"Kerem Bey bu mu? Zavallı adam, kim bilir neler yaptılar."*
 
@@ -1564,4 +1564,111 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**.
 
 ---
 
-*Doküman sonu. Sürüm 2.3 (22.12.2026: §20 oyun testi revizyonu 3 eklendi, §19 oyun testi revizyonu 2 eklendi; 21.12.2026: §18). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*
+## 21. OYUN TESTİ REVİZYONU 4 — 23.12.2026 (Karahan)
+
+Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, yapım sırasıdır: önce oyunu bozan hatalar, sonra her an ekranda olan şeyler (eller, silahlar, Emre), sonra bosslar, sonra haritalar, en son sunum. Her madde **oyunda oynanıp ekran görüntüsüne bakılmadan** bitmiş sayılmaz.
+
+### 21.0 Ortak kalite ölçütü [ZORUNLU]
+- Referanslar: Ultrakill (boss ritmi ve sahne), Trepang2 (silah tutuşu), Doom Eternal (infaz ağırlığı), kendi bot ara sahnemiz (kamera ve animasyon düzeyi).
+- **Animasyon:** hiçbir hareket iki poz arasında düz geçiş değildir. Hazırlık → hız → darbe → taşma → oturma vardır; büyük kütle yavaş hızlanır, geç durur.
+- **Efekt:** her darbe en az üç katmandır (parlama, parçacık, duman/toz) ve ışık ile ses taşır. Düz renkli dikdörtgen ya da küre bırakılmaz.
+- **Model:** yeni modeller Blender'da kendimiz yaparız (kaynak betikleri repoda); kenarlar pahlı, yüzeylerde panel, vida, aşınma ve pürüzlülük farkı vardır.
+
+### 21.1 Kontrol noktası ve ölüm [ZORUNLU]
+- Ölünce dünya **durur** ve kontrol noktasına dönülünce bölüm **gerçekten o ana döner**: kontrol noktasından sonra ölen düşmanlar yeniden vardır, arenalar baştan başlar, kapılar ve bulmacalar o andaki hâlindedir. Kontrol noktasından önce yapılanlar yapılmış kalır.
+- Uygulama: harita yeniden yüklenir (yükleme ekranının kısa hâli), kontrol noktasında alınan **ilerleme kaydı** geri uygulanır. Aynı kayıt diske yazılır, yani ana menüdeki CONTINUE da aynı ana döner.
+
+### 21.2 Oynanış hataları [ZORUNLU]
+- Pompalı hareket hâlinde ateş edince oyuncuyu geriye ışınlamaz (geri tepme yalnızca görüşte ve silahtadır).
+- Düşman oyuncunun gözü önünde belirmez: doğuş noktası görüş alanında ve 25 m'den yakınsa başka nokta seçilir; hepsi görünüyorsa düşman bir kapıdan, attan ya da ışınlanma efektiyle girer. Dar, çıkışsız yerdeki doğuş noktaları kaldırılır; 20 sn oyuncuya ulaşamayan düşman görünmeyen başka bir noktadan yeniden girer.
+- Tabanca, plazma kılıcı ve mermi sandıkları **kaldırılır** (§20.3, §20.4 iptal). Mermi bitince çözüm Glory Kill ve düşman düşüşleridir; sandık yerine düşüş oranı ayarlanır.
+
+### 21.3 Eller ve silah tutuşu [ZORUNLU]
+- Birinci şahısta tüm kol değil, **zırhlı eller ve ön kolun yarısı** görünür (Trepang2). Silah kadraja yakın, sağ alttadır, namlu hafifçe ortaya bakar.
+- Kollar baştan modellenir: kalın plakalı eldiven, parmak zırhları, bilek contası, ön kol zırhı, dirsek ve üst kol. Parçalar kemiklere **katı** bağlıdır; infazlarda esnemez, incelmez.
+
+### 21.4 Silahlar [ZORUNLU]
+| Silah | Yeni tasarım | Hareketli parça | Nişan |
+|---|---|---|---|
+| Wraith | Kompakt SMG, delikli namlu kılıfı | Sürgü, şarjör, tetik | Mini holo |
+| Breacher | Teknolojik pompalı: çift raylı, enerji bobinli, dipçikli | Pompa, kovan kapağı, bobin halkaları, soğutma kapakları | Kırmızı nokta |
+| Kodiak | Ağır tüfek, **dürbün yok** | Sürgü, şarjör, namlu freni | **Kırmızı nokta** |
+| Vektor | Yerçekimi silahı | Dönen halka, açılan çeneler | Holo çerçeve |
+| ARC-9 | Ark tüfeği (artık kendi modeli var) | Kondansatör halkaları, elektrotlar | Kırmızı nokta |
+- Beşi de Blender'da sıfırdan, sert yüzey olarak yapılır; yapay zekâ üretimi modeller kaldırılır.
+- **Sağ tık her silahta nişandır.** Eskiden sağ tıkta olan ikincil ateş ayrı tuşa taşınır.
+- **İnceleme:** her yeni silah ilk alındığında o silaha özel bir hareket oynar (silah çevrilir, mekanizması çalıştırılır), arka plan **odak dışı** kalır. Aynı hareket bir tuşla istenince de oynar; ateş, nişan ya da hasar hareketi keser.
+
+### 21.5 Ana karakter [ZORUNLU]
+- Kaelen'in bulanık modeli keskinleştirilir: dokular yükseltilir, zırh plakaları gerçek geometriyle yeniden yapılır, ellerin parmakları düzgün modellenir.
+
+### 21.6 Glory Kill [ZORUNLU]
+- Hareketler yavaşlar: kol hızı insanüstü değil, ağır; kopma anından önce **direnç** görülür. Yeni infazlar eklenir ve aynı infaz **arka arkaya gelmez** (son iki infaz çekilişten çıkar).
+
+### 21.7 Emre [ZORUNLU]
+- Durma, yürüme, koşma, dönme, siper, ateş, şarjör, zıplama ve yaralı kaldırma animasyonları vardır; ayakları kaymaz.
+- **Kurtarma:** oyuncu düşünce Emre koşar; çevrede düşman varsa **EMP bombası** kurar, dalga düşmanları oyuncudan geriye savurur ve sersemletir, sonra diz çöker, **elini uzatıp** oyuncuyu kaldırır. Oyuncu Emre'nin elini birinci şahıstan görür.
+- **Düşman uyarısı:** Emre "sağda", "yukarıda" dediğinde yön **oyuncunun bakışına göredir** ve söylediği düşmanın başında 4 sn bir işaret görünür (ekran dışındaysa kenarda ok).
+
+### 21.8 Bosslar: imza [ZORUNLU]
+| Bölüm | Boss | İmza (yalnızca onda var) |
+|---|---|---|
+| 1 | Malik | **Liman:** vinçten konteyner düşürür, zinciriyle yakıt varili savurup yeri yakar, kancayla oyuncuyu çeker |
+| 2 | Frost | **Dondurma:** buz ışını ya da dalgası oyuncuyu dondurur; donukken yalnızca donma hasarı işler, kimse ateş etmez, **F'ye 3 kez** basmak buzu kırar. Ayrıca yerden buz dikenleri |
+| 3 | Kolos | §21.9 |
+| 4 | Kastor ve Polluks | **Bağ:** aralarındaki elektrik zinciri arenayı tarar; biri düşünce öteki onun silahını kapar |
+| 4 | Vural | **Kurt:** duman perdesi ve sahte görüntüler, işaretli dalış, sırtına ışınlanma |
+| 4 | Sterling | §21.10 |
+
+### 21.9 Bölüm 3 bossu: KOLOS [ZORUNLU, EN YÜKSEK ÖNCELİK]
+**Fikir:** Matkap çukurunun arkasındaki uçurumdan yalnızca **kafası** görünen dev bir mekanik heykel. Bölüm boyunca bir anıt sanılır. Haddad onu uyandırır ve içinden konuşur. Eski "Matkap-Kolos" zırhının yerini alır.
+
+- **Ölçek:** kafa yaklaşık 9 m, omuz genişliği yaklaşık 38 m, ayağa kalkınca arenanın üstünde yaklaşık 40 m. Oyuncu hep **aşağıdan** bakar.
+- **Model:** kızıl taşa gömülmüş dövme demir ve pirinç; yarık yüz maskesi, iki göz, göğüste fırın ızgarası. Çalışan parçalar: sol omuzda **pistonlar**, sağ omuzda dönen **dişliler ve volan**, boyunda körük, göğüste türbin, sırtta egzoz bacaları.
+- **Uyanış sahnesi:** süre müziğin kendisidir (`Colossal War Horn`, ölçülen 39,6 sn):
+
+| Müzik (sn) | Ses | Görüntü |
+|---|---|---|
+| 0–2,3 | sessizlikten bas | Uzak plan: çukur ve arkadaki kafa. Kamera **yaklaşık 10 m** süren yavaş bir yaklaşmaya başlar |
+| 2,4 | ilk metal sesi | Gözlerin içinde ilk kıpırtı; omuzlardan kum dökülür |
+| 6,5–12 | sürtünen metal, org | Dişliler ağır ağır döner, pistonlar basınç alır |
+| 12,5–16,5 | alçalan bas, sessizlik | Her şey durur. Kamera gözün önünde |
+| **17,0** | **büyük darbe** | Gözler **kırmızı** patlar. Sağ el uçurumun kenarına iner, kenar kırılır |
+| 17–25 | ağır vuruşlar, sönüş | Gövde yükselmeye başlar, taş ve kum akar |
+| **26,2** | **ikinci darbe** | Sol el iner; kollar gövdeyi yukarı iter |
+| 28,0–35 | **savaş borusu** | Ayağa kalkar, bacalardan buhar fışkırır, başını kaldırıp kükrer |
+| 35,5 | bas düşüşü | Tam boy, arenanın üstüne eğilir; isim kartı |
+| 39,6 | biter | Kontrol oyuncuda, `BOSS3SONG` başlar ve döner |
+
+- **Saldırılar:** kaya fırlatma (yerden söker, 1,6 sn hazırlık, düşeceği yer işaretli), **yumruk** (gölgesi yere düşer, şok halkası zıplanarak geçilir), iki yumrukla vurma (iki halka), kolla süpürme (kayılarak ya da çift zıplanarak geçilir), göz ışını (3. faz). Her yumruk ekranı sarsar, tozu kaldırır, çevredeki parçaları zıplatır; kol bir süre yerde kalır ve vurulabilir.
+- **Açık nokta:** ısınınca (her 3–4 saldırıda bir) öne eğilir, sırtından bir **diken** çıkar, ucunda **enerji çekirdeği** vardır: buhar, kızıl parlama, damlayan metal. Çekirdeğe vurmak **%50 fazla** hasar verir. İlk isabetten **5 sn** sonra, hiç vurulmazsa **10 sn** sonra geri çekilir. Zırha verilen hasar normaldir.
+- **Kaynak:** verilen her %6 hasarda bir küçük düşüş (can ya da mermi, hangisi eksikse); iki düşüş arasında en az 7 sn; yerde aynı anda en çok 3.
+- **Ağırlık kuralları:** yumruk hazırlığı en az 1,1 sn; darbeden sonra 0,12 sn duruş; kamera sarsıntısı uzaklıkla azalır; ses darbeden önce uğultuyla gelir.
+- **Bitiş:** pistonlar patlar, gözler söner, gövde kenara yığılır ve uçuruma kayar.
+
+### 21.10 Final bossu: SERAPHIM [ZORUNLU]
+- **Tasarım (kendi modelimiz):** beyaz ve altın şövalye zırhı, yüzsüz miğfer ve ışık halesi, uzun etek plakaları, **mavi enerji kanatları**, altın kabzalı ışık kılıcı. Ultrakill'deki Gabriel ile aynı tasarım dili, ama kopyası değil.
+- **Tanıtım:** tahtta oturur. Oyuncu yaklaşınca kılıcını alır, kalkar, kanatlarını tüy tüy açar, göğe yükselir; yükselince salonda rüzgâr çıkar, perdeler, yapraklar ve toz savrulur.
+- **Saldırılar:** kafadan **dalış** (yer işaretli), **kılıçta güç toplama** ve enerji dalgası, avuçtan art arda **küçük enerji topları**, üçlü kılıç kombosu, ışınlanıp arkadan vuruş; 2. fazda gökten kılıç yağmuru. Yerde ve havada dövüşür, havadayken de vurulabilir.
+
+### 21.11 Bölümler [ZORUNLU]
+- **Bölüm 1:** konteynerlerin arkasındaki boşluk ve düz kare zemin kalkar: liman uzar (rıhtım, vinçler, istifler, depolar, demirli gemiler, uzak şehir), zeminde ray, su birikintisi ve seviye farkı olur. Helikopter pistindeki konteyner kalkar.
+- **Bölüm 2 ve 3:** boş alanlar doldurulur. Bölüm 3'te ters merdivenler düzelir, tapınak merdivenlerinin son basamağına takılınmaz, pürüzlü zeminlerin **çarpışması düzdür** (görünüş kalır).
+- **Bölüm 3 bulmacası:** tek tuşluk ayna çevirme yerine **gerçek ışık yolu**: aynalar elle döndürülür, ışın canlı yansır, birden fazla göz sırayla yakılır, yanlış açı da görünür sonuç verir.
+- **Kum fırtınasının bastırdığı bölümde** `Heatwave_Front` çalar.
+- **Bölüm 4:** uçuşan yapraklar, kelebekler, ışık huzmeleri, bahçe esintisi; boş yerler doldurulur.
+- **Bot ara sahnesi:** geminin dokuları ve deniz yeniden yapılır (dalga, köpük, yansıma, dümen suyu).
+- **Bölüm 3 → 4 geçişi:** bulutların üstüne çıkış ve cennete ilk giriş epik bir ara sahnedir.
+
+### 21.12 Arayüz ve sunum [ZORUNLU]
+- Düz yazı hâlindeki bütün arayüz öğeleri ortak bir dile geçer (kesik köşeli panel, ikon, ince ışık çizgisi, giriş/çıkış hareketi).
+- **Ganimet bildirimi:** kutu açılınca ne kazanıldığı ikon, ad ve miktarla ekranda görünür.
+- **Yükleme ekranı:** bölüm görseli, bölüm adı, ipucu, gerçek ilerleme.
+- **Ana menü:** Kaelen boş durmaz; arka planda sırayla acımasız infaz pozları görülür (kafa ezme, kol koparma, bıçak).
+- **Açılış sesleri:** sentez yerine gerçek kayıtlardan (CC0) katmanlı tasarım: metal, yağmur, gök gürültüsü, nabız, saat.
+- **Efektler:** namlu alevi, isabet, patlama, buhar ve enerji efektleri §21.0 ölçütüne çıkarılır.
+
+
+---
+
+*Doküman sonu. Sürüm 2.4 (23.12.2026: §21 oyun testi revizyonu 4 eklendi; 22.12.2026: §20 oyun testi revizyonu 3 eklendi, §19 oyun testi revizyonu 2 eklendi; 21.12.2026: §18). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*

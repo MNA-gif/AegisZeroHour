@@ -167,6 +167,14 @@ void AAegisSunPuzzle::Tick(float DeltaSeconds)
 	TraceLight();
 	if (SolvedFor <= 0.f)
 	{
+		// Not in GDD (Karahan 22.12.2026): "3 / 3" means done. Once every mirror has light the last one swings round to the seal by itself.
+		AAegisSunMirror* Last = Mirrors.Num() ? Mirrors.Last().Get() : nullptr;
+		if (Last && Lit >= Mirrors.Num())
+		{
+			AllLitFor += DeltaSeconds;
+			if (AllLitFor > Data->LastMirrorDelay) { Last->Turn(); }   // does nothing while it still turns
+		}
+		else if (!Last || !Last->IsTurning()) { AllLitFor = 0.f; }
 		if (!bNear) { return; }
 		Inside += DeltaSeconds;
 		if (!bHinted && Inside > Data->MirrorHintAfter)

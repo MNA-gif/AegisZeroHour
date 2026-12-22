@@ -233,12 +233,13 @@ def s_record(c):
 def s_mirrors(c):
     pz = c.of(unreal.AegisSunPuzzle)[0]; c.place(25600, -200, 5, 0); yield from wait(c, 0.5)
     ms = [c.one("SunMirror_%d" % i) for i in (1, 2, 3)]; used = []; trail = []
-    for i, m in enumerate(ms):
+    for i, m in enumerate(ms[:2]):   # the player lights all three; the last one finds the seal by itself
         k = 0
         while k < 8 and not (pz.is_solved() or pz.get_lit_count() > i + 1):
             m.turn(); k += 1; yield from wait(c, 0.8); trail.append((i + 1, round(m.get_yaw()), pz.get_lit_count()))
         used.append(k)
-    yield from until(c, lambda: pz.is_solved(), 3.0)
+    lit = pz.get_lit_count(); t0 = c.now(); yield from until(c, lambda: pz.is_solved(), 8.0)
+    check("At 3 / 3 the last mirror turns to the seal by itself", lit == 3 and pz.is_solved(), "lit %d, solved after %.1f s, last yaw %d" % (lit, c.now() - t0, round(ms[2].get_yaw())))
     check("Three mirrors carry the sunlight to the seal", pz.is_solved(), "turns %s lit %d, yaws %s, trail %s, 1-2 %s, 2-3 %s" % (used, pz.get_lit_count(), [round(m.get_yaw()) for m in ms], trail, c.hit(ms[0].get_disc(), ms[1].get_disc(), [ms[0]]), c.hit(ms[1].get_disc(), ms[2].get_disc(), [ms[1]])))
     yield from until(c, lambda: pz.is_open(), 9.0); yield from wait(c, 0.3)
     check("The seal opens and the way into the server temple is free", pz.is_open() and not c.blocked(V(26800, 0, 150), V(27400, 0, 150)), "open %s" % pz.is_open())
