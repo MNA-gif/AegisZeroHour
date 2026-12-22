@@ -152,6 +152,7 @@ def s_start(c):
 
 def s_storm(c):
     s = c.of(unreal.AegisSandstorm)[0]; fog = s.get_editor_property("fog").get_component_by_class(unreal.ExponentialHeightFogComponent); d0 = fog.get_editor_property("fog_density")
+    c.console("aegis.God 1")                                                        # he stands still among the hunters
     c.place(8200, -600, 40, 0); yield from wait(c, 0.6)
     s.skip_to_next(); yield from wait(c, 0.4); st1 = str(s.get_state())
     s.skip_to_next(); yield from wait(c, 7.0)
@@ -160,7 +161,7 @@ def s_storm(c):
     yield from until(c, lambda: s.get_hunters_sent() > 0, 8.0)
     check("Sand Hunters come out of the storm", s.get_hunters_sent() > 0, "sent %d" % s.get_hunters_sent())
     s.skip_to_next(); yield from wait(c, 6.0)
-    d2 = fog.get_editor_property("fog_density")
+    d2 = fog.get_editor_property("fog_density"); c.console("aegis.God 0")
     check("After the storm it clears again", s.get_strength() < 0.1 and abs(d2 - d0) < 0.01 and s.get_storms() >= 1, "strength %.2f, fog %.3f" % (s.get_strength(), d2))
 
 
@@ -172,7 +173,7 @@ def s_torch(c):
     yield from wait(c, 0.8)
     goal = t.get_actor_location() + V(8, 0, 20)
     yield from shoot_at(c, lambda: goal, 4.0, lambda: not t.is_lit())
-    check("A shot puts a torch out and that part of the catacombs gets darker", not t.is_lit() and v.get_editor_property("light_level") < l0 - 0.03, "lit %s, level %.2f -> %.2f, weapon %s, player %s, aim hits %s" % (t.is_lit(), l0, v.get_editor_property("light_level"), inv.get_current_weapon_id() if hasattr(inv, "get_current_weapon_id") else "?", c.loc(), c.hit(c.pc.player_camera_manager.get_camera_location(), goal)))
+    check("A shot puts a torch out and that part of the catacombs gets darker", not t.is_lit() and v.get_editor_property("light_level") < l0 - 0.03, "crouched %s, health %.0f, lit %s, level %.2f -> %.2f, weapon %s, player %s, aim hits %s" % (c.pawn.get_editor_property("is_crouched"), c.pawn.get_health() if hasattr(c.pawn, "get_health") else -1, t.is_lit(), l0, v.get_editor_property("light_level"), inv.get_current_weapon_id() if hasattr(inv, "get_current_weapon_id") else "?", c.loc(), c.hit(c.pc.player_camera_manager.get_camera_location(), goal)))
     c.console("aegis.AI.Freeze 0")
 
 
