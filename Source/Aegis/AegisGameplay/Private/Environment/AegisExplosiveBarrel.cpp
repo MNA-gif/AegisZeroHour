@@ -118,8 +118,14 @@ void AAegisExplosiveBarrel::Explode()
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Centre, FQuat::Identity, FCollisionObjectQueryParams(ECC_PhysicsBody), FCollisionShape::MakeSphere(Explosive->Radius));
 	for (const FOverlapResult& O : Overlaps)
 	{
-		if (UPrimitiveComponent* C = O.GetComponent(); C && C->IsSimulatingPhysics() && !Cast<AAegisEnemyBase>(C->GetOwner()))
+		if (UPrimitiveComponent* C = O.GetComponent(); C && C->IsSimulatingPhysics())
 		{
+			// A corpse that lay there already is thrown too; one this blast has just killed has its own push.
+			if (AAegisEnemyBase* Corpse = Cast<AAegisEnemyBase>(C->GetOwner()))
+			{
+				if (!Corpse->IsRagdollSettled()) { continue; }
+				Corpse->OnCorpsePushed();
+			}
 			C->AddRadialImpulse(Centre, Explosive->Radius, 700.f, ERadialImpulseFalloff::RIF_Linear, /*bVelChange*/ true);
 		}
 	}

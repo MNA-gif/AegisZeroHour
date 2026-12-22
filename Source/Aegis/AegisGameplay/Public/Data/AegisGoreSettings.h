@@ -21,7 +21,6 @@ public:
 	/** Low-poly sphere, 100 cm across (scaled per droplet). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Droplets") TObjectPtr<UStaticMesh> DropletMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Droplets") TObjectPtr<UMaterialInterface> BloodMaterial;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Droplets") TObjectPtr<UMaterialInterface> FluidMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Droplets") TObjectPtr<UMaterialInterface> SparkMaterial;
 	/** Soft translucent puff (opacity = per-instance custom data 0). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Droplets") TObjectPtr<UMaterialInterface> MistMaterial;
@@ -47,7 +46,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burst", meta = (ClampMin = "0", ClampMax = "180", Units = "deg")) float BurstCone = 32.f;
 	/** Share of droplets that spray back against the direction (entry splash). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burst", meta = (ClampMin = "0", ClampMax = "1")) float BackSprayShare = 0.18f;
-	/** Of the cybernetic part, this share are sparks (short, fast, glowing, no splat). */
+	/** Of the machine part of a hit, this share are sparks (short, fast, glowing, no splat); the rest is blood like any other. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burst", meta = (ClampMin = "0", ClampMax = "1")) float SparkShare = 0.3f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burst", meta = (ClampMin = "0")) float SparkSpeedScale = 1.7f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Burst", meta = (ClampMin = "0.05", Units = "s")) float SparkLife = 0.35f;
@@ -58,7 +57,11 @@ public:
 
 	// ---------- Splats (decals) ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TArray<TObjectPtr<UMaterialInterface>> BloodSplats;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TArray<TObjectPtr<UMaterialInterface>> FluidSplats;
+	/** Stains of small droplets (narrower than DropStainSize): round drops with beads round the rim. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TArray<TObjectPtr<UMaterialInterface>> DropStains;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (Units = "cm")) float DropStainSize = 24.f;
+	/** Blood on a wall keeps running down this long (exit splatter). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (ClampMin = "0.1", Units = "s")) float RunTime = 5.f;
 	/** Pool of decals (the oldest is reused). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (ClampMin = "1")) int32 MaxSplats = 160;
 	/** Pools have their own decal pool (small splats never take them over). */
@@ -73,9 +76,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (ClampMin = "1")) float WallStretch = 1.8f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (Units = "s")) float SplatLife = 45.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (Units = "s")) float SplatFade = 6.f;
-	/** Pool decal (round puddle mask) for blood and for cybernetic fluid. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TObjectPtr<UMaterialInterface> BloodPool;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TObjectPtr<UMaterialInterface> FluidPool;
+	/** Puddles under a body (one is picked); they spread outwards. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats") TArray<TObjectPtr<UMaterialInterface>> BloodPools;
 	/** Pool under a body killed with gore: final size (cm) and growth time. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (Units = "cm")) float PoolSize = 85.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Splats", meta = (Units = "s")) float PoolGrowTime = 3.5f;

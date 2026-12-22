@@ -7,6 +7,7 @@
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
 #include "AegisGameplayTags.h"
+#include "Enemies/AegisActiveRagdollComponent.h"
 #include "AegisEnemyData.generated.h"
 
 class UAegisVitalsTuning;
@@ -393,7 +394,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain", meta = (ClampMin = "0", Units = "cm"))
 	float ChainMaxRange = 1800.f;
 
-	/** Telegraph before the throw (the body glows in TelegraphColor, ChainWindupSound plays). */
+	/** Telegraph before the throw (attack glint at the hand, ChainWindupSound plays). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain", meta = (ClampMin = "0", Units = "s"))
 	float ChainWindupTime = 0.8f;
 
@@ -576,18 +577,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	TObjectPtr<class UMaterialInterface> GrayboxMaterial;
 
-	/** Not in GDD: emissive strength of the glory-stagger glow and the telegraph flash. */
+	/** Not in GDD: emissive strength of the glory-stagger glow. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0"))
 	float GloryStaggerGlow = 6.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look", meta = (ClampMin = "0"))
-	float TelegraphGlow = 3.f;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
 	FLinearColor BodyColor = FLinearColor(0.5f, 0.08f, 0.06f);
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
-	FLinearColor TelegraphColor = FLinearColor(1.f, 0.9f, 0.1f);
 
 	/** GDD §4.8: orange neural glow while glory-stagger. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look")
@@ -640,8 +635,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float RagdollMaxSpeed = 1100.f;
 	/** High-friction, no-bounce material for the corpse (bodies grip the floor instead of sliding). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") TObjectPtr<class UPhysicalMaterial> RagdollPhysMaterial;
-	/** Not in GDD (Karahan 21.12.2026): the ragdoll is frozen in its pose this long after death (no twitching corpses); 0 = never. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "s")) float RagdollFreezeTime = 3.f;
+	/** GDD §19.3: muscles, balance and rest of the dying body. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") FAegisActiveRagdollTuning ActiveRagdoll;
 	/** Not in GDD (Karahan 21.12.2026): a hit jolts the body physically (partial physics blend from HitReactBone down). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") FName HitReactBone = TEXT("spine_01");
 	/** Physics blend weight right after a hit (0 = off) and how long it takes to fade back to the animation. */
@@ -649,8 +644,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0.01", Units = "s")) float HitReactTime = 0.28f;
 	/** Push on the hit bone per hit (cm/s, velocity change), scaled by damage / 20 (clamped 0.5..2.5). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitReactImpulse = 380.f;
-	/** Blood: 0 = red blood only, 1 = cybernetic fluid only (the mix of both sprays from wounds). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float CyberFluidShare = 0.3f;
+	/** How much of this enemy is machine: sparks between the blood and metal bits in a cut (0 = all flesh). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float MachineShare = 0.3f;
 	/** Blood amount scale for this enemy (bigger bodies bleed more). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0")) float BloodScale = 1.f;
 	/** Limb roots a shot may still take after entering the Body hit volume (it covers the legs; arms stay torso hits). */
@@ -662,10 +657,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore") TObjectPtr<class UAegisGoreSettings> Gore;
 	/** Push (cm/s) a normal hit gives while alive; 0 = heavy enemy, no flinch. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "cm/s")) float HitKnockback = 90.f;
-	/** Body flash on every hit. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0", Units = "s")) float HitFlashTime = 0.07f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel") FLinearColor HitFlashColor = FLinearColor(1.f, 1.f, 1.f);
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0")) float HitFlashGlow = 3.f;
 
 	// ---------- Armor plates and weak points (Not in GDD; Nebil 12.12.2026) ----------
 

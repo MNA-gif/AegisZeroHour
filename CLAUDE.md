@@ -692,7 +692,7 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - `SkeletalMesh.materials` returns COPIES of the structs: setting `material_interface` on them changes nothing. Build new `unreal.SkeletalMaterial(material_interface=..., material_slot_name=...)` and set the whole list.
 - A texture-parameter node whose sampler is Linear Color / Normal must have a non-sRGB default texture (`T_Default_Material_Grid_M` / `DefaultNormal`); with `DefaultTexture` the material fails to compile ("Default Material will be used") and every instance renders grey/checker. Look for "Failed to compile Material" in the log when a mesh is grey.
 - `unreal.Rotator(a, b, c)` is (roll, pitch, yaw): `Rotator(0, 180, 0)` turns an actor upside down.
-- There is no `ragdoll` suite; naming a missing suite in `aegis_suites` stops run_suites.
+- Naming a missing suite in `aegis_suites` stops run_suites.
 - `aegis.AI.Freeze` is a console COMMAND with a static flag, not a cvar (`get_console_variable_int_value` says 0 while it is on). Before 14.12.2026 it outlived PIE and every later session had frozen enemies (CustomTimeDilation 0: no detection, no attacks); the AegisAI module now resets it at the end of PIE.
 - Enemies follow their controller's yaw (`use_controller_rotation_yaw`), and the controller keeps facing the player even with aegis.AI.Freeze 1: `set_actor_rotation` on an enemy snaps back next frame. Turn that flag off on a test enemy before rotating it.
 - `Content/Audio`, `Content/Effects` and `Content/Weapons` are Lyra content outside git: if they go missing, references load as null with no error (silent guns). List missing `/Game/` dependencies of `/Game/Aegis` via the AssetRegistry and copy them back from the local LyraStarterGame. Do not save a DA while its refs are null (it would clear them).
@@ -742,3 +742,8 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Hearing the game from a script: `unreal.AudioMixerLibrary.start_recording_output(pie_world, s)` / `stop_recording_output(..., WAV_FILE, name, folder)`, with `bAllowBackgroundAudio` on before PIE starts. Measure per channel (`ffmpeg astats`): the stereo layout is "unknown" and a mono downmix reads up to 3 dB too loud.
 - `SoundCueService.list_nodes` returns nothing while PIE runs: count a cue's waves through the AssetRegistry dependencies.
 - `make_gore_sfx.py` is the retired synthesiser, but `make_slam_sfx.py` still imports it; the gore sounds come from `make_gore_mixes.py`.
+- Ragdolls in slowed time: the solver throws a falling body upwards, and a corpse set to kinematic snaps back into its animation pose (it "teleports"). `AegisActiveRagdollComponent` limits the energy and lets bodies sleep; never freeze them.
+- `CameraVectorWS` does not exist in the vertex shader (world position offset): use CameraPosition - ObjectPosition. A material that fails to compile shows 0 pixel instructions and draws nothing or grey.
+- Decals have no tangent basis: `M_GoreDecal` and `M_BulletHole` rebuild it from ddx/ddy of the world position and output a world-space normal (`tangent_space_normal` False). `DecalColor` (4 floats per decal, `SetDecalColor`) carries per-decal data without dynamic materials; its alpha needs the output pin "RGBA".
+- A decal maps U along its local Z axis and V along Y: images whose direction is +X need the decal's Z along the flight.
+- `UAegisAttackGlintComponent` is created with the first flash: `get_attack_glint()` is None before that.

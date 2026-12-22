@@ -1,4 +1,4 @@
-// GDD §4.8 Gore rule · UAegisGoreSubsystem: blood + cybernetic (hydraulic) fluid + sparks.
+// GDD §4.8 Gore rule · UAegisGoreSubsystem: blood + sparks (GDD §19.4: no blue fluid any more).
 // Not in GDD (Karahan 13.12.2026): realistic but optimized - droplets are simple ballistic points (gravity, drag, one
 // line trace per frame against world geometry only) drawn with one instanced mesh per kind; a droplet that hits a wall
 // or floor may leave a splat from a fixed pool of decals (the oldest is reused, runs down walls). Wounds can keep
@@ -24,19 +24,19 @@ public:
 	/** The subsystem of WorldContext's world, set up with Settings on first use (null settings: nothing happens). */
 	static UAegisGoreSubsystem* Get(const UObject* WorldContext, const UAegisGoreSettings* Settings);
 
-	/** A spray of droplets from Location along Dir (Strength 1 = BurstDroplets). CyberShare 0 = all blood, 1 = all
-	 *  cybernetic fluid (+ sparks). */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnBurst(FVector Location, FVector Dir, float Strength, float CyberShare);
+	/** A spray of droplets from Location along Dir (Strength 1 = BurstDroplets). MachineShare = how much of the hit
+	 *  part is machine (sparks fly between the blood). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnBurst(FVector Location, FVector Dir, float Strength, float MachineShare);
 	/** Sparks only (reduced violence: machines spark, nothing bleeds). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnSparks(FVector Location, FVector Dir, float Strength);
 	/** A wound that keeps pumping for Duration (s; 0 = settings) from Bone of Comp (or Comp's origin), along LocalDir
 	 *  (component space of the bone, or world when bWorldDir). */
-	void StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float CyberShare);
+	void StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float MachineShare);
 	/** Not in GDD (Karahan 21.12.2026): blood that went through the body paints the surface behind it (traced along Dir). */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float CyberShare, AActor* IgnoreActor);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float MachineShare, AActor* IgnoreActor);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Gore") int32 GetExitSplatters() const { return ExitSplatters; }
 	/** A pool that grows under a body. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") bool SpawnPool(FVector Location, float Scale, float CyberShare);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") bool SpawnPool(FVector Location, float Scale);
 
 	/** GDD §18.6: a wet hit at Location (rate limited, see UAegisGoreSettings::FleshHitInterval). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Gore") void PlayFleshHit(FVector Location, float Strength);
@@ -64,7 +64,7 @@ public:
 	virtual void Deinitialize() override;
 
 private:
-	enum EKind : uint8 { Blood, Fluid, Spark, Mist, KindCount };
+	enum EKind : uint8 { Blood, Spark, Mist, KindCount };
 
 	struct FDrop
 	{
@@ -87,12 +87,17 @@ private:
 		float Strength;
 		float Cyber;
 	};
+	/** A stain that is still spreading: the material shows the part whose arrival time is below DecalColor.r. */
 	struct FPool
 	{
 		TWeakObjectPtr<UDecalComponent> Decal;
 		float Age;
-		float Size;
+		float Time;
+		FLinearColor Look;
 	};
+	/** DecalColor of a stain: r = spread 0..1, g = 1 - dryness, b = shade. */
+	static FLinearColor StainLook(float Spread);
+	void StopSpreading(const UDecalComponent* Decal);
 
 	void EnsureHost();
 	void AddDrop(const FVector& P, const FVector& V, float Size, float Life, uint8 Kind);

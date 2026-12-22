@@ -181,6 +181,7 @@ void AAegisAltProjectile::Explode()
 	{
 		if (UPrimitiveComponent* C = O.GetComponent(); C && C->IsSimulatingPhysics())
 		{
+			if (AAegisEnemyBase* Corpse = Cast<AAegisEnemyBase>(C->GetOwner())) { Corpse->OnCorpsePushed(); }
 			C->AddRadialImpulse(Centre, Radius, 1200.f, ERadialImpulseFalloff::RIF_Linear, /*bVelChange*/ true);
 		}
 	}

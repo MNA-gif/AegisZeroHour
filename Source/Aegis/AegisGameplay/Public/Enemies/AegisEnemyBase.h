@@ -359,7 +359,6 @@ private:
 	int32 BlowsTaken = 0;
 	bool bKilledByHeadshot = false;
 	bool bKilledByWeakPoint = false;
-	double HitFlashEnd = -1.0;
 	bool bRagdolled = false;
 	double BurnEnd = -1.0;
 	bool bCinematicHold = false;
@@ -442,8 +441,10 @@ private:
 	void BleedOut(float Scale, int32 Try);
 
 	// Not in GDD (Karahan 21.12.2026): ragdoll freeze, physical hit jolt, blood on the body.
-	FTimerHandle RagdollFreezeTimer;
-	void FreezeRagdoll();
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Enemy") TObjectPtr<class UAegisActiveRagdollComponent> ActiveRagdoll;
+	UPROPERTY(Transient) TObjectPtr<class UAegisAttackGlintComponent> AttackGlint;
+	bool bGlintShown = false;
+	void UpdateAttackGlint();
 	double HitReactStart = -1.0;
 	void StartHitReact(const FHitResult& Hit, const FVector& Dir, float Damage);
 	void UpdateHitReact();
@@ -461,11 +462,16 @@ private:
 	void RefreshOverlay();
 	bool bStateOverlayWanted = false;
 public:
-	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsRagdollFrozen() const { return bRagdollFrozen; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsRagdollSettled() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisActiveRagdollComponent* GetActiveRagdoll() const { return ActiveRagdoll; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisAttackGlintComponent* GetAttackGlint() const { return AttackGlint; }
+	/** The state overlay drawn over the whole model right now (glory stagger, burning, EMP, bond). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsStateOverlayOn() const { return bStateOverlayWanted; }
+	/** A shock wave or blast pushed this corpse: it flies and settles again (GDD §19.3). */
+	void OnCorpsePushed();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetBodyBlood() const { return BodyBloodShown; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsHitReacting() const { return HitReactStart >= 0.0; }
 private:
-	bool bRagdollFrozen = false;
 	/** Wound cap on the body and on the piece, stump stream, chunks, sound (after a limb came off). */
 	void DressCut(FName Limb, const FTransform& BoneTransform, const FVector& Dir, class AAegisGib* Gib);
 	FLinearColor CurrentColor = FLinearColor::Transparent;

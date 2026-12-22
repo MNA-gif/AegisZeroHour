@@ -46,4 +46,7 @@ public:
 	 *  value the near plane cut it open and the player looked into the model. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float ViewModelAimDepthScale = 0.7f;
+
+	/** GDD §19.4: bullet holes per surface (DA_BulletHoles). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impacts") TObjectPtr<class UAegisBulletHoleSettings> BulletHoles;
 };

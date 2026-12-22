@@ -393,6 +393,50 @@ void AAegisPlayerCharacter::SetExecutionLookPitch(float Pitch, float DeltaSecond
 	}
 }
 
+TArray<FKey> AAegisPlayerCharacter::GetControlKeys(EAegisControl Control, bool bGamepad) const
+{
+	const UInputAction* Action = nullptr;
+	switch (Control)
+	{
+	case EAegisControl::Move:       Action = MoveAction; break;
+	case EAegisControl::Jump:       Action = JumpAction; break;
+	case EAegisControl::Slide:      Action = SlideAction; break;
+	case EAegisControl::Dash:       Action = DashAction; break;
+	case EAegisControl::Fire:       Action = FireAction; break;
+	case EAegisControl::AltFire:    Action = AltFireAction; break;
+	case EAegisControl::Reload:     Action = ReloadAction; break;
+	case EAegisControl::Weapons:    Action = WeaponSlotAction; break;
+	case EAegisControl::Interact:   Action = InteractAction; break;
+	case EAegisControl::Execute:    Action = ExecuteAction; break;
+	case EAegisControl::Chrono:     Action = ChronoAction; break;
+	case EAegisControl::Suppressor: Action = ToggleSuppressorAction; break;
+	}
+	TArray<FKey> Out;
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	const UEnhancedInputLocalPlayerSubsystem* Input = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
+	if (Input && Action)
+	{
+		for (const FKey& Key : Input->QueryKeysMappedToAction(Action))
+		{
+			if (Key.IsGamepadKey() == bGamepad) { Out.AddUnique(Key); }
+		}
+	}
+	return Out;
+}
+
+FString AAegisPlayerCharacter::GetKeyLabel(const FKey& Key)
+{
+	static const TMap<FKey, FString> Short = {
+		{ EKeys::LeftMouseButton, TEXT("LMB") }, { EKeys::RightMouseButton, TEXT("RMB") }, { EKeys::MiddleMouseButton, TEXT("MMB") },
+		{ EKeys::ThumbMouseButton, TEXT("MB4") }, { EKeys::ThumbMouseButton2, TEXT("MB5") }, { EKeys::SpaceBar, TEXT("SPACE") },
+		{ EKeys::LeftShift, TEXT("SHIFT") }, { EKeys::RightShift, TEXT("R SHIFT") }, { EKeys::LeftControl, TEXT("CTRL") }, { EKeys::RightControl, TEXT("R CTRL") },
+		{ EKeys::LeftAlt, TEXT("ALT") }, { EKeys::RightAlt, TEXT("R ALT") }, { EKeys::CapsLock, TEXT("CAPS") },
+		{ EKeys::One, TEXT("1") }, { EKeys::Two, TEXT("2") }, { EKeys::Three, TEXT("3") }, { EKeys::Four, TEXT("4") }, { EKeys::Five, TEXT("5") },
+		{ EKeys::Six, TEXT("6") }, { EKeys::Seven, TEXT("7") }, { EKeys::Eight, TEXT("8") }, { EKeys::Nine, TEXT("9") }, { EKeys::Zero, TEXT("0") } };
+	const FString* Found = Short.Find(Key);
+	return Found ? *Found : Key.GetFName().ToString().ToUpper();
+}
+
 FString AAegisPlayerCharacter::GetExecuteKeyName() const
 {
 	const APlayerController* PC = Cast<APlayerController>(GetController());
@@ -705,6 +749,7 @@ void AAegisPlayerCharacter::HandleLandingShockwave(FVector Location, float Radiu
 			continue;
 		}
 		Pushed.Add(Comp);
+		if (AAegisEnemyBase* Corpse = Cast<AAegisEnemyBase>(Comp->GetOwner())) { Corpse->OnCorpsePushed(); }
 		Comp->AddRadialImpulse(Location - FVector(0.f, 0.f, 40.f), Radius, MovementTuning->ShockwavePhysicsImpulse * (1.f + Power), RIF_Linear, true);
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("Shock wave: radius %.0f power %.2f damage x%.2f, %d enemies, %d props broken"), Radius, Power, DamageScale, LastShockwaveEnemies, LastShockwaveBreaks);

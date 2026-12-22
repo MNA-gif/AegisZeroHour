@@ -299,6 +299,13 @@ public:
 
 	// --- Area attack look (mortar shells, boss slams / fuel throw / mortar rain, death blasts). Not in GDD. ---
 
+	/** GDD §19.2: small yellow lens flare at the weapon or striking hand, shown this long before the attack lands. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph") TObjectPtr<class UMaterialInterface> AttackGlintMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph") FLinearColor AttackGlintColor = FLinearColor(1.f, 0.72f, 0.18f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph", meta = (ClampMin = "1", Units = "cm")) float AttackGlintSize = 46.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph", meta = (ClampMin = "0.05", Units = "s")) float AttackGlintTime = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph", meta = (ClampMin = "0.05", Units = "s")) float AttackGlintLead = 0.45f;
+
 	/** Ground warning ring + blast look for AAegisMortarShell (DA_TelegraphFX). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Telegraph") TObjectPtr<UAegisTelegraphFXSettings> TelegraphFX;
 };

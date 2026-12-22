@@ -15,18 +15,19 @@ HEROES = {
                 "/Game/ParagonMurdock/Characters/Heroes/Murdock/Animations/Jog_Fwd",
                 ["gun", "sniper", "trap", "pack_hose"]),
 }
-LINEAR_DAMPING = 0.15
-ANGULAR_DAMPING = 2.5
+# GDD §19.3 (Karahan 22.12.2026): tighter limits (a spine and a neck, not rope); damping comes from the joints now.
+LINEAR_DAMPING = 0.05
+ANGULAR_DAMPING = 0.7
 
 # bone: (swing1 about Z, swing2 about Y, twist about X, mass scale, radius scale); hinge bones are set below
 BODY = {
     "pelvis": (0, 0, 0, 1.0, 1.0),
-    "spine_01": (18, 18, 12, 1.0, 1.0),
-    "spine_03": (22, 22, 15, 1.0, 1.0),
-    "head": (35, 35, 45, 1.0, 1.0),
-    "upperarm_l": (70, 70, 40, 1.0, 1.0), "upperarm_r": (70, 70, 40, 1.0, 1.0),
+    "spine_01": (13, 15, 9, 1.0, 1.0),
+    "spine_03": (15, 17, 11, 1.0, 1.0),
+    "head": (26, 30, 32, 1.0, 1.0),
+    "upperarm_l": (62, 62, 32, 1.0, 1.0), "upperarm_r": (62, 62, 32, 1.0, 1.0),
     "hand_l": (35, 25, 15, 0.8, 1.0), "hand_r": (35, 25, 15, 0.8, 1.0),
-    "thigh_l": (55, 40, 20, 1.0, 1.0), "thigh_r": (55, 40, 20, 1.0, 1.0),
+    "thigh_l": (48, 32, 14, 1.0, 1.0), "thigh_r": (48, 32, 14, 1.0, 1.0),
     "foot_l": (25, 20, 8, 0.8, 1.0), "foot_r": (25, 20, 8, 0.8, 1.0),
 }
 # hinge bone: (bend range deg, twist deg)

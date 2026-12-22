@@ -7,10 +7,10 @@ Format per entry: date · name · Done / Next / Problems.
 ## OPEN LIST (Karahan, 22.12.2026 request, GDD §19) — work top to bottom, one commit + push each, no questions to the user
 
 1. [done] Weapons: Wraith 615 RPM, Breacher power + impact, ADS clipping, walking arm shake (§19.1)
-2. [next] Enemy tints removed, yellow lens flare before an attack (§19.2)
-3. [ ] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
-4. [ ] Blood look, no blue blood, parallax bullet holes (§19.4)
-5. [ ] Invisible walls, floating bright lights in Ch1 (§19.5)
+2. [done] Enemy tints removed, yellow lens flare before an attack (§19.2)
+3. [done] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
+4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
+5. [next] Invisible walls, floating bright lights in Ch1 (§19.5)
 6. [ ] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
 7. [ ] Ch1 rain, drops on screen and weapon, helicopter landing (§19.7)
 8. [ ] Atmosphere pass of every chapter, at least 2x (§19.7)
@@ -21,6 +21,20 @@ Format per entry: date · name · Done / Next / Problems.
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · No colour tints, ragdolls with weight, blood, bullet holes (§19.2-19.4)
+
+**Done:**
+- **No tint on enemies:** the white hit flash and the yellow telegraph colour over the whole body are gone. 0.45 s before a hit lands a small yellow lens flare lights up at the striking hand or the muzzle (`M_AttackGlint`, `DA_CombatTuning`).
+- **Ragdolls:** two bugs made bodies hang and jump: slowed time threw a falling body upwards (195 cm/s down became 813 cm/s up), and the freeze after 3 s snapped the bones back into the animation. Now `UAegisActiveRagdollComponent`: muscles that hold the last pose and give way, legs that try to keep balance, a hand that reaches for the wound, human weights per bone; a body may only lose speed or fall, and it sleeps on the ground, never frozen.
+- **Blood:** no blue fluid any more. 16 new procedural stains (drops with beaded rims, splats with spines, exit splatter, pools), thin red film to nearly black depth, runs creep down walls, pools spread. The grey smoke puff on hit enemies is gone. Pickup lights have no highlight (it read as blue blood).
+- **Bullet holes with depth:** ray-marched decals, one look each for concrete, metal (glows for a second), wood (along the grain), ice, snow, sand; by physical material, else by name. `DA_BulletHoles`, made by `Tools/Content/setup_bullet_holes.py`.
+
+**Tested (PIE):** new suite `ragdoll` 12/12 (8 bodies in normal and 8 in slowed time), `gore` 25/25, `fps` 10/10, `breacher` 38/38, `enemy` 17/17, `variants` 19/19, `feel` 11/11, `glory` 56/56, `takedown` 10/10, `barrel` 12/12, `bosses` 24/24, `arena` 21/21. Pictures of every surface, of the stains and of the glint.
+
+**Problems:** none open.
 
 ---
 

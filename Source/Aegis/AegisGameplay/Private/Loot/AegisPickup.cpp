@@ -24,6 +24,7 @@ AAegisPickup::AAegisPickup()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(Root);
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+	Light->SpecularScale = 0.f;   // GDD §19.4: its blue highlight on wet blood read as blue blood
 	Light->SetupAttachment(Root);
 	Light->SetCastShadows(false);
 	Light->SetIntensity(0.f);

@@ -1,4 +1,4 @@
-// GDD §4.8 Gore rule · blood + cybernetic fluid + sparks (see AegisGoreSubsystem.h)
+// GDD §4.8 Gore rule · blood + sparks (see AegisGoreSubsystem.h)
 
 #include "Combat/AegisGoreSubsystem.h"
 #include "Data/AegisGoreSettings.h"
@@ -76,7 +76,7 @@ void UAegisGoreSubsystem::EnsureHost()
 	USceneComponent* Root = NewObject<USceneComponent>(Host, TEXT("GoreRoot"));
 	Host->SetRootComponent(Root);
 	Root->RegisterComponent();
-	UMaterialInterface* Mats[KindCount] = { Settings->BloodMaterial, Settings->FluidMaterial, Settings->SparkMaterial, Settings->MistMaterial };
+	UMaterialInterface* Mats[KindCount] = { Settings->BloodMaterial, Settings->SparkMaterial, Settings->MistMaterial };
 	for (int32 K = 0; K < KindCount; ++K)
 	{
 		UInstancedStaticMeshComponent* Ism = NewObject<UInstancedStaticMeshComponent>(Host);
@@ -108,7 +108,7 @@ void UAegisGoreSubsystem::AddDrop(const FVector& P, const FVector& V, float Size
 	SparksSpawned += Kind == Spark ? 1 : 0;
 }
 
-void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Strength, float CyberShare)
+void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Strength, float MachineShare)
 {
 	if (!Settings || Strength <= 0.f)
 	{
@@ -118,7 +118,7 @@ void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Streng
 	++Bursts;
 	const UAegisGoreSettings& S = *Settings;
 	Dir = Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal();
-	CyberShare = FMath::Clamp(CyberShare, 0.f, 1.f);
+	MachineShare = FMath::Clamp(MachineShare, 0.f, 1.f);
 	const int32 Count = FMath::Max(1, FMath::RoundToInt(S.BurstDroplets * Strength));
 	const float Cone = FMath::DegreesToRadians(S.BurstCone);
 	for (int32 i = 0; i < Count; ++i)
@@ -134,9 +134,9 @@ void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Streng
 		const float SizeT = FMath::Pow(FMath::FRand(), 2.2f);
 		const float Size = FMath::Lerp(S.DropletSizeMin, S.DropletSizeMax, SizeT) * FMath::Clamp(0.75f + 0.25f * Strength, 0.75f, 1.4f);
 		V *= FMath::Lerp(1.15f, 0.6f, SizeT);
-		uint8 Kind = FMath::FRand() < CyberShare ? Fluid : Blood;
+		uint8 Kind = Blood;
 		float Life = S.DropletLife;
-		if (Kind == Fluid && FMath::FRand() < S.SparkShare)
+		if (FMath::FRand() < MachineShare * S.SparkShare)
 		{
 			Kind = Spark;
 			V *= S.SparkSpeedScale;
@@ -153,7 +153,7 @@ void UAegisGoreSubsystem::SpawnBurst(FVector Location, FVector Dir, float Streng
 	}
 }
 
-void UAegisGoreSubsystem::SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float CyberShare, AActor* IgnoreActor)
+void UAegisGoreSubsystem::SpawnExitSplatter(FVector Location, FVector Dir, float Strength, float MachineShare, AActor* IgnoreActor)
 {
 	if (!Settings || Strength <= 0.f || Settings->ExitSplatterRange <= 0.f || FMath::FRand() > Settings->ExitSplatterChance)
 	{
@@ -162,8 +162,7 @@ void UAegisGoreSubsystem::SpawnExitSplatter(FVector Location, FVector Dir, float
 	EnsureHost();
 	UWorld* World = GetWorld();
 	const UAegisGoreSettings& S = *Settings;
-	const TArray<TObjectPtr<UMaterialInterface>>& Set = S.ExitSplats.Num() > 0 && FMath::FRand() >= CyberShare ? S.ExitSplats
-		: (FMath::FRand() < CyberShare ? S.FluidSplats : S.BloodSplats);
+	const TArray<TObjectPtr<UMaterialInterface>>& Set = S.ExitSplats.Num() > 0 ? S.ExitSplats : S.BloodSplats;
 	if (!World || Set.Num() == 0)
 	{
 		return;
@@ -200,7 +199,11 @@ void UAegisGoreSubsystem::SpawnExitSplatter(FVector Location, FVector Dir, float
 		const float Size = FMath::Min(S.ExitSplatterSize * Strength * FMath::Lerp(0.6f, 1.2f, Near) * (R == 0 ? 1.f : 0.6f), S.ExitSplatterSizeMax);
 		Decal->SetDecalMaterial(Set[FMath::RandRange(0, Set.Num() - 1)]);
 		Decal->SetWorldLocationAndRotation(Hit.ImpactPoint, FRotationMatrix::MakeFromXZ(-N, Along).ToQuat());
-		Decal->DecalSize = FVector(8.f, Size * 0.5f, Size * 0.5f * (bWall ? S.WallStretch : 1.4f));
+		Decal->DecalSize = FVector(8.f, Size * 0.5f, Size * 0.5f * (bWall ? S.WallStretch : 1.25f));
+		// On a wall the runs creep down; on a floor there is nothing to run.
+		const FLinearColor Look = StainLook(bWall ? 0.03f : 0.5f);
+		Decal->SetDecalColor(Look);
+		if (bWall) { Pools.Add({ Decal, 0.f, S.RunTime * FMath::FRandRange(0.7f, 1.3f), Look }); }
 		Decal->SetFadeOut(S.SplatLife, S.SplatFade, false);
 		Decal->SetVisibility(true);
 		Decal->MarkRenderStateDirty();
@@ -226,14 +229,14 @@ void UAegisGoreSubsystem::SpawnSparks(FVector Location, FVector Dir, float Stren
 	}
 }
 
-void UAegisGoreSubsystem::StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float CyberShare)
+void UAegisGoreSubsystem::StartStream(USceneComponent* Comp, FName Bone, const FVector& Dir, bool bWorldDir, float Duration, float Strength, float MachineShare)
 {
 	if (!Settings || !Comp)
 	{
 		return;
 	}
 	const float D = Duration > 0.f ? Duration : Settings->StreamDuration;
-	Streams.Add({ Comp, Bone, Dir.GetSafeNormal(), bWorldDir, D, D, 0.f, Strength, CyberShare });
+	Streams.Add({ Comp, Bone, Dir.GetSafeNormal(), bWorldDir, D, D, 0.f, Strength, MachineShare });
 	if (Settings->SpurtSound && Strength >= Settings->SpurtMinStrength)
 	{
 		// Attached: the sound stays on the falling body.
@@ -254,9 +257,9 @@ void UAegisGoreSubsystem::PlayFleshHit(FVector Location, float Strength)
 	UGameplayStatics::PlaySoundAtLocation(this, Settings->FleshHitSound, Location, FMath::Clamp(0.7f + 0.3f * Strength, 0.7f, 1.2f));
 }
 
-bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberShare)
+bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale)
 {
-	UMaterialInterface* Mat = Settings ? (CyberShare > 0.6f && Settings->FluidPool ? Settings->FluidPool.Get() : Settings->BloodPool.Get()) : nullptr;
+	UMaterialInterface* Mat = Settings && Settings->BloodPools.Num() > 0 ? Settings->BloodPools[FMath::RandRange(0, Settings->BloodPools.Num() - 1)].Get() : nullptr;
 	if (!Mat)
 	{
 		return false;
@@ -290,7 +293,7 @@ bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberSh
 			Slot = NewDecal();
 		}
 		Decal = Slot;
-		Pools.RemoveAll([Decal](const FPool& P) { return P.Decal.Get() == Decal; });
+		StopSpreading(Decal);
 	}
 	if (!Decal)
 	{
@@ -300,12 +303,26 @@ bool UAegisGoreSubsystem::SpawnPool(FVector Location, float Scale, float CyberSh
 	Decal->SortOrder = -1;
 	Decal->SetDecalMaterial(Mat);
 	Decal->SetWorldLocationAndRotation(Hit.ImpactPoint, FRotationMatrix::MakeFromXZ(-Hit.ImpactNormal, FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), 0.1f)).ToQuat());
-	Decal->DecalSize = FVector(10.f, 1.f, 1.f);
+	const float Half = 0.5f * Settings->PoolSize * FMath::Max(0.3f, Scale);
+	Decal->DecalSize = FVector(10.f, Half, Half);
+	FLinearColor Look = StainLook(0.04f);
+	Look.G = 1.f;   // a puddle is fresh and deep
+	Decal->SetDecalColor(Look);
 	Decal->SetFadeOut(Settings->SplatLife * 1.5f, Settings->SplatFade, false);
 	Decal->SetVisibility(true);
 	Decal->MarkRenderStateDirty();
-	Pools.Add({ Decal, 0.f, Settings->PoolSize * FMath::Max(0.3f, Scale) });
+	Pools.Add({ Decal, 0.f, Settings->PoolGrowTime, Look });
 	return true;
+}
+
+FLinearColor UAegisGoreSubsystem::StainLook(float Spread)
+{
+	return FLinearColor(Spread, 1.f - 0.45f * FMath::Square(FMath::FRand()), FMath::FRandRange(0.75f, 1.f), 1.f);
+}
+
+void UAegisGoreSubsystem::StopSpreading(const UDecalComponent* Decal)
+{
+	Pools.RemoveAll([Decal](const FPool& P) { return P.Decal.Get() == Decal; });
 }
 
 UDecalComponent* UAegisGoreSubsystem::NewDecal()
@@ -340,6 +357,7 @@ UDecalComponent* UAegisGoreSubsystem::NextSplat()
 			Slot = NewDecal();
 		}
 		Decal = Slot;
+		StopSpreading(Decal);
 	}
 	Decal->SortOrder = SplatsMade % 64;
 	++SplatsMade;
@@ -348,7 +366,8 @@ UDecalComponent* UAegisGoreSubsystem::NextSplat()
 
 void UAegisGoreSubsystem::Splat(const FHitResult& Hit, const FVector& Velocity, float Size, uint8 Kind)
 {
-	const TArray<TObjectPtr<UMaterialInterface>>& Set = Kind == Fluid ? Settings->FluidSplats : Settings->BloodSplats;
+	const float S = FMath::Clamp(Size * Settings->SplatPerDropletSize * FMath::FRandRange(0.7f, 1.3f), Settings->SplatSizeMin, Settings->SplatSizeMax);
+	const TArray<TObjectPtr<UMaterialInterface>>& Set = S < Settings->DropStainSize && Settings->DropStains.Num() > 0 ? Settings->DropStains : Settings->BloodSplats;
 	if (Set.Num() == 0 || FMath::FRand() > Settings->SplatChance * FMath::Min(1.f, 1.6f * Size / Settings->DropletSizeMax))
 	{
 		return;
@@ -366,13 +385,13 @@ void UAegisGoreSubsystem::Splat(const FHitResult& Hit, const FVector& Velocity, 
 	{
 		Along = FMath::VRand();
 	}
-	const float S = FMath::Clamp(Size * Settings->SplatPerDropletSize * FMath::FRandRange(0.7f, 1.3f), Settings->SplatSizeMin, Settings->SplatSizeMax);
 	const float Speed = Velocity.Size();
-	const float Stretch = bWall ? Settings->WallStretch : FMath::Clamp(1.f + Speed / 900.f, 1.f, 2.2f);
+	const float Stretch = bWall ? Settings->WallStretch : FMath::Clamp(1.f + Speed / 1500.f, 1.f, 1.6f);
 	Decal->SetDecalMaterial(Set[FMath::RandRange(0, Set.Num() - 1)]);
 	Decal->SetWorldLocationAndRotation(Hit.ImpactPoint, FRotationMatrix::MakeFromXZ(-N, Along).ToQuat());
 	// X depth, Y width, Z length (half sizes).
 	Decal->DecalSize = FVector(6.f, S * 0.5f, S * 0.5f * Stretch);
+	Decal->SetDecalColor(StainLook(1.f));
 	Decal->SetFadeOut(Settings->SplatLife, Settings->SplatFade, false);
 	Decal->SetVisibility(true);
 	Decal->MarkRenderStateDirty();
@@ -426,7 +445,7 @@ void UAegisGoreSubsystem::Tick(float DeltaTime)
 		const int32 N = FMath::Max(1, FMath::RoundToInt(S.StreamDroplets * Pulse * St.Strength));
 		for (int32 k = 0; k < N; ++k)
 		{
-			const uint8 Kind = FMath::FRand() < St.Cyber ? Fluid : Blood;
+			const uint8 Kind = FMath::FRand() < St.Cyber * S.SparkShare * 0.4f ? Spark : Blood;
 			const FVector V = FMath::VRandCone(Dir, FMath::DegreesToRadians(12.f)) * S.StreamSpeed * Pulse * FMath::FRandRange(0.6f, 1.15f) * (0.4f + 0.6f * Fade);
 			AddDrop(T.GetLocation(), V + Comp->GetComponentVelocity(), FMath::FRandRange(S.DropletSizeMin, S.DropletSizeMax * 0.8f), S.DropletLife, Kind);
 		}
@@ -489,15 +508,14 @@ void UAegisGoreSubsystem::Tick(float DeltaTime)
 		FPool& P = Pools[i];
 		UDecalComponent* Decal = P.Decal.Get();
 		P.Age += DeltaTime;
-		if (!Decal || P.Age > S.PoolGrowTime)
+		if (!Decal || P.Age > P.Time)
 		{
+			if (Decal) { P.Look.R = 1.f; Decal->SetDecalColor(P.Look); }
 			Pools.RemoveAtSwap(i, 1, EAllowShrinking::No);
 			continue;
 		}
-		const float A = 1.f - FMath::Square(1.f - P.Age / S.PoolGrowTime);
-		const float Half = FMath::Max(1.f, P.Size * 0.5f * A);
-		Decal->DecalSize = FVector(10.f, Half, Half);
-		Decal->MarkRenderStateDirty();
+		P.Look.R = FMath::Max(P.Look.R, 1.f - FMath::Square(1.f - P.Age / P.Time));
+		Decal->SetDecalColor(P.Look);
 	}
 
 	if (Drops.Num() > 0)

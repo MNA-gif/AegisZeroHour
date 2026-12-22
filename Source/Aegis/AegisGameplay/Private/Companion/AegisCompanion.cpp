@@ -8,6 +8,7 @@
 #include "NiagaraSystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Enemies/AegisEnemyBase.h"
+#include "Combat/AegisBulletHoleSubsystem.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Environment/AegisShockwaveFX.h"
 #include "Data/AegisSlamFXSettings.h"
@@ -524,6 +525,7 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 	--AmmoInMag;
 	if (bHit)
 	{
+		if (UAegisBulletHoleSubsystem* Holes = UAegisBulletHoleSubsystem::Get(this)) { Holes->AddHole(Hit, ShotDir); }
 		AAegisBreakableProp::HitByTrace(Hit, T->DamagePerShot, Dir);
 		if (AAegisEnemyBase* E = Cast<AAegisEnemyBase>(Hit.GetActor()); E && !E->IsDead() && MayShoot(E))
 		{

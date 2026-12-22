@@ -262,9 +262,9 @@ def ragdoll():
     # figure) that it covered the arms held in front, and arm shots never took an arm (suite gore). Chest body on
     # spine_05, slimmer torso and upper arms.
     body = dict(g["BODY"])
-    body["spine_03"] = (22, 22, 15, 1.0, 0.75)
-    body["spine_05"] = (20, 20, 12, 1.0, 0.75)
-    body["upperarm_l"] = body["upperarm_r"] = (70, 70, 40, 1.0, 0.8)
+    body["spine_03"] = (12, 14, 8, 1.0, 0.75)
+    body["spine_05"] = (10, 12, 7, 1.0, 0.75)
+    body["upperarm_l"] = body["upperarm_r"] = (62, 62, 32, 1.0, 0.8)
     g["BODY"] = body
     mesh, pa = g["build_hero"]("Tripo")
     return pa

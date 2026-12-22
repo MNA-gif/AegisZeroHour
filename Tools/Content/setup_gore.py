@@ -23,14 +23,12 @@ MESH = "/Game/Aegis/Meshes/Gore"
 PROPS = "/Game/Aegis/Meshes/Props"
 DATA = "/Game/Aegis/Data/DA_Gore"
 SRC = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Content", "Textures")
-SPLATS = ["T_Splat_%d" % i for i in range(6)]
-SPATTERS = ["T_Spatter_%d" % i for i in range(4)]
+DROPS = ["T_Blood_Drop_%d" % i for i in range(4)]          # Tools/Content/make_blood_textures.py
+SPLATS = ["T_Blood_Splat_%d" % i for i in range(6)]
+SPATTERS = ["T_Blood_Exit_%d" % i for i in range(4)]
+POOLS = ["T_Blood_Pool_%d" % i for i in range(2)]
 
-BLOOD = (0.055, 0.0015, 0.001)    # fresh blood is near black-red except where light catches it
-FLUID = (0.01, 0.09, 0.16)        # hydraulic fluid of the cybernetics: deep blue ...
-FLUID_GLOW = (0.0, 0.16, 0.34)    # ... with a faint inner glow so it reads in the dark
-BLOOD_DECAL = (0.028, 0.0005, 0.0004)
-FLUID_DECAL = (0.02, 0.16, 0.30)
+BLOOD = (0.040, 0.0014, 0.001)    # fresh blood is near black-red except where light catches it
 MEAT = (0.075, 0.006, 0.005)
 
 # Droplet / burst tuning (DA_Gore; see AegisGoreSettings.h for what each does).
@@ -39,12 +37,12 @@ TUNING = {
     "droplet_size_min": 0.35, "droplet_size_max": 2.4, "stretch_per_speed": 0.0032,
     "burst_droplets": 95, "burst_speed_min": 180.0, "burst_speed_max": 880.0, "burst_cone": 34.0,
     "back_spray_share": 0.22, "spark_share": 0.3, "mist_puffs": 5, "mist_size": 30.0, "mist_life": 0.42,
-    "splat_chance": 0.9, "splat_per_droplet_size": 19.0, "splat_size_min": 9.0, "splat_size_max": 75.0, "max_splats": 420,
-    "stream_droplets": 6, "stream_speed": 320.0, "pool_size": 150.0, "pool_grow_time": 4.0,
+    "splat_chance": 0.85, "splat_per_droplet_size": 26.0, "splat_size_min": 8.0, "splat_size_max": 92.0, "max_splats": 420, "drop_stain_size": 34.0, "run_time": 5.0, "wall_stretch": 1.25,
+    "stream_droplets": 6, "stream_speed": 320.0, "pool_size": 185.0, "pool_grow_time": 4.0,
     "hit_burst_strength": 0.75, "min_hit_burst_strength": 0.6, "weak_point_burst_scale": 2.5, "corpse_burst_scale": 0.7,
-    "exit_splatter_range": 400.0, "exit_splatter_size": 95.0, "exit_splatter_size_max": 170.0, "exit_splatter_chance": 0.85,
+    "exit_splatter_range": 400.0, "exit_splatter_size": 135.0, "exit_splatter_size_max": 230.0, "exit_splatter_chance": 0.85,
     "exit_splatter_cone": 16.0, "exit_splatter_rays": 2,
-    "body_blood_per_hit": 0.08, "body_blood_on_death": 0.35, "body_blood_on_glory_kill": 0.6, "body_blood_max": 0.9,
+    "body_blood_per_hit": 0.05, "body_blood_on_death": 0.2, "body_blood_on_glory_kill": 0.5, "body_blood_max": 0.75,
     "body_blood_spread_time": 0.7, "body_wound_radius": 12.0,
 }
 
@@ -134,7 +132,7 @@ def mist_material():
     m = fresh_material("M_GoreMist")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    c = vparam(m, "Color", (0.09, 0.012, 0.01), -700, -150)
+    c = vparam(m, "Color", (0.05, 0.004, 0.003), -700, -150)
     # Soft edge: 1 - fresnel, so the sphere reads as a puff, not a ball.
     fr = MEL.create_material_expression(m, unreal.MaterialExpressionFresnel, -900, 150)
     fr.set_editor_property("exponent", 1.2)
@@ -152,15 +150,57 @@ def mist_material():
     return m
 
 
-WET_DECAL_HLSL = r"""
-float2 o = float2(Texel, 0);
-float h  = Texture2DSample(Tex, TexSampler, UV).r;
-float hx = Texture2DSample(Tex, TexSampler, UV + o.xy).r;
-float hy = Texture2DSample(Tex, TexSampler, UV + o.yx).r;
-float hx2 = Texture2DSample(Tex, TexSampler, UV - o.xy).r;
-float hy2 = Texture2DSample(Tex, TexSampler, UV - o.yx).r;
-float3 n = normalize(float3((hx2 - hx) * Bump, (hy2 - hy) * Bump, 1.0));
-return n;
+# GDD §19.4 (22.12.2026). Texture: R thickness, G coverage, B arrival time. DecalColor: r spread, g = 1 - dryness, b shade.
+# The frame is rebuilt from the world position, and the normal goes out in world space: a decal has no tangent basis, so
+# the old tangent normal lit every wall stain as if it lay on the floor.
+STAIN_COMMON = r"""
+struct FStain { float2 At(Texture2D T, SamplerState S, float2 uv, float grow) {
+  float3 t = Texture2DSample(T, S, uv).rgb;
+  float front = smoothstep(0.0, 0.05, grow * 1.06 - t.b);
+  return float2(t.r * lerp(0.35, 1.0, smoothstep(0.0, 0.22, grow * 1.06 - t.b)) * front, t.g * front); } };
+FStain F;
+float2 s = F.At(Tex, TexSampler, UV, Look.r);
+"""
+# 0 where the surface stands square to the projection (a floor stain would smear up the wall behind it): there one of
+# the UV gradients vanishes.
+FACE = r"""
+float3 dpx = ddx(WP), dpy = ddy(WP); float2 dux = ddx(UV), duy = ddy(UV);
+float3 fn = cross(dpx, dpy); float3 e1 = cross(dpy, fn), e2 = cross(fn, dpx);
+float lu = length(e1 * dux.x + e2 * duy.x), lv = length(e1 * dux.y + e2 * duy.y);
+float facing = smoothstep(0.22, 0.42, min(lu, lv) / max(max(lu, lv), 1e-9));
+"""
+STAIN_COLOR = STAIN_COMMON + FACE + r"""
+float dry = 1.0 - Look.g;
+float thick = saturate(s.x);
+// Blood swallows light: a film is red, a millimetre is nearly black.
+float3 absorb = float3(2.6, 9.0, 10.0);
+float3 film = float3(0.26, 0.016, 0.006);
+float3 c = film * exp(-absorb * (0.35 + thick * 1.25)) ;
+c = lerp(c, float3(0.020, 0.0042, 0.0022) * (0.6 + 0.8 * (1.0 - thick)), dry * 0.75) * Look.b;
+float a = smoothstep(0.12, 0.6, s.y) * lerp(0.62, 0.985, smoothstep(0.02, 0.35, thick));
+return float4(c, a * facing);
+"""
+STAIN_ROUGH = STAIN_COMMON + r"""
+float dry = 1.0 - Look.g;
+return lerp(lerp(0.46, 0.11, smoothstep(0.1, 0.5, s.x)), 0.62, dry);
+"""
+STAIN_NORMAL = r"""
+struct FStain { float H(Texture2D T, SamplerState S, float2 uv, float grow) {
+  float3 t = Texture2DSampleLevel(T, S, uv, 1.0).rgb;
+  return sqrt(saturate(t.r + 0.001)) * smoothstep(0.0, 0.10, grow * 1.06 - t.b); } };
+FStain F;
+float e = 1.6 / 512.0;
+float hu = F.H(Tex, TexSampler, UV + float2(e, 0), Look.r) - F.H(Tex, TexSampler, UV - float2(e, 0), Look.r);
+float hv = F.H(Tex, TexSampler, UV + float2(0, e), Look.r) - F.H(Tex, TexSampler, UV - float2(0, e), Look.r);
+float3 px = ddx(WP), py = ddy(WP);
+float3 n = normalize(cross(py, px) + float3(0, 0, 1e-6));
+n = dot(n, V) < 0 ? -n : n;
+float2 ux = ddx(UV), uy = ddy(UV);
+float3 ex = cross(py, n), ey = cross(n, px);
+float3 gu = ex * ux.x + ey * uy.x, gv = ex * ux.y + ey * uy.y;     // directions in which u and v grow
+gu = dot(gu, px) * ux.x + dot(gu, py) * uy.x < 0 ? -gu : gu;
+gv = dot(gv, px) * ux.y + dot(gv, py) * uy.y < 0 ? -gv : gv;
+return normalize(n - (normalize(gu + 1e-6) * hu + normalize(gv + 1e-6) * hv) * Bump);
 """
 
 
@@ -179,57 +219,44 @@ def custom(m, code, out_type, inputs, x, y, desc):
 
 
 def decal_material():
-    """Wet blood decal: the mask is the liquid's thickness. Thick = near black and glossy; the thin rim is a redder film;
-    the slope of the mask makes a normal (meniscus bump) so light catches the edges like a real puddle, not paint."""
+    """Blood on a floor or wall: thin film you can see the ground through, dark pools with a wet skin, some of it dry."""
     m = fresh_material("M_GoreDecal")
     m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("tangent_space_normal", False)
     tob = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -1300, 300)
     tob.set_editor_property("parameter_name", "Mask")
-    tob.set_editor_property("texture", load(TEX + "/T_Splat_0"))
-    tob.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    tob.set_editor_property("texture", load(TEX + "/T_Blood_Splat_0"))
+    tob.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1300, 500)
-    tex = custom(m, "return Texture2DSample(Tex, TexSampler, UV).r;", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Tex", "UV"], -1000, 0, "Height")
-    MEL.connect_material_expressions(tob, "", tex, "Tex")
-    MEL.connect_material_expressions(uv, "", tex, "UV")
-    texel = sparam(m, "Texel", 1.0 / 256.0, -1300, 600)
-    bump = sparam(m, "Bump", 7.0, -1300, 700)
-    nrm = custom(m, WET_DECAL_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["Tex", "UV", "Texel", "Bump"], -800, 500, "WetNormal")
-    MEL.connect_material_expressions(tob, "", nrm, "Tex")
-    MEL.connect_material_expressions(uv, "", nrm, "UV")
-    MEL.connect_material_expressions(texel, "", nrm, "Texel")
-    MEL.connect_material_expressions(bump, "", nrm, "Bump")
-    # Colour: rim (thin film) -> core (thick) by smoothstep(0.1, 0.75, h).
-    core = vparam(m, "Color", BLOOD_DECAL, -700, -350)
-    rim = vparam(m, "RimColor", (0.16, 0.006, 0.004), -700, -250)
-    ss = MEL.create_material_expression(m, unreal.MaterialExpressionSmoothStep, -700, -100)
-    ss.set_editor_property("const_min", 0.1)
-    ss.set_editor_property("const_max", 0.75)
-    MEL.connect_material_expressions(tex, "", ss, "Value")
-    lc = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -450, -250)
-    MEL.connect_material_expressions(rim, "", lc, "A")
-    MEL.connect_material_expressions(core, "", lc, "B")
-    MEL.connect_material_expressions(ss, "", lc, "Alpha")
-    # Roughness: the thin rim dries first (rougher), the thick core stays glossy.
-    ro = sparam(m, "Roughness", 0.06, -700, 150)
-    lr = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -450, 150)
-    lr.set_editor_property("const_a", 0.38)
-    MEL.connect_material_expressions(ro, "", lr, "B")
-    MEL.connect_material_expressions(ss, "", lr, "Alpha")
-    sp = sparam(m, "Specular", 0.8, -450, 250)
-    # Opacity: crisp liquid edge (not a soft spray-paint fade) x lifetime fade.
-    edge = MEL.create_material_expression(m, unreal.MaterialExpressionSmoothStep, -700, 350)
-    edge.set_editor_property("const_min", 0.03)
-    edge.set_editor_property("const_max", 0.12)
-    MEL.connect_material_expressions(tex, "", edge, "Value")
-    life = MEL.create_material_expression(m, unreal.MaterialExpressionDecalLifetimeOpacity, -700, 450)
-    op = sparam(m, "Opacity", 0.98, -700, 550)
-    o = mul(m, mul(m, edge, life, -450, 400), op, -250, 450)
-    MEL.connect_material_property(lc, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(lr, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    MEL.connect_material_property(sp, "", unreal.MaterialProperty.MP_SPECULAR)
+    look = MEL.create_material_expression(m, unreal.MaterialExpressionDecalColor, -1300, 600)
+    wp = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1300, 700)
+    wp.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    cam = MEL.create_material_expression(m, unreal.MaterialExpressionCameraVectorWS, -1300, 800)
+    bump = sparam(m, "Bump", 1.1, -1300, 900)
+    src = {"Tex": tob, "UV": uv, "Look": look, "WP": wp, "V": cam, "Bump": bump}
+
+    def node(code, out, ins, y, desc):
+        n = custom(m, code, out, ins, -800, y, desc)
+        for k in ins:
+            MEL.connect_material_expressions(src[k], "", n, k)
+        return n
+    col = node(STAIN_COLOR, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["Tex", "UV", "Look", "WP"], 0, "StainColour")
+    rough = node(STAIN_ROUGH, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Tex", "UV", "Look"], 250, "StainRoughness")
+    nrm = node(STAIN_NORMAL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["Tex", "UV", "Look", "WP", "V", "Bump"], 500, "StainNormal")
+
+    def mask(chan, y):
+        c = MEL.create_material_expression(m, unreal.MaterialExpressionComponentMask, -500, y)
+        for k in "rgba":
+            c.set_editor_property(k, k in chan)
+        MEL.connect_material_expressions(col, "", c, "")
+        return c
+    life = MEL.create_material_expression(m, unreal.MaterialExpressionDecalLifetimeOpacity, -500, 350)
+    MEL.connect_material_property(mask("rgb", 0), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(mul(m, mask("a", 150), life, -250, 250), "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(sparam(m, "Specular", 0.28, -500, 450), "", unreal.MaterialProperty.MP_SPECULAR)
     MEL.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
-    MEL.connect_material_property(o, "", unreal.MaterialProperty.MP_OPACITY)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     print("decal material pixel instructions:", MEL.get_statistics(m).num_pixel_shader_instructions)
@@ -253,8 +280,10 @@ float w = max(max(max(fn.wound(P, W0), fn.wound(P, W1)), max(fn.wound(P, W2), fn
               max(max(fn.wound(P, W4), fn.wound(P, W5)), max(fn.wound(P, W6), fn.wound(P, W7))));
 float soak = w * 1.6 + (noise - 0.47) * 0.9 + (fine - 0.47) * 0.35;
 float allOver = (noise + (fine - 0.47) * 0.4) - (1.0 - Amount * 1.05);
-float m = saturate(max(soak - 0.32, allOver) * 9.0);
-return m;
+float m = max(soak - 0.32, allOver);
+float runs = fn.vn(float3(P.xy * 0.55, P.z * 0.035) + Seed * 5.0);     // streaks that ran down
+float cover = saturate(m * 5.0 + (runs - 0.55) * 1.2 * saturate(m * 6.0 + 0.6));
+return cover * lerp(0.45, 1.0, saturate(m * 2.4 + (fine - 0.45)));
 """
 
 
@@ -284,9 +313,9 @@ def body_blood_material():
         MEL.connect_material_expressions(w, "", ap, "A")
         MEL.connect_material_expressions(w, "A", ap, "B")
         MEL.connect_material_expressions(ap, "", c, "W%d" % i)
-    bc = vparam(m, "Color", (0.045, 0.0012, 0.0008), -600, -200)
-    ro = sparam(m, "Roughness", 0.12, -600, -50)
-    sp = sparam(m, "Specular", 0.8, -600, 40)
+    bc = vparam(m, "Color", (0.026, 0.0011, 0.0008), -600, -200)
+    ro = sparam(m, "Roughness", 0.24, -600, -50)
+    sp = sparam(m, "Specular", 0.4, -600, 40)
     op = sparam(m, "Opacity", 0.96, -600, 330)
     o = mul(m, c, op, -400, 300)
     MEL.connect_material_property(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -321,8 +350,8 @@ def instance(parent, name, vectors=None, scalars=None, textures=None):
     return mi
 
 
-REIMPORT_TEXTURES = False   # True after changing make_splat_textures.py (an import opens the content drawer over PIE)
-ALL_TEXTURES = SPLATS + SPATTERS + ["T_Pool"]
+REIMPORT_TEXTURES = False   # True after changing make_blood_textures.py (an import opens the content drawer over PIE)
+ALL_TEXTURES = DROPS + SPLATS + SPATTERS + POOLS
 
 
 def import_textures():
@@ -343,7 +372,7 @@ def import_textures():
     for name in ALL_TEXTURES:
         tx = load(TEX + "/" + name)
         tx.set_editor_property("srgb", False)
-        tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tx.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
         tx.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
         EAL.save_loaded_asset(tx)
         out[name] = tx
@@ -375,7 +404,6 @@ def run():
     tex = import_textures()
     drop = droplet_material()
     mi_blood = instance(drop, "MI_GoreDroplet_Blood", {"Color": BLOOD}, {"Roughness": 0.08})
-    mi_fluid = instance(drop, "MI_GoreDroplet_Fluid", {"Color": FLUID, "Glow": FLUID_GLOW}, {"Roughness": 0.1})
     # Meat chunks / stump caps (Blender props): wet, dark.
     meat = load("/Game/Aegis/Materials/Props/MI_Prop_Gore")
     if meat:
@@ -386,13 +414,13 @@ def run():
     spark = spark_material()
     mist = mist_material()
     decal = decal_material()
-    blood_splats = [instance(decal, "MI_Splat_Blood_%d" % i, {"Color": BLOOD_DECAL}, None, {"Mask": tex[n]}) for i, n in enumerate(SPLATS)]
-    fluid_splats = [instance(decal, "MI_Splat_Fluid_%d" % i, {"Color": FLUID_DECAL}, {"Roughness": 0.18}, {"Mask": tex[n]}) for i, n in enumerate(SPLATS)]
-    spatters = [instance(decal, "MI_Spatter_Blood_%d" % i, {"Color": BLOOD_DECAL}, {"Texel": 1.0 / 512.0, "Bump": 9.0}, {"Mask": tex[n]})
-                for i, n in enumerate(SPATTERS)]
+    def stains(prefix, names, bump):
+        return [instance(decal, "MI_%s_%d" % (prefix, i), None, {"Bump": bump}, {"Mask": tex[n]}) for i, n in enumerate(names)]
+    drops = stains("Blood_Drop", DROPS, 1.0)
+    blood_splats = stains("Blood_Splat", SPLATS, 1.1)
+    spatters = stains("Blood_Exit", SPATTERS, 1.1)
+    pools = stains("Blood_Pool", POOLS, 0.8)
     body = body_blood_material()
-    blood_pool = instance(decal, "MI_Pool_Blood", {"Color": BLOOD_DECAL}, {"Roughness": 0.14}, {"Mask": tex["T_Pool"]})
-    fluid_pool = instance(decal, "MI_Pool_Fluid", {"Color": FLUID_DECAL}, {"Roughness": 0.12}, {"Mask": tex["T_Pool"]})
     mesh = droplet_mesh()
 
     da = load(DATA)
@@ -401,15 +429,13 @@ def run():
         print("CREATED:", DATA)
     da.set_editor_property("droplet_mesh", mesh)
     da.set_editor_property("blood_material", mi_blood)
-    da.set_editor_property("fluid_material", mi_fluid)
     da.set_editor_property("spark_material", spark)
     da.set_editor_property("mist_material", mist)
     da.set_editor_property("blood_splats", blood_splats)
-    da.set_editor_property("fluid_splats", fluid_splats)
-    da.set_editor_property("blood_pool", blood_pool)
+    da.set_editor_property("drop_stains", drops)
+    da.set_editor_property("blood_pools", pools)
     da.set_editor_property("exit_splats", spatters)
     da.set_editor_property("body_blood_overlay", body)
-    da.set_editor_property("fluid_pool", fluid_pool)
     da.set_editor_property("stump_cap", load(PROPS + "/SM_Gore_Stump_Cap"))
     da.set_editor_property("neck_cap", load(PROPS + "/SM_Gore_NeckCap"))
     da.set_editor_property("flesh_chunks", [load(PROPS + "/SM_Gore_Chunk_%s" % c) for c in "ABC"])
@@ -424,6 +450,8 @@ def run():
     n = 0
     for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/AegisGameplay", "AegisEnemyData"), True):
         ed = a.get_asset()
+        if ed.get_editor_property("gore") == da:
+            continue
         ed.set_editor_property("gore", da)
         EAL.save_loaded_asset(ed)
         n += 1

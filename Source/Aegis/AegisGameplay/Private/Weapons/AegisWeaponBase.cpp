@@ -13,6 +13,8 @@
 #include "Data/AegisEnemyData.h"
 #include "Data/AegisWeaponData.h"
 #include "Data/AegisWeaponRules.h"
+#include "Combat/AegisBulletHoleSubsystem.h"
+#include "Data/AegisBulletHoleSettings.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "AegisCharacterMovementComponent.h"
 #include "AegisGameplay.h"
@@ -198,6 +200,16 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 		}
 	}
 
+	// GDD §19.4: holes with depth in walls, floors, crates.
+	if (UAegisBulletHoleSubsystem* Holes = UAegisBulletHoleSubsystem::Get(this, Inventory && Inventory->GetRules() ? Inventory->GetRules()->BulletHoles.Get() : nullptr))
+	{
+		const float Scale = Hits.Num() > 1 ? 0.75f : 1.f;
+		for (const FHitResult& Hit : Hits)
+		{
+			Holes->AddHole(Hit, (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal(), Scale);
+		}
+	}
+
 	// Impacts: one system for world hits, one for characters.
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
@@ -210,6 +222,9 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 		for (const FHitResult& Hit : Hits)
 		{
 			const bool bCharacter = Hit.GetActor() && Hit.GetActor()->IsA<APawn>();
+			// GDD §19.4: an enemy bleeds or throws armour chips; the pack's grey smoke puff on top hid both.
+			const AAegisEnemyBase* Bleeder = Cast<AAegisEnemyBase>(Hit.GetActor());
+			if (Bleeder && Bleeder->IsGoreAllowed()) { continue; }
 			if (bCharacter == (Pass == 1))
 			{
 				Positions.Add(Hit.ImpactPoint);
@@ -774,7 +789,7 @@ bool AAegisWeaponBase::FireShot()
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisWeaponTrace), /*bTraceComplex*/ false);
 	Params.AddIgnoredActor(this);
 	Params.AddIgnoredActor(OwnerPawn);
-	Params.bReturnPhysicalMaterial = false;
+	Params.bReturnPhysicalMaterial = true;   // bullet holes and sparks per surface
 
 	const bool bDebug = CVarAegisWeaponDebug.GetValueOnGameThread() > 0;
 	TMap<TObjectPtr<AActor>, float> DamageByTarget;

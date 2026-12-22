@@ -16,6 +16,7 @@
 #include "GAS/AegisCombatant.h"
 #include "Data/AegisLootTuning.h"
 #include "Data/AegisFPRigData.h"
+#include "InputCoreTypes.h"
 #include "AegisPlayerCharacter.generated.h"
 
 class UCameraComponent;
@@ -43,6 +44,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisDiedSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisGloryKillSignature, AAegisEnemyBase*, Enemy);
 /** GDD §4.3 feel: a hit of the player landed on an enemy (damage result, enemy, hit a weak point / armor plate). */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisHitConfirmSignature, const FAegisDamageResult&, Result, AAegisEnemyBase*, Enemy, EAegisHitKind, Kind);
+
+/** GDD §19.6: what the controls card lists. */
+UENUM(BlueprintType)
+enum class EAegisControl : uint8 { Move, Jump, Slide, Dash, Fire, AltFire, Reload, Weapons, Interact, Execute, Chrono, Suppressor };
 
 UCLASS()
 class AEGISGAMEPLAY_API AAegisPlayerCharacter : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant
@@ -156,6 +161,10 @@ public:
 	/** Turns the control rotation to To in Time seconds (back from the execution). */
 	/** GDD §18.8: the execution camera follows the target bone up and down (bodies crouch and are pulled around). */
 	void SetExecutionLookPitch(float Pitch, float DeltaSeconds);
+	/** GDD §19.6: keys bound to an action now (keyboard and mouse, or the gamepad ones), in the order of the mapping context. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Input") TArray<FKey> GetControlKeys(EAegisControl Control, bool bGamepad = false) const;
+	/** Short upper-case name for a key cap: "SHIFT", "LMB", "Q" (the engine's names are long and follow the editor language). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Input") static FString GetKeyLabel(const FKey& Key);
 	/** Name of the key bound to the execution action ("F"). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") FString GetExecuteKeyName() const;
 	void StartControlBlend(const FRotator& To, float Time);

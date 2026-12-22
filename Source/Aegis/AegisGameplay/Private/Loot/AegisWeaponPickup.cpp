@@ -41,6 +41,7 @@ AAegisWeaponPickup::AAegisWeaponPickup()
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetCanEverAffectNavigation(false);
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SpecularScale = 0.f;
 	Glow->SetupAttachment(Trigger);
 	Glow->SetRelativeLocation(FVector(0.f, 0.f, 80.f));
 	Glow->SetIntensityUnits(ELightUnits::Candelas);

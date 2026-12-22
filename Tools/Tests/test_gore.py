@@ -270,9 +270,12 @@ def scenario(c):
           "armor %.0f after %d taps, %d pieces %s, sizes %s" % (e.get_armor(), taps, len(new), names, [round(x) for x in ext][:8]))
     c.remove(e)
 
-    # ---- Blood + cybernetic fluid ----
+    # ---- Blood (no blue fluid since 22.12.2026, GDD 19.4) ----
     g = c.gore()
     gs = unreal.load_asset("/Game/Aegis/Data/DA_Gore")
+    names = [m.get_name() for k in ("blood_splats", "exit_splats", "drop_stains", "blood_pools") for m in gs.get_editor_property(k)]
+    check("Stains (GDD 19.4): 4 drops, 6 splats, 4 exit splatters, 2 pools and nothing blue", len(names) == 16 and all(n.startswith("MI_Blood_") for n in names)
+          and not any("fluid" in p for p in dir(gs)), str(names[:3]))
     e = c.fresh_enemy()
     for _ in range(5):
         yield
@@ -283,7 +286,7 @@ def scenario(c):
     f0, l0, u0 = g.get_flesh_hit_sounds(), g.get_splat_sounds(), g.get_spurt_sounds()
     yield from tap_fire(c)
     yield from wait(c, 0.05)
-    check("Bullet hit on flesh: a wound spray (blood + fluid droplets)", aimed is not None and g.get_burst_count() > b0 and g.get_droplets_spawned() > d0,
+    check("Bullet hit on flesh: a wound spray (blood droplets)", aimed is not None and g.get_burst_count() > b0 and g.get_droplets_spawned() > d0,
           "aimed %s, bursts +%d, droplets +%d" % (aimed, g.get_burst_count() - b0, g.get_droplets_spawned() - d0))
     yield from wait(c, 1.2)
     check("Droplets land: splats on the floor", g.get_splats_made() > s0, "splats +%d" % (g.get_splats_made() - s0))
@@ -315,6 +318,30 @@ def scenario(c):
     e.get_editor_property("mesh").set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     e.set_actor_location(V(-2800, -2500, -3000), False, True)
 
+    # ---- Bullet holes per surface (GDD 19.4) ----
+    H = unreal.AegisBulletHoleSubsystem.get_holes(c.world)
+    blk = [a for a in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.StaticMeshActor) if abs(a.get_actor_location().x - 800) < 60 and abs(a.get_actor_location().y + 700) < 60][0].static_mesh_component
+    got = []
+    back = c.pawn.get_actor_location()
+    c.pawn.set_actor_location(V(330, -700, 100), False, True)
+    yield from wait(c, 0.5)
+    for i, (mat, want) in enumerate(((None, "Concrete"), ("/Game/Aegis/Materials/Props/MI_Prop_Metal", "Metal"), ("/Game/Aegis/Environment/Buildings/Materials/MI_Bld_Wood", "Wood"), ("/Game/Aegis/Environment/Arctic/MI_Arctic_IceWall", "Ice"))):
+        if mat:
+            blk.set_material(0, unreal.load_asset(mat))
+        c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(c.pc.player_camera_manager.get_camera_location(), V(600, -760 + i * 40, 150)))
+        yield
+        n0 = H.get_holes_made()
+        yield from tap_fire(c)
+        yield from wait(c, 0.3)
+        got.append((want, str(H.get_last_surface()), H.get_holes_made() - n0))
+    check("Bullet holes: concrete, metal, wood and ice each get their own mark", all(a == b and n >= 1 for a, b, n in got), str(got))
+    sets = unreal.load_asset("/Game/Aegis/Data/DA_BulletHoles").get_editor_property("sets")
+    parents = {m.get_base_material() for s in sets for m in s.get_editor_property("materials")}
+    ins = [unreal.MaterialEditingLibrary.get_statistics(m).num_pixel_shader_instructions for m in parents]
+    check("Bullet holes: ray-marched material compiles", len(ins) == 1 and ins[0] > 200, "%s instructions" % ins)
+    c.pawn.set_actor_location(back, False, True)
+    yield from wait(c, 0.3)
+
     # ---- aegis.Gore 0 (reduced violence) ----
     c.console("aegis.Gore 0")
     for _ in range(400):   # the cut above still pumps: let its streams end before counting
@@ -331,7 +358,7 @@ def scenario(c):
     yield from tap_fire(c)
     yield from wait(c, 0.05)
     dd, dk = g.get_droplets_spawned() - d0, g.get_sparks_spawned() - k0
-    check("aegis.Gore 0: a hit only sparks (no blood, no fluid)", aimed is not None and dk > 0 and dd == dk, "droplets +%d, sparks +%d" % (dd, dk))
+    check("aegis.Gore 0: a hit only sparks (no blood)", aimed is not None and dk > 0 and dd == dk, "droplets +%d, sparks +%d" % (dd, dk))
     c.remove(e)
     c.console("aegis.Gore 0")
     yield from kill_case(c, "aegis.Gore 0: killing arm shot -> nothing comes off",
