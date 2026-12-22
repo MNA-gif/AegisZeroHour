@@ -24,6 +24,24 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
+## 22.12.2026 · Emrecan · Release check: crash on the way to Chapter 2, Shipping build, packaging lists, cleanup
+
+**Done:**
+- **Crash when Chapter 2 loads in `-game` (see debug.md):** 18 curves were missing on the shared `SK_Ch1_Fedai_Skeleton`. New `Tools/Setup/fix_skeleton_curves.py` finds and saves such skeletons; run it after retargeting animations.
+- **The Shipping target did not compile:** `AegisBoatScene.cpp` used `ADirectionalLight::GetComponent()`, which exists only in the editor. Now `GetLightComponent()`.
+- **The chapters were missing from a packaged build:** `DefaultGame.ini` had one always-cook folder and no maps, and that switches off "cook everything". The menu and the three chapters are in `MapsToCook` now, the folders of assets loaded by path in `DirectoriesToAlwaysCook`. **A new chapter map must be added there.**
+- The cook commandlet ended with exit code 1 (GameFeatures plugin without a `GameFeatureData` rule), which stops packaging: rule added to `DefaultGame.ini`.
+- `M_Graybox` had no Nanite usage flag, so Nanite meshes with it got the default material (Chapter 3).
+- Deleted `Content/Aegis/_to_delete` (147 assets) and three redirectors that nothing used (still in the git history).
+
+**Tested:** Editor and Shipping build succeeded. `-game`: Chapter 1 -> 2 and 2 -> 3 opened with the `open` command, each ran 25 s without a crash.
+
+**Not tested:** a playthrough, the PIE suites after these changes, a real package (this PC has about 15 GB free, it needs about 40).
+
+**Next:** free disk space, package, play the exe from the menu to the end of Chapter 3. Feature freeze until the final (24.12.2026).
+
+---
+
 ## 22.12.2026 · Karahan · Chapter 3 start was under the ground
 
 **Done:**
