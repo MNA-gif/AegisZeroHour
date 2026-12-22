@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 
+class SAegisIntro;
 class SAegisMenuButton;
 class SAegisSettingsPanel;
 class SWidgetSwitcher;
@@ -19,9 +20,11 @@ class AEGISUI_API SAegisFrontEnd : public SCompoundWidget
 public:
 	enum EScreen : int32 { Title, Main, Difficulty, Load, Settings, Credits, Quit, Count };
 
-	SLATE_BEGIN_ARGS(SAegisFrontEnd) : _SkipTitle(false) {}
+	SLATE_BEGIN_ARGS(SAegisFrontEnd) : _SkipTitle(false), _PlayIntro(false) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Owner)
 		SLATE_ARGUMENT(bool, SkipTitle)
+		/** The opening sequence plays before the title (only together with the title). */
+		SLATE_ARGUMENT(bool, PlayIntro)
 		/** Tells the owner which screen is up (camera moves between the title and the menu shots). */
 		SLATE_EVENT(FOnAegisMenuScreen, OnScreenChanged)
 	SLATE_END_ARGS()
@@ -41,6 +44,9 @@ public:
 	/** Runs the entry with this label on the current screen (tests); false when missing or disabled. */
 	bool Activate(const FString& Label);
 	bool IsFading() const { return bool(FadeAction); }
+	/** The opening sequence while it plays, else null. */
+	TSharedPtr<SAegisIntro> GetIntro() const { return Intro; }
+	void EndIntro();
 
 private:
 	struct FEntry
@@ -77,6 +83,8 @@ private:
 	int32 Screen = Title;
 	int32 FocusedDifficulty = 1;
 	TSharedPtr<SWidgetSwitcher> Switcher;
+	TSharedPtr<SAegisIntro> Intro;
+	TSharedPtr<SWidget> IntroLayer;
 	TSharedPtr<SAegisSettingsPanel> SettingsPanel;
 	TArray<TArray<FEntry>> Entries;
 	TArray<int32> LastFocus;

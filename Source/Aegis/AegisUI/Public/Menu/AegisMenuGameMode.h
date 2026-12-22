@@ -12,6 +12,7 @@
 class SAegisFrontEnd;
 class UPoseableMeshComponent;
 class UAudioComponent;
+class ACameraActor;
 class USoundBase;
 
 UCLASS()
@@ -36,6 +37,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") bool MenuActivate(const FString& Label);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Menu") TArray<FString> GetMenuEntries() const;
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") void MenuBack();
+	/** Seconds the opening sequence has played, -1 when it is over or was not shown. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Menu") float GetIntroTime() const;
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") void IntroSeek(float Seconds);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") void IntroSkip();
 
 	/** Seconds the camera takes to move between shots. */
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Menu") float CameraBlendTime = 1.6f;
@@ -46,14 +51,23 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void PlayerTick(float DeltaTime) override;
 
 private:
 	void HandleScreenChanged(int32 Screen);
+	void StartMusic(float FadeSeconds);
+	/** Opening sequence: moves its camera along the shot that is up, starts its sound, starts the music at zero. */
+	void TickIntro();
 	AActor* FindCamera(FName Tag) const;
 
 	TSharedPtr<SAegisFrontEnd> Menu;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
+	UPROPERTY(Transient) TObjectPtr<ACameraActor> IntroCamera;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> IntroSound;
 	FName CurrentShot;
+	int32 IntroShot = -1;
+	bool bIntro = false;
+	bool bMusicStarted = false;
 };
 
 /** One bone of the showcase pose: a rotation about a component-space axis, applied on top of the bind pose (parents first). */

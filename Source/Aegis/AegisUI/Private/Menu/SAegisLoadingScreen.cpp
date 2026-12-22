@@ -76,7 +76,7 @@ void SAegisLoadingScreen::Construct(const FArguments& InArgs)
 		// Tip (bottom centre) and spinner (bottom right).
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(110.f, 0.f, 0.f, 64.f))
 		[
-			SNew(SBox).WidthOverride(980.f)
+			SNew(SBox).WidthOverride(700.f)   // a long tip breaks into two lines instead of running into the status text on a small window
 			[
 				SNew(STextBlock)
 				.Text(Tips()[TipIndex])

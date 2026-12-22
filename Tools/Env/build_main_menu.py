@@ -219,6 +219,7 @@ def camera(tag, loc, rot, fov, focus):
     fs.manual_focus_distance = focus
     cc.focus_settings = fs
     cc.current_aperture = 2.0
+    cc.set_editor_property("constrain_aspect_ratio", False)   # no black bars at the sides on wide screens
     cc.set_field_of_view(fov)
     return c
 
@@ -230,6 +231,7 @@ camera("MenuCam_Main", (470, 190, 150), R(pitch=0, yaw=-168), 50.0, 480.0)
 # Deploy (difficulty select): close on the helmet.
 camera("MenuCam_Deploy", (300, 170, 160), R(pitch=-2, yaw=-166), 45.0, 345.0)
 log("CREATED: cameras")
+exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "Tools/Env/setup_intro.py", encoding="utf-8").read(), {"INTRO_SOUND": False})   # cameras of the opening sequence
 
 les.save_current_level()
 log("SAVED:", LEVEL)
