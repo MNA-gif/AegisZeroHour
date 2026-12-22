@@ -38,6 +38,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsDefeated() const { return bDefeated; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsInTransition() const { return Time < TransitionEnd; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsWeakWindowOpen() const { return Time < WeakEnd; }
+	/** He stands still, does not turn and does not attack for this long (the Drill Colossus after it broke out of the sand). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void Stall(float Seconds) { StallEnd = Time + Seconds; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsStalled() const { return Time < StallEnd; }
 	/** A boss attack with its own body language is under way (wind-up to strike); the enemy's generic telegraph and
 	 *  strike montages wait so they do not cut it off. The hook uses the enemy chain, so it does not count. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsAttackAnimating() const { return bAttacking && Current.Type != EAegisBossAttackType::Hook; }
@@ -100,6 +103,7 @@ private:
 	double EngageTime = 0.0;
 	double TransitionEnd = 0.0;
 	double WeakEnd = 0.0;
+	double StallEnd = 0.0;
 	double NextAttack = 0.0;
 	double AttackStrikeAt = 0.0;
 	double AttackEnd = 0.0;

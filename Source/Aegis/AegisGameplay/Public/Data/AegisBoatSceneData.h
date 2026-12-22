@@ -52,6 +52,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> BottleMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> BeamMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UMaterialInterface> BeamMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boat") float LampGlow = 0.10f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TSubclassOf<AAegisCompanion> EmreClass;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UAegisAirTuning> Air;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> SeaSound;

@@ -29,7 +29,7 @@ AAegisVault::AAegisVault()
 	Inside->SetRelativeLocation(FVector(0.f, 0.f, 105.f));
 	Inside->SetIntensityUnits(ELightUnits::Candelas);
 	Inside->SetIntensity(0.f);
-	Inside->SetAttenuationRadius(700.f);
+	Inside->SetAttenuationRadius(420.f);
 	Inside->SetLightColor(FLinearColor(0.45f, 0.75f, 1.f));
 	Inside->SpecularScale = 0.f;
 }
@@ -69,7 +69,7 @@ void AAegisVault::Tick(float DeltaSeconds)
 	Opened = FMath::Min(1.f, Opened + DeltaSeconds / FMath::Max(OpenSeconds, 0.1f));
 	const float K = Opened * Opened * (3.f - 2.f * Opened);
 	Lid->SetRelativeRotation(FRotator(0.f, 0.f, -OpenAngle * K));
-	Inside->SetIntensity(26.f * K);
+	Inside->SetIntensity(4.f * K);
 	if (Opened >= 1.f)
 	{
 		if (Pickup) { Pickup->Unlock(); }

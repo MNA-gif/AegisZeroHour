@@ -77,6 +77,7 @@ void AAegisFireFX::Build()
 	}
 	if (!Data)
 	{
+		Light->SetIntensity(0.f);                       // never the engine's 5000 cd default
 		return;
 	}
 	Rng.Initialize(Seed != 0 ? Seed : static_cast<int32>(GetTypeHash(GetFName())));

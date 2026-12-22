@@ -232,6 +232,8 @@ void AAegisDrillPit::Emerge()
 	Boss->LaunchCharacter(FVector(0.f, 0.f, 520.f), true, true);
 	if (Data->SandBurstFX) { AAegisShockwaveFX::SpawnShockwave(GetWorld(), Data->SandBurstFX, StrikeAt, Data->EmergeRadius, 1.f, Boss); }
 	CoolersLeft = Data->CoolerSeconds;
+	// Overheated: the player gets the time to run round to his back.
+	Boss->GetBoss()->Stall(Data->OverheatSeconds);
 	for (AAegisPitCooler* C : Coolers) { C->SetOpen(true, Data->CoolerHealth); }
 }
 
@@ -360,6 +362,15 @@ void AAegisDrillPit::Tick(float DeltaSeconds)
 		if (EntryDoor) { EntryDoor->SetOpen(false); }
 	}
 	const int32 Phase = BC->GetPhaseIndex();
+	Boss->bUseControllerRotationYaw = !BC->IsStalled();
+	float Plates = Data->PlateShare.IsValidIndex(Phase) ? Data->PlateShare[Phase] : 1.f;
+	if (Phase == 1)
+	{
+		if (!bDiving) { bDiving = true; SurfaceLeft = 0.f; }   // the phase begins with the first dive
+		if (CoolersLeft > 0.f) { Plates = 1.f; }
+		if (Dives < Data->MinDives && BC->GetHealthFraction() < BC->GetPhaseThreshold(2) + 0.02f) { Plates = 0.f; }
+	}
+	if (Phase < 2) { Boss->SetExternalDamageMultiplier(this, Plates); }
 
 	if (CoolersLeft > 0.f)
 	{
@@ -389,16 +400,20 @@ void AAegisDrillPit::Tick(float DeltaSeconds)
 			P->AddCameraShake(4.f);
 			if (Data->SandBurstFX) { AAegisShockwaveFX::SpawnShockwave(GetWorld(), Data->SandBurstFX, GetActorLocation(), 1400.f, 1.f, Boss); }
 			if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->Push(TEXT("Emre"), LOCTEXT("Cockpit", "Kokpit cam\u0131 gitti! Adam\u0131n kendisine s\u0131k abi! Ortadan uzak dur, kum yutuyor!"), 4.f); }
-			for (int32 i = 0; i < 3; ++i)
+			for (int32 i = 0; i < 3 && Data->CockpitFire; ++i)
 			{
 				const FTransform Xf(FRotator::ZeroRotator, Boss->GetActorLocation());
 				AAegisFireFX* F = GetWorld()->SpawnActorDeferred<AAegisFireFX>(FireClass, Xf, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 				if (!F) { continue; }
-				F->Scale = 0.75f; F->Seed = 31 + i;
+				F->Data = Data->CockpitFire; F->Scale = 0.75f; F->Seed = 31 + i;
 				F->FinishSpawning(Xf);
-				F->AttachToComponent(Boss->GetCapsuleComponent(), FAttachmentTransformRules::KeepRelativeTransform);
+				// On his back and shoulders, carried by the chest bone; the flames themselves stay upright.
 				const float R = Boss->GetSimpleCollisionRadius();
-				F->SetActorRelativeLocation(FVector(-R * 0.7f, (i - 1) * R * 0.8f, Boss->GetSimpleCollisionHalfHeight() * (i == 1 ? 0.75f : 0.35f)));
+				const FName Chest = Boss->GetMesh()->DoesSocketExist(TEXT("spine_03")) ? FName(TEXT("spine_03")) : NAME_None;
+				const FVector At = Boss->GetMesh()->GetSocketLocation(Chest) + Boss->GetActorRotation().RotateVector(FVector(-R * 0.35f, (i - 1) * R * 0.45f, R * (i == 1 ? 0.35f : 0.1f)));
+				F->SetActorLocation(At);
+				F->GetRootComponent()->SetUsingAbsoluteRotation(true);
+				F->AttachToComponent(Boss->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, Chest);
 				Flames.Add(F);
 			}
 		}
@@ -408,7 +423,7 @@ void AAegisDrillPit::Tick(float DeltaSeconds)
 		FVector Eye; FRotator Look;
 		if (PC) { PC->GetPlayerViewPoint(Eye, Look); }
 		const bool bAt = PC && FMath::PointDistToLine(GetCockpit(), Look.Vector(), Eye) < Data->CockpitRadius && FVector::DotProduct(GetCockpit() - Eye, Look.Vector()) > 0.f;
-		Boss->SetExternalDamageMultiplier(this, bAt ? Data->CockpitMultiplier * 0.5f : 1.f);
+		Boss->SetExternalDamageMultiplier(this, Plates * (bAt ? Data->CockpitMultiplier * 0.5f : 1.f));
 		HeatClock += DeltaSeconds;
 		if (HeatClock > 0.5f)
 		{

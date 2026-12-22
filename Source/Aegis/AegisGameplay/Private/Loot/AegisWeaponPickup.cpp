@@ -84,6 +84,8 @@ bool AAegisWeaponPickup::GiveTo(APawn* Pawn)
 	if (!W) { return false; }
 	bTaken = true;
 	SetAvailable(false);
+	// A new weapon goes straight into the hands.
+	if (Mode != EAegisWeaponPickupMode::StartKit && !bHad) { Inv->EquipSlot(Inv->GetWeaponIds().Find(Weapon->WeaponId)); }
 	if (Mode != EAegisWeaponPickupMode::StartKit && !bHad && !Line.IsEmpty())
 	{
 		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->Push(LineSpeaker, Line, 4.f); }

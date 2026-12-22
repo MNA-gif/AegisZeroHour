@@ -95,12 +95,13 @@ def mirrors(c, st):
     """Stand in front of each mirror and use it until the next one is lit."""
     pz = by_class(c, unreal.AegisSunPuzzle)[0]; ms = [c.labels["Z3_SunMirror_%d" % i] for i in (1, 2, 3)]; turns = []
     for i, m in enumerate(ms):
-        p = m.get_actor_location(); yield from go(c, "mirror %d" % (i + 1), p.x - 170, p.y - 120, st, 90); k, t0 = 0, c.now()
+        p = m.get_actor_location(); yield from go(c, "mirror %d" % (i + 1), p.x - 120, p.y - 90, st, 60); k, t0 = 0, c.now()
         while not (pz.is_solved() or pz.get_lit_count() > i + 1) and c.now() - t0 < 25:
             cam = c.pc.player_camera_manager.get_camera_location(); c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, m.get_disc()))
             was = m.is_turning(); IS.inject_action(I + "IA_Interact", 0.0 if was or c.now() % 0.6 > 0.45 else 1.0); yield
             if m.is_turning() and not was: k += 1
         turns.append(k)
+        if not (pz.is_solved() or pz.get_lit_count() > i + 1): ev(c, "MIRROR", "%d not lit on: yaw %.0f, locked %s, lit %d, prompt '%s'" % (i + 1, m.get_yaw(), m.is_turning(), pz.get_lit_count(), c.pawn.get_interact_prompt()))
     t0 = c.now()
     while not pz.is_open() and c.now() - t0 < 15: yield
     st["mirrors"] = pz.is_open(); ev(c, "MIRRORS", "turned %s, seal open %s" % (turns, pz.is_open()))
@@ -139,6 +140,11 @@ def boss(c, st):
             mag, res = ammo(c); w = c.pawn.get_weapon_inventory().get_current_weapon()
             if mag == 0 and res > 0 and not w.is_reloading(): c.tap("IA_Reload")
             aim_fire(c, op[0].get_actor_location() if op else (pit.get_cockpit() if pit.is_cockpit_open() else b.get_actor_location() + unreal.Vector(0, 0, 60)))
+            if op:                                                                       # the coolers sit on his back: run round him
+                q = b.get_actor_location() - b.get_actor_forward_vector() * 700.0; l = c.loc(); yaw = math.radians(c.pc.get_control_rotation().yaw); a = math.atan2(q.y - l.y, q.x - l.x) - yaw
+                if math.hypot(q.x - l.x, q.y - l.y) > 160:
+                    if abs(math.degrees(math.atan2(to.y, to.x) - math.atan2(q.y - l.y, q.x - l.x))) % 360 < 28: a += 0.9 * side[0]
+                    c.move(math.cos(a), math.sin(a)); yield; continue
             c.move(-0.7 if to.length() < 900 else (0.6 if to.length() > 2200 else 0.0), side[0])
         yield
     dead = b.is_dead() or bc.is_defeated(); st["boss"] = dead

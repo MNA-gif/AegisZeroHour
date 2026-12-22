@@ -218,7 +218,7 @@ def temple_data():
          storm_sound=S_("Sandstorm_Loop"), storm_warning_sound=S_("Sandstorm_Warning"), drill_sound=S_("Drill_Loop"), drill_hit_sound=S_("Drill_Hit"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=L(DIG + "/MI_SunBeam_Mirror"),
          mirror_turn_sound=S_("Mirror_Turn"), mirror_lit_sound=S_("Mirror_Lit"), seal_sound=S_("Seal_Open"), tower_hit_sound=S_("Tower_Hit"), download_done_sound=S_("Download_Done"), pulse_fx=L("/Game/Aegis/Data/DA_EmpBlastFX"),
          cooler_mesh=L(DIG + "/SM_Pit_Cooler"), cooler_blast=L("/Game/Aegis/Data/DA_ExplosiveBarrel"), sand_burst_fx=sand, dive_sound=S_("Colossus_Dive"), wave_sound=S_("Sand_Wave_Loop"), scaffold_sound=S_("Scaffold_Collapse"),
-         pulse_radius=5200.0, pilot_class=cls("/Game/Aegis/Characters/Bosses/Haddad/BP_HaddadPilot"))
+         pulse_radius=5200.0, plate_share=[0.24, 0.20, 0.13], min_dives=2, cockpit_fire=L("/Game/Aegis/Data/Environment/DA_Fire_Barrel"), pilot_class=cls("/Game/Aegis/Characters/Bosses/Haddad/BP_HaddadPilot"))
 
 
 def shot(at, a, b, la, lb, fov=62.0, ride=0.6):
@@ -240,8 +240,8 @@ def boat_data():
              shot(6.8, (-300, -150, 262), (-318, -112, 268), (-440, 50, 236), (-430, 50, 262), 52, 0.95), shot(12.4, (95, 60, 292), (120, 40, 290), (900, -30, 255), (900, 10, 262), 70, 0.9),
              shot(24.2, (60, 20, 292), (20, 10, 290), (-470, 40, 232), (-470, 40, 232), 56, 0.9), shot(28.2, (-1500, 1300, 420), (-3200, 1900, 900), (100, 0, 180), (700, 0, 260), 58, 0.1)]
     lines = [line(8.9, "Emre", "(Gülüyor) Abi şuna bak! Yer çekimi yok bunda resmen!", 3.0), line(24.8, "Emre", "Bir şey mi var abi?", 2.0), line(27.4, "Kaelen", "Yok. Dinlen.", 2.4)]
-    fill(da_of("/Game/Aegis/Data/Story", "DA_BoatScene_Ch3", unreal.AegisBoatSceneData), boat_mesh=L(DIG + "/SM_Boat_Attack"), sea_mesh=L(DIG + "/SM_Night_Sea"), sea_material=L(DIG + "/M_NightSea"), gun_mesh=L("/Game/Weapons/Pistol/Mesh/SM_Pistol"),
-         bottle_mesh=L(DIG + "/SM_Bottle"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=inst(DIG, "MI_SunBeam_Vektor", L(DIG + "/M_SunBeam"), dict(Power=1.4, Soft=1.2), dict(Color=(0.35, 0.55, 1.0))), emre_class=L("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(),
+    fill(da_of("/Game/Aegis/Data/Story", "DA_BoatScene_Ch3", unreal.AegisBoatSceneData), boat_mesh=L(DIG + "/SM_Boat_Attack"), sea_mesh=L(DIG + "/SM_Night_Sea"), sea_material=L(DIG + "/M_NightSea"), gun_mesh=L("/Game/Aegis/Weapons/Vektor/SM_Vektor"),
+         bottle_mesh=L(DIG + "/SM_Bottle"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=inst(DIG, "MI_SunBeam_Vektor", L(DIG + "/M_SunBeam"), dict(Power=0.13, Soft=3.6), dict(Color=(0.35, 0.55, 1.0))), emre_class=L("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(),
          air=L("/Game/Aegis/Data/DA_Air_Sea"), sea_sound=S_("Sea_Storm_Loop"), engine_sound=S_("Boat_Engine_Loop"), thunder_sound=S_("Thunder"), pulse_sound=S_("Vektor_Pull"), visor_on_sound=L(U + "Boot"), visor_tick_sound=L(U + "Change"),
          shots=shots, lines=lines, lightning=[1.4, 5.6, 11.2, 17.3, 22.6, 28.9, 30.4])
 

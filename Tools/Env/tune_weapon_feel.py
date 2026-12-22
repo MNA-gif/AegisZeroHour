@@ -41,8 +41,8 @@ WEAPONS = {
         recoil_kick_time=0.04, recoil_recovery_share=0.6, recoil_recovery_speed=10.0,
         spread_per_shot=0.12, spread_max=1.8, spread_recovery=6.0,
         view_kick_back=2.0, view_kick_pitch=3.0, view_kick_recovery=14.0, view_kick_roll=1.2, view_kick_yaw=0.6,
-        view=((46.0, 11.0, -11.5), (0.0, -93.0, 0.0)),
-        aim=((0.0, -8.0, 5.8), 26.0, 0.14), aim_rotation=(0.0, -90.0, 0.0)),
+        view=((55.0, 14.0, -15.5), (0.0, -92.0, 0.0)),
+        aim=((0.0, -17.0, 9.15), 26.0, 0.16), aim_rotation=(0.0, -90.0, 0.0)),
     "Breacher": dict(
         damage=17.0, spread_degrees=2.8,
         power_range=1000.0, medium_max_health=320.0, medium_body_shots=2, medium_body_pellets=4,

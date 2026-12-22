@@ -109,6 +109,7 @@ protected:
 	void UpdateCallouts();
 	void UpdateStealth();
 	bool IsCombatNear() const;
+	bool IsQuietTime() const;
 	void UpdateTarget();
 	float ScoreTarget(const AAegisEnemyBase* E) const;
 	void UpdateShooting();

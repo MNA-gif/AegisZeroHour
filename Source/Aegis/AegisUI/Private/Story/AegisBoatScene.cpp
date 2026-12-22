@@ -93,12 +93,12 @@ AAegisBoatScene::AAegisBoatScene()
 	BowLight->SetupAttachment(Hull);
 	BowLight->SetRelativeLocationAndRotation(FVector(60.f, 0.f, 640.f), FRotator(-11.f, 6.f, 0.f));
 	BowLight->SetIntensityUnits(ELightUnits::Candelas);
-	BowLight->SetIntensity(2600.f);
+	BowLight->SetIntensity(1100.f);
 	BowLight->SetAttenuationRadius(9000.f);
 	BowLight->SetInnerConeAngle(5.f);
 	BowLight->SetOuterConeAngle(12.f);
 	BowLight->SetLightColor(FLinearColor(0.85f, 0.93f, 1.f));
-	BowLight->SetVolumetricScatteringIntensity(4.f);
+	BowLight->SetVolumetricScatteringIntensity(0.9f);
 	for (ULightComponent* L : { (ULightComponent*)DeckLight, (ULightComponent*)CabinLight, (ULightComponent*)PulseLight, (ULightComponent*)BowLight }) { L->SetVisibility(false); }
 
 	SeaAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("SeaAudio"));
@@ -172,6 +172,12 @@ void AAegisBoatScene::Night()
 	{
 		AAegisAirActor* A = GetWorld()->SpawnActorDeferred<AAegisAirActor>(AAegisAirActor::StaticClass(), GetActorTransform());
 		if (A) { A->Air->Tuning = Data->Air; A->FinishSpawning(GetActorTransform()); }
+	}
+	const TArray<FName> Slots = Boat->GetMaterialSlotNames();   // the lamps: bright enough to see, not white boxes
+	for (int32 i = 0; i < Slots.Num(); ++i)
+	{
+		if (!Slots[i].ToString().Contains(TEXT("Glow"))) { continue; }
+		if (UMaterialInstanceDynamic* M = Boat->CreateDynamicMaterialInstance(i)) { M->SetScalarParameterValue(TEXT("Glow"), Data->LampGlow); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.70f, 0.38f)); }
 	}
 	if (Data->SeaMaterial) { SeaMID = Sea->CreateDynamicMaterialInstance(0, Data->SeaMaterial); }
 	if (Data->SeaSound) { SeaAudio->SetSound(Data->SeaSound); SeaAudio->FadeIn(1.5f, 0.8f); }
@@ -278,7 +284,7 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 	{
 		const FVector Muzzle = Gun->Bounds.Origin, To = Bottle->GetComponentLocation() + FVector(0.f, 0.f, 12.f);
 		Beam->SetWorldLocationAndRotation(Muzzle, (To - Muzzle).Rotation());
-		Beam->SetWorldScale3D(FVector(FVector::Dist(Muzzle, To) / 100.f, 0.09f, 0.09f));
+		Beam->SetWorldScale3D(FVector(FVector::Dist(Muzzle, To) / 100.f, 0.05f, 0.05f));
 	}
 
 	while (Data->Lines.IsValidIndex(NextLine) && Clock >= Data->Lines[NextLine].At)

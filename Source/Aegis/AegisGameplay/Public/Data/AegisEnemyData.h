@@ -675,7 +675,7 @@ public:
 	/** A weak point hit kills the enemy in one hit. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") bool bWeakPointKills = true;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "1", Units = "cm")) float WeakPointRadius = 16.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor WeakPointColor = FLinearColor(1.f, 0.85f, 0.05f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor WeakPointColor = FLinearColor(1.f, 0.42f, 0.06f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor", meta = (ClampMin = "0")) float WeakPointGlow = 8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Armor") FLinearColor PlateColor = FLinearColor(0.35f, 0.38f, 0.42f);
 	/** Armored soldiers (Rusher etc.): the plates show the armor bar. They take no hits of their own; when the armor value

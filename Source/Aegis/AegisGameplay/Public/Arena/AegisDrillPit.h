@@ -139,5 +139,5 @@ private:
 	float HeatClock = 0.f;
 	int32 Dives = 0;
 	int32 Bursts = 0;
-	bool bLocked = false, bBig = false, bCockpit = false, bOver = false, bSaid = false;
+	bool bDiving = false, bLocked = false, bBig = false, bCockpit = false, bOver = false, bSaid = false;
 };

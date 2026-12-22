@@ -1,6 +1,7 @@
 // GDD §4.13 / §18.1 Emre companion AI 2.0 · AAegisCompanion
 
 #include "Companion/AegisCompanion.h"
+#include "Enemies/AegisBossComponent.h"
 #include "Environment/AegisBreakableProp.h"
 #include "Companion/AegisCompanionThrowable.h"
 #include "Companion/AegisPlayerAssistComponent.h"
@@ -300,12 +301,28 @@ void AAegisCompanion::UpdateFollow(float Dt)
 	}
 }
 
+bool AAegisCompanion::IsQuietTime() const
+{
+	// No jokes over a cut scene, at a boss (also over his last words) or while somebody speaks.
+	const AAegisPlayerCharacter* P = GetPlayer();
+	if (!P || (P->GetAssist() && P->GetAssist()->IsCinematicLocked())) { return true; }
+	if (const UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this); Subs && Subs->GetActiveLines().Num() > 0) { return true; }
+	TArray<UAegisBossComponent*> Bosses;
+	UAegisBossComponent::GetActiveBosses(GetWorld(), Bosses);
+	for (const UAegisBossComponent* B : Bosses)
+	{
+		if (B->GetOwner() && FVector::Dist(B->GetOwner()->GetActorLocation(), P->GetActorLocation()) < 6500.f) { return true; }
+	}
+	return false;
+}
+
 void AAegisCompanion::UpdateStealth()
 {
 	AAegisPlayerCharacter* P = GetPlayer();
 	if (!P) { return; }
 	const bool bNow = P->bIsCrouched && !bCombat;
-	if (bNow && !bStealthCrouch) { SayRandom(GetTuning()->CrouchQuips); }
+	const bool bQuiet = IsQuietTime();
+	if (bNow && !bStealthCrouch && !bQuiet) { SayRandom(GetTuning()->CrouchQuips); }
 	bStealthCrouch = bNow;
 	// Alarm bark once per alarm.
 	bool bAlarm = false;
@@ -313,7 +330,7 @@ void AAegisCompanion::UpdateStealth()
 	{
 		if (!It->IsDead() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat) { bAlarm = true; break; }
 	}
-	if (bAlarm && !bAlarmQuipped) { SayRandom(GetTuning()->AlarmQuips); }
+	if (bAlarm && !bAlarmQuipped && !bQuiet) { SayRandom(GetTuning()->AlarmQuips); }
 	bAlarmQuipped = bAlarm;
 }
 
@@ -323,7 +340,7 @@ void AAegisCompanion::UpdateCallouts()
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextLine) { return; }
 	AAegisPlayerCharacter* P = GetPlayer();
-	if (!P) { return; }
+	if (!P || (P->GetAssist() && P->GetAssist()->IsCinematicLocked())) { return; }
 	// Worried about the player (§18.1.4).
 	const float HealthFrac = P->GetMaxHealth() > 0.f ? P->GetHealth() / P->GetMaxHealth() : 1.f;
 	if (HealthFrac < 0.5f && LastPlayerHealthFrac >= 0.5f && Bark(T->PlayerHurtLines, TEXT("Hurt"))) { LastPlayerHealthFrac = HealthFrac; return; }
@@ -347,7 +364,7 @@ void AAegisCompanion::UpdateCallouts()
 		++Callouts;
 		return;
 	}
-	if (!bCombat && Now >= NextChatter && (OwnChatter.Num() > 0 || T->ChatterLines.Num() > 0))
+	if (!bCombat && Now >= NextChatter && !IsQuietTime() && (OwnChatter.Num() > 0 || T->ChatterLines.Num() > 0))
 	{
 		SayRandom(OwnChatter.Num() > 0 ? OwnChatter : T->ChatterLines);
 		NextChatter = Now + T->ChatterInterval;
@@ -956,9 +973,9 @@ void AAegisCompanion::UpdateRevive()
 
 void AAegisCompanion::MoveToHack(const FVector& Where)
 {
+	if (!bHaveTaskSpot || FVector::Dist(TaskSpot, Where) > 50.f) { TaskNearest = MAX_flt; }   // a terminal repeats its call every second
 	TaskSpot = Where;
 	bHaveTaskSpot = true;
-	TaskNearest = MAX_flt;
 	if (Mode == EAegisEmreMode::Revive || Mode == EAegisEmreMode::Supply)
 	{
 		bResumeTask = true;   // after the revive / throw he goes back to the terminal
@@ -999,6 +1016,14 @@ void AAegisCompanion::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (bDead) { return; }
+	// Pressed against the player's eyes in a tight room his head filled the whole screen: not drawn while the camera is that close.
+	if (const AAegisPlayerCharacter* Near = GetPlayer())
+	{
+		const FVector Eye = Near->GetPawnViewLocation();
+		const float Gap = FMath::PointDistToSegment(Eye, GetActorLocation() - FVector(0, 0, 60.f), GetActorLocation() + FVector(0, 0, 85.f));
+		const bool bHide = Gap < (!GetMesh()->IsVisible() ? 85.f : 62.f);
+		if (GetMesh()->IsVisible() == bHide) { GetMesh()->SetVisibility(!bHide, true); }
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now >= MuzzleFlashEnd && MuzzleFlash) { MuzzleFlash->SetIntensity(0.f); }
 	bCombat = bHelpInCombat && IsCombatNear();
@@ -1027,7 +1052,7 @@ void AAegisCompanion::Tick(float Dt)
 			if (P && FVector::Dist2D(P->GetActorLocation(), TaskSpot) < Left && TeleportNearPlayer())
 			{
 				TaskNearest = MAX_flt;
-				MoveToHack(TaskSpot);
+				MoveToHack(FVector(TaskSpot));
 			}
 		}
 	}

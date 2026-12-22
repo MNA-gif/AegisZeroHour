@@ -124,6 +124,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction", meta = (ClampMin = "0", Units = "cm"))
 	float InteractRange = 220.f;
 
+	/** Not in GDD (Karahan 22.12.2026): radius of the sphere that finds a thin interactable next to the crosshair. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interact", meta = (ClampMin = "0", Units = "cm"))
+	float InteractAssistRadius = 16.f;
+
 	/** GDD §4.9 stealth: DA_DetectionTuning (light, stance, meter speed, noise radii). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Detection")
 	TObjectPtr<UAegisDetectionTuning> DetectionTuning;

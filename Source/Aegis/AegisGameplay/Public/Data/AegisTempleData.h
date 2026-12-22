@@ -93,13 +93,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") float EmergeDamage = 45.f;
 	/** The two coolers on his back stay open this long after he comes up. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit", meta = (Units = "s")) float CoolerSeconds = 7.f;
+	/** After he comes up he stands still for this long. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit", meta = (Units = "s")) float OverheatSeconds = 4.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") float CoolerHealth = 190.f;
 	/** Share of his full health a burst cooler takes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit", meta = (ClampMin = "0", ClampMax = "0.5")) float CoolerShare = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") TObjectPtr<UStaticMesh> CoolerMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") TObjectPtr<UAegisExplosiveData> CoolerBlast;
+	/** The fires on his back once the cockpit is open. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") TObjectPtr<class UAegisFireData> CockpitFire;
 	/** Phase 3: a hit on Haddad in the open cockpit counts this much (the head shot factor of the weapons, x2, is part of it). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") float CockpitMultiplier = 3.f;
+	/** Not in GDD (Karahan 22.12.2026): what his plates let through in phase 1, 2 and 3; the open coolers let everything through. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drill pit") TArray<float> PlateShare = { 0.42f, 0.30f, 0.30f };
+	/** Phase 3 does not start before he has been under the sand this often. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drill pit", meta = (ClampMin = "0")) int32 MinDives = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit", meta = (Units = "cm")) float CockpitRadius = 75.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit", meta = (Units = "cm")) float HeatRadius = 430.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drill pit") float HeatDamagePerSecond = 9.f;

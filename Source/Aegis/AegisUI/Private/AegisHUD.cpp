@@ -602,7 +602,7 @@ bool AAegisHUD::DrawBoatScene()
 		UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
 		const FLinearColor Cyan(0.30f, 0.85f, 1.f, 0.95f * On), Dim(0.30f, 0.75f, 0.95f, 0.45f * On), Red(1.f, 0.10f, 0.07f, On);
 		// Glass: a cold tint, brackets in the corners.
-		DrawRect(FLinearColor(0.01f, 0.05f, 0.08f, 0.38f * On), 0.f, 92.f * S, W, H - 184.f * S);
+		DrawRect(FLinearColor(0.004f, 0.016f, 0.026f, 0.80f * On), 0.f, 92.f * S, W, H - 184.f * S);
 		for (int32 i = 0; i < 4; ++i)
 		{
 			const float X = (i & 1) ? W - 70.f * S : 70.f * S, Y = (i & 2) ? H - 150.f * S : 150.f * S, Dx = (i & 1) ? -1.f : 1.f, Dy = (i & 2) ? -1.f : 1.f;

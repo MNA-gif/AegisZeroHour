@@ -279,7 +279,10 @@ def door(name, W, H, T=70.0):
                     for s in (-1, 1): p.tube((s * 22, y, z), (s * 27, y, z), 5, "Steel", 6)
     R = min(W, H) * 0.17
     for s in (-1, 1):                                                           # lock wheel over the seam, light strips beside it
-        p.tube((s * 20, 0, 0), (s * (T / 2 - 1), 0, 0), R, "Steel", 28); p.tube((s * (T / 2 - 1), 0, 0), (s * (T / 2), 0, 0), R * 0.42, "Glow", 24)
+        p.tube((s * 20, 0, 0), (s * (T / 2 - 1), 0, 0), R, "Steel", 28); p.tube((s * (T / 2 - 1), 0, 0), (s * (T / 2), 0, 0), R * 0.30, "Paint", 24)
+        for k in range(32):                                                     # a thin ring of light, not a lit disc (it read as a white ball)
+            c0, c1 = 2 * math.pi * k / 32, 2 * math.pi * (k + 1) / 32
+            p.hull([(s * x, math.cos(c) * R * r, math.sin(c) * R * r) for x in (T / 2 - 1, T / 2) for c in (c0, c1) for r in (0.44, 0.49)], "Glow")
         for a in range(0, 360, 60):
             y, z = math.cos(math.radians(a)) * R * 0.78, math.sin(math.radians(a)) * R * 0.78; p.tube((s * (T / 2 - 1), y, z), (s * (T / 2), y, z), R * 0.09, "Paint", 8)
         for y in (-w + 23, w - 23): p.box((s * (T / 2 - 0.5), y, 0), (1.0, 9, H * 0.62), "Glow")

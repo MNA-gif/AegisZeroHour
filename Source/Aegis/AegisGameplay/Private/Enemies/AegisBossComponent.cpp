@@ -385,7 +385,7 @@ void UAegisBossComponent::UpdateAttacks()
 		return;
 	}
 
-	if (!bEngaged || Time < NextAttack || O->IsStaggered() || O->IsAttacking() || O->IsChaining()) { return; }
+	if (!bEngaged || Time < NextAttack || IsStalled() || O->IsStaggered() || O->IsAttacking() || O->IsChaining()) { return; }
 	TArray<const FAegisBossAttack*> Ready;
 	const double Dist = FVector::Dist2D(O->GetActorLocation(), P->GetActorLocation());
 	for (const FAegisBossAttack& A : Ph->Attacks)
@@ -420,7 +420,7 @@ void UAegisBossComponent::UpdateRun()
 	if (!O || O->IsDead() || !bEngaged || bChargeActive) { return; }
 	UCharacterMovementComponent* M = O->GetCharacterMovement();
 	const bool bDazed = IsWeakWindowOpen() && Current.Type == EAegisBossAttackType::Charge && bAttacking;
-	M->MaxWalkSpeed = bDazed || IsInTransition() ? 0.f : BaseRunSpeed * GetSpeedMultiplier();
+	M->MaxWalkSpeed = bDazed || IsStalled() || IsInTransition() ? 0.f : BaseRunSpeed * GetSpeedMultiplier();
 }
 
 void UAegisBossComponent::UpdateTwin()

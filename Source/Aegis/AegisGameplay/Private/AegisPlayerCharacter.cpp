@@ -1398,6 +1398,13 @@ void AAegisPlayerCharacter::UpdateInteract(float DeltaSeconds)
 				Found = Hit.GetActor();
 			}
 		}
+		// Thin things (a mirror seen from the side) are hard to hit with a line: a small sphere helps, but never through a wall.
+		if (!Found && CombatTuning->InteractAssistRadius > 0.f
+			&& GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(CombatTuning->InteractAssistRadius), Params) && Hit.GetActor())
+		{
+			const IAegisInteractable* I = Cast<IAegisInteractable>(Hit.GetActor());
+			if (I && I->CanInteract(this)) { Found = Hit.GetActor(); }
+		}
 	}
 	if (Found != FocusedInteractable.Get())
 	{
