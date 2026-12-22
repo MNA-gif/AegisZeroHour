@@ -78,6 +78,8 @@ protected:
 	void DrawDeathScreen(const AAegisPlayerCharacter* Player);
 	/** GDD §7.1 "Kesme": black card while Vural types his message (AAegisHelipadScene). True = drawn, the HUD stays hidden. */
 	bool DrawCutCard();
+	/** GDD 7.3: the boat scene (bars, fade, visor). True = nothing else is drawn. */
+	bool DrawBoatScene();
 	/** GDD §7.2: frost on the visor edges and the breath fogging it in the cold (AAegisSnowfall). */
 	void DrawVisorCold();
 	/** GDD §18.1: downed screen (bleed-out ring, Emre coming / reviving), supply lock edge glow, Emre's revive status. */

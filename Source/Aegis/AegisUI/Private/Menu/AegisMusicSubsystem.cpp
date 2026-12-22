@@ -35,6 +35,14 @@ UAegisAudioSettings::UAegisAudioSettings()
 	Ch2.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Ch2_Facility.AMB_Ch2_Facility")));
 	Ch2.AmbienceVolume = 0.5f;
 	Chapters.Add(Ch2);
+	// GDD §7.3: throat singing over desert wind; in combat the same voice over an industrial rhythm (Tools/Content/make_ch3_audio.py).
+	FAegisChapterAudio Ch3;
+	Ch3.Chapter = 3;
+	Ch3.Explore = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch3_Explore.MUS_Ch3_Explore")));
+	Ch3.Combat = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch3_Combat.MUS_Ch3_Combat")));
+	Ch3.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Ch3_Desert.AMB_Ch3_Desert")));
+	Ch3.AmbienceVolume = 0.45f;
+	Chapters.Add(Ch3);
 }
 
 const FAegisChapterAudio* UAegisAudioSettings::FindChapter(int32 Chapter) const

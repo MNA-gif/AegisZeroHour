@@ -2,6 +2,8 @@
 
 #include "AegisHUD.h"
 #include "Story/AegisHelipadScene.h"
+#include "Story/AegisBoatScene.h"
+#include "Data/AegisBoatSceneData.h"
 #include "Abilities/GA_GloryKill.h"
 #include "AegisHUDData.h"
 #include "AegisGameplayTags.h"
@@ -402,6 +404,7 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
+	if (DrawBoatScene()) { return; }
 	if (DrawCutCard())
 	{
 		return;
@@ -579,6 +582,91 @@ void AAegisHUD::DrawDeathScreen(const AAegisPlayerCharacter* Player)
 	DrawText(Title, FLinearColor(1.f, 0.25f, 0.18f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.45f, Font, 2.2f * S);
 	GetTextSize(Sub, W, H, Small, 1.1f * S);
 	DrawText(Sub, FLinearColor(0.85f, 0.85f, 0.85f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.53f, Small, 1.1f * S);
+}
+
+// GDD §7.3 hucumbot: black bars, the fade, and Kaelen's visor: two radio traces with the same time stamp, joined by a red line.
+bool AAegisHUD::DrawBoatScene()
+{
+	const AAegisBoatScene* Scene = AAegisBoatScene::FindActive(this);
+	if (!Scene || !Scene->Data) { return false; }
+	const UAegisBoatSceneData* D = Scene->Data;
+	const float T = Scene->GetSceneTime(), W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f, Black = Scene->GetBlack();
+	if (T >= 0.f)
+	{
+		DrawRect(FLinearColor::Black, 0.f, 0.f, W, 92.f * S);
+		DrawRect(FLinearColor::Black, 0.f, H - 92.f * S, W, 92.f * S);
+	}
+	const float On = FMath::Clamp((T - D->VisorOn) / 0.35f, 0.f, 1.f) * FMath::Clamp((D->VisorOff - T) / 0.25f, 0.f, 1.f);
+	if (On > 0.f)
+	{
+		UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+		const FLinearColor Cyan(0.30f, 0.85f, 1.f, 0.95f * On), Dim(0.30f, 0.75f, 0.95f, 0.45f * On), Red(1.f, 0.10f, 0.07f, On);
+		// Glass: a cold tint, brackets in the corners.
+		DrawRect(FLinearColor(0.01f, 0.05f, 0.08f, 0.38f * On), 0.f, 92.f * S, W, H - 184.f * S);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const float X = (i & 1) ? W - 70.f * S : 70.f * S, Y = (i & 2) ? H - 150.f * S : 150.f * S, Dx = (i & 1) ? -1.f : 1.f, Dy = (i & 2) ? -1.f : 1.f;
+			DrawLine(X, Y, X + Dx * 60.f * S, Y, Cyan, 2.f * S);
+			DrawLine(X, Y, X, Y + Dy * 36.f * S, Cyan, 2.f * S);
+		}
+		const float L = W * 0.19f, R = W * 0.81f, PW = R - L;
+		DrawText(TEXT("VALKYRIE // S\u0130NYAL ANAL\u0130Z\u0130"), Cyan, L, H * 0.165f, Font, 1.05f * S);
+		DrawText(FString::Printf(TEXT("TARAMA %.3f MHz"), 2241.0 + FMath::Fmod(T * 37.13, 58.0)), Dim, R - 250.f * S, H * 0.165f, Font, 0.95f * S);
+		// The band he scans: bars that never rest, a cursor that walks over them.
+		const int32 Bars = 96;
+		for (int32 i = 0; i < Bars; ++i)
+		{
+			const float N = FMath::PerlinNoise1D(i * 0.37f + T * 1.9f) * 0.5f + 0.5f, Peak = FMath::Exp(-FMath::Square((i - 31.f) / 2.2f)) * FMath::Clamp((T - D->TraceA) * 2.f, 0.f, 1.f) + FMath::Exp(-FMath::Square((i - 66.f) / 2.2f)) * FMath::Clamp((T - D->TraceB) * 2.f, 0.f, 1.f);
+			const float Bh = (8.f + 34.f * N * N + 52.f * Peak) * S;
+			DrawRect(Peak > 0.4f ? Cyan : Dim, L + PW * i / Bars, H * 0.30f - Bh, PW / Bars * 0.62f, Bh);
+		}
+		const float Cur = L + PW * FMath::Frac(T * 0.21f);
+		DrawLine(Cur, H * 0.205f, Cur, H * 0.305f, Cyan, 1.5f * S);
+		// Two traces.
+		auto Trace = [&](float From, float Y, const TCHAR* Name, float Shift)
+		{
+			const float K = FMath::Clamp((T - From) / 1.1f, 0.f, 1.f);
+			if (K <= 0.f) { return; }
+			DrawText(Name, Cyan, L, Y - 62.f * S, Font, 1.0f * S);
+			DrawText(TEXT("14:22:07.314"), Cyan, R - 150.f * S, Y - 62.f * S, Font, 1.0f * S);
+			const int32 Steps = 220;
+			float Px = 0.f, Py = 0.f;
+			for (int32 i = 0; i <= Steps * K; ++i)
+			{
+				// The same burst in both: what makes them match.
+				const float X = L + PW * i / Steps, U = float(i) / Steps, Env = FMath::Exp(-FMath::Square((U - 0.36f) / 0.055f)) + 0.7f * FMath::Exp(-FMath::Square((U - 0.62f) / 0.03f));
+				const float V = Env * FMath::Sin(i * 0.9f) * 34.f + FMath::PerlinNoise1D(i * 0.31f + Shift + T * 2.f) * 7.f;
+				const float Yy = Y + V * S;
+				if (i > 0) { DrawLine(Px, Py, X, Yy, Cyan, 1.6f * S); }
+				Px = X; Py = Yy;
+			}
+		};
+		Trace(D->TraceA, H * 0.45f, TEXT("VURAL // UYDU YUKARI BA\u011ELANTISI"), 3.f);
+		Trace(D->TraceB, H * 0.645f, TEXT("HELIOS // MERKEZ KULE R\u00D6LES\u0130"), 41.f);
+		const float M = FMath::Clamp((T - D->Match) / 0.45f, 0.f, 1.f);
+		if (M > 0.f)
+		{
+			for (const float U : { 0.36f, 0.62f })
+			{
+				const float X = L + PW * U, Y0 = H * 0.45f, Y1 = H * 0.645f;
+				DrawLine(X, Y0, X, FMath::Lerp(Y0, Y1, M), Red, 3.f * S);
+				DrawRect(Red, X - 6.f * S, Y0 - 6.f * S, 12.f * S, 12.f * S);
+				if (M >= 1.f) { DrawRect(Red, X - 6.f * S, Y1 - 6.f * S, 12.f * S, 12.f * S); }
+			}
+			if (M >= 1.f && FMath::Fmod(T, 0.7f) < 0.5f) { DrawText(TEXT("E\u015ELE\u015EME  %99.8"), Red, L + PW * 0.40f, H * 0.53f, Font, 1.7f * S); }
+		}
+		// GDD L8. Nobody says a word about it.
+		if (T >= D->Corner && T < D->Corner + D->CornerFor)
+		{
+			const FLinearColor C(0.30f, 0.75f, 0.95f, 0.6f * On);
+			DrawText(TEXT("R\u00D6LE 02 // TANIMSIZ"), C, W - 262.f * S, H - 214.f * S, Font, 0.72f * S);
+			DrawText(TEXT("14:22:07.314"), C, W - 262.f * S, H - 194.f * S, Font, 0.72f * S);
+			DrawRect(C, W - 276.f * S, H - 206.f * S, 6.f * S, 6.f * S);
+		}
+	}
+	if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
+	DrawSubtitles();
+	return true;
 }
 
 bool AAegisHUD::DrawCutCard()

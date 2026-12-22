@@ -22,7 +22,8 @@ enum class EAegisWeaponPickupMode : uint8
 {
 	Placed,
 	AfterBoss,
-	StartKit
+	StartKit,
+	Locked      // hidden until somebody calls Unlock (the prototype vault of Chapter 3)
 };
 
 UCLASS()
@@ -43,6 +44,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|WeaponPickup") FText Line;
 
 	UFUNCTION(BlueprintCallable, Category = "Aegis|WeaponPickup") bool GiveTo(APawn* Pawn);
+	/** Mode Locked: it comes out now. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|WeaponPickup") void Unlock() { if (!bTaken && !bAvailable) { SetAvailable(true); Rise = 0.f; } }
 	UFUNCTION(BlueprintPure, Category = "Aegis|WeaponPickup") bool IsAvailable() const { return bAvailable && !bTaken; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|WeaponPickup") bool IsTaken() const { return bTaken; }
 

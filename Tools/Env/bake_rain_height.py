@@ -6,7 +6,7 @@ import unreal
 w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 # level: (x0, y0, pixels x, pixels y, cm per pixel, lowest z, height range); setup_air*.py needs the same numbers (MapMin, MapSize)
 AREAS = {"L_Ch1_RustyRain": ("Ch1", (-19500, -10000, 940, 350, 50, -1600, 6800)), "L_Ch2_WhiteSilence": ("Ch2", (-11000, -9000, 930, 360, 50, -3200, 7000)),
-         "L_Ch3_RedTemple": ("Ch3", (-12000, -12000, 960, 480, 50, -3200, 7000))}
+         "L_Ch3_CrimsonTemple": ("Ch3", (-12000, -12000, 960, 480, 50, -3200, 7000))}
 KEY, (X0, Y0, NX, NY, C, Z0, ZS) = AREAS[w.get_name()]
 DIR, NAME = "/Game/Aegis/Materials/Air", "T_RainHeight_" + KEY
 V, trace, CH, NO = unreal.Vector, unreal.SystemLibrary.line_trace_single, unreal.TraceTypeQuery.ECC_VISIBILITY, unreal.DrawDebugTrace.NONE
