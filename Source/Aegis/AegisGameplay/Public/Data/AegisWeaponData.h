@@ -78,9 +78,38 @@ struct FAegisMeleeStrike
 	/** Wound size; 0 = no blood (blunt). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float Blood = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float PropDamage = 40.f;
+	/** Blade: a killing blow takes off up to this many limbs that lie on the line of the cut (half length of the line in degrees). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "1")) int32 CutLimbs = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "deg")) float CutSpread = 0.f;
 	/** One is picked at random. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee") TArray<TObjectPtr<USoundBase>> HitSounds;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee") TArray<TObjectPtr<USoundBase>> WorldHitSounds;
+};
+
+/** Not in GDD (Emrecan 22.12.2026): the crescent of plasma the heavy cleave of the greatsword throws forward (AAegisBladeWave). No mesh = no wave. */
+USTRUCT(BlueprintType)
+struct FAegisBladeWaveData
+{
+	GENERATED_BODY()
+
+	/** Stands upright in the YZ plane and flies along +X; its material reads Fade (1 = whole, 0 = gone). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave") TObjectPtr<class UStaticMesh> Mesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0")) float Damage = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "1", Units = "cm/s")) float Speed = 2600.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "cm")) float Range = 1100.f;
+	/** Last part of the range over which it fades out (it still cuts until it is gone). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", ClampMax = "1")) float FadeShare = 0.35f;
+	/** Reach beside the plane of the cut, and up / down along it (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "cm")) float HalfWidth = 22.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "cm")) float HalfHeight = 95.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "cm")) float StartDistance = 90.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "s")) float StaggerTime = 0.5f;
+	/** A killing wave cuts off up to this many limbs, looked for this far (degrees) to both sides along the cut. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0")) int32 CutLimbs = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", ClampMax = "80", Units = "deg")) float CutSpread = 35.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0")) float LightIntensity = 6000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave", meta = (ClampMin = "0", Units = "cm")) float LightRadius = 700.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wave") TObjectPtr<USoundBase> LaunchSound;
 };
 
 UCLASS(BlueprintType)
@@ -396,6 +425,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisFPMove HeavyMove;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike LightStrike;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike HeavyStrike;
+	/** Both fists hold it (the left one at LeftHandGrip); curl and elbows as for a one-handed weapon. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands") bool bTwoHandedHilt = false;
+	/** 0 = elbows where the rig wants them, 1 = straight below the hands (raised arms come from the lower edge of the screen, not from the sides). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (ClampMin = "0", ClampMax = "1")) float ElbowDrop = 0.f;
+	/** Executions with this weapon in the hands, instead of those of the rig (Direction must be set; at least one for each of 0, 1, 2). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Executions") TArray<FAegisFPMove> GloryKills;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Executions") TArray<FAegisFPMove> Takedowns;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") FAegisBladeWaveData HeavyWave;
 	/** Plasma blade: the burning edge (same origin as ViewMesh). It ignites along the blade after the draw; its material reads Ignite and Swing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam") TObjectPtr<class UStaticMesh> BeamMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee|Beam", meta = (ClampMin = "0", Units = "s")) float BeamIgniteDelay = 0.14f;

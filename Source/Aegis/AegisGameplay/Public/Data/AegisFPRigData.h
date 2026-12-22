@@ -133,6 +133,12 @@ struct FAegisFPMove
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") TArray<FAegisFPScalarKey> Slide;
 	/** The magazine falls out at X, the left hand brings a fresh one from Y, it is seated at Z (0 = it stays in). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") FVector MagazineTimes = FVector::ZeroVector;
+	/** Weapon, camera and body run through their keys in one flowing curve instead of easing to a stop at each one (swings of a heavy blade). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") bool bFlow = false;
+	/** Plasma blade: 1 = the part of the blade that is inside the target is not drawn (first-person things are drawn over the world). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Blade") TArray<FAegisFPScalarKey> Bury;
+	/** Plasma blade: slant of the cut on the screen (deg): 0 = level, 90 = straight down, + = the right end is higher. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Blade") float CutAngle = 0.f;
 	/** The weapon eases from where the move before it left it over this time (knife combos), instead of from the rest pose. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (ClampMin = "0", Units = "s")) float BlendIn = 0.f;
 
@@ -309,6 +315,8 @@ public:
 	/** GDD §4.8: 3 directions x 3 variations: index = direction * 3 + variation.
 	 *  Direction 0 front, 1 back, 2 air; variation 0 wrist blade, 1 hydraulic fist, 2 weapon stock. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> GloryKills;
+	/** Plasma blade in a body (Move.Bury): the skin is this far in front of the target bone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory", meta = (ClampMin = "0", Units = "cm")) float BurySkinDepth = 14.f;
 	/** GDD §4.9 / §18.7: silent takedowns from behind; one that was not just played is picked. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> Takedowns;
 };

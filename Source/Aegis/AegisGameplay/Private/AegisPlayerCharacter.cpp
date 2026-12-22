@@ -1405,6 +1405,9 @@ void AAegisPlayerCharacter::DoMeleeHit(const FAegisMeleeStrike& S, AAegisWeaponB
 	const FVector Eye = FirstPersonCamera->GetComponentLocation();
 	const FVector Fwd = GetControlRotation().Vector();
 	const float CosCone = FMath::Cos(FMath::DegreesToRadians(T->ConeAngle));
+	const float CutAngle = BladeWeapon && FPRig ? FPRig->GetCurrentMove().CutAngle : 0.f;
+	const FVector CutDir = GetControlRotation().RotateVector(FVector(0.f, FMath::Cos(FMath::DegreesToRadians(CutAngle)), FMath::Sin(FMath::DegreesToRadians(CutAngle))));
+	if (BladeWeapon && bHeavySwing) { BladeWeapon->LaunchBladeWave(Eye, GetControlRotation(), CutAngle); }
 
 	// Enemies in the cone, nearest first, line of sight from the eye.
 	TArray<TPair<float, AAegisEnemyBase*>> Found;
@@ -1453,6 +1456,7 @@ void AAegisPlayerCharacter::DoMeleeHit(const FAegisMeleeStrike& S, AAegisWeaponB
 				E->NoteBulletHit(Cut, Fwd);
 				BladeWeapon->PlayStrikeImpact(Cut);   // sparks where the edge burns through the armour
 			}
+			if (T->CutSpread > 0.f) { E->NoteBladeCut(Eye, (At - Eye).GetSafeNormal(), CutDir, T->CutSpread, T->CutLimbs, T->Range + 80.f); }
 			BladeWeapon->FlashBeam();
 		}
 		const bool bBehind = FVector::DotProduct(E->GetActorForwardVector(), (E->GetActorLocation() - GetActorLocation()).GetSafeNormal2D()) > 0.35f;

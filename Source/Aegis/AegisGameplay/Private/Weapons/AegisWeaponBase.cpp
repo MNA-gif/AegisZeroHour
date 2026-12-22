@@ -1,6 +1,7 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisBladeWave.h"
 #include "Environment/AegisBreakableProp.h"
 #include "Data/AegisBreakableData.h"
 #include "Kismet/GameplayStatics.h"
@@ -197,6 +198,21 @@ void AAegisWeaponBase::FlashBeam()
 	if (BeamPart) { BeamFlashNow = 1.f; }
 }
 
+void AAegisWeaponBase::LaunchBladeWave(const FVector& From, const FRotator& Aim, float CutAngle)
+{
+	if (!Data || !Data->HeavyWave.Mesh || !GetWorld()) { return; }
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = Cast<APawn>(GetOwner());
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FRotator Rot = (Aim.Quaternion() * FRotator(0.f, 0.f, 90.f - CutAngle).Quaternion()).Rotator();
+	if (AAegisBladeWave* Wave = GetWorld()->SpawnActor<AAegisBladeWave>(From + Aim.Vector() * Data->HeavyWave.StartDistance, Rot, Params))
+	{
+		Wave->Launch(this, Data->HeavyWave, Data->BeamLightColor);
+		++EffectsSpawned;
+	}
+}
+
 void AAegisWeaponBase::UpdateBeam(float DeltaSeconds)
 {
 	const bool bShown = bEquipped && ViewMesh->IsVisible() && !ViewMesh->bHiddenInGame;
@@ -212,7 +228,7 @@ void AAegisWeaponBase::UpdateBeam(float DeltaSeconds)
 	BeamSwing = FMath::FInterpTo(BeamSwing, Fast, DeltaSeconds, Fast > BeamSwing ? 30.f : 9.f);
 
 	BeamPart->SetHiddenInGame(BeamLit <= 0.f || !bShown);
-	BeamPart->SetScalarParameterValueOnMaterials(TEXT("Ignite"), BeamLit);
+	BeamPart->SetScalarParameterValueOnMaterials(TEXT("Ignite"), FMath::Min(BeamLit, BeamKeep >= 0.999f ? 1.f : BeamKeep / 1.1f));
 	BeamPart->SetScalarParameterValueOnMaterials(TEXT("Swing"), FMath::Max(BeamSwing, BeamFlashNow));
 	const float Flicker = 0.9f + 0.1f * FMath::PerlinNoise1D(BeamClock * 17.f);
 	BeamLight->SetIntensity(Data->BeamLightIntensity * BeamLit * Flicker * (1.f + 0.6f * BeamSwing + (Data->BeamFlash - 1.f) * FMath::Square(BeamFlashNow)));

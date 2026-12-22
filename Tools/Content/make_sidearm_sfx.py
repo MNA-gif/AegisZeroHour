@@ -116,9 +116,11 @@ def swing(sec, at, f0, amount, width):
     return out
 
 
-for i, (sec, f0, am) in enumerate(((0.42, 88, 0.9), (0.42, 98, 0.95), (0.48, 78, 1.0)), 1):
-    x = swing(sec, 0.10, f0, am, 0.060); save("SFX_Blade_Swing_%02d" % i, x[:, ::-1] if i == 1 else x, 0.80, 1.5, 0.08)
-x = swing(0.8, 0.14, 62, 1.5, 0.085); b = mix(0.8, (0.10, body(48, 0.5, 7), 1.0)); save("SFX_Blade_Thrust", x / np.abs(x).max() + b[:, None] * 0.6, 0.90, 1.7, 0.1)
+for i, (sec, f0, am) in enumerate(((0.66, 54, 1.05), (0.66, 60, 1.1), (0.74, 47, 1.2)), 1):          # a greatsword: low, wide and slow
+    x = swing(sec, 0.16, f0, am, 0.090); x = x / np.abs(x).max() + mix(sec, (0.08, body(41 + 3 * i, 0.45, 8), 0.8))[:, None]
+    save("SFX_Blade_Swing_%02d" % i, x[:, ::-1] if i != 2 else x, 0.88, 1.7, 0.12)
+x = swing(1.0, 0.18, 42, 1.7, 0.11); b = mix(1.0, (0.12, body(38, 0.7, 5), 1.0)); save("SFX_Blade_Thrust", x / np.abs(x).max() + b[:, None] * 0.9, 0.94, 2.0, 0.15)
+x = swing(1.5, 0.12, 38, 2.4, 0.26); b = mix(1.5, (0, body(34, 1.1, 3.5), 1.0), (0, crackle(int(1.2 * SR), 500), 1.0)); save("SFX_Blade_Wave", x / np.abs(x).max() + b[:, None] * 0.9, 0.94, 2.0, 0.5)
 
 
 def burn(sec, low, decay, wet):
@@ -128,7 +130,7 @@ def burn(sec, low, decay, wet):
 
 
 for i in range(1, 4):
-    save("SFX_Blade_Hit_%02d" % i, burn(0.55, 95 - 9 * i, 9, 0.8), 0.86, 1.6, 0.1)
-save("SFX_Blade_HitHeavy", burn(0.9, 58, 5.5, 0.9), 0.92, 1.9, 0.15)
+    save("SFX_Blade_Hit_%02d" % i, burn(0.75, 66 - 6 * i, 7, 0.9), 0.92, 1.8, 0.1)
+save("SFX_Blade_HitHeavy", burn(1.2, 42, 4.2, 1.0), 0.95, 2.1, 0.15)
 for i in range(1, 4):
     save("SFX_Blade_Wall_%02d" % i, burn(0.6, 120, 8, 1.0) + mix(0.6, (0, ring(700 + 130 * i, 0.5, 11), 0.35), (0, cut("gun_reload.2.ogg", 0.21, 0.4, 0.8), 0.7)), 0.82, 1.5, 0.1)

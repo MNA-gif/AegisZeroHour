@@ -1,4 +1,4 @@
-# Not in GDD (Emrecan 22.12.2026) · PIE test of the pistol (key 2) and the knife (key 3) that are always carried.
+# Not in GDD (Emrecan 22.12.2026) · PIE test of the pistol (key 2) and the plasma greatsword (key 3, weapon id Knife) that are always carried.
 # Run with run_suites.py ("sidearms") on L_Test_Movement. Results: Saved/Tests/sidearms_results.txt
 import unreal, builtins, os
 
@@ -51,7 +51,7 @@ def key(c, n):
     yield from press(c, "IA_WeaponSlot", float(n))
     t = c.now()
     while c.inv.is_switching() and c.now() - t < 1.5: yield
-    yield from wait(c, 0.75)          # the draw move
+    yield from wait(c, 1.05)          # the draw move
 
 
 def scenario(c):
@@ -90,8 +90,10 @@ def scenario(c):
     yield from key(c, 3)
     k = c.inv.get_current_weapon(); kd = k.get_weapon_data(); light, heavy = kd.get_editor_property("light_strike"), kd.get_editor_property("heavy_strike")
     txt = c.pc.get_hud().get_ammo_text()
-    check("Key 3 = knife, no ammo count in the HUD", c.wid() == "Knife" and k.is_melee() and "/" not in txt, "%s '%s'" % (c.wid(), ascii(txt)))
+    check("Key 3 = the greatsword, no ammo count in the HUD", c.wid() == "Knife" and k.is_melee() and "/" not in txt, "%s '%s'" % (c.wid(), ascii(txt)))
     check("The blade burns", k.get_beam_lit() > 0.95, "%.2f" % k.get_beam_lit())
+    err = max(abs(x) for x in (c.rig.get_hand_error(True), c.rig.get_hand_error(False)))
+    check("Both hands hold the hilt", kd.get_editor_property("two_handed_hilt") and err < 2.5, "%.1f cm" % err)
     ld, lb = light.get_editor_property("damage"), light.get_editor_property("back_multiplier"); hd, hb = heavy.get_editor_property("damage"), heavy.get_editor_property("back_multiplier")
 
     # The blade cuts living enemies: a frozen Rusher stands in front, facing the player (180) or away (0).
@@ -118,12 +120,38 @@ def scenario(c):
     yield from strike("IA_Fire", 180.0); a = state["hurt"]
     check("Slash from the front", abs(a - ld) < 0.6, "%.1f (data %.0f)" % (a, ld))
     state["foe"] += 1; yield from strike("IA_AltFire", 180.0); b = state["hurt"]; full = foes[1].get_max_health() + foes[1].get_max_armor()
-    check("Stab (right click) from the front", abs(b - min(hd, full)) < 0.6, "%.1f (data %.0f, enemy has %.0f)" % (b, hd, full))
+    check("Heavy blow (right click) from the front", abs(b - min(hd, full)) < 0.6, "%.1f (data %.0f, enemy has %.0f)" % (b, hd, full))
     state["foe"] = 2; yield from strike("IA_Fire", 0.0); e = state["hurt"]; full = foes[2].get_max_health() + foes[2].get_max_armor()
     check("Slash in the back does more", abs(e - min(ld * lb, full)) < 1.0, "%.1f (data %.0f x %.1f)" % (e, ld, lb))
-    state["foe"] = 0; yield from strike("IA_Fire", 180.0, 420.0)
-    check("Out of reach = no damage", state["hurt"] == 0.0, "%.1f" % state["hurt"])
-    c.place(3000); hits = []; swings = c.pawn.get_swing_count()
+    # a fresh enemy for the two strikes from far away: a dead one would pass "no damage" for the wrong reason
+    cls = foes[0].get_class(); foes.append(unreal.AegisTestLibrary.spawn_actor_for_test(c.world, cls, unreal.Vector(-2380, 2500, 95), unreal.Rotator(0, 0, 180))); yield from wait(c, 0.3)
+    state["foe"] = 3; yield from strike("IA_Fire", 180.0, 420.0); alive = foes[3].get_health()
+    check("Out of reach = no damage", state["hurt"] == 0.0 and alive > 0, "%.1f, enemy has %.0f" % (state["hurt"], alive))
+    c.place(3000)
+    # the heavy blow sends a wave of plasma to an enemy far out of reach; it takes at most what the enemy has left
+    wave = kd.get_editor_property("heavy_wave").get_editor_property("damage"); left = foes[3].get_health() + foes[3].get_armor()
+    yield from strike("IA_AltFire", 180.0, 700.0)
+    check("The wave of the heavy blow hits an enemy 7 m away", left > 0 and abs(state["hurt"] - min(wave, left)) < 0.6, "%.1f (data %.0f, enemy had %.0f)" % (state["hurt"], wave, left))
+    # executions of the sword itself: one from the front, one stealth takedown from behind
+    for f in foes: f.set_actor_location(unreal.Vector(-2800, -2800, 95), False, True)
+    gk, td = kd.get_editor_property("glory_kills"), kd.get_editor_property("takedowns")
+    check("The sword has its own executions", len(gk) >= 8 and len(td) >= 2, "%d executions, %d takedowns" % (len(gk), len(td)))
+    for kind, yaw, names, n in (("GloryKill", 180.0, gk, 0), ("Takedown", 0.0, td, 1)):
+        c.pawn.set_actor_location(unreal.Vector(-2800, 2500, 100), False, True); c.pc.set_control_rotation(unreal.Rotator(0, -6, 0))
+        f = unreal.AegisTestLibrary.spawn_actor_for_test(c.world, cls, unreal.Vector(-2650, 2500, 95), unreal.Rotator(0, 0, yaw))
+        c.console("aegis.%s.Force %d" % (kind, n)); yield from wait(c, 0.35)
+        for _ in range(30):
+            if kind == "Takedown" or f.is_glory_staggered(): break
+            unreal.AegisDamageLibrary.apply_damage(c.pawn, f, max(1.0, f.get_health() - f.get_max_health() * 0.15), unreal.GameplayTag(), None); yield
+        f.set_editor_property("use_controller_rotation_yaw", False); f.set_actor_rotation(unreal.Rotator(0, 0, yaw), True)
+        c.console("aegis.AI.Freeze 0")
+        ok = c.pawn.try_glory_kill() if kind == "GloryKill" else c.pawn.try_stealth_takedown()
+        yield; move = str(c.rig.get_move_name()); t = c.now()
+        while c.rig.is_playing_move() and c.now() - t < 4: yield
+        yield from wait(c, 0.3); dead = not unreal.SystemLibrary.is_valid(f) or f.is_dead(); limbs = [str(x) for x in f.get_detached_limbs()] if unreal.SystemLibrary.is_valid(f) else []
+        check("%s with the sword plays a move of the sword, kills and cuts" % kind, ok and move == str(names[n].get_editor_property("name")) and dead and len(limbs) > 0 and k.get_beam_lit() > 0.95, "%s, dead %s, cut off %s" % (move, dead, limbs))
+        c.console("aegis.%s.Force -1" % kind); c.console("aegis.AI.Freeze 1"); yield from wait(c, 0.3)
+    hits = []; swings = c.pawn.get_swing_count()
     t0 = c.now(); trail = 0.0
     while c.now() - t0 < 1.6:
         IS.inject_action(I + "IA_Fire", 1.0); yield; trail = max(trail, k.get_beam_trail())

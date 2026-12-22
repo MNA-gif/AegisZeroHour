@@ -67,6 +67,11 @@ public:
 	void PlayStrikeImpact(const FHitResult& Hit);
 	/** Plasma blade: its light flares up (a hit). */
 	void FlashBeam();
+	/** Share of the plasma blade that is drawn (the rest is inside a body). */
+	void SetBeamKeep(float Share) { BeamKeep = Share; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetBeamKeep() const { return BeamKeep; }
+	/** The heavy cleave throws a crescent of plasma (HeavyWave). */
+	void LaunchBladeWave(const FVector& From, const FRotator& Aim, float CutAngle);
 	/** 0 = off, 1 = the whole edge burns. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetBeamLit() const { return BeamLit; }
 	/** Strength of the newest piece of the swing trail (0..1). */
@@ -165,6 +170,7 @@ protected:
 	bool bHasBeamView = false;
 	float BeamClock = 0.f;
 	float BeamLit = 0.f;
+	float BeamKeep = 1.f;
 	float BeamSwing = 0.f;
 	float BeamTrailNow = 0.f;
 	float BeamFlashNow = 0.f;

@@ -1,6 +1,7 @@
 """Not in GDD (Emrecan 22.12.2026) · the pistol (key 2) and the knife (key 3) that are always carried.
 Pistol: the Lyra pistol cut into frame, slide and magazine by its bones (make_parts), so the slide works and the magazine changes.
-Knife: own plasma blade (Models/Weapons/build_knife.py, burning edge = M_BladeBeam / M_BladeHalo, swing trail = M_BladeTrail). Sounds: make_sidearm_sfx.py. Makes DA_Weapon_Pistol / DA_Weapon_Knife with their moves (draw, reload, swings), puts them
+Knife slot: own plasma greatsword for two hands (Models/Weapons/build_knife.py, burning blade = M_BladeBeam / M_BladeHalo / M_BladeSpine, swing trail = M_BladeTrail,
+thrown crescent = M_BladeWave, swings and executions = knife_moves.py). Sounds: make_sidearm_sfx.py. Makes DA_Weapon_Pistol / DA_Weapon_Knife with their moves (draw, reload, swings), puts them
 into DA_WeaponRules.Sidearms and gives the number keys 6 and 7 to the last weapons. Safe to run again (PIE stopped, test map)."""
 import unreal
 ROOT_ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -187,19 +188,34 @@ return saturate(Amount * (1.0 + 0.7 * Swing) * s * s * s * smoothstep(0.0, 0.06,
 return lerp(float3(1.0, 0.012, 0.004), float3(1.0, 0.26, 0.07), h * h) * Glow * (0.6 + 1.6 * h) / max(Eye, 1e-4);""", F3, dict(UV=uv, Glow=a.scalar("Glow", 1.7), Eye=a.node(unreal.MaterialExpressionEyeAdaptation)))
     o = a.code("""float y = 1.0 - UV.x; float r = smoothstep(0.0, 0.35, UV.y) * smoothstep(1.0, 0.93, UV.y);
 return saturate(Amount * S * y * y * (0.22 + 0.78 * pow(UV.y, 2.5)) * r);""", F1, dict(UV=uv, S=(vc, "R"), Amount=a.scalar("Amount", 1.3)))
-    a.out(c, P.MP_EMISSIVE_COLOR); a.out(o, P.MP_OPACITY)
-    return beam, halo, a.done()
+    a.out(c, P.MP_EMISSIVE_COLOR); a.out(o, P.MP_OPACITY); trail = a.done()
+    # Black shards in the fire: glowing rims where the plasma licks them, gone with the blade.
+    a = Mat(D, "M_BladeSpine", blend=unreal.BlendMode.BLEND_MASKED); vc = a.ex(VC); T = a.node(unreal.MaterialExpressionTime)
+    f = a.node(unreal.MaterialExpressionFresnel); eye = a.node(unreal.MaterialExpressionEyeAdaptation)
+    a.out(a.code("return float3(0.012, 0.011, 0.013);", F3, dict(A=f)), P.MP_BASE_COLOR); a.out(a.code("return 0.9 + 0 * A;", F1, dict(A=f)), P.MP_METALLIC); a.out(a.code("return 0.28 + 0 * A;", F1, dict(A=f)), P.MP_ROUGHNESS)
+    a.out(a.code("return float3(1.0, 0.09, 0.02) * pow(saturate(F), 2.0) * (0.7 + 0.3 * sin(T * 9.0 + U * 20.0)) * Glow / max(Eye, 1e-4);", F3, dict(F=f, T=T, U=(vc, "R"), Glow=a.scalar("Glow", 0.55), Eye=eye)), P.MP_EMISSIVE_COLOR)
+    a.out(a.code("return Ignite * 1.1 - U > 0.001 ? 1.0 : 0.0;", F1, dict(U=(vc, "R"), Ignite=a.scalar("Ignite", 1.0))), P.MP_OPACITY_MASK); spine = a.done()
+    # The crescent of the cleave: a white-hot front, torn flames behind it.
+    a = Mat(D, "M_BladeWave", blend=unreal.BlendMode.BLEND_TRANSLUCENT, shading=UN, two_sided=True); vc = a.ex(VC); T = a.node(unreal.MaterialExpressionTime); eye = a.node(unreal.MaterialExpressionEyeAdaptation)
+    tear = """float n = 0.5 + 0.5 * sin(U * 57.0 + T * 23.0 + 3.0 * sin(V * 7.0 - T * 31.0 + U * 17.0)); float e = sin(3.14159 * saturate(U));
+float front = smoothstep(0.55, 0.95, V) * smoothstep(1.0, 0.985, V); float tail = pow(saturate(V), 2.2) * (0.35 + 0.65 * n);
+"""
+    a.out(a.code(tear + """float h = saturate(front * 1.1 + tail * 0.35); float3 col = lerp(float3(1.0, 0.02, 0.006), float3(1.0, 0.22, 0.05), h); col = lerp(col, float3(1.0, 0.72, 0.45), smoothstep(0.7, 1.0, h));
+return col * (0.6 + 2.6 * h * h) * Glow / max(Eye, 1e-4);""", F3, dict(U=(vc, "R"), V=(vc, "G"), T=T, Glow=a.scalar("Glow", 2.0), Eye=eye)), P.MP_EMISSIVE_COLOR)
+    a.out(a.code(tear + "return saturate((front + 0.75 * tail) * pow(e, 0.6) * Fade);", F1, dict(U=(vc, "R"), V=(vc, "G"), T=T, Fade=a.scalar("Fade", 1.0))), P.MP_OPACITY)
+    return beam, halo, trail, spine, a.done()
 
 
 def knife():
     kit = unreal.load_asset("/Game/Aegis/Environment/Arctic/Glacier/M_CampKit")
-    beam, halo, trail = beam_materials()
+    beam, halo, trail, spine, crescent = beam_materials()
     slots = {"Frame": ((0.018, 0.018, 0.022), 0.9, 0.34, 0.35, 0.0), "Steel": ((0.13, 0.135, 0.15), 1.0, 0.26, 0.30, 0.0),
              "Rubber": ((0.013, 0.013, 0.015), 0.0, 0.80, 0.15, 0.0), "Shell": ((0.045, 0.047, 0.055), 0.7, 0.42, 0.25, 0.0)}
     mats = {n: inst(OUT + "/Knife", "MI_Knife_" + n, kit, dict(Metallic=m, Roughness=r, Wear=w, Cover=0.0, Glow=g), dict(Color=c)) for n, (c, m, r, w, g) in slots.items()}
     mats["Glow"] = beam
     FBX = ROOT + "Tools/Content/Models/Weapons/"
-    sm = mesh(OUT + "/Knife", "SM_Knife", FBX + "SM_Knife.fbx", mats); edge = mesh(OUT + "/Knife", "SM_Knife_Beam", FBX + "SM_Knife_Beam.fbx", {"Beam": beam, "Halo": halo})
+    sm = mesh(OUT + "/Knife", "SM_Knife", FBX + "SM_Knife.fbx", mats); edge = mesh(OUT + "/Knife", "SM_Knife_Beam", FBX + "SM_Knife_Beam.fbx", {"Beam": beam, "Halo": halo, "Spine": spine})
+    wave_mesh = mesh(OUT + "/Knife", "SM_Knife_Wave", FBX + "SM_Knife_Wave.fbx", {"Wave": crescent})
     # The fist of the pistol grip, turned so that the handle runs through it: the blade leaves at the thumb, the edge looks where the knuckles look.
     hold = belica_hold()
     grip = hand_at(V(0.0, 0.6, 0.0) + hold["knuckles_r"], hold["rot_r"], hand_knuckles("r"))
@@ -212,8 +228,14 @@ def knife():
     # The knife rolled in the fist: the model turns, the hand stays.
     roll = TF(V(0, 0, 0), RT(0, M["roll"], 0), V(1, 1, 1))
     right = right.multiply(roll.inverse())
+    # The left fist is the right one in a mirror (the plane through the blade), one hand further down the hilt. Its bone axes point the other way.
+    ax = [KM.get_forward_vector(right.rotation.rotator()), KM.get_right_vector(right.rotation.rotator())]
+    lrot = KM.make_rot_from_xy(V(ax[0].x, -ax[0].y, -ax[0].z), V(ax[1].x, -ax[1].y, -ax[1].z))
+    left = TF(V(-right.translation.x, right.translation.y - HILT_STEP, right.translation.z), lrot, V(1, 1, 1))
     view = ns["VIEW"].rotation.rotator()
-    lh = M["left"]; lrot = KM.make_rot_from_xy(V(*lh[1]), V(*lh[2]) * -1.0)       # left hand bone: fingers +X, palm -Y
+    wave = unreal.AegisBladeWaveData()
+    for k, v in dict(mesh=wave_mesh, damage=70.0, speed=2600.0, range=1100.0, half_width=22.0, half_height=95.0, stagger_time=0.5, light_intensity=6000.0, light_radius=700.0, launch_sound=sfx("Blade_Wave")).items():
+        wave.set_editor_property(k, v)
 
     def strike(**kw):
         s = unreal.AegisMeleeStrike()
@@ -222,20 +244,22 @@ def knife():
         s.set_editor_property("world_hit_sounds", snds(SFX + "/SFX_Blade_Wall_%02d", 1, 2, 3))
         return s
     return weapon_asset("Knife", dict(
-        weapon_id="Knife", display_name="Plasma Blade", kind=unreal.AegisWeaponKind.MELEE, ammo_pool=unreal.AegisAmmoPool.KINETIC, magazine_size=1, reserve_max=0, starts_with_suppressor=False, suppressed=True,
-        fire_mode=unreal.AegisFireMode.AUTOMATIC, rpm=155.0, damage=55.0, alt_fire=unreal.AegisAltFire.HEAVY_MELEE, aim_zoom=1.0, spread_degrees=0.0, recoil_pitch=0.0, recoil_yaw=0.0,
+        weapon_id="Knife", display_name="Plasma Greatsword", kind=unreal.AegisWeaponKind.MELEE, ammo_pool=unreal.AegisAmmoPool.KINETIC, magazine_size=1, reserve_max=0, starts_with_suppressor=False, suppressed=True,
+        fire_mode=unreal.AegisFireMode.AUTOMATIC, rpm=108.0, damage=90.0, alt_fire=unreal.AegisAltFire.HEAVY_MELEE, aim_zoom=1.0, spread_degrees=0.0, recoil_pitch=0.0, recoil_yaw=0.0,
         muzzle_flash_fx=None, tracer_fx=None, muzzle_light_intensity=0.0, fire_sounds=[], fire_tail_sounds=[], dry_fire_sound=None, reload_out_sound=None, reload_in_sound=None,
-        view_mesh=sm, view_offset=V(*M["offset"]), view_rotation=view, view_scale=V(1, 1, 1), muzzle_offset=V(0, 40, -2), sight_offset=V(0, 0, 0),
-        right_hand_grip=right, character_impact_fx=None, one_handed=True, right_hand_curl=1.3, left_hand_rest=TF(V(*lh[0]), lrot, V(1, 1, 1)), left_hand_curl=lh[3], elbow_from_grip=0.1, pistol_grip=False,
+        view_mesh=sm, view_offset=V(*M["offset"]), view_rotation=view, view_scale=V(1, 1, 1), muzzle_offset=V(0, 90, 0), sight_offset=V(0, 0, 0),
+        right_hand_grip=right, character_impact_fx=None, one_handed=False, two_handed_hilt=True, right_hand_curl=1.3, left_hand_grip=left, elbow_from_grip=0.0, elbow_drop=0.85, glory_kills=M["kills"], takedowns=M["takedowns"], heavy_wave=wave, pistol_grip=False,
         equip_move=M["draw"], light_moves=M["light"], heavy_move=M["heavy"],
-        beam_mesh=edge, beam_trail_material=trail, beam_hum=sfx("Blade_Hum_Loop"), beam_hum_volume=0.22, beam_light_intensity=1100.0, beam_trail_time=0.17,
-        light_strike=strike(damage=60.0, back_multiplier=2.0, range=225.0, cone_angle=34.0, max_targets=2, stagger_time=0.0, hit_stop=0.045, shake=0.45, blood=0.8, prop_damage=45.0,
+        beam_mesh=edge, beam_trail_material=trail, beam_hum=sfx("Blade_Hum_Loop"), beam_hum_volume=0.28, beam_light_intensity=2600.0, beam_light_radius=520.0, beam_trail_time=0.20, beam_root=V(0, 18, 0), beam_tip=V(0, 114, 0), beam_ignite_delay=0.16, beam_ignite_time=0.34,
+        beam_trail_min_speed=500.0, beam_trail_full_speed=1500.0, combo_reset_time=1.1,
+        light_strike=strike(damage=90.0, back_multiplier=2.0, range=280.0, cone_angle=42.0, max_targets=4, stagger_time=0.0, knockback=120.0, hit_stop=0.07, shake=0.8, fov_punch=1.0, blood=1.3, prop_damage=80.0, cut_limbs=3, cut_spread=26.0,
                             hit_sounds=snds(SFX + "/SFX_Blade_Hit_%02d", 1, 2, 3)),
-        heavy_strike=strike(damage=140.0, back_multiplier=2.5, range=250.0, cone_angle=24.0, max_targets=1, stagger_time=0.7, knockback=180.0, hit_stop=0.085, shake=0.9, fov_punch=2.0,
-                            blood=1.6, prop_damage=90.0, hit_sounds=[sfx("Blade_HitHeavy")])))
+        heavy_strike=strike(damage=200.0, back_multiplier=2.0, range=300.0, cone_angle=26.0, max_targets=2, stagger_time=0.8, knockback=260.0, hit_stop=0.12, shake=1.5, fov_punch=3.5, cut_limbs=3, cut_spread=30.0,
+                            blood=2.2, prop_damage=200.0, hit_sounds=[sfx("Blade_HitHeavy")])))
 
 
 GRIP_LEAN = 12.0
+HILT_STEP = 17.0                                                      # from fist to fist
 
 
 def keys():

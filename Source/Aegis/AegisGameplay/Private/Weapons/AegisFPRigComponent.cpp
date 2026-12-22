@@ -71,7 +71,41 @@ namespace
 		A = B = Keys.Num() - 1;
 	}
 
-	FTransform PoseAt(const TArray<FAegisFPPoseKey>& Keys, float Time, float& OutHide)
+	/** Cubic Hermite with the slope of the neighbours; a key that repeats its neighbour is a hold (slope 0). */
+	FVector4 FlowAt(const FVector4 P[4], const float T[4], bool bHoldA, bool bHoldB, float U)
+	{
+		const float H = FMath::Max(1e-4f, T[2] - T[1]);
+		const FVector4 MA = bHoldA ? FVector4(0, 0, 0, 0) : (P[2] - P[0]) * (H / FMath::Max(1e-4f, T[2] - T[0]));
+		const FVector4 MB = bHoldB ? FVector4(0, 0, 0, 0) : (P[3] - P[1]) * (H / FMath::Max(1e-4f, T[3] - T[1]));
+		const float U2 = U * U, U3 = U2 * U;
+		return P[1] * (2 * U3 - 3 * U2 + 1) + MA * (U3 - 2 * U2 + U) + P[2] * (3 * U2 - 2 * U3) + MB * (U3 - U2);
+	}
+
+	FTransform FlowPose(const TArray<FAegisFPPoseKey>& Keys, float Time, int32 B)
+	{
+		const int32 A = B - 1;
+		const int32 Idx[4] = { FMath::Max(A - 1, 0), A, B, FMath::Min(B + 1, Keys.Num() - 1) };
+		FVector4 Loc[4], Rot[4];
+		float T[4];
+		FQuat Last = FQuat::Identity;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FAegisFPPoseKey& K = Keys[Idx[I]];
+			FQuat Q = K.Rotation.Quaternion();
+			if (I > 0) { Q.EnforceShortestArcWith(Last); }
+			Last = Q;
+			T[I] = K.Time;
+			Loc[I] = FVector4(K.Location, 0.0);
+			Rot[I] = FVector4(Q.X, Q.Y, Q.Z, Q.W);
+		}
+		auto Same = [&](int32 I, int32 J) { return Idx[I] == Idx[J] || ((Loc[I] - Loc[J]).Size3() < 0.05 && (Rot[I] - Rot[J]).Size() < 0.005); };
+		const bool bHoldA = Same(0, 1) || Same(1, 2), bHoldB = Same(1, 2) || Same(2, 3);
+		const float U = FMath::Clamp((Time - T[1]) / FMath::Max(1e-4f, T[2] - T[1]), 0.f, 1.f);
+		const FVector4 L = FlowAt(Loc, T, bHoldA, bHoldB, U), R = FlowAt(Rot, T, bHoldA, bHoldB, U);
+		return FTransform(FQuat(R.X, R.Y, R.Z, R.W).GetNormalized(), FVector(L.X, L.Y, L.Z));
+	}
+
+	FTransform PoseAt(const TArray<FAegisFPPoseKey>& Keys, float Time, float& OutHide, bool bFlow = false)
 	{
 		OutHide = 0.f;
 		if (Keys.Num() == 0)
@@ -82,6 +116,7 @@ namespace
 		float Alpha;
 		FindKeys(Keys, Time, A, B, Alpha);
 		OutHide = FMath::Lerp(Keys[A].Hide, Keys[B].Hide, Alpha);
+		if (bFlow && B == A + 1) { return FlowPose(Keys, Time, B); }
 		return FTransform(FQuat::Slerp(Keys[A].Rotation.Quaternion(), Keys[B].Rotation.Quaternion(), Alpha), FMath::Lerp(Keys[A].Location, Keys[B].Location, Alpha));
 	}
 
@@ -279,6 +314,17 @@ void UAegisFPRigComponent::InitRig()
 		for (const FFinger& M : Right.Fingers)
 		{
 			if (M.Bone == Middle) { F.FistAxis = M.Axis; F.FistAngle = M.Angle; }
+		}
+	}
+	// The left hand of the rifle grip lies open under the barrel. Its bones are the right ones turned inside out, so the same turns close it.
+	for (FFinger& F : Left.Fingers)
+	{
+		F.FistAxis = F.Axis;
+		F.FistAngle = F.Angle;
+		const int32 Other = Ref.FindBoneIndex(FName(*(Ref.GetBoneName(F.Bone).ToString().LeftChop(2) + TEXT("_r"))));
+		for (const FFinger& M : Right.Fingers)
+		{
+			if (M.Bone == Other) { F.FistAxis = M.FistAxis; F.FistAngle = M.FistAngle; }
 		}
 	}
 	bReady = Right.Hand != INDEX_NONE && Left.Hand != INDEX_NONE;
@@ -762,12 +808,12 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	if (Playing)
 	{
 		float Hide = 0.f;
-		const FTransform W = PoseAt(Playing->Weapon, T, Hide);
+		const FTransform W = PoseAt(Playing->Weapon, T, Hide, Playing->bFlow);
 		MoveWeaponLoc = W.GetLocation();
 		MoveWeaponRot = W.Rotator();
 		MoveHide = Hide;
 		float Unused;
-		CamMove = PoseAt(Playing->Camera, T, Unused);
+		CamMove = PoseAt(Playing->Camera, T, Unused, Playing->bFlow);
 		PartSlide = ScalarAt(Playing->Slide, T) * Weight;
 		if (Weight < 1.f)
 		{
@@ -786,7 +832,7 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 			// Before the hands: their target keys follow the body that is being pulled around.
 			if (AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get()))
 			{
-				const FTransform B = PoseAt(Move.Body, T, Unused);
+				const FTransform B = PoseAt(Move.Body, T, Unused, Move.bFlow);
 				Enemy->SetExecutionBody(GetOwner()->GetActorLocation(), B.GetLocation(), B.Rotator());
 			}
 		}
@@ -805,6 +851,7 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	// Hands (camera space) - from the move keys, else the weapon grips (set after the weapon is placed, in UpdateArms).
 	CurlR = CurlL = 1.f;
 	if (WData && WData->bOneHanded) { CurlL = WData->LeftHandCurl; CurlR = WData->RightHandCurl; }
+	if (WData && WData->bTwoHandedHilt) { CurlL = CurlR = WData->RightHandCurl; }
 	HandCamR = Playing && Playing->RightHand.Num() > 0 ? EvalHand(Playing->RightHand, T, true, CurlR) : FTransform::Identity;
 	HandCamL = Playing && Playing->LeftHand.Num() > 0 ? EvalHand(Playing->LeftHand, T, false, CurlL) : FTransform::Identity;
 	bHandFromMoveR = Playing && Playing->RightHand.Num() > 0;
@@ -992,11 +1039,37 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	{
 		Weapon->SetProceduralOffset(WeaponLoc, WeaponRot);
 		Weapon->ApplyViewTransform();
+		UpdateBury();
 	}
 
 	// camera: tiny bob, strafe roll, landing dip, + the move's camera keys
 	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * Dip * BobWeight + CamSpringPos);
 	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll + FMath::Sin(GlideClock * 0.5f) * D.GlideCameraRoll * GlideAlpha);
+}
+
+void UAegisFPRigComponent::UpdateBury()
+{
+	AAegisWeaponBase* Weapon = GetWeapon();
+	const UAegisWeaponData* W = Weapon ? Weapon->GetWeaponData() : nullptr;
+	if (!W || !W->BeamMesh) { return; }
+	float Keep = 1.f;
+	const ACharacter* Char = Cast<ACharacter>(MoveTarget.Get());
+	const USkeletalMeshComponent* Body = Char ? Char->GetMesh() : nullptr;
+	if (bMoveActive && Move.Bury.Num() > 0 && Body && Camera && Body->GetBoneIndex(Move.TargetBone) != INDEX_NONE)
+	{
+		int32 A, B;
+		float Alpha;
+		FindKeys(Move.Bury, MoveTime, A, B, Alpha);
+		const float In = FMath::Lerp(Move.Bury[A].Value, Move.Bury[B].Value, Alpha);
+		FTransform Cam = Camera->GetComponentTransform();
+		Cam.SetScale3D(FVector::OneVector);
+		const FTransform View = Weapon->GetViewMesh()->GetComponentTransform();
+		const double Root = Cam.InverseTransformPosition(View.TransformPosition(W->BeamRoot)).X;
+		const double Tip = Cam.InverseTransformPosition(View.TransformPosition(W->BeamTip)).X;
+		const double Skin = Cam.InverseTransformPosition(Body->GetBoneLocation(Move.TargetBone)).X - RigData->BurySkinDepth;
+		if (Tip > Root + 5.0) { Keep = FMath::Lerp(1.f, FMath::Clamp(static_cast<float>((Skin - Root) / (Tip - Root)), 0.05f, 1.f), In); }
+	}
+	Weapon->SetBeamKeep(Keep);
 }
 
 FTransform UAegisFPRigComponent::GripInCamera(bool bRight, bool bMagazine) const
@@ -1173,13 +1246,20 @@ void UAegisFPRigComponent::UpdateArms()
 	const FQuat MeshRot = FRotator(0.f, D.BodyYaw, 0.f).Quaternion() * D.MeshRotation.Quaternion();
 	const AAegisWeaponBase* HeldWeapon = GetWeapon();
 	const UAegisWeaponData* HeldData = HeldWeapon ? HeldWeapon->GetWeaponData() : nullptr;
-	const bool bOneHand = HeldData && HeldData->bOneHanded;
+	const bool bTwoHand = HeldData && HeldData->bTwoHandedHilt;
+	const bool bOneHand = HeldData && (HeldData->bOneHanded || bTwoHand);
 	FVector RelLoc = D.ShoulderCenter - MeshRot.RotateVector(MidCS * D.MeshScale);
 	if (bOneHand)
 	{
 		const FVector ToHand = HandCamR.GetLocation() - (RelLoc + MeshRot.RotateVector(CS[Right.Upper].GetLocation() * D.MeshScale));
 		const float Missing = ToHand.Size() - (Right.L1 + Right.L2) * D.MeshScale * D.SoftReachStart;
 		RelLoc += ToHand.GetSafeNormal() * FMath::Clamp(Missing, 0.f, D.ShoulderFollow);
+		if (bTwoHand)
+		{
+			// The other shoulder may need more: the body goes as far as both hands let it.
+			const FVector ToLeft = HandCamL.GetLocation() - (RelLoc + MeshRot.RotateVector(CS[Left.Upper].GetLocation() * D.MeshScale));
+			RelLoc += ToLeft.GetSafeNormal() * FMath::Clamp(static_cast<float>(ToLeft.Size() - (Left.L1 + Left.L2) * D.MeshScale * D.SoftReachStart), 0.f, D.ShoulderFollow);
+		}
 	}
 	Arms->SetRelativeLocationAndRotation(RelLoc, MeshRot);
 	const FTransform MeshToCam(MeshRot, RelLoc, FVector(D.MeshScale));
@@ -1192,10 +1272,12 @@ void UAegisFPRigComponent::UpdateArms()
 		return M;
 	};
 	ElbowFromGrip = bOneHand ? HeldData->ElbowFromGrip : D.ElbowFromGripPose;
-	SolveArm(Right, ToMesh(HandCamR), MeshRot.Inverse().RotateVector(D.RightElbowPole), Local, CS, HandErrorR);
-	SolveArm(Left, ToMesh(HandCamL), MeshRot.Inverse().RotateVector(D.LeftElbowPole), Local, CS, HandErrorL);
+	const float Drop = HeldData ? HeldData->ElbowDrop : 0.f;
+	auto PoleOf = [Drop](const FVector& Pole) { return FMath::Lerp(Pole.GetSafeNormal(), FVector(-0.15, FMath::Sign(Pole.Y) * 0.2, -1.0).GetSafeNormal(), Drop); };
+	SolveArm(Right, ToMesh(HandCamR), MeshRot.Inverse().RotateVector(PoleOf(D.RightElbowPole)), Local, CS, HandErrorR);
+	SolveArm(Left, ToMesh(HandCamL), MeshRot.Inverse().RotateVector(PoleOf(D.LeftElbowPole)), Local, CS, HandErrorL);
 	ApplyCurl(Right, CurlR, Local, bOneHand);
-	ApplyCurl(Left, CurlL, Local);
+	ApplyCurl(Left, CurlL, Local, bTwoHand);
 
 	// Torso shrunk out of view; the kept bones (clavicles) are put back exactly where the reference pose has them.
 	if (CollapseBones.Num() > 0)

@@ -40,6 +40,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") void StopMove();
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsPlayingMove() const { return bMoveActive; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") FName GetMoveName() const { return bMoveActive ? Move.Name : NAME_None; }
+	const FAegisFPMove& GetCurrentMove() const { return Move; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetMoveTime() const { return MoveTime; }
 
 	/** This frame's camera offsets (moves, bob, landing): applied by the player as an additive camera offset. */
@@ -107,6 +108,8 @@ private:
 	void UpdateMotion(float DeltaTime);
 	void UpdateMove(float DeltaTime);
 	void UpdateArms();
+	/** Tells the plasma blade how much of it is still outside the target (Move.Bury). */
+	void UpdateBury();
 	void UpdateHeldPiece(float DeltaTime);
 	/** Pitch that keeps the target bone where the move wants it (Move.LookPitch below / above it). */
 	void TrackTarget(float DeltaTime);

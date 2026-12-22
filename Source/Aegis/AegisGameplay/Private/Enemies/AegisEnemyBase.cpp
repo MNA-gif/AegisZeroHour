@@ -2162,6 +2162,24 @@ void AAegisEnemyBase::NoteBulletHit(const FHitResult& Hit, const FVector& ShotDi
 	ShotLimbs.Add(GetLimbForHit(Hit));
 }
 
+void AAegisEnemyBase::NoteBladeCut(const FVector& From, const FVector& Dir, const FVector& Slash, float Spread, int32 MaxLimbs, float Reach)
+{
+	constexpr int32 Steps = 4;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisBladeCut), false, GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
+	auto Limbs = [this]() { int32 N = 0; for (const FName L : ShotLimbs) { N += L != NAME_None; } return N; };
+	if (ShotHitsFrame != GFrameCounter) { ShotHits.Reset(); ShotLimbs.Reset(); }
+	for (int32 I = 0; I <= Steps * 2 && Limbs() < MaxLimbs; ++I)
+	{
+		// From the middle outward, both sides in turn.
+		const float At = static_cast<float>((I + 1) / 2) / Steps * (I % 2 ? 1.f : -1.f);
+		const FVector Ray = (Dir + Slash * FMath::Tan(FMath::DegreesToRadians(Spread * At))).GetSafeNormal();
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From + Ray * Reach, ECC_Visibility, Params) || Hit.GetActor() != this) { continue; }
+		const FName Limb = GetLimbForHit(Hit);
+		if (Limb != NAME_None && !(ShotHitsFrame == GFrameCounter && ShotLimbs.Contains(Limb))) { NoteBulletHit(Hit, (Dir + Slash * 0.5f).GetSafeNormal()); }
+	}
+}
+
 FName AAegisEnemyBase::GetLimbForHit(const FHitResult& Hit) const
 {
 	if (!EnemyData || !bUsesCharacterMesh)
