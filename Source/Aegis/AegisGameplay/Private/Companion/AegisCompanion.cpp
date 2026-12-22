@@ -914,7 +914,10 @@ void AAegisCompanion::UpdateRevive()
 			ThrowEmp();
 			return;
 		}
-		if (D <= T->ReviveReach && (bEmpThrown || !IsEmpNeeded()))
+		// He may come to rest a little outside the reach (a step, an edge of the navmesh, another body): he bends down there all the same.
+		// 23.12.2026: he stood 161 cm away with a reach of 160 and let the player bleed out.
+		const bool bAtRest = Now - ReviveStepStart > 1.5 && D <= T->ReviveReach * 1.5f && GetVelocity().Size2D() < 10.f;
+		if ((D <= T->ReviveReach || bAtRest) && (bEmpThrown || !IsEmpNeeded()))
 		{
 			AI->StopMovement();
 			ReviveStep = EReviveStep::Reviving;
@@ -926,7 +929,7 @@ void AAegisCompanion::UpdateRevive()
 		{
 			NextReviveMove = Now + 0.5;
 			const FVector Side = (GetActorLocation() - PL).GetSafeNormal2D();
-			if (!MoveNear(PL + Side * 90.f)) { AI->MoveToActor(P, 80.f); }
+			if (!MoveNear(PL + Side * 40.f)) { AI->MoveToActor(P, 40.f); }   // a walk ends up to 75 cm before its goal (acceptance + capsule)
 			bFollowing = false;
 		}
 		// Stuck (no path, a gap): give it 7 s, then appear next to the player rather than let him bleed out.

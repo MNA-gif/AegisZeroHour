@@ -42,9 +42,13 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 **Tested:** PIE suites with the greatsword: sidearms 23/23, weapons 24, fparms 27, arsenal 17, hud 20, loot 22, takedown 10, glory 105, gore 25, death 13/13, emre 29, phaseb 24, all passed. All swings, 8 executions, 2 takedowns and the wave were looked at frame by frame. The opening ran in the real game window (`-game`) without an error.
 
-**Not tested yet:** the chapter suites and play bots (ch1story, ch1, ch2, ch3, ch1play, ch2play, ch3play) after these changes: the play session was ended by hand while ch1story ran. No real package was made.
+Chapters with these changes: ch1story 10, ch1 41, ch2 42, ch3 45, and the play bots finished all three chapters (ch1play 5/5, ch2play 8/8, ch3play 9/9).
 
-**Next:** run the chapter suites and play bots listed above; play the three chapters once from the menu and judge the ammo amount (`DT_LootRules`, `DA_LootTuning`); package a Shipping build on a PC with 40 GB free.
+**Fixed on the way:** Emre could stop 161 cm from the downed player with a revive reach of 160 cm and never revive (see debug.md).
+
+**Not tested:** a real package, a playthrough by a person, the sound levels by ear.
+
+**Next:** play the three chapters once from the menu and judge the ammo amount (`DT_LootRules`, `DA_LootTuning`); package a Shipping build on a PC with 40 GB free.
 
 **Problems:** the editor crashed once in D3D12 / Slate during `shot showui` at the start of PIE; the real game window ran the same opening without a crash. The repository is public and already holds gibs cut from Paragon meshes: decide in the team whether to make it private.
 

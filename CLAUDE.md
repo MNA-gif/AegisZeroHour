@@ -784,3 +784,5 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - First-person meshes are drawn over the world: a blade stuck in a body must be masked past the skin (`Bury` on the move, `BurySkinDepth`), or it is seen in front of the enemy.
 - A sword cut whose plane goes through the eye shows the blade as a thin line: tilt the edge (`turned()` in `knife_moves.py`).
 - Do not close the editor window while a test suite runs: the log just ends in the middle, with no crash and no "ALL DONE".
+- Long test runs: start the editor with `-RenderOffScreen` (no window). Nobody can close or minimize it by accident, and suites, bots and MCP work the same.
+- `AI->MoveToLocation` ends up to acceptance radius + capsule radius before its goal: a "close enough" check must be wider than that, or the pawn waits for ever.

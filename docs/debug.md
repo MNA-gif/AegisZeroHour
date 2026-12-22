@@ -1,5 +1,14 @@
 # Debug log (newest on top)
 
+## 23.12.2026 · Emrecan · Emre stands next to the downed player and does not revive
+- **When I:** ran the `ch3` suite after the greatsword work.
+- **I expected:** Emre at the server terminal within 12 s.
+- **But:** he needed more than 25 s, twice in a row.
+- **Log (own probe):** `emre 29089 150 v 0 REVIVE ... player 29250 150` for 20 s: 161 cm away, `ReviveReach` is 160.
+- **Cause:** the walk aimed at a point 90 cm from the player, and a move ends up to 75 cm before its goal (acceptance 40 + capsule), so he could come to rest outside the reach.
+- **The fix:** `AAegisCompanion::UpdateRevive` aims 40 cm from the player, and he also revives when he has come to rest within 1.5 x the reach.
+- **Did it work?** Yes: six falls from six directions and 161-1200 cm, revived after 2.5-3.9 s each; emre 29/29, ch3 45/45, ch3play 9/9.
+
 ## 22.12.2026 · Emrecan · Crash on the way from Chapter 1 to Chapter 2 (`-game`)
 - **When I:** played with `UnrealEditor.exe <project> -game` and finished Chapter 1.
 - **I expected:** Chapter 2 to load.
