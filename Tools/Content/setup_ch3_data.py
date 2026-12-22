@@ -177,8 +177,12 @@ def boss():
         EAL.duplicate_asset(B + "DA_Enemy_Haddad", B + "DA_Enemy_HaddadPilot")
     pd, rusher = L(B + "DA_Enemy_HaddadPilot"), L("/Game/Aegis/Characters/Enemies/Rusher/DA_Enemy_Rusher")
     for k in ("boss",): pd.set_editor_property(k, None)
-    for k in ("telegraph_montage", "strike_montage", "stagger_montage", "death_montage", "gib_pieces", "machine_share", "blood_scale"):
+    for k in ("telegraph_montage", "strike_montage", "stagger_montage", "death_montage", "machine_share", "blood_scale"):
         pd.set_editor_property(k, rusher.get_editor_property(k))
+    own = []                                                                    # his own limbs, not the Rusher's; the machine sheds none
+    for g in rusher.get_editor_property("gib_pieces"):
+        q = g.copy(); q.set_editor_property("mesh", L(B + "Gibs/SM_Boss_Haddad_Gib_" + g.get_editor_property("mesh").get_name().rsplit("_", 1)[1])); own.append(q)
+    pd.set_editor_property("gib_pieces", own); da.set_editor_property("gib_pieces", [])
     pd.set_editor_property("character_mesh", L(B + "SK_Boss_Haddad")); pd.set_editor_property("mesh_scale", 1.85); pd.set_editor_property("elite", False); pd.set_editor_property("can_be_glory_killed", True); EAL.save_loaded_asset(pd)
     if not EAL.does_asset_exist(B + "BP_HaddadPilot"):
         EAL.duplicate_asset("/Game/Aegis/Characters/Enemies/Rusher/BP_Enemy_Rusher", B + "BP_HaddadPilot")

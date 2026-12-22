@@ -106,7 +106,16 @@ def scenario(c):
     unreal.AegisDamageLibrary.apply_damage(c.pawn, rusher, 20.0, unreal.GameplayTag(), None)
     yield
     in_dome = r0 - c.lost(rusher)
-    check("Dome: allies inside take 40 % damage", in_dome > 0 and in_dome < 12.0, "lost %.1f of 20" % in_dome)
+    check("Dome: a shot from outside does nothing (GDD 7.3)", in_dome == 0.0, "lost %.1f of 20" % in_dome)
+    back = c.pawn.get_actor_location(); q = priest.get_actor_location()
+    c.pawn.set_actor_location(V(q.x + 120, q.y - 150, q.z + 20), False, True)
+    yield from wait(c, 0.5)
+    r0 = c.lost(rusher)
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, rusher, 20.0, unreal.GameplayTag(), None)
+    yield
+    inside = r0 - c.lost(rusher)
+    check("Dome: inside it the damage counts in full", inside > 15.0, "lost %.1f of 20" % inside)
+    c.pawn.set_actor_location(back, False, True)
     pz = priest.get_editor_property("mesh").get_editor_property("relative_location").z
     check("Dome priest hovers", pz > -90.0 + 50.0, "mesh z %.0f" % pz)
     c.park(rusher); c.park(priest)

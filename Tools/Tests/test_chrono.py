@@ -191,7 +191,7 @@ def scenario(c):
     check("Player walks the same distance per real second in Chrono", ch.is_chrono_active() and d_normal > 100 and near(d_chrono / d_normal, 1.0, 0.1),
           "0.8 s walk: normal %.0f cm, Chrono %.0f cm (ratio %.2f)" % (d_normal, d_chrono, d_chrono / max(d_normal, 1)))
 
-    # Wraith: 1100 RPM in real time
+    # The Wraith keeps its fire rate in real time (the rate itself is tuning: DA_Weapon_Wraith)
     c.put_player(-2800, 2500, face=c.dummy.get_actor_location() + V(0, 0, 60))
     c.dummy.set_actor_location(V(-1800, 2500, 0), False, True)
     yield from wait_real(0.2)
@@ -200,8 +200,9 @@ def scenario(c):
     yield from wait_real(0.1)
     n = len(c.shots)
     rpm = 60.0 * (n - 1) / (c.shots[-1] - c.shots[0]) if n > 2 else 0.0
-    check("Wraith keeps ~1100 RPM in real time during Chrono", near(rpm, 1100.0, 70.0) and 16 <= n <= 20,
-          "%d shots in 1.0 real s, %.0f RPM" % (n, rpm))
+    want = unreal.load_asset("/Game/Aegis/Data/Weapons/DA_Weapon_Wraith").get_editor_property("rpm")
+    check("Wraith keeps its fire rate in real time during Chrono", near(rpm, want, 0.07 * want) and abs(n - 1 - want / 60.0) <= 2,
+          "%d shots in 1.0 real s, %.0f RPM (data %.0f)" % (n, rpm, want))
     IS.inject_action(I + "IA_Reload", 1.0)
     yield; yield
     ch.stop_chrono()
@@ -242,8 +243,10 @@ def scenario(c):
     c.put_player(0, -2220, face=r1.get_actor_location())
     c.gains.clear()
     t0 = rt()
+    c.console("aegis.GloryKill.Force 0")                       # the moves have different lengths; the first one is the 0.8 s one
     ok = c.pawn.try_glory_kill()
     yield from wait_until_real(lambda: len(c.glory_kills) > 0, 4.0)
+    c.console("aegis.GloryKill.Force -1")
     dt = (c.glory_kills[0] - t0) if c.glory_kills else -1
     check("Glory kill under Chrono takes 0.8 s real time (player clock)", ok and ch.is_chrono_active() and near(dt, 0.8, 0.06),
           "started %s, Chrono on %s, %.3f real s" % (ok, ch.is_chrono_active(), dt))
