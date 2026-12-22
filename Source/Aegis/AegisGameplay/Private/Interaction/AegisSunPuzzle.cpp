@@ -158,7 +158,11 @@ void AAegisSunPuzzle::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!Data || !Data->BeamMesh) { return; }
 	const AActor* P = UGameplayStatics::GetPlayerPawn(this, 0);
-	const bool bNear = P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < HallRadius && FMath::Abs(P->GetActorLocation().Z - GetActorLocation().Z) < 1500.f;
+	FVector Mid = GetActorLocation();                         // the hall lies round the mirrors, not round the seal
+	int32 Num = 0;
+	for (const AAegisSunMirror* M : Mirrors) { if (M) { Mid = Num++ ? Mid + M->GetActorLocation() : M->GetActorLocation(); } }
+	Mid /= FMath::Max(Num, 1);
+	const bool bNear = P && (P->GetActorLocation() - Mid).GetAbs().X < HallRadius && (P->GetActorLocation() - Mid).GetAbs().Y < HallRadius && FMath::Abs(P->GetActorLocation().Z - GetActorLocation().Z) < 1500.f;
 	TraceLight();
 	if (SolvedFor <= 0.f)
 	{

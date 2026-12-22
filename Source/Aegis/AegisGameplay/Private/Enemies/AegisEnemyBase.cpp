@@ -538,7 +538,7 @@ void AAegisEnemyBase::InitArmorPlates()
 			State.Look->SetCastShadow(true);
 			State.Plate->SetVisibility(false);
 		}
-		State.Weak = MakePart(Sphere, Def.Bone, FTransform(FRotator::ZeroRotator, Def.Offset, FVector(EnemyData->WeakPointRadius * 2.f / 100.f)), TEXT("WeakPoint"));
+		State.Weak = MakePart(Sphere, Def.Bone, FTransform(FRotator::ZeroRotator, Def.Offset, FVector(EnemyData->WeakPointRadius * 2.f / 100.f / FMath::Max(bUsesCharacterMesh ? GetMesh()->GetRelativeScale3D().X : 1.f, 0.01f))), TEXT("WeakPoint"));   // as big as the hit test, whatever the mesh scale
 		State.Weak->SetVisibility(false);
 		(void)Scale;
 		for (UStaticMeshComponent* Part : { State.Plate.Get() })

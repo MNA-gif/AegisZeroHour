@@ -42,7 +42,7 @@ B = [
    phase(1.0, "FAZ 1 - LAZER IZGARASI", [atk(T.MORTAR_RAIN, 1.3, 22, rad=300, cnt=3, rng=700, cd=5.0, col=ICE), atk(T.SUMMON_ADDS, 1.0, cnt=2, cd=14.0, add=RUSHER)], interval=2.2),
    phase(0.7, "FAZ 2 - BUZ KALKANI", [atk(T.CHARGE, 0.9, 40, rng=1900, spd=2200, cd=5.5, weak=2.5), atk(T.GROUND_SLAM, 0.9, 30, rad=480, cd=5.0, col=ICE)], speed=1.1, interval=1.8),
    phase(0.35, "FAZ 3 - KRIYO FIRTINASI", [atk(T.CHARGE, 0.7, 45, rng=2200, spd=2600, cd=4.0, weak=2.5), atk(T.MORTAR_RAIN, 1.0, 24, rad=300, cnt=5, rng=900, cd=4.5, col=ICE)], speed=1.25, dmg=1.2, interval=1.4)]),
- ("Haddad", "Tank/BP_Enemy_Tank", "Tank", 5500, "RORKE HADDAD", "MATKAP-KOLOS", {}, {}, [
+ ("Haddad", "Tank/BP_Enemy_Tank", "Tank", 5500, "ROURKE HADDAD", "MATKAP-KOLOS", {}, {}, [
    phase(1.0, "FAZ 1 - MATKAP HUCUMU", [atk(T.CHARGE, 1.0, 45, rng=2300, spd=2400, cd=6.0, weak=2.0), atk(T.MORTAR_RAIN, 1.2, 26, rad=320, cnt=4, rng=900, cd=5.0, col=FIRE)], interval=2.0),
    phase(0.65, "FAZ 2 - KUMUN ALTINDA", [atk(T.GROUND_SLAM, 1.1, 50, rad=560, cd=5.5, weak=3.0, col=FIRE), atk(T.TELEPORT, 0.5, rad=1100, cd=6.0), atk(T.MORTAR_RAIN, 1.1, 26, rad=320, cnt=5, rng=1100, cd=5.0, col=FIRE)], speed=1.1, interval=1.7),
    phase(0.30, "FAZ 3 - KOKPIT ACIK", [atk(T.GROUND_SLAM, 0.9, 55, rad=600, cd=4.0, weak=4.0, col=FIRE), atk(T.MORTAR_RAIN, 0.9, 28, rad=340, cnt=6, rng=1200, cd=4.0, col=FIRE)], speed=1.25, dmg=1.25, interval=1.3)]),

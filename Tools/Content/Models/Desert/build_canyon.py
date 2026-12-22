@@ -195,7 +195,7 @@ def pool(name, r0, depth, seed):
     for i in range(na + 1):
         a = (i % na) / na * 2 * math.pi; rp, rc = [], []
         for j in range(nr + 1):
-            t = j / nr; r = 40 + (r0 - 40) * t; k = 1 - t
+            t = j / nr; r = 2 + (r0 - 2) * t; k = 1 - t
             z = -depth * k ** 1.7 + 14 * math.sin(a * 5 + math.log(r) * 9.0) * smooth(0, 0.2, k) * (0.35 + 0.65 * k); rp.append((math.cos(a) * r, math.sin(a) * r, z)); rc.append((0, 1, 0, 1))
         P.append(rp); C.append(rc)
     p.grid(P, C, "Rock"); o = p.done(angle=180, uv=0); facing_up(o); OBJ.append(o)
@@ -249,11 +249,12 @@ def ridge():
             ro.append((x, lerp(y2, my, end), lerp(z2, mz, end))); co.append((clamp(cr * .8 + gap * .5) * f * (1 - end * .5), 1 - smooth(0.05, 0.5, f), r1, 1))
         P.append(rp); C.append(rc); PO.append(ro); CO.append(co)
     inside = lambda x0, x1: any(a - 1 <= x0 and x1 <= b + 1 for a, b in WIN)
-    p.grid(P, C, "Rock", lambda i, j: not (inside(X[i], X[i + 1]) and j / m > 0.8 and Z0 - 8 < (P[i][j][2] + P[i][j + 1][2]) / 2 < Z1 + 12))
+    keep = lambda i, j: not (inside(X[i], X[i + 1]) and j / m > 0.8 and Z0 - 8 < (P[i][j][2] + P[i][j + 1][2]) / 2 < Z1 + 12)
+    p.grid(P, C, "Rock", keep); nin = sum(keep(i, j) for i in range(len(P) - 1) for j in range(len(P[0]) - 1))     # faces of the inside: the first ones
     p.grid(PO, CO, "Rock", lambda i, j: not (inside(X[i], X[i + 1]) and PO[i][j][1] < 4900 and Z0 - 8 < (PO[i][j][2] + PO[i][j + 1][2]) / 2 < Z1 + 12))
     o = p.done(angle=36, uv=0, flip=False); bm = bmesh.new(); bm.from_mesh(o.data)      # the inside looks in, the outside out
     for f in bm.faces:
-        c = f.calc_center_median(); y, z = -c.y * 100, c.z * 100; v = Vector((0, 5300 - y, 180 - z)); inner = abs(y - 5300) < 345 and z < 445 and f.index < len(P[0]) * len(P)
+        c = f.calc_center_median(); y, z = -c.y * 100, c.z * 100; v = Vector((0, 5300 - y, 180 - z)); inner = f.index < nin
         nrm = Vector((f.normal.x, -f.normal.y, f.normal.z)); want = v if inner else (Vector((0, -1, 0.6)))
         if nrm.dot(want) < 0:
             f.normal_flip()

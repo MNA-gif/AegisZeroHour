@@ -253,7 +253,7 @@ for y in (-620, 620):
 # Shadow route: ridge with the old tunnel (floor z 12, middle y 5300, x 4000..12000, windows to the south)
 put("Canyon_Ridge", label="Ridge"); put("Canyon_RidgeFrames", solid=False, label="RidgeFrames")
 for x in range(4500, 11800, 1450): put("Dig_TunnelProps", x, 5300, 12, 0, 1.0, "Tunnel", False)
-for x in (4300, 5900, 7900, 9900, 11600): light(x, 5420, 330, FLAME, 9, 900, "Tunnel_%d" % x, 1.5)
+for x in (4300, 5900, 7900, 9900, 11600): light(x, 5420, 330, FLAME, 26, 1300, "Tunnel_%d" % x, 1.5)
 light(3950, 5000, 380, CYAN, 26, 1100, "Shadow_TunnelIn", 1.5)
 stash(8050, 5470, 14, RES.BIO_POLYMER, 2, ROUTE.SHADOW, "Tunnel"); stash(9600, -5000, gz(9600, -5000) + 4, RES.NANO_ALLOY, 1, ROUTE.STORM, "BehindRig")
 g1 = enemy(HUNTER, 6400, 5300, 14, 180, "TunnelGuard"); patrol([(4900, 5300, 12), (7600, 5300, 12)], g1, False, "TunnelPatrol_A")
@@ -281,6 +281,13 @@ for x in (16500, 17500):
 put("Temple_ColumnFallen", 17450, 60, 0, 70, 1.0, "Hall"); put("Temple_PillarBroken", 17500, 350, 0, 0, 1.0, "Hall")
 for x, y in ((16250, -1200), (16300, 1250), (17800, 200), (17850, -500)): put("Temple_Rubble", x, y, 0, rnd.uniform(0, 360), 1.2, "Hall", nav=False)
 shaft(16925, 0, 1560, 0, 260, "HallShaft", 1500)
+
+
+def fill(x, y, z, cd, r, color=(1.0, 0.60, 0.32), vol=0.5):
+    """Bounce light of a room: soft, no shadow, no highlight."""
+    a = light(x, y, z, color, cd, r, "Fill_%d_%d" % (x, y), vol, source=120.0); a.get_component_by_class(unreal.PointLightComponent).set_specular_scale(0.0)
+
+
 FIRE = L(DATA + "Environment/DA_Fire_Barrel")
 
 
@@ -288,7 +295,10 @@ def brazier(x, y, z=0.0):
     put("Temple_Brazier", x, y, z, rnd.uniform(0, 90), 1.0, "Fire"); f = spawn(unreal.AegisFireFX, x, y, z + 92, 0, "BrazierFire", "Lights"); f.set_editor_property("data", FIRE); f.set_editor_property("scale", 0.55); f.set_editor_property("smoke", False)
 
 
-for x, y in ((17850, 780), (17850, -780)): brazier(x, y)
+for x, y in ((17850, 780), (17850, -780), (16250, 700), (16250, -700)): brazier(x, y)
+for x in (16500, 17500):
+    for y in (-900, 0, 900): fill(x, y, 520, 55, 1900)
+for x, y in ((18600, 1500), (19500, 1680), (20600, 1650), (18600, 2600), (18750, 3350), (19950, 3400), (21150, 3250), (20950, 2550), (21600, 1680), (22550, 1300), (22550, 2200), (22550, 2850)): fill(x, y, 260, 9, 1100, (1.0, 0.45, 0.20), 0.3)
 checkpoint(16300, 0, 0, 3)
 stash(16200, -1250, 5, RES.NANO_ALLOY, 1, ROUTE.EXPLORATION, "Hall")
 light(18050, 1025, 260, CYAN, 22, 900, "Shadow_Catacombs", 1.5)
@@ -331,6 +341,8 @@ for x, y in ((18900, -2700), (19150, -1900), (22200, -1900), (22350, -2700)): pu
 for x, y, yaw in ((18850, -2100, 90), (22500, -2250, 90), (22150, -3050, 60)): put("Dig_Barrier", x, y, 0, yaw, 1.15, "Pool")
 shaft(20650, -2250, 2150, 0, 620, "PoolShaft", 3600, lean=(0.16, 0.08), beams=5)
 for x, y in ((18400, -3550), (18400, -950), (22800, -3550), (22800, -1700)): brazier(x, y)
+for x in (18850, 19900, 21400, 22400):
+    for y in (-3000, -1500): fill(x, y, 700, 90, 2600)
 arena(DA_POOL, (19250, -2250, 200), (150, 1400, 400), [(22400, -1400, 0), (22500, -3200, 0), (22700, -2300, 0), (18500, -3400, 0), (22000, -2700, 0)], "Pool")
 stash(18450, -3300, 5, RES.NANO_ALLOY, 1, ROUTE.STORM, "Pool")
 story(18900, -2250, 200, (350, 1400, 400), [
@@ -356,6 +368,10 @@ pz = spawn(unreal.AegisSunPuzzle, 27000, 0, 175, 180, "SunPuzzle")
 for k, v in dict(data=TEMPLE, mirrors=mirrors, sun_hole=V(25420, -160, 1980), doors=doors, door_moves=[V(0, -345, 0), V(0, 345, 0)]).items(): pz.set_editor_property(k, v)
 shaft(25500, 0, 1960, 0, 240, "SealShaft", 1500, lean=(-0.12, -0.06), beams=2)
 for x, y in ((24150, -1250), (24150, 1250), (26850, -1000), (26850, 1000)): brazier(x, y)
+for y in (-900, 0, 900): fill(23500, y, 420, 40, 1500)
+for x in (24600, 25500, 26400):
+    for y in (-800, 800): fill(x, y, 620, 70, 2200)
+fill(25850, 1900, 300, 14, 700, (0.35, 0.6, 1.0))
 for x, y, yaw in ((24500, 500, 0), (24500, -500, 0), (26600, -1150, 90)): put("Temple_Sarcophagus", x, y, 0, yaw, 1.0, "Seal")
 stash(24200, -900, 5, RES.BIO_POLYMER, 2, ROUTE.EXPLORATION, "Seal_A"); stash(26700, 1300, 5, RES.NANO_ALLOY, 2, ROUTE.EXPLORATION, "Seal_B")
 put("/Game/Aegis/Environment/Shared/SM_Shared_HackTerminal", 24250, -1300, 0, 35, 1.1, "Seal", label="NoteTerminal")
@@ -381,10 +397,17 @@ shaft(30200, 0, 2250, 50, 300, "ServerShaft", 2600, beams=3)
 for x in (27700, 29000, 31400, 32700):
     for y in (-1500, 1500): light(x, y, 1250, COLD, 60, 2400, "Hall_%d_%d" % (x, y), 1.2)
 for y, s in ((3300, 1), (-3300, -1)): light(30200, y, 330, REDL, 40, 1500, "Entry_%d" % y, 2.0)
+for x in (27900, 30200, 32500):
+    for y in (-2500, 0, 2500): fill(x, y, 800, 70, 2800, (0.80, 0.80, 0.86))
 light(26900, 2300, 330, REDL, 40, 1300, "Entry_West", 2.0)
 for x in (28500, 29400, 31000, 31900):
     for y in (-2880, 2880): put("Temple_Rack", x, y, 500, 90 if y < 0 else -90, 1.0, "Server")
 for x, y, yaw in ((28300, -900, 0), (28300, 900, 0), (31900, -1000, 180), (31900, 1000, 180), (29500, -1500, 90), (30900, 1500, 90)): put("Dig_Barrier", x, y, 0, yaw + 90, 1.2, "Server")
+for x, y, k in ((28000, -1750, 3), (28000, 1750, 3), (31300, -1750, 3), (31300, 1750, 3), (29300, -1950, 2), (29300, 1950, 2)):   # rows of racks: cover and lanes
+    for i in range(k): put("Temple_Rack", x + i * 122, y, 0, -90 if y > 0 else 90, 1.0, "Server")
+for x, y in ((28000, -700), (28000, 700), (32400, -700), (32400, 700), (30200, -2050), (30200, 2050)):                  # cold floodlight cones out of the roof beams
+    light(x, y, 1480, COLD, 420, 2600, "Cone_%d_%d" % (x, y), 4.0, True, 24, -90, 0, 30)
+for x, y in ((27400, -2900), (27400, 2900), (33000, -2900), (33000, 2900)): light(x, y, 260, REDL, 24, 1300, "Corner_%d_%d" % (x, y), 1.5)
 for x, y in ((28700, -1900), (31700, 1900), (28700, 1900), (31700, -1900)): put("Temple_PillarBroken", x, y, 0, rnd.uniform(0, 360), 1.0, "Server")
 story(27900, 0, 200, (300, 1400, 400), [
     ("Emre", "İşte ana sunucu. Verileri çekmem üç dakika sürer abi. Üç giriş var, hepsinden gelecekler.", 0.6, 4.5),
@@ -398,7 +421,7 @@ put("Holo_Table", 34250, 0, 0, 0, 1.0, "Records")
 hm = spawn(unreal.AegisHoloMap, 34250, 0, 175, 0, "NeuralMap"); hm.map.set_static_mesh(L(D + "SM_Neural_Map")); hm.set_editor_property("after", sd)
 for x in (33650, 34050, 34450, 34850):
     for y in (-810, 810): put("Temple_Rack", x, y, 0, 90 if y < 0 else -90, 1.0, "Records")
-for x in (33700, 34900): light(x, 0, 430, COLD, 26, 1300, "Records_%d" % x)
+for x in (33700, 34900): light(x, 0, 430, COLD, 60, 1700, "Records_%d" % x)
 put("/Game/Aegis/Environment/Shared/SM_Shared_HackTerminal", 35050, -640, 0, 150, 1.1, "Records", label="SideTerminal")
 story(34300, 100, 100, (450, 700, 250), [
     ("Emre", "Abi... zihnini kopyalamışlar. Tamamını. Şifreleri değil, onu.", 1.2, 4.5),
@@ -439,7 +462,8 @@ for k, v in dict(pit=pit, pickup=vek, emre_line="Dur abi, kilit bende. Helios pr
 put("/Game/Aegis/Environment/Shared/SM_Shared_HeliosSign", 46960, 0, 260, 180, 2.2, "Vault", False)
 for y in (-800, 800):
     for x in (45600, 46800): put("Temple_Rack", x, y, 0, 90 if y < 0 else -90, 1.0, "Vault")
-light(46200, 0, 480, COLD, 70, 1500, "Vault", 1.6); light(45400, 0, 420, GOLD, 30, 1200, "VaultIn")
+light(46200, 0, 480, COLD, 90, 1700, "Vault", 1.6); light(46200, 0, 560, COLD, 260, 1200, "VaultCone", 4.0, True, 26)
+for x in (35350, 44650): fill(x, 0, 480, 50, 1500); light(45400, 0, 420, GOLD, 30, 1200, "VaultIn")
 
 # =============================================================================== Z7 · the boat at night
 set_zone("Z7_NightBoat", "Z7")

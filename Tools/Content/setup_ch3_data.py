@@ -129,12 +129,12 @@ struct FF { float h(float2 p) { float3 q = frac(p.xyx * float3(0.1031, 0.1130, 0
 float2 asp = float2(View.ViewSizeAndInvSize.x * View.ViewSizeAndInvSize.w, 1), q = UV * asp, c2 = abs(UV - 0.5) * 2;
 float edge = pow(pow(c2.x, 3.0) + pow(c2.y, 2.6), 0.36), low = smoothstep(0.45, 1.0, UV.y);
 float film = smoothstep(lerp(1.5, 0.75, Wet), 1.45, edge + 0.22 * low + (D.n(q * 4 + 3) - 0.5) * 0.5) * (0.55 + 0.45 * D.n(q * 23));
-float share = Wet * (0.05 + 0.30 * smoothstep(0.35, 1.2, edge));
+float share = Wet * (0.004 + 0.20 * smoothstep(0.55, 1.35, edge));
 float grit = max(max(D.grain(q * 210, share), D.grain(q * 120 + 40, share * 0.55)), D.grain(q * 62 + 90, share * 0.16));
 float2 s = clamp(UV + float2(D.n(q * 40) - 0.5, D.n(q * 40 + 9) - 0.5) * 0.004 * film, 0.001, 0.999);
 float3 c = SceneTextureLookup(ViewportUVToSceneTextureUV(s, 14), 14, false).rgb; float lum = dot(c, float3(0.3, 0.5, 0.2));
 c = lerp(c, float3(0.78, 0.50, 0.26) * (0.16 + 0.85 * lum), saturate(film * 0.62));
-return c * (1 - grit * float3(0.45, 0.58, 0.70));
+return c * (1 - grit * float3(0.20, 0.28, 0.36));
 """
 
 
@@ -184,7 +184,7 @@ def boss():
         EAL.duplicate_asset("/Game/Aegis/Characters/Enemies/Rusher/BP_Enemy_Rusher", B + "BP_HaddadPilot")
     cdo_set(B + "BP_HaddadPilot", "", {"EnemyData": {"refPath": B + "DA_Enemy_HaddadPilot.DA_Enemy_HaddadPilot"}})
     cdo_set(B + "BP_Boss_Haddad", "CollisionCylinder", {"CapsuleHalfHeight": 170.0, "CapsuleRadius": 80.0})
-    da.set_editor_property("character_mesh", L(B + "SK_Boss_DrillColossus")); da.set_editor_property("mesh_scale", 3.4); da.set_editor_property("mesh_offset", V(0, 0, -170)); da.set_editor_property("body_radius", 85.0)
+    da.set_editor_property("character_mesh", L(B + "SK_Boss_DrillColossus")); da.set_editor_property("weak_point_radius", 40.0); da.set_editor_property("mesh_scale", 3.4); da.set_editor_property("mesh_offset", V(0, 0, -170)); da.set_editor_property("body_radius", 85.0)
     da.set_editor_property("machine_share", 1.0); da.set_editor_property("can_be_glory_killed", False); EAL.save_loaded_asset(da)
     bd = L(B + "DA_Boss_Haddad"); ph = list(bd.get_editor_property("phases")); a = [x for x in ph[1].get_editor_property("attacks") if x.get_editor_property("type") != unreal.AegisBossAttackType.TELEPORT]
     ph[1].set_editor_property("attacks", a); bd.set_editor_property("phases", ph); EAL.save_loaded_asset(bd); print("phase 2 attacks", [str(x.get_editor_property("type")) for x in a])

@@ -76,8 +76,8 @@ public:
 	/** The seal: slides by DoorMove when the light is there. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Mirror") TArray<TObjectPtr<AActor>> Doors;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Mirror") TArray<FVector> DoorMoves;
-	/** Hall (world box round this point): the hint clock runs inside. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Mirror", meta = (Units = "cm")) float HallRadius = 3200.f;
+	/** Half size of the hall (world box round the mirrors): the hint clock runs inside. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Mirror", meta = (Units = "cm")) float HallRadius = 1550.f;
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Mirror") FAegisSealSignature OnOpened;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Mirror") bool IsSolved() const { return SolvedFor > 0.f; }
