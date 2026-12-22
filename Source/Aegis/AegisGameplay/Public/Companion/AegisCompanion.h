@@ -46,6 +46,8 @@ public:
 	bool TeleportNearPlayer();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") TObjectPtr<UAegisCompanionTuning> Tuning;
+	/** Small talk of this chapter; empty = the lines of the tuning (nobody freezes in the desert). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") TArray<FText> OwnChatter;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") FName Speaker = TEXT("Emre");
 	/** Scripted tasks (hack) switch following off. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") bool bFollowing = true;

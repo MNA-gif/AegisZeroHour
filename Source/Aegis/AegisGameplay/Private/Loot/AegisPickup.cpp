@@ -31,6 +31,7 @@ AAegisPickup::AAegisPickup()
 	Light->SetVisibility(false);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // collected by distance, never blocks anything
 	Mesh->SetCastShadow(false);
+	Mesh->SetVisibility(false);   // until InitPickup: the bare 1 m sphere was on screen for a frame at every drop
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (Sphere.Succeeded())
 	{
@@ -68,6 +69,7 @@ void AAegisPickup::InitPickup(EAegisLootType InType, const UAegisLootTuning* InT
 	}
 
 	const FAegisPickupLook Look = Tuning->GetLook(LootType);
+	Mesh->SetVisibility(true);
 	Phase = FMath::FRandRange(0.f, 2.f * PI);
 	SetActorRotation(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f));
 	if (Look.Mesh)

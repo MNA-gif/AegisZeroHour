@@ -28,7 +28,9 @@ STARTS["air"] = STARTS["ch1"]
 LEVELS["edges2"] = LEVELS["ch2"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch2play"] = STARTS["edges2"] = STARTS["ch2"]
-TIMEOUTS = {"ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
+LEVELS["ch3"] = LEVELS["ch3play"] = LEVELS["edges3"] = "/Game/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple"
+STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = {"location": {"x": -3100, "y": -350, "z": 1320}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
+TIMEOUTS = {"ch3": 600, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
 DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
 
 
@@ -98,7 +100,7 @@ def step():
             if os.path.exists(out(name)):
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
-            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
+            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {

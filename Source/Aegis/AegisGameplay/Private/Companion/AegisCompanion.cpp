@@ -347,9 +347,9 @@ void AAegisCompanion::UpdateCallouts()
 		++Callouts;
 		return;
 	}
-	if (!bCombat && Now >= NextChatter && T->ChatterLines.Num() > 0)
+	if (!bCombat && Now >= NextChatter && (OwnChatter.Num() > 0 || T->ChatterLines.Num() > 0))
 	{
-		SayRandom(T->ChatterLines);
+		SayRandom(OwnChatter.Num() > 0 ? OwnChatter : T->ChatterLines);
 		NextChatter = Now + T->ChatterInterval;
 		NextLine = Now + T->CalloutCooldown;
 	}

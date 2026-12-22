@@ -9,6 +9,7 @@
 #include "Data/AegisTempleData.h"
 #include "Engine/World.h"
 #include "Interaction/AegisObjectiveSubsystem.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 
 #define LOCTEXT_NAMESPACE "AegisTemple"
@@ -131,7 +132,7 @@ void AAegisSunPuzzle::TraceLight()
 		Done.Add(M);
 		const FVector From = M->GetDisc(), Dir = FRotator(0.f, M->GetYaw(), 0.f).Vector();
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisSunBeam), false, M);
-		Params.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(this, 0));
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It) { Params.AddIgnoredActor(*It); }   // nobody casts a shadow on the puzzle (Emre stands in the way otherwise)
 		FHitResult Hit;
 		const FVector End = From + Dir * 9000.f;
 		const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, From + Dir * 60.f, End, ECC_Visibility, Params);
@@ -141,9 +142,9 @@ void AAegisSunPuzzle::TraceLight()
 		{
 			if (!O || O == M) { continue; }
 			const float Along = FVector::DotProduct(O->GetDisc() - From, Dir);
-			if (Along > 0.f && Along < FVector::Dist(From, To) + 90.f && FMath::PointDistToLine(O->GetDisc(), Dir, From) < 45.f) { Next = O; To = O->GetDisc(); break; }
+			if (Along > 0.f && Along < (Hit.GetActor() == O ? 1.e6f : FVector::Dist(From, To) + 90.f) && FMath::PointDistToLine(O->GetDisc(), Dir, From) < 45.f) { Next = O; To = O->GetDisc(); break; }
 		}
-		if (!Next && FMath::PointDistToLine(Seal, Dir, From) < 60.f && FVector::DotProduct(Seal - From, Dir) > 0.f && FVector::Dist(From, To) > FVector::Dist(From, Seal) - 120.f) { bAtSeal = true; To = Seal; }
+		if (!Next && !M->IsTurning() && FMath::PointDistToLine(Seal, Dir, From) < 60.f && FVector::DotProduct(Seal - From, Dir) > 0.f && FVector::Dist(From, To) > FVector::Dist(From, Seal) - 120.f) { bAtSeal = true; To = Seal; }
 		SetBeam(Beam++, From, To, true);
 		M = Next;
 	}

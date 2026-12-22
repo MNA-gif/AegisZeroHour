@@ -186,7 +186,13 @@ def boss():
     cdo_set(B + "BP_Boss_Haddad", "CollisionCylinder", {"CapsuleHalfHeight": 170.0, "CapsuleRadius": 80.0})
     da.set_editor_property("character_mesh", L(B + "SK_Boss_DrillColossus")); da.set_editor_property("weak_point_radius", 40.0); da.set_editor_property("mesh_scale", 3.4); da.set_editor_property("mesh_offset", V(0, 0, -170)); da.set_editor_property("body_radius", 85.0)
     da.set_editor_property("machine_share", 1.0); da.set_editor_property("can_be_glory_killed", False); EAL.save_loaded_asset(da)
-    bd = L(B + "DA_Boss_Haddad"); ph = list(bd.get_editor_property("phases")); a = [x for x in ph[1].get_editor_property("attacks") if x.get_editor_property("type") != unreal.AegisBossAttackType.TELEPORT]
+    bd = L(B + "DA_Boss_Haddad"); bd.set_editor_property("engage_radius", 5600.0)      # as soon as the player stands in the pit
+    for n, v in (("PlasmaMortar", dict(sight_radius=6500.0, ranged_max_range=6500.0)), ("TechnoPriest", dict(sight_radius=4000.0))):   # GDD §7.3: duels at 30-60 m
+        e = L("/Game/Aegis/Characters/Enemies/Ch3_Hazmat/%s/DA_Enemy_%s" % (n, n))
+        for k, x in v.items():
+            if hasattr(e, k): print("RANGE", n, k, e.get_editor_property(k), "->", x); e.set_editor_property(k, x)
+        EAL.save_loaded_asset(e)
+    ph = list(bd.get_editor_property("phases")); a = [x for x in ph[1].get_editor_property("attacks") if x.get_editor_property("type") != unreal.AegisBossAttackType.TELEPORT]
     ph[1].set_editor_property("attacks", a); bd.set_editor_property("phases", ph); EAL.save_loaded_asset(bd); print("phase 2 attacks", [str(x.get_editor_property("type")) for x in a])
 
 
@@ -212,7 +218,7 @@ def temple_data():
          storm_sound=S_("Sandstorm_Loop"), storm_warning_sound=S_("Sandstorm_Warning"), drill_sound=S_("Drill_Loop"), drill_hit_sound=S_("Drill_Hit"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=L(DIG + "/MI_SunBeam_Mirror"),
          mirror_turn_sound=S_("Mirror_Turn"), mirror_lit_sound=S_("Mirror_Lit"), seal_sound=S_("Seal_Open"), tower_hit_sound=S_("Tower_Hit"), download_done_sound=S_("Download_Done"), pulse_fx=L("/Game/Aegis/Data/DA_EmpBlastFX"),
          cooler_mesh=L(DIG + "/SM_Pit_Cooler"), cooler_blast=L("/Game/Aegis/Data/DA_ExplosiveBarrel"), sand_burst_fx=sand, dive_sound=S_("Colossus_Dive"), wave_sound=S_("Sand_Wave_Loop"), scaffold_sound=S_("Scaffold_Collapse"),
-         pilot_class=cls("/Game/Aegis/Characters/Bosses/Haddad/BP_HaddadPilot"))
+         pulse_radius=5200.0, pilot_class=cls("/Game/Aegis/Characters/Bosses/Haddad/BP_HaddadPilot"))
 
 
 def shot(at, a, b, la, lb, fov=62.0, ride=0.6):

@@ -209,7 +209,9 @@ for x, y, yaw, n in ((3400, -4600, 20, "Dune_A"), (11400, -4700, 200, "Dune_A"),
 set_zone("T2_Camp", "T2"); Z = 1200.0
 spawn(unreal.PlayerStart, -3100, -350, gz(-3100, -350) + 100, 0, "PlayerStart"); checkpoint(-2800, -350, gz(-2800, -350), 1)
 pickup(-3100, -350, Z + 100, "Kodiak", unreal.AegisWeaponPickupMode.START_KIT, "Kodiak_StartKit")
-spawn(L("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(), -2650, 60, gz(-2650, 60) + 110, -60, "Emre")
+emre = spawn(L("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(), -2650, 60, gz(-2650, 60) + 110, -60, "Emre")
+emre.set_editor_property("own_chatter", ["Botlarımın içinde küçük bir çöl var abi.", "Dün donuyordum, bugün pişiyorum. Bir orta yol yok mu?", "Dört bin yıllık tapınağa sunucu kurmuşlar. Kablolamasını merak ettim.",
+                                         "Anneme söz verdim abi, dönünce yemeğe gideceğim.", "Duvardaki adam bana mı bakıyor, yoksa bana mı öyle geliyor?", "Sen hiç konuşmuyorsun abi, tamam, anladım, ben konuşurum."])
 spawn(unreal.AegisWorkbench, -2000, 1250, gz(-2000, 1250), 180, "Workbench_T2")
 stash(-1500, 1350, gz(-1500, 1350) + 5, RES.NANO_ALLOY, 2, ROUTE.EXPLORATION, "Camp")
 for x, y, yaw in ((-2300, 1750, -90), (-3500, 1350, -60)):
@@ -316,7 +318,7 @@ def torch(k, x, y, yaw, z=175.0):
     for a, b in dict(fire_data=FIRE, volume=VOL[k], out_sound=L(SFX + "Ch3/SFX_Torch_Out")).items(): t.set_editor_property(a, b)
 
 
-for k, x, y, yaw in (("A", 18300, 1100, 0), ("A", 18300, 1900, 0), ("A", 18900, 1300, 180), ("A", 19500, 1850, -90), ("B", 20100, 1200, 0), ("B", 20100, 2050, 0), ("B", 21100, 1250, 180), ("B", 20600, 2300, -90), ("C", 18300, 3350, 0), ("C", 18800, 3700, -90),
+for k, x, y, yaw in (("A", 18300, 1400, 0), ("A", 18300, 1900, 0), ("A", 18900, 1300, 180), ("A", 19500, 1850, -90), ("B", 20100, 1200, 0), ("B", 20100, 2050, 0), ("B", 21100, 1250, 180), ("B", 20600, 2300, -90), ("C", 18300, 3350, 0), ("C", 18800, 3700, -90),
                      ("C", 19950, 3250, 90), ("D", 20600, 3000, 0), ("D", 21150, 3700, -90), ("D", 21150, 2800, 90), ("D", 22200, 3400, -90), ("E", 22100, 2250, 0), ("E", 23000, 1900, 180), ("E", 22550, 1000, 90)): torch(k, x, y, yaw)
 for x, y, yaw, op in ((18480, 1500, 90, 0), (18750, 2000, 0, 1), (20350, 1150, 0, 0), (20850, 1150, 0, 0), (20350, 2080, 0, 1), (20850, 1950, 90, 0), (18600, 3450, 0, 0), (19050, 3180, 90, 1), (20880, 3470, 0, 0), (21350, 3480, 0, 0), (21350, 3000, 0, 1), (22350, 1250, 90, 0), (22350, 2300, 90, 0), (22780, 1550, 90, 1), (22780, 2350, 90, 0)):
     put("Temple_SarcophagusOpen" if op else "Temple_Sarcophagus", x, y, 0, yaw, 1.0, "Tombs")
@@ -358,7 +360,7 @@ stash(23300, 1480, 5, RES.NANO_ALLOY, 1, ROUTE.EXPLORATION, "Ante")
 for x in (24500, 25300, 26100, 26800):
     for y in (-1330, 1330):
         if not (x == 26100 and y > 0): put("Temple_Pillar_1300", x, y, 0, 0, 1.0, "Seal")
-MIR = [(25200, -900, 0.0), (25200, 900, 45.0), (26100, 0, 90.0)]
+MIR = [(25200, -900, 0.0), (25200, 600, 135.0), (26400, 600, 180.0)]                        # 1 -> 2 -> 3 -> seal; no mirror can skip the next one
 mirrors = []
 for i, (x, y, yaw) in enumerate(MIR):
     m = spawn(unreal.AegisSunMirror, x, y, 0, 0, "SunMirror_%d" % (i + 1)); m.base.set_static_mesh(L(D + "SM_Temple_MirrorBase")); m.disc.set_static_mesh(L(D + "SM_Temple_MirrorDisc")); m.set_editor_property("data", TEMPLE); m.set_editor_property("start_yaw", yaw); mirrors.append(m)

@@ -182,7 +182,7 @@ def crater():
             door = max(smooth(0.150, 0.118, abs(math.atan2(sa, ca))), smooth(0.150, 0.118, abs(math.atan2(sa, -ca))))
             out = ((r1 - 0.35) * 300 + (r2 - 0.5) * 90 + lay * 170 - gap * 50 - cr * 180 - c2 * 50 + 60 * fbm(ca * 14, sa * 14, z / 300, 4)) * face * (1 - 0.92 * door)
             r -= out
-            if t < 0.10: z *= 1 - door                                              # level way in and out
+            if t < 0.11: z *= 1 - door                                              # level way in and out
             if z < 720 and abs(ca * r) > 4800 and abs(sa * r) < 1010: r = 4800 / abs(ca)   # never into the rooms behind the doors
             rp.append((ca * r, sa * r, z - (30 if j == 0 else 0))); rc.append((clamp(cr * 0.8 + c2 * 0.4 + gap * 0.5) * face, 1 - face, r2, 1))
         P.append(rp); C.append(rc)
