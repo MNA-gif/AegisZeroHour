@@ -1,6 +1,7 @@
 // GDD §4.9 Stealth · UAegisDetectionComponent (detection meter + alarm states)
 
 #include "Enemies/AegisDetectionComponent.h"
+#include "Environment/AegisSandstorm.h"
 #include "Data/AegisModStore.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisLightVolume.h"
@@ -399,6 +400,7 @@ void UAegisDetectionComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	const UAegisDetectionTuning* T = GetTuning();
 	LightLevelNow = AAegisLightVolume::GetLightLevelAt(this, Player->GetActorLocation(), T->DefaultLightLevel);
 	SightRadiusNow = FMath::Lerp(FMath::Min(T->DarkSightRadius, Data->SightRadius), Data->SightRadius, LightLevelNow);
+	SightRadiusNow = FMath::Min(SightRadiusNow, AAegisSandstorm::GetSightLimit(GetWorld(), GetOwner()->GetActorLocation()));   // GDD 7.3
 	StanceMultiplierNow = GetStanceMultiplier(Player);
 
 	float Distance = 0.f;

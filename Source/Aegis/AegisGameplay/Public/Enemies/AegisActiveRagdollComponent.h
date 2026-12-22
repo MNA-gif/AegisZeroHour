@@ -93,6 +93,7 @@ private:
 	float LastSpread = 0.f;
 	int32 GuardHits = 0;
 	int32 GuardSkip = 0;
+	float PushLimit = 900.f;
 	bool bBalance = false;
 	bool bRunning = false;
 	bool bSettled = false;

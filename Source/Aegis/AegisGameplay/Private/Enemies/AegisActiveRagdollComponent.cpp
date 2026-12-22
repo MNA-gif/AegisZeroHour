@@ -37,6 +37,7 @@ void UAegisActiveRagdollComponent::Begin(USkeletalMeshComponent* InMesh, const F
 	SlowFor = 0.f;
 	GuardHits = 0;
 	GuardSkip = 2;   // the death push arrives with the first physics steps
+	PushLimit = PushSpeed + 90.f;
 	LastMuscle = LastCalm = -1.f;
 	bSettled = false;
 	bRunning = true;
@@ -127,6 +128,7 @@ void UAegisActiveRagdollComponent::Disturb()
 	SlowFor = 0.f;
 	LastCalm = -1.f;
 	GuardSkip = 2;
+	PushLimit = 900.f;
 	bSettled = false;
 	bRunning = true;
 	bBalance = false;
@@ -170,6 +172,21 @@ void UAegisActiveRagdollComponent::GuardEnergy(float Dt)
 	if (GuardSkip > 0)
 	{
 		--GuardSkip;
+		// A body that starts inside the floor (executed lying down) is shot out of it by the solver, up to 7 m high: it may
+		// not leave faster than the death pushed it.
+		const FVector Fair = V.GetClampedToMaxSize(PushLimit);
+		if (!Fair.Equals(V, 5.f))
+		{
+			for (FBodyInstance* Body : Mesh->Bodies)
+			{
+				if (Body && Body->IsValidBodyInstance() && Body->IsInstanceSimulatingPhysics())
+				{
+					Body->SetLinearVelocity(Fair + (Body->GetUnrealWorldVelocity() - V).GetClampedToMaxSize(300.f), false);
+				}
+			}
+			++GuardHits;
+			V = Fair;
+		}
 		LastVelocity = V;
 		LastSpread = FMath::Max(400.f, Fastest);
 		LastFastest = Fastest;

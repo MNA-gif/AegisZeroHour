@@ -205,7 +205,7 @@ def build_glory_kills(rig):
     src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Content", "fp_glory_moves.py")
     ns = {}
     exec(open(src, encoding="utf-8").read(), ns)
-    moves = ns["build"](ns["sounds"]())
+    moves = ns["build"](ns["sounds"]()) + ns["build_floor"](ns["sounds"]())
     rig.set_editor_property("glory_kills", moves)
     rig.set_editor_property("takedowns", ns["build_takedowns"](ns["sounds"]()))
     print("glory kills:", len(moves), [str(m.get_editor_property("name")) for m in moves])

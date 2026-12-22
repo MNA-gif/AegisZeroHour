@@ -21,7 +21,7 @@
 
 // Testing / screenshots: always play this animation (0..8 = direction * 3 + variation), -1 = choose.
 static TAutoConsoleVariable<int32> CVarAegisGloryForce(TEXT("aegis.GloryKill.Force"), -1,
-	TEXT("Glory kill animation to play: -1 = best for the approach, 0..8 = direction (0 front, 1 back, 2 air) * 3 + variation (0 blade, 1 fist, 2 stock)."));
+	TEXT("Glory kill animation to play: -1 = best for the approach, else the number in DA_FPRig.GloryKills (0..8 = direction * 3 + variation, 9.. = GDD 19.9: on the floor, limbs)."));
 
 UGA_GloryKill::UGA_GloryKill()
 {
@@ -64,6 +64,32 @@ bool UGA_GloryKill::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 		return false;
 	}
 	return FindTarget(Cast<AAegisPlayerCharacter>(ActorInfo->AvatarActor.Get())) != nullptr;
+}
+
+namespace
+{
+	int32 MoveDirection(const UAegisFPRigData& Rig, int32 Index)
+	{
+		const int32 D = Rig.GloryKills[Index].Direction;
+		return D >= 0 ? D : Index / 3;
+	}
+
+	/** GDD §19.9: a body that is thrown down needs a fall animation, free space behind it and a floor to land on. */
+	bool CanPlay(const FAegisFPMove& Move, const AAegisEnemyBase& Enemy, const FVector& Dir)
+	{
+		for (const FAegisFPEventKey& E : Move.Events)
+		{
+			if (E.Event == EAegisFPEvent::Fall && !Enemy.CanFallInExecution(E.Bone == TEXT("Face"))) { return false; }
+		}
+		if (Move.FloorRoom <= 0.f) { return true; }
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(GloryRoom), false, &Enemy);
+		const FVector From = Enemy.GetActorLocation() - FVector(0.f, 0.f, 25.f);
+		const FVector To = From + Dir.GetSafeNormal2D() * Move.FloorRoom;
+		FHitResult Hit;
+		if (Enemy.GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(22.f), Params)) { return false; }
+		const float Half = Enemy.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		return Enemy.GetWorld()->LineTraceSingleByChannel(Hit, To, To - FVector(0.f, 0.f, Half + 10.f), ECC_WorldStatic, Params);
+	}
 }
 
 void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -118,15 +144,14 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 		if (RigData->GloryKills.IsValidIndex(Forced))
 		{
 			Index = Forced;
-			Dir = Forced / 3;
+			Dir = MoveDirection(*RigData, Forced);
 		}
 		else
 		{
 			TArray<int32> Options;
-			for (int32 V = 0; V < 3; ++V)
+			for (int32 I = 0; I < RigData->GloryKills.Num(); ++I)
 			{
-				const int32 I = Dir * 3 + V;
-				if (RigData->GloryKills.IsValidIndex(I) && I != Player->GetLastExecutionVariant())
+				if (I != Player->GetLastExecutionVariant() && MoveDirection(*RigData, I) == Dir && CanPlay(RigData->GloryKills[I], *Enemy, BlowDir))
 				{
 					Options.Add(I);
 				}
@@ -249,11 +274,24 @@ void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Streng
 		Player->ExecutionBlow(Strength);
 		break;
 	}
+	case EAegisFPEvent::Fall:
+		Enemy->FallInExecution(Bone == TEXT("Face"), Strength);
+		break;
+	case EAegisFPEvent::Burst:
+	{
+		// GDD §19.9: crushed against the floor; the blood goes out flat to all sides.
+		const FVector Side = (BlowDir * 0.5f + FVector(0.f, 0.f, -0.35f)).GetSafeNormal();
+		Enemy->BurstHead(Side);
+		Player->ExecutionBlow(Strength);
+		break;
+	}
 	case EAegisFPEvent::Throw:
 		if (UAegisFPRigComponent* Rig = Player->GetFPRig()) { Rig->ThrowPiece(); }
 		break;
 	case EAegisFPEvent::Kill:
 		Player->ExecutionStrike();
+		// GDD §19.9: a kick (Strength above 1) sends the body flying.
+		if (Strength > 1.05f) { Enemy->SetKillBlow(BlowDir, 330.f * Strength, 110.f * Strength, false); }
 		KillTarget();
 		break;
 	default:

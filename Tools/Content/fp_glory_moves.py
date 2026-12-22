@@ -100,6 +100,37 @@ def move(name, target_bone, stand_off, look_pitch, weapon=(), camera=(), right=(
     return m
 
 
+def ft(t, loc, bone=None, slam=False):
+    """The player's right boot (GDD 19.9). loc = sole, X forward / Y right / Z up in the flat view direction; from the bone, or
+    from the player's feet. slam: it speeds up into this key instead of easing."""
+    k = unreal.AegisFPHandKey()
+    k.set_editor_property("time", t)
+    k.set_editor_property("space", unreal.AegisFPSpace.TARGET if bone else unreal.AegisFPSpace.CAMERA)
+    if bone:
+        k.set_editor_property("bone", bone)
+    k.set_editor_property("location", _v(loc))
+    k.set_editor_property("curl", 2.0 if slam else 1.0)
+    return k
+
+
+def sk(t, v):
+    s = unreal.AegisFPScalarKey()
+    s.set_editor_property("time", t)
+    s.set_editor_property("value", v)
+    return s
+
+
+def floor(m, direction, foot=(), room=0.0, follow=(), distance=45.0, bone="head"):
+    """GDD 19.9 fields of a move: direction 0 front / 1 back / 2 air, boot keys, floor room, the walk after the falling body."""
+    m.set_editor_property("direction", direction)
+    m.set_editor_property("foot", list(foot))
+    m.set_editor_property("floor_room", room)
+    m.set_editor_property("follow", [sk(t, v) for t, v in follow])
+    m.set_editor_property("follow_distance", distance)
+    m.set_editor_property("follow_bone", bone)
+    return m
+
+
 def hidden_weapon(t_in=0.1, t_out=0.64, end=D):
     """Weapon dropped out of view for the empty-hand moves, raised again at the end."""
     return [pk(0.0), pk(t_in, hide=1.0), pk(t_out, hide=1.0), pk(end)]
@@ -278,6 +309,115 @@ def build(s):
     return moves
 
 
+def build_floor(s):
+    """GDD 19.9 (Karahan 22.12.2026): six more executions in the style of the head rip - thrown to the floor and stomped, leg torn
+    off, both arms torn off, knee broken from behind, arm torn off from behind, landed on. Longer than the 0.8 s of GDD 4.8."""
+    REST = (-46, 15, 14)
+    LOW_R, LOW_L = (30, 27, -27), (30, -27, -27)
+    out = []
+
+    # ---- 9 FRONT / STOMP: shoved on the back, a boot breaks the face, the second one bursts the head
+    out.append(floor(move(
+        "GK_Front_Stomp", "head", 58.0, -4.0, duration=1.8,
+        weapon=hidden_weapon(0.1, 1.58, 1.8),
+        body=[pk(0.0), pk(0.14), pk(0.22, (-6, 0, 0), (8, 0, 0)), pk(0.34, (6, 0, 0), (-6, 0, 0)), pk(0.6)],
+        camera=[pk(0.0), pk(0.14, (-3, 0, 0), (1.0, 2.0, 1.5)), pk(0.26, (12, 0, -2), (-3.0, -1.0, -3.0)), pk(0.45, (4, 0, 0), (0, 0, 1.0)), pk(0.80, (-4, -3, 0), (3.0, 1.5, 3.5)), pk(0.93, (-5, -3, 0), (3.5, 1.5, 4.0)),
+                pk(1.0, (12, 0, 0), (-4.0, -0.5, -3.0)), pk(1.10, (8, 0, 0), (-2.0, 0, -2.0)), pk(1.28, (-5, -3, 0), (4.0, 2.0, 5.0)), pk(1.37, (16, 0, 0), (-5.0, -1.0, -5.0)), pk(1.52, (11, 0, 0), (-3.0, 0, -3.0)), pk(1.8)],
+        left=[grip(0.0), cam("l", 0.12, (32, -14, -12), *OPEN_L, curl=0.3), tgt("l", 0.20, "clavicle_r", (-13, -4, -4), *OPEN_L, curl=0.8), cam("l", 0.32, (62, -10, -8), *OPEN_L, curl=0.4),
+              cam("l", 0.60, LOW_L, *OPEN_L, curl=0.8), cam("l", 0.93, (32, -30, -20), *OPEN_L, curl=0.6), cam("l", 1.0, (34, -28, -30), *OPEN_L, curl=1.4), cam("l", 1.28, (32, -31, -18), *OPEN_L, curl=0.6),
+              cam("l", 1.38, (34, -28, -30), *OPEN_L, curl=1.7), cam("l", 1.55, LOW_L, *OPEN_L, curl=1.2), grip(1.8)],
+        right=[grip(0.0), cam("r", 0.13, (20, 18, -16), *PUSH_R, curl=0.5), tgt("r", 0.21, "spine_03", (-15, 5, 8), *PUSH_R, curl=0.4), cam("r", 0.32, (64, 8, -10), *PUSH_R, curl=0.3),
+               cam("r", 0.60, LOW_R, *FIST_FWD_R, curl=1.3), cam("r", 0.93, (30, 32, -18), *FIST_FWD_R, curl=1.6), cam("r", 1.0, (32, 28, -30), *FIST_FWD_R, curl=1.9), cam("r", 1.28, (30, 33, -16), *FIST_FWD_R, curl=1.6),
+               cam("r", 1.38, (32, 28, -30), *FIST_FWD_R, curl=2.0), cam("r", 1.55, LOW_R, *FIST_FWD_R, curl=1.4), grip(1.8)],
+        events=[ek(0.22, "Strike", "spine_03", 0.9, s.get("punch")), ek(0.23, "Fall", "Back", 0.42), ek(0.64, "Strike", "head", 0.5, s.get("stock")),
+                ek(1.0, "Strike", "head", 1.5, s.get("crack")), ek(1.37, "Strike", "head", 1.6, s.get("stock")), ek(1.372, "Burst", "head", 2.2, s.get("pop")), ek(1.40, "Kill", "head", 1.0)]),
+        0, room=195, distance=44, follow=[(0.0, 0.0), (0.34, 0.0), (0.74, 1.0), (1.8, 1.0)],
+        foot=[ft(0.56, REST), ft(0.80, (-12, 5, 64), "head"), ft(0.92, (-12, 5, 68), "head"), ft(1.0, (-1, 0, 5), "head", True), ft(1.09, (-1, 0, 4), "head"), ft(1.27, (-12, 5, 72), "head"),
+              ft(1.37, (0, 0, -7), "head", True), ft(1.55, (1, 1, -8), "head"), ft(1.78, REST)]))
+
+    # ---- 10 FRONT / LEG RIP: kicked down, boot on the hip, the leg is twisted out and swung into the face
+    out.append(floor(move(
+        "GK_Front_LegRip", "head", 60.0, -4.0, duration=1.95, hold=(26, 4, 6),
+        weapon=hidden_weapon(0.1, 1.74, 1.95),
+        body=[pk(0.0), pk(0.20), pk(0.30, (6, 0, 0), (-5, 0, 0)), pk(0.6), pk(0.96), pk(1.04, (-9, 0, 3), (0, 4, 0)), pk(1.14, (-3, 3, 2), (0, -5, 0)), pk(1.22, (-14, -3, 5), (0, 5, 0)), pk(1.30, (6, 0, 0), (0, -2, 0)), pk(1.95, (6, 0, 0))],
+        camera=[pk(0.0), pk(0.14, (-8, 0, 0), (3.0, 0, 2.0)), pk(0.24, (4, 0, 0), (-2.0, 0, -2.0)), pk(0.45), pk(0.82, (52, 0, 6), (0, 2.0, 2.0)), pk(0.95, (56, 0, 6), (-2.0, 2.0, 3.0)), pk(1.04, (48, 0, 6), (2.0, -2.0, -3.0)),
+                pk(1.14, (55, 2, 6), (-1.0, 2.0, 4.0)), pk(1.22, (44, 0, 8), (4.0, -1.0, -5.0)), pk(1.29, (14, -2, 8), (9.0, -4.0, -8.0)), pk(1.42, (2, 0, 4), (12.0, -5.0, -4.0)), pk(1.54, (34, 4, 0), (12.0, 5.0, 7.0)), pk(1.68, (16, 2, 0), (6.0, 2.0, 3.0)), pk(1.95)],
+        left=[grip(0.0), cam("l", 0.14, (32, -24, -18), *OPEN_L, curl=0.8), cam("l", 0.5, LOW_L, *OPEN_L, curl=0.5), cam("l", 0.72, (46, -8, -6), *OPEN_L, curl=0.2), tgt("l", 0.88, "calf_l", (-9, -4, 3), *GRAB_NECK_L, curl=1.7),
+              tgt("l", 1.26, "calf_l", (-9, -4, 3), *GRAB_NECK_L, curl=1.9), cam("l", 1.32, (32, -16, -4), *CLUB_L, curl=1.9), cam("l", 1.44, (24, -30, 6), *CLUB_L, curl=1.9), cam("l", 1.54, (56, -2, -8), *CLUB_L, curl=1.9),
+              cam("l", 1.64, (48, 14, -20), *CLUB_L, curl=1.6), cam("l", 1.74, (32, -8, -28), *CLUB_L, curl=0.5), grip(1.95)],
+        right=[grip(0.0), cam("r", 0.14, (24, 26, -18), *FIST_FWD_R, curl=1.6), cam("r", 0.5, LOW_R, *FIST_FWD_R, curl=1.0), cam("r", 0.72, (46, 12, -4), *PUSH_R, curl=0.3), tgt("r", 0.90, "foot_l", (-8, 6, 2), *HEAD_R, curl=1.5),
+               tgt("r", 1.26, "foot_l", (-8, 6, 2), *HEAD_R, curl=1.8), cam("r", 1.36, (30, 24, -20), *FIST_FWD_R, curl=1.5), cam("r", 1.70, LOW_R, *FIST_FWD_R, curl=1.3), grip(1.95)],
+        events=[ek(0.24, "Strike", "spine_02", 1.4, s.get("punch")), ek(0.245, "Fall", "Back", 0.40), ek(0.64, "Strike", "spine_03", 0.4, s.get("stock")), ek(0.88, "Strike", "calf_l", 0.3, s.get("grab")),
+                ek(1.04, "Strike", "thigh_l", 0.8, s.get("crack")), ek(1.14, "Strike", "thigh_l", 1.0, s.get("crack")), ek(1.27, "Grab", "thigh_l", 1.7, s.get("rip")),
+                ek(1.54, "Strike", "head", 1.5, s.get("punch")), ek(1.545, "Burst", "head", 1.8, s.get("pop")), ek(1.56, "Kill", "head", 1.0), ek(1.70, "Throw")]),
+        0, room=195, distance=62, bone="pelvis", follow=[(0.0, 0.0), (0.36, 0.0), (0.76, 1.0), (1.95, 1.0)],
+        foot=[ft(0.10, REST), ft(0.17, (22, 9, 62)), ft(0.24, (-14, 0, -4), "spine_02", True), ft(0.32, (-16, 0, -6), "spine_02"), ft(0.52, (0, 14, 6)), ft(0.78, (-4, 8, 40), "pelvis"), ft(0.88, (4, 8, 10), "pelvis", True),
+              ft(1.27, (4, 8, 9), "pelvis"), ft(1.50, REST)]))
+
+    # ---- 11 FRONT / BOTH ARMS: a boot against the chest, both arms pulled until they give, then the kick
+    out.append(floor(move(
+        "GK_Front_BothArms", "head", 60.0, -9.0, duration=1.5, hold=(14, 5, 8),
+        weapon=hidden_weapon(0.1, 1.28, 1.5),
+        body=[pk(0.0), pk(0.16), pk(0.24, (-7, 0, 0), (9, 0, 0)), pk(0.40, (3, 0, 0), (-5, 0, 0)), pk(0.50, (-4, 0, -1), (5, 3, 2)), pk(0.60, (3, 0, 0), (-6, -4, -3)), pk(0.68, (-6, 0, -1), (8, 3, 2)), pk(0.75, (12, 0, -4), (-14, 0, 0)),
+              pk(0.88, (8, 3, -6), (4, 8, 6)), pk(1.0, (4, -2, -8), (10, -6, -5)), pk(1.5, (4, -2, -8), (10, -6, -5))],
+        camera=[pk(0.0), pk(0.14, (0, 0, 0), (0.5, 0, 1.0)), pk(0.24, (4, 0, 0), (-2.0, 0, -1.5)), pk(0.40, (-3, 0, 0), (1.0, 0, 1.0)), pk(0.50, (-5, 0, 0), (2.0, 1.0, 2.5)), pk(0.60, (-2, 0, 0), (0, -1.0, -2.5)), pk(0.68, (-7, 0, 0), (3.0, 1.0, 3.0)),
+                pk(0.75, (-14, 0, 2), (6.0, 0, -5.0)), pk(0.90, (-6, 0, 0), (1.0, 0, 1.0)), pk(0.98, (-8, 0, 0), (3.0, 0, 3.0)), pk(1.06, (9, 0, -1), (-3.0, 0, -4.0)), pk(1.22, (3, 0, 0), (0, 0, -1.0)), pk(1.5)],
+        left=[grip(0.0), cam("l", 0.12, (34, -20, -12), *OPEN_L, curl=0.3), tgt("l", 0.22, "upperarm_r", (-8, -7, -12), *GRAB_ARM_L, curl=1.7), tgt("l", 0.72, "upperarm_r", (-9, -9, -12), *GRAB_ARM_L, curl=1.9),
+              cam("l", 0.80, (28, -32, 0), *CLUB_L, curl=1.9), cam("l", 1.0, (30, -28, -8), *CLUB_L, curl=1.8), cam("l", 1.10, (30, -30, -6), *CLUB_L, curl=1.8), cam("l", 1.20, (38, -36, -6), *CLUB_L, curl=0.6), grip(1.5)],
+        right=[grip(0.0), cam("r", 0.13, (34, 20, -12), *PUSH_R, curl=0.3), tgt("r", 0.23, "upperarm_l", (-8, 7, -12), *HEAD_R, curl=1.6), tgt("r", 0.72, "upperarm_l", (-9, 9, -12), *HEAD_R, curl=1.9),
+               cam("r", 0.80, (26, 36, 0), *FIST_HOOK_R, curl=1.9), cam("r", 0.90, (30, 34, -6), *FIST_HOOK_R, curl=0.6), cam("r", 1.10, LOW_R, *FIST_FWD_R, curl=1.6), grip(1.5)],
+        events=[ek(0.22, "Strike", "spine_03", 0.3, s.get("grab")), ek(0.40, "Strike", "spine_03", 0.8, s.get("stock")), ek(0.50, "Strike", "upperarm_l", 0.7, s.get("crack")), ek(0.61, "Strike", "upperarm_r", 0.9, s.get("crack")),
+                ek(0.735, "Gore", "upperarm_l", 1.5, s.get("rip")), ek(0.74, "Grab", "upperarm_r", 1.7, s.get("rip")), ek(1.05, "Strike", "spine_03", 1.8, s.get("punch")), ek(1.055, "Kill", "spine_03", 2.0), ek(1.17, "Throw")]),
+        0, foot=[ft(0.20, REST), ft(0.32, (16, 6, 70)), ft(0.40, (-15, 1, -20), "spine_03", True), ft(0.73, (-15, 1, -20), "spine_03"), ft(0.90, (4, 12, 40)), ft(0.98, (6, 9, 66)), ft(1.05, (-10, 0, -10), "spine_03", True),
+                 ft(1.14, (64, 4, 92)), ft(1.36, REST)]))
+
+    # ---- 12 BACK / KNEE + STOMP: the knee is kicked out from behind, the face goes into the floor, the boot into the neck
+    out.append(floor(move(
+        "GK_Back_KneeStomp", "head", 58.0, -6.0, duration=1.7,
+        weapon=hidden_weapon(0.1, 1.48, 1.7),
+        body=[pk(0.0), pk(0.24), pk(0.32, (-4, 0, -14), (7, 0, 5)), pk(0.46, (0, 0, -16), (4, 0, 2)), pk(0.62)],
+        camera=[pk(0.0), pk(0.16, (-6, 0, 0), (2.5, 1.0, 2.0)), pk(0.26, (4, 0, -2), (-3.0, 0, -3.0)), pk(0.42, (0, 0, -4), (0, 1.0, 1.0)), pk(0.52, (12, 0, -4), (-4.0, 0, -3.0)), pk(0.72), pk(0.96, (-6, -3, 0), (4.5, 2.0, 5.0)),
+                pk(1.05, (-7, -3, 0), (5.0, 2.0, 5.5)), pk(1.13, (17, 0, 0), (-6.0, -1.0, -5.0)), pk(1.24, (12, 0, 0), (-3.0, 1.5, 3.0)), pk(1.36, (13, 0, 0), (-3.5, -1.5, -3.0)), pk(1.7)],
+        left=[grip(0.0), cam("l", 0.16, (34, -14, 0), *OPEN_L, curl=0.3), tgt("l", 0.34, "head", (-9, -5, 9), *GRAB_TOP_L, curl=1.4), tgt("l", 0.46, "head", (-9, -5, 9), *GRAB_TOP_L, curl=1.6), cam("l", 0.56, (60, -8, -16), *OPEN_L, curl=0.5),
+              cam("l", 0.78, LOW_L, *OPEN_L, curl=0.8), cam("l", 1.04, (32, -31, -18), *OPEN_L, curl=0.6), cam("l", 1.14, (34, -28, -30), *OPEN_L, curl=1.7), cam("l", 1.42, LOW_L, *OPEN_L, curl=1.2), grip(1.7)],
+        right=[grip(0.0), cam("r", 0.18, (26, 26, -18), *FIST_FWD_R, curl=1.6), cam("r", 0.38, (30, 20, -12), *PUSH_R, curl=0.5), tgt("r", 0.46, "spine_03", (-15, 7, 6), *PUSH_R, curl=0.4), cam("r", 0.56, (60, 12, -18), *PUSH_R, curl=0.3),
+               cam("r", 0.78, LOW_R, *FIST_FWD_R, curl=1.3), cam("r", 1.04, (30, 33, -16), *FIST_FWD_R, curl=1.6), cam("r", 1.14, (32, 28, -30), *FIST_FWD_R, curl=2.0), cam("r", 1.42, LOW_R, *FIST_FWD_R, curl=1.4), grip(1.7)],
+        events=[ek(0.26, "Strike", "calf_r", 1.2, s.get("crack")), ek(0.35, "Strike", "head", 0.2, s.get("grab")), ek(0.47, "Fall", "Face", 0.32), ek(0.50, "Strike", "head", 0.7, s.get("punch")), ek(0.78, "Strike", "head", 0.6, s.get("stock")),
+                ek(1.13, "Strike", "head", 1.7, s.get("stock")), ek(1.132, "Burst", "head", 2.2, s.get("pop")), ek(1.15, "Kill", "head", 1.0)]),
+        1, room=195, distance=44, follow=[(0.0, 0.0), (0.52, 0.0), (0.86, 1.0), (1.7, 1.0)],
+        foot=[ft(0.08, REST), ft(0.18, (20, 10, 50)), ft(0.26, (-9, 0, 2), "calf_r", True), ft(0.36, (-8, 0, -4), "calf_r"), ft(0.56, REST), ft(0.70, (-8, 14, 10)), ft(0.94, (-12, 5, 68), "head"), ft(1.05, (-12, 5, 74), "head"),
+              ft(1.13, (0, 0, -7), "head", True), ft(1.24, (1, 3, -8), "head"), ft(1.36, (1, -1, -8), "head"), ft(1.66, REST)]))
+
+    # ---- 13 BACK / ARM RIP: a boot in the spine, the arm comes out backwards, one swing takes the head
+    out.append(floor(move(
+        "GK_Back_ArmRip", "head", 60.0, -8.0, duration=1.35, hold=(14, 5, 8),
+        weapon=hidden_weapon(0.1, 1.14, 1.35),
+        body=[pk(0.0), pk(0.16), pk(0.24, (-6, 0, 0), (8, 6, -4)), pk(0.36, (5, 0, 0), (-8, -4, 3)), pk(0.46, (-3, -2, -2), (6, 12, -6)), pk(0.56, (2, 2, -2), (-4, -8, 5)), pk(0.62, (9, 3, -4), (-12, -16, 8)), pk(0.78, (6, 0, -6), (-4, 6, -6)), pk(0.96, (10, 0, -8), (-9, 10, 8)), pk(1.35, (10, 0, -8), (-9, 10, 8))],
+        camera=[pk(0.0), pk(0.14, (0, 0, 0), (0.5, -2.0, 1.0)), pk(0.24, (3, -1, 0), (-1.0, -3.0, -2.0)), pk(0.36, (-2, -2, 0), (1.0, -3.0, 2.0)), pk(0.46, (-4, -3, 0), (2.0, -6.0, -3.0)), pk(0.56, (-3, -2, 0), (0, -4.0, 3.0)), pk(0.63, (-12, -2, 2), (5.0, -3.0, 6.0)),
+                pk(0.80, (-6, 0, 1), (2.0, -8.0, 4.0)), pk(0.95, (12, 2, -2), (-3.0, 7.0, -7.0)), pk(1.10, (4, 1, 0), (-1.0, 3.0, -2.0)), pk(1.35)],
+        left=[grip(0.0), cam("l", 0.12, (34, -18, -12), *OPEN_L, curl=0.3), tgt("l", 0.22, "upperarm_l", (-8, -6, -10), *GRAB_ARM_L, curl=1.7), tgt("l", 0.60, "upperarm_l", (-9, -8, -11), *GRAB_ARM_L, curl=1.9), cam("l", 0.68, (28, -32, 0), *CLUB_L, curl=1.9),
+              cam("l", 0.82, (22, -37, 8), *CLUB_L, curl=1.9), cam("l", 0.95, (52, -6, -4), *CLUB_L, curl=1.9), cam("l", 1.05, (44, 16, -16), *CLUB_L, curl=1.6), cam("l", 1.14, (30, -4, -26), *CLUB_L, curl=0.5), grip(1.35)],
+        right=[grip(0.0), cam("r", 0.14, (22, 18, -14), *PUSH_R, curl=0.5), tgt("r", 0.24, "clavicle_r", (-13, 5, 0), *PUSH_R, curl=0.6), tgt("r", 0.58, "clavicle_r", (-13, 5, 0), *PUSH_R, curl=0.8), cam("r", 0.70, (24, 26, -20), *FIST_FWD_R, curl=1.6), cam("r", 1.1, LOW_R, *FIST_FWD_R, curl=1.3), grip(1.35)],
+        events=[ek(0.22, "Strike", "upperarm_l", 0.3, s.get("grab")), ek(0.36, "Strike", "spine_02", 0.9, s.get("stock")), ek(0.47, "Strike", "upperarm_l", 0.9, s.get("crack")), ek(0.61, "Grab", "upperarm_l", 1.6, s.get("rip")),
+                ek(0.95, "Strike", "head", 1.7, s.get("punch")), ek(0.952, "Burst", "head", 2.0, s.get("pop")), ek(0.97, "Kill", "head", 1.4), ek(1.10, "Throw")]),
+        1, foot=[ft(0.18, REST), ft(0.28, (16, 8, 66)), ft(0.36, (-14, 2, 0), "spine_01", True), ft(0.61, (-14, 2, 0), "spine_01"), ft(0.86, REST)]))
+
+    # ---- 14 AIR / LANDING STOMP: both feet on the chest, down it goes, the boot finishes it
+    out.append(floor(move(
+        "GK_Air_Stomp", "head", 48.0, -10.0, duration=1.4,
+        weapon=hidden_weapon(0.08, 1.18, 1.4),
+        body=[pk(0.0), pk(0.10, (3, 0, -4), (-6, 0, 0)), pk(0.3)],
+        camera=[pk(0.0), pk(0.10, (0, 0, 0), (-3.0, 0, 1.0)), pk(0.30, (22, 0, 0), (-4.0, 0, -4.0)), pk(0.42, (14, 0, 0), (-2.0, 0, -2.0)), pk(0.66, (-5, -3, 0), (4.0, 2.0, 5.0)), pk(0.76, (-6, -3, 0), (4.5, 2.0, 5.0)), pk(0.84, (18, 0, 0), (-6.0, -1.0, -5.0)), pk(1.0, (12, 0, 0), (-3.0, 0, -3.0)), pk(1.4)],
+        left=[grip(0.0), cam("l", 0.12, (34, -28, -6), *OPEN_L, curl=0.4), cam("l", 0.30, (36, -26, -28), *OPEN_L, curl=1.0), cam("l", 0.74, (32, -31, -18), *OPEN_L, curl=0.6), cam("l", 0.85, (34, -28, -30), *OPEN_L, curl=1.7), cam("l", 1.1, LOW_L, *OPEN_L, curl=1.2), grip(1.4)],
+        right=[grip(0.0), cam("r", 0.12, (32, 30, -4), *FIST_FWD_R, curl=1.4), cam("r", 0.30, (34, 28, -28), *FIST_FWD_R, curl=1.8), cam("r", 0.74, (30, 33, -16), *FIST_FWD_R, curl=1.6), cam("r", 0.85, (32, 28, -30), *FIST_FWD_R, curl=2.0), cam("r", 1.1, LOW_R, *FIST_FWD_R, curl=1.4), grip(1.4)],
+        events=[ek(0.10, "Strike", "spine_03", 1.4, s.get("punch")), ek(0.105, "Fall", "Back", 0.22), ek(0.32, "Strike", "spine_03", 1.6, s.get("crack")),
+                ek(0.84, "Strike", "head", 1.7, s.get("stock")), ek(0.842, "Burst", "head", 2.3, s.get("pop")), ek(0.86, "Kill", "head", 1.0)]),
+        2, room=195, distance=44, follow=[(0.0, 0.0), (0.12, 0.0), (0.34, 1.0), (1.4, 1.0)],
+        foot=[ft(0.02, (10, 10, 60)), ft(0.10, (-6, 2, 8), "spine_03", True), ft(0.32, (-4, 2, 10), "spine_03"), ft(0.46, (-4, 2, 10), "spine_03"), ft(0.66, (-12, 5, 66), "head"), ft(0.76, (-12, 5, 72), "head"), ft(0.84, (0, 0, -7), "head", True),
+              ft(1.05, (1, 1, -8), "head"), ft(1.36, REST)]))
+    return out
+
+
 def build_takedowns(s):
     """GDD §4.9 / §18.7: silent takedowns from behind, 1.2 s. The body is held, then sinks down limp in the player's hands."""
     T = 1.2
@@ -352,6 +492,6 @@ def sounds():
 import builtins
 if getattr(builtins, "glory_live", False):
     rig = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
-    rig.set_editor_property("glory_kills", build(sounds()))
+    rig.set_editor_property("glory_kills", build(sounds()) + build_floor(sounds()))
     rig.set_editor_property("takedowns", build_takedowns(sounds()))
     print("glory moves set live:", len(rig.get_editor_property("glory_kills")), "takedowns", len(rig.get_editor_property("takedowns")))

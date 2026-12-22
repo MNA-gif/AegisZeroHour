@@ -540,6 +540,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	TObjectPtr<class UAnimMontage> GloryHitBackMontage;
 
+	/** GDD §19.9: thrown to the floor in an execution - on its back / on its face (holds its last frame, setup_glory_falls.py). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
+	TObjectPtr<class UAnimMontage> GloryFallBackMontage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
+	TObjectPtr<class UAnimMontage> GloryFallFaceMontage;
+
 	/** Turn speed of the body to the execution facing (deg/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character", meta = (ClampMin = "0"))
 	float ExecutionTurnSpeed = 900.f;

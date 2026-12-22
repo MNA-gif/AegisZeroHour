@@ -15,12 +15,25 @@ Format per entry: date · name · Done / Next / Problems.
 7. [done] Ch1 rain, drops on screen and weapon, storm, helicopter landing (§19.7)
 8. [Ch1, Ch2 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch3 sand (`DA_Air_Ch3`).
 9. [done] Ch2 start: glacier (§19.8)
-10. [ ] New glory kills: leg rip, arm rip, head stomp; keep the head rip as it is (§19.9)
+10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
 11. [ ] NVIDIA DLSS + Reflex (§19.10)
 12. [ ] Chapter 3 "Red Temple" complete (§7.3, §19.11)
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Six new executions (§19.9)
+
+**Done:**
+- **Six new glory kills** next to the nine old ones (the head rip is untouched): thrown to the floor and the head crushed under the boot (from the front, from behind and as a landing from the air), a leg torn off, one arm torn off from behind, both arms torn off and a kick that throws the body away. The torn piece stays in the hand for a moment and is thrown. Own first-person leg (`Characters/Player/Leg`), moves in `Tools/Content/fp_glory_moves.py`.
+- **Falls:** `setup_glory_falls.py` makes a fall on the back and on the face for every enemy skeleton, also for the Tripo bodies (IK retarget).
+- **Fixed on the way:** a body killed on the floor started a few cm inside it and the solver shot it 5-7 m into the air. It is lifted out first, goes limp, and no body may leave the first physics steps faster than the death pushed it. This was one more source of "ragdolls hang in the air".
+
+**Tested (PIE):** `glory` 105/105 (new: the body stays on the floor afterwards), `takedown` 10/10, `ragdoll` 12/12, `gore` 25/25, `feel` 11/11. Pictures of all six moves.
+
+**Problems:** none open.
 
 ---
 

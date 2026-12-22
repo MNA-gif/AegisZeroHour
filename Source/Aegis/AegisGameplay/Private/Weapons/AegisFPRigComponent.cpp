@@ -13,6 +13,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimTypes.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -438,6 +439,12 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, 
 	NextEvent = 0;
 	MoveTarget = Target;
 	MoveReach = ReachExtra;
+	bFollowing = false;
+	FollowYaw = GetOwner()->GetActorRotation().Yaw;
+	if (Target)
+	{
+		FollowYaw = (Target->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D().Rotation().Yaw;
+	}
 	Move.Events.Sort([](const FAegisFPEventKey& A, const FAegisFPEventKey& B) { return A.Time < B.Time; });
 	return true;
 }
@@ -460,6 +467,7 @@ void UAegisFPRigComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	UpdateMove(DeltaTime);
 	UpdateMotion(DeltaTime);
 	UpdateArms();
+	UpdateLeg();
 	UpdateHeldPiece(DeltaTime);
 }
 
@@ -514,12 +522,118 @@ void UAegisFPRigComponent::TrackTarget(float DeltaTime)
 	// A staggered body is bent over and the hands pull it around: look at it, not at the horizon behind it.
 	const AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get());
 	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(GetOwner());
-	if (!bTrackLook || !Enemy || !P || !P->IsInGloryKill() || !Camera || !Enemy->GetMesh() || Enemy->GetMesh()->GetBoneIndex(Move.TargetBone) == INDEX_NONE) { return; }
+	if (!bTrackLook || !Enemy || !P || !P->IsInGloryKill() || !Camera || !Enemy->GetMesh()) { return; }
+	const FName LookBone = bFollowing ? Move.FollowBone : Move.TargetBone;
+	if (Enemy->GetMesh()->GetBoneIndex(LookBone) == INDEX_NONE) { return; }
 	if (Enemy->IsDead() || HeldPiece.IsValid()) { bTrackLook = false; return; }
-	const FVector To = Enemy->GetMesh()->GetBoneLocation(Move.TargetBone) - Camera->GetComponentLocation();
+	const FVector To = Enemy->GetMesh()->GetBoneLocation(LookBone) - Camera->GetComponentLocation();
 	const float Flat = FMath::Max(35.f, static_cast<float>(To.Size2D()));
 	const float Angle = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(To.Z), Flat));
-	P->SetExecutionLookPitch(FMath::Clamp(Angle + FMath::Clamp(Move.LookPitch, -14.f, 0.f), -58.f, 18.f), DeltaTime);
+	P->SetExecutionLookPitch(FMath::Clamp(Angle + FMath::Clamp(Move.LookPitch, -14.f, 0.f), bFollowing ? -76.f : -58.f, 18.f), DeltaTime);
+	if (bFollowing && To.Size2D() > 20.f) { P->SetExecutionLookYaw(static_cast<float>(To.Rotation().Yaw), DeltaTime); }
+}
+
+void UAegisFPRigComponent::UpdateFollow(float DeltaTime)
+{
+	const float W = Move.Follow.Num() > 0 ? FMath::Clamp(ScalarAt(Move.Follow, MoveTime), 0.f, 1.f) : 0.f;
+	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(GetOwner());
+	const AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(MoveTarget.Get());
+	if (W <= 0.f || !P || !P->IsExecutionLungeOver()) { return; }
+	const FVector Now = P->GetActorLocation();
+	const bool bLive = Enemy && !Enemy->IsDead() && Enemy->GetMesh() && Enemy->GetMesh()->GetBoneIndex(Move.FollowBone) != INDEX_NONE;
+	if (!bFollowing && !bLive) { return; }
+	if (bLive)
+	{
+		// Once it is a corpse the player keeps its place instead of running after the ragdoll.
+		const FVector Bone = Enemy->GetMesh()->GetBoneLocation(Move.FollowBone);
+		const FVector Want = FVector(Bone.X, Bone.Y, Now.Z) - FRotator(0.f, FollowYaw, 0.f).Vector() * Move.FollowDistance;
+		if (!bFollowing) { bFollowing = true; FollowFrom = Now; FollowTo = Want; }
+		FollowTo = FMath::VInterpTo(FollowTo, Want, DeltaTime, 14.f);
+		FollowTo.Z = Now.Z;
+	}
+	FVector To = FMath::Lerp(FollowFrom, FollowTo, W);
+	To.Z = Now.Z;
+	FHitResult Hit;
+	P->SetActorLocation(To, true, &Hit, ETeleportType::TeleportPhysics);
+	if (Hit.bBlockingHit && !Hit.bStartPenetrating)
+	{
+		// Along a wall or over a small edge instead of stopping dead.
+		const FVector Rest = FVector::VectorPlaneProject(To - P->GetActorLocation(), Hit.ImpactNormal);
+		P->SetActorLocation(P->GetActorLocation() + FVector(Rest.X, Rest.Y, 0.f), true, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+void UAegisFPRigComponent::UpdateLeg()
+{
+	const bool bShow = bMoveActive && RigData && RigData->ThighMesh && RigData->ShinMesh && Move.Foot.Num() > 1
+		&& MoveTime >= Move.Foot[0].Time && MoveTime <= Move.Foot.Last().Time;
+	if (bShow && !Thigh)
+	{
+		auto Make = [this](const TCHAR* Name, UStaticMesh* Mesh)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetOwner(), Name);
+			C->SetUsingAbsoluteLocation(true);
+			C->SetUsingAbsoluteRotation(true);
+			C->SetUsingAbsoluteScale(true);
+			C->SetupAttachment(GetOwner()->GetRootComponent());
+			C->RegisterComponent();
+			C->SetStaticMesh(Mesh);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetReceivesDecals(false);
+			C->SetCanEverAffectNavigation(false);
+			return C;
+		};
+		Thigh = Make(TEXT("FPThigh"), RigData->ThighMesh);
+		Shin = Make(TEXT("FPShin"), RigData->ShinMesh);
+	}
+	if (!Thigh || !Shin) { return; }
+	Thigh->SetVisibility(bShow);
+	Shin->SetVisibility(bShow);
+	const ACharacter* Me = Cast<ACharacter>(GetOwner());
+	if (!bShow || !Me) { return; }
+
+	// A frame on the floor under the eye, turned like the body (the view may look straight down).
+	const FQuat Flat = FRotator(0.f, Camera->GetComponentRotation().Yaw, 0.f).Quaternion();
+	FVector Floor = Camera->GetComponentLocation();
+	Floor.Z = Me->GetActorLocation().Z - Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FTransform Ground(Flat, Floor);
+	const ACharacter* Char = Cast<ACharacter>(MoveTarget.Get());
+	const USkeletalMeshComponent* Body = Char ? Char->GetMesh() : nullptr;
+	auto Sole = [&](const FAegisFPHandKey& K) -> FVector
+	{
+		const FName Bone = K.Bone.IsNone() ? Move.TargetBone : K.Bone;
+		if (K.Space == EAegisFPSpace::Target && Body && Body->GetBoneIndex(Bone) != INDEX_NONE)
+		{
+			return Body->GetBoneLocation(Bone) + Flat.RotateVector(K.Location);
+		}
+		return Ground.TransformPosition(K.Location);
+	};
+	int32 A = 0;
+	while (A + 2 < Move.Foot.Num() && Move.Foot[A + 1].Time <= MoveTime) { ++A; }
+	const FAegisFPHandKey& K0 = Move.Foot[A];
+	const FAegisFPHandKey& K1 = Move.Foot[A + 1];
+	const float U = FMath::Clamp((MoveTime - K0.Time) / FMath::Max(1e-4f, K1.Time - K0.Time), 0.f, 1.f);
+	// Down onto something: faster and faster until it hits (a smooth stop would look like a careful step).
+	const float S = K1.Curl > 1.5f ? U * U * U : FMath::SmoothStep(0.f, 1.f, U);
+	const FVector At = FMath::Lerp(Sole(K0), Sole(K1), S);
+
+	const float L1 = RigData->ThighLength, L2 = RigData->ShinLength;
+	const FVector Ankle = At + Flat.RotateVector(RigData->AnkleFromSole);
+	FVector Hip = Ground.TransformPosition(RigData->Hip);
+	FVector Dir = Ankle - Hip;
+	float Dist = static_cast<float>(Dir.Size());
+	Dir = Dist > 1.f ? Dir / Dist : FVector::DownVector;
+	const float Reach = (L1 + L2) * 0.985f;
+	if (Dist > Reach) { Hip = Ankle - Dir * Reach; Dist = Reach; }   // the hip goes with a long kick
+	Dist = FMath::Max(Dist, FMath::Abs(L1 - L2) + 4.f);
+	const float Along = (L1 * L1 - L2 * L2 + Dist * Dist) / (2.f * Dist);
+	const float Out = FMath::Sqrt(FMath::Max(0.f, L1 * L1 - Along * Along));
+	const FVector Front = Flat.RotateVector(FVector(1.f, 0.12f, 0.25f));
+	const FVector Pole = (Front - Dir * FVector::DotProduct(Front, Dir)).GetSafeNormal();
+	const FVector Knee = Hip + Dir * Along + Pole * Out;
+	const FVector ThighDir = (Knee - Hip).GetSafeNormal(), ShinDir = (Ankle - Knee).GetSafeNormal();
+	Thigh->SetWorldLocationAndRotation(Hip, FRotationMatrix::MakeFromXZ(ThighDir, Pole).ToQuat());
+	Shin->SetWorldLocationAndRotation(Knee, FRotationMatrix::MakeFromXZ(ShinDir, Flat.RotateVector(FVector(1.f, 0.f, 0.35f))).ToQuat());
 }
 
 void UAegisFPRigComponent::UpdateHeldPiece(float DeltaTime)
@@ -597,7 +711,7 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 				Enemy->SetExecutionBody(GetOwner()->GetActorLocation(), B.GetLocation(), B.Rotator());
 			}
 		}
-		if (bMoveActive) { TrackTarget(DeltaTime); }
+		if (bMoveActive) { UpdateFollow(DeltaTime); TrackTarget(DeltaTime); }
 		BladeOut = ScalarAt(Playing->Blade, T);
 	}
 	else

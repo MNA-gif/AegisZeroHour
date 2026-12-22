@@ -2,6 +2,7 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Environment/AegisSandstorm.h"
 #include "Data/AegisExplosiveData.h"
 #include "Environment/AegisBreakableProp.h"
 #include "AnimationRuntime.h"
@@ -881,6 +882,13 @@ float AAegisEnemyBase::GetStaggerTimeLeft() const
 	return IsStaggered() ? FMath::Max(0.f, static_cast<float>(StaggerEndTime - LocalTime)) : 0.f;
 }
 
+void AAegisEnemyBase::HoldForExecution(float Seconds)
+{
+	if (bDead || bBeingExecuted) { return; }
+	if (!bGloryStaggered) { BeginGloryStagger(); }
+	StaggerEndTime = FMath::Max(StaggerEndTime, LocalTime + Seconds);
+}
+
 void AAegisEnemyBase::ApplyStagger(float Duration)
 {
 	if (bDead || bGloryStaggered || bBeingExecuted || Duration <= 0.f || !EnemyData || !EnemyData->bCanBeStaggered)
@@ -1242,18 +1250,42 @@ void AAegisEnemyBase::SetExecutionBody(const FVector& ExecutorLocation, const FV
 {
 	USkeletalMeshComponent* SkelMesh = GetMesh();
 	if (bDead || !SkelMesh || !EnemyData || !bUsesCharacterMesh) { return; }
+	if (!bHeldInExecution) { ExecFrameYaw = (GetActorLocation() - ExecutorLocation).GetSafeNormal2D().Rotation().Yaw; }
 	bHeldInExecution = true;
-	const FQuat Frame = FRotator(0.f, (GetActorLocation() - ExecutorLocation).GetSafeNormal2D().Rotation().Yaw, 0.f).Quaternion();
+	const FQuat Frame = FRotator(0.f, ExecFrameYaw, 0.f).Quaternion();
 	const FQuat Q = Frame * Turn.Quaternion() * Frame.Inverse();
 	const FTransform Base = FTransform(FRotator(0.f, EnemyData->MeshYaw, 0.f), EnemyData->MeshOffset) * FTransform(GetActorQuat(), GetActorLocation());
 	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	SkelMesh->SetWorldLocationAndRotation(Feet + Q.RotateVector(Base.GetLocation() - Feet) + Frame.RotateVector(Offset), Q * Base.GetRotation());
 }
 
+bool AAegisEnemyBase::CanFallInExecution(bool bOnFace) const
+{
+	return bUsesCharacterMesh && EnemyData && GetMesh() && GetMesh()->GetAnimInstance() && (bOnFace ? EnemyData->GloryFallFaceMontage : EnemyData->GloryFallBackMontage);
+}
+
+bool AAegisEnemyBase::FallInExecution(bool bOnFace, float TimeToFloor)
+{
+	if (bDead || !CanFallInExecution(bOnFace)) { return false; }
+	UAnimMontage* Montage = bOnFace ? EnemyData->GloryFallFaceMontage : EnemyData->GloryFallBackMontage;
+	// The section "Floor" marks the moment the body lies; the rate brings it there in time.
+	const int32 Section = Montage->GetSectionIndex(TEXT("Floor"));
+	const float Lies = Section != INDEX_NONE ? Montage->GetAnimCompositeSection(Section).GetTime() : Montage->GetPlayLength();
+	// "Go" = where the animation really starts to tip over (some stand and sway for half a second first).
+	const int32 GoSection = Montage->GetSectionIndex(TEXT("Go"));
+	const float Go = GoSection != INDEX_NONE ? Montage->GetAnimCompositeSection(GoSection).GetTime() : 0.f;
+	GetMesh()->GetAnimInstance()->Montage_Play(Montage, FMath::Clamp((Lies - Go) / FMath::Max(0.05f, TimeToFloor), 0.3f, 6.f), EMontagePlayReturnType::MontageLength, Go);
+	ReactEndTime = LocalTime + 30.0;   // it stays down until it is dead
+	bDownInExecution = true;
+	return true;
+}
+
 void AAegisEnemyBase::AbortGloryKill()
 {
+	if (ReactEndTime > LocalTime && GetMesh() && GetMesh()->GetAnimInstance()) { GetMesh()->GetAnimInstance()->Montage_Stop(0.2f); }
 	bHeldInExecution = false;
 	bBeingExecuted = false;
+	bDownInExecution = false;
 	if (bUsesCharacterMesh && EnemyData && GetMesh()) { GetMesh()->SetRelativeLocationAndRotation(EnemyData->MeshOffset, FRotator(0.f, EnemyData->MeshYaw, 0.f)); }
 	bHasExecFacing = false;
 	ReactEndTime = -1.0;
@@ -1272,6 +1304,11 @@ bool AAegisEnemyBase::StartAttack(AActor* Target)
 	}
 	// Review 14.12 #5: a boss attack and the generic melee / ranged attack never run at the same time.
 	if (BossComp && BossComp->IsAttackAnimating())
+	{
+		return false;
+	}
+	// GDD 7.3: in the sandstorm nobody shoots at what is farther away than he can see.
+	if (EnemyData->bRangedAttack && FVector::Dist(GetActorLocation(), Target->GetActorLocation()) > AAegisSandstorm::GetSightLimit(GetWorld(), GetActorLocation()) * 1.1f)
 	{
 		return false;
 	}
@@ -2502,6 +2539,23 @@ void AAegisEnemyBase::StartRagdoll()
 		SkelMesh->SetPhysMaterialOverride(EnemyData->RagdollPhysMaterial);
 	}
 	StopHitReact();
+	if (bDownInExecution)
+	{
+		// Killed on the floor (GDD 19.9): it stays there. The animation lies a little inside the floor, so lift it out first.
+		if (KillBlowSpeed <= 0.f) { bLimpRagdoll = true; }
+		float Low = TNumericLimits<float>::Max();
+		for (const FBodyInstance* Bone : SkelMesh->Bodies)
+		{
+			if (Bone && Bone->IsValidBodyInstance()) { Low = FMath::Min(Low, static_cast<float>(Bone->GetBodyBounds().Min.Z)); }
+		}
+		const FVector Hip = SkelMesh->Bounds.Origin;
+		FHitResult Floor;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisRagdollFloor), false, this);
+		if (GetWorld()->LineTraceSingleByObjectType(Floor, Hip + FVector(0.f, 0.f, 60.f), Hip - FVector(0.f, 0.f, 200.f), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params) && Low < Floor.ImpactPoint.Z + 1.f)
+		{
+			SkelMesh->AddWorldOffset(FVector(0.f, 0.f, FMath::Min(45.f, Floor.ImpactPoint.Z + 1.f - Low)), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
 	SkelMesh->bBlendPhysics = true;
 	SkelMesh->SetAllBodiesSimulatePhysics(true);
 	SkelMesh->SetSimulatePhysics(true);

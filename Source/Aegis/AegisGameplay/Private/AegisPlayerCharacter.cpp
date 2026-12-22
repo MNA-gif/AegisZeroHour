@@ -393,6 +393,17 @@ void AAegisPlayerCharacter::SetExecutionLookPitch(float Pitch, float DeltaSecond
 	}
 }
 
+void AAegisPlayerCharacter::SetExecutionLookYaw(float Yaw, float DeltaSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && ExecMoveTime >= ExecMoveDuration)
+	{
+		FRotator R = PC->GetControlRotation().GetNormalized();
+		R.Yaw += FMath::FindDeltaAngleDegrees(R.Yaw, Yaw) * (1.f - FMath::Exp(-8.f * DeltaSeconds));
+		PC->SetControlRotation(R);
+	}
+}
+
 TArray<FKey> AAegisPlayerCharacter::GetControlKeys(EAegisControl Control, bool bGamepad) const
 {
 	const UInputAction* Action = nullptr;

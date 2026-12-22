@@ -45,6 +45,10 @@ enum class EAegisFPEvent : uint8
 	Grab,
 	/** The held piece is thrown away. */
 	Throw,
+	/** GDD §19.9: the target is thrown to the floor (Bone "Face" = on its face, else on its back; Strength = seconds until it lies). */
+	Fall,
+	/** GDD §19.9: the head is crushed (no piece left of it). */
+	Burst,
 };
 
 USTRUCT(BlueprintType)
@@ -125,6 +129,19 @@ struct FAegisFPMove
 	/** 0 = wrist blade in, 1 = out. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPScalarKey> Blade;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPEventKey> Events;
+
+	// ---- GDD §19.9: executions on the floor
+	/** 0 front, 1 back, 2 air; -1 = from the place in the list (index / 3). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor") int32 Direction = -1;
+	/** Free floor the body needs behind it (cm); the move is not chosen without it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor", meta = (ClampMin = "0", Units = "cm")) float FloorRoom = 0.f;
+	/** 0 = the player stays, 1 = it stands FollowDistance in front of FollowBone and looks at it (walks after the falling body). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor") TArray<FAegisFPScalarKey> Follow;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor", meta = (Units = "cm")) float FollowDistance = 45.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor") FName FollowBone = TEXT("head");
+	/** The player's right boot, shown between the first and the last key. Location = the sole, X forward / Y right / Z up in the
+	 *  player's flat view direction: Space Target = from the bone, any other = from the player's feet. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor") TArray<FAegisFPHandKey> Foot;
 };
 
 UCLASS(BlueprintType)
@@ -133,6 +150,18 @@ class AEGISGAMEPLAY_API UAegisFPRigData : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	// ---------- Leg (GDD §19.9: kicks and stomps) ----------
+
+	/** Thigh and shin with the boot: joint at the origin, +X along the bone, +Z to the front (setup_fp_leg.py). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg") TObjectPtr<class UStaticMesh> ThighMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg") TObjectPtr<class UStaticMesh> ShinMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg", meta = (ClampMin = "1", Units = "cm")) float ThighLength = 45.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg", meta = (ClampMin = "1", Units = "cm")) float ShinLength = 45.f;
+	/** Ankle seen from the sole (X forward, Z up). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg") FVector AnkleFromSole = FVector(-6.f, 0.f, 11.f);
+	/** Hip seen from the point under the eye on the floor (X forward, Y right, Z up). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leg") FVector Hip = FVector(-16.f, 11.f, 92.f);
+
 	// ---------- Arms ----------
 
 	/** Armored body whose arms are shown (head, legs and props are hidden by HiddenBones). */

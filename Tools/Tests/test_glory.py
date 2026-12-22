@@ -1,6 +1,7 @@
 # GDD §4.8 Glory Kill animations · PIE test of the animated executions: 3 directions (front / back / from the air) x
-# 3 variations (wrist blade, hydraulic fist, rifle stock) = 9 first-person moves (Tools/Content/fp_glory_moves.py).
-# Every move: runs 0.8 .. 1.1 s on the arms rig, lands its blows (the enemy flinches), kills with kill type GloryKill,
+# 3 variations = 9 first-person moves (Tools/Content/fp_glory_moves.py), and the six of GDD §19.9 (floor stomp, leg rip, both
+# arms, knee stomp, arm rip from behind, landing stomp; up to 1.95 s).
+# Every move: runs its time on the arms rig, lands its blows (the enemy flinches), kills with kill type GloryKill,
 # the player stays invulnerable, the look direction comes back; moves with a Gore key take the head / arm off.
 # The automatic choice: direction from where the player stands (front / behind / falling), never the same move twice.
 # Run in PIE on L_Test_Movement:  exec(open(r"<project>/Tools/Tests/test_glory.py", encoding="utf-8").read())
@@ -13,12 +14,21 @@ OUT = os.path.join(PROJECT, "Saved", "Tests", "glory_results.txt")
 ENEMY = "/Game/Aegis/Characters/Enemies/%s/BP_Enemy_%s"
 RESULTS = []
 NAMES = ["GK_Front_HeadRip", "GK_Front_ArmRip", "GK_Front_HydraulicFist", "GK_Back_Blade", "GK_Back_NeckTear", "GK_Back_Stock",
-         "GK_Air_Blade", "GK_Air_Fist", "GK_Air_Stock"]
+         "GK_Air_Blade", "GK_Air_Fist", "GK_Air_Stock",
+         "GK_Front_Stomp", "GK_Front_LegRip", "GK_Front_BothArms", "GK_Back_KneeStomp", "GK_Back_ArmRip", "GK_Air_Stomp"]
 # What each move must take off (fp_glory_moves.py Gore keys).
-SEVERS = {0: "head", 1: "upperarm_r", 2: "head", 4: "head", 7: "head"}
+SEVERS = {0: "head", 1: "upperarm_r", 2: "head", 4: "head", 7: "head", 9: "head", 10: "thigh_l", 11: "upperarm_l", 12: "head", 13: "upperarm_l", 14: "head"}
+ALSO = {10: "head", 11: "upperarm_r", 13: "head"}      # the second thing the move takes
+FALLS = {9, 10, 12, 14}                                # moves that throw the enemy on the floor
+ROLES = ["Rusher", "GlassCannon", "Support"] * 3 + ["Rusher", "GlassCannon", "Support", "GlassCannon", "Rusher", "Support"]
 # GDD 18.8: 0.8 .. 1.1 s per move; moves whose torn-off piece stays in the left hand for a while.
-TIMES = [1.1, 1.05, 0.9, 0.8, 1.0, 0.8, 0.8, 0.8, 0.8]
-HOLDS = {0, 1, 4}
+TIMES = [1.1, 1.05, 0.9, 0.8, 1.0, 0.8, 0.8, 0.8, 0.8, 1.8, 1.95, 1.5, 1.7, 1.35, 1.4]
+HOLDS = {0, 1, 4, 10, 11, 13}
+
+
+def direction(index):
+    """0 front, 1 behind, 2 from the air."""
+    return 0 if "_Front_" in NAMES[index] else 1 if "_Back_" in NAMES[index] else 2
 
 
 def check(name, ok, detail):
@@ -77,7 +87,7 @@ def wait(c, seconds):
 
 
 def run_move(c, index, role):
-    behind, air = index // 3 == 1, index // 3 == 2
+    behind, air = direction(index) == 1, direction(index) == 2
     c.console("aegis.GloryKill.Force %d" % index)
     e = c.staggered_enemy(role, behind, air)
     yield from wait(c, 0.1)
@@ -91,13 +101,17 @@ def run_move(c, index, role):
     ok = c.pawn.try_glory_kill()
     t0 = c.now()
     name, invulnerable, max_blade, max_time, held = "", False, 0.0, 0.0, False
-    while c.now() - t0 < 2.0:
+    mesh = e.get_editor_property("mesh")
+    stand, low = mesh.get_socket_location("head").z, 1e9
+    while c.now() - t0 < 3.0:
         if c.rig.is_playing_move():
             name = str(c.rig.get_move_name()) or name
             max_time = max(max_time, c.rig.get_move_time())
             held = held or c.rig.is_holding_piece()
             max_blade = max(max_blade, c.rig.get_blade_out())
             invulnerable = invulnerable or c.pawn.is_in_glory_kill()
+            if not e.is_dead():
+                low = min(low, mesh.get_socket_location("head").z)
         if not c.pawn.is_in_glory_kill() and c.now() - t0 > 0.2:
             break
         yield
@@ -117,6 +131,15 @@ def run_move(c, index, role):
         limbs = [str(x) for x in e.get_detached_limbs()]
         check(label + ": tears off %s" % SEVERS[index], SEVERS[index] in limbs and e.get_gore_cap_count() >= 1,
               "limbs %s, caps %d" % (limbs, e.get_gore_cap_count()))
+    if index in ALSO:
+        limbs = [str(x) for x in e.get_detached_limbs()]
+        check(label + ": takes off %s too" % ALSO[index], ALSO[index] in limbs, "limbs %s" % limbs)
+    if index in FALLS:
+        check(label + ": the enemy lies on the floor before it dies", stand - low > 75.0, "head sank %.0f cm" % (stand - low))
+        hip, t1 = 0.0, c.now()                                                  # 22.12.2026: the solver shot executed bodies 7 m up
+        while c.now() - t1 < 1.0:
+            hip = max(hip, mesh.get_socket_location("pelvis").z); yield
+        check(label + ": the body stays on the floor afterwards", hip < 75.0, "hip at most %.0f cm up" % hip)
     if index in HOLDS:
         check(label + ": the torn piece is held in the hand, then thrown", held and not c.rig.is_holding_piece(), "held %s, still %s" % (held, c.rig.is_holding_piece()))
     if not air:
@@ -133,13 +156,12 @@ def scenario(c):
     for e in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisEnemyBase):
         e.set_actor_location(V(-2800, -2500, 92), False, True)
     yield from wait(c, 0.3)
-    check("Rig: 9 glory kill moves", c.rig.is_rig_ready() and len(c.pawn.get_fp_rig_data().get_editor_property("glory_kills")) == 9
+    check("Rig: 15 glory kill moves", c.rig.is_rig_ready() and len(c.pawn.get_fp_rig_data().get_editor_property("glory_kills")) == 15
           if hasattr(c.pawn, "get_fp_rig_data") else c.rig.is_rig_ready(), "ready %s" % c.rig.is_rig_ready())
 
     # ---- every move on every enemy body type ----
-    roles = ["Rusher", "GlassCannon", "Support"]
-    for i in range(9):
-        yield from run_move(c, i, roles[i % 3])
+    for i in range(len(NAMES)):
+        yield from run_move(c, i, ROLES[i])
 
     # ---- the automatic choice: direction from the player's position, never the same move twice ----
     c.console("aegis.GloryKill.Force -1")
@@ -152,7 +174,7 @@ def scenario(c):
         c.pawn.try_glory_kill()
         yield
         picks.append(str(c.rig.get_move_name()))
-        yield from wait(c, 1.4)   # longer than the longest move (1.1 s)
+        yield from wait(c, 2.4)   # longer than the longest move (1.95 s)
         c.console("aegis.AI.Freeze 1")
         c.bury(e)
     front = all(p.startswith("GK_Front") for p in picks[:3])
@@ -169,7 +191,7 @@ def scenario(c):
     c.face(e, False)
     c.pawn.try_glory_kill()
     mag0, during, t0 = w.get_ammo_in_magazine(), None, c.now()
-    while c.now() - t0 < 2.0:
+    while c.now() - t0 < 3.0:
         unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_Fire", 1.0)   # trigger pressed during the kill, then held
         if c.pawn.is_in_glory_kill():
             during = w.get_ammo_in_magazine()

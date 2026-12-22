@@ -161,6 +161,9 @@ public:
 	/** Turns the control rotation to To in Time seconds (back from the execution). */
 	/** GDD §18.8: the execution camera follows the target bone up and down (bodies crouch and are pulled around). */
 	void SetExecutionLookPitch(float Pitch, float DeltaSeconds);
+	/** GDD §19.9: turn to a point and walk to it during an execution (the lunge is over by then). */
+	void SetExecutionLookYaw(float Yaw, float DeltaSeconds);
+	bool IsExecutionLungeOver() const { return ExecMoveTime >= ExecMoveDuration; }
 	/** GDD §19.6: keys bound to an action now (keyboard and mouse, or the gamepad ones), in the order of the mapping context. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Input") TArray<FKey> GetControlKeys(EAegisControl Control, bool bGamepad = false) const;
 	/** Short upper-case name for a key cap: "SHIFT", "LMB", "Q" (the engine's names are long and follow the editor language). */

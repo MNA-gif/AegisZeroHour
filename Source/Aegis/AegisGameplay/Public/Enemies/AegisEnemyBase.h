@@ -153,6 +153,8 @@ public:
 	/** Short stagger (slide kick, shock wave). Ignored by enemies that cannot stagger and during a glory stagger. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void ApplyStagger(float Duration);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsStaggered() const;
+	/** On his knees until the player executes him (GDD 7.3 Haddad); call it again to keep him there. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void HoldForExecution(float Seconds);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsGloryStaggered() const { return bGloryStaggered; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetStaggerTimeLeft() const;
 
@@ -176,6 +178,11 @@ public:
 	void FinishStealthTakedown(AActor* Executor);
 	/** GDD §18.7 / §18.8: moves the model with the executioner's hands (see FAegisFPMove::Body). */
 	void SetExecutionBody(const FVector& ExecutorLocation, const FVector& Offset, const FRotator& Turn);
+	/** GDD §19.9: thrown to the floor by the executor, lies after TimeToFloor seconds. False without a fall animation. */
+	bool FallInExecution(bool bOnFace, float TimeToFloor);
+	bool CanFallInExecution(bool bOnFace) const;
+	/** The head bursts into chunks and blood (point-blank Breacher, a stomp); no piece is left. */
+	void BurstHead(FVector Dir);
 	/** Where that bone is once the body stands upright in the executioner's grip (from the reference pose). */
 	FVector GetExecutionBonePoint(FName Bone) const;
 	/** The piece the last SeverLimb made (may be gone). */
@@ -315,8 +322,6 @@ protected:
 	void SetStaggerTag(bool bOn);
 	void Die(AActor* Killer, EAegisKillType KillType, bool bHeadshot = false);
 	void DetachHitLimbs();
-	/** GDD §19.1: the head breaks into pieces (no whole head flies off). */
-	void BurstHead(FVector Dir);
 	void ThrowChunks(const FVector& From, const FVector& Dir, int32 Chunks, float Speed, float ConeDegrees);
 	void DetachBlastLimbs();
 	UPROPERTY(Transient) TObjectPtr<const class UAegisExplosiveData> PendingBlast;
@@ -350,7 +355,10 @@ private:
 	bool bBeingExecuted = false;
 	/** A takedown victim sinks down instead of being thrown. */
 	bool bLimpRagdoll = false;
+	bool bDownInExecution = false;
 	bool bHeldInExecution = false;
+	/** View direction of the executor when it took hold: the body keeps it when the player walks past. */
+	float ExecFrameYaw = 0.f;
 	TWeakObjectPtr<class AAegisGib> LastGib;
 	/** Execution facing (yaw) the body turns to; flinch montage end (the stagger loop waits until then). */
 	bool bHasExecFacing = false;

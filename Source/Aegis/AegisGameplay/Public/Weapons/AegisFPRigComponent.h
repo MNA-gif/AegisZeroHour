@@ -103,6 +103,15 @@ private:
 	/** Pitch that keeps the target bone where the move wants it (Move.LookPitch below / above it). */
 	void TrackTarget(float DeltaTime);
 	bool bTrackLook = false;
+	/** GDD §19.9: walks after a body on the floor; the player's own boot. */
+	void UpdateFollow(float DeltaTime);
+	void UpdateLeg();
+	FVector FollowFrom = FVector::ZeroVector;
+	FVector FollowTo = FVector::ZeroVector;
+	float FollowYaw = 0.f;
+	bool bFollowing = false;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Thigh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shin;
 	void SolveArm(const FArm& Arm, const FTransform& TargetMesh, const FVector& PoleMesh, TArray<FTransform>& Local, const TArray<FTransform>& CS, float& OutError) const;
 	void ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const;
 
