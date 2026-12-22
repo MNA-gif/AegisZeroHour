@@ -69,6 +69,8 @@ protected:
 
 private:
 	void Night();
+	void HoldGun();
+	UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> GunHolder;
 	void PlaceCamera(const FRotator& Roll, float Up);
 
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<USpotLightComponent> DeckLight;

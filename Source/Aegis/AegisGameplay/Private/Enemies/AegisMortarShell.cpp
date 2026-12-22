@@ -126,12 +126,12 @@ void AAegisMortarShell::Explode()
 		}
 		else if (const UAegisExplosiveData* Own = FX->OwnBlast.LoadSynchronous())
 		{
-			// Orange attacks burn as fire; other colours (ice, plasma) push the fire towards their own hue.
+			// Orange attacks burn as fire; other colours (ice, plasma) burn in their own hue (squared: pale colours stay visible as a colour).
 			const float Top = FMath::Max3(Tint.R, Tint.G, Tint.B);
 			const FLinearColor Hue = Top > 0.f ? Tint * (1.f / Top) : FLinearColor::White;
 			const bool bFireLike = Hue.R >= Hue.G && Hue.G >= Hue.B;
 			AAegisFireballFX::SpawnFireball(GetWorld(), Own, GetActorLocation() + FVector(0.f, 0.f, 50.f), Radius / FX->OwnBlastRadius,
-				bFireLike ? FLinearColor::White : FLinearColor(Hue.R * 0.6f, Hue.G * 1.4f, Hue.B * 5.f));
+				bFireLike ? FLinearColor::White : FLinearColor(Hue.R * Hue.R * 0.9f, Hue.G * Hue.G * 0.9f, Hue.B * Hue.B * 0.9f));
 		}
 		if (FX->BlastSound) { UGameplayStatics::PlaySoundAtLocation(this, FX->BlastSound, GetActorLocation(), FX->BlastVolume); }
 		UAegisFireData* OwnLook = (bLeavesFire && !FX->FireSystem) ? FX->OwnFire.LoadSynchronous() : nullptr;

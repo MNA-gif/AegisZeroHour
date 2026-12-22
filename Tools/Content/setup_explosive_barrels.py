@@ -92,9 +92,10 @@ float heat = saturate(0.92 - Age * 1.35 + (0.46 - boil) * 1.5 + (0.30 - r) * 0.5
 float3 fire = lerp(float3(0.10, 0.006, 0.0), float3(1.0, 0.16, 0.015), smoothstep(0.05, 0.45, heat));
 fire = lerp(fire, float3(1.0, 0.62, 0.20), smoothstep(0.45, 0.8, heat));
 fire = lerp(fire, float3(1.0, 0.92, 0.70), smoothstep(0.8, 1.0, heat));
+if (min(Tint.r, min(Tint.g, Tint.b)) < 0.98) { fire = dot(fire, float3(0.32, 0.55, 0.13)); }   // plasma, ice: one hue, never white
 float glow = pow(heat, 2.2) * Intensity;
 float3 smoke = float3(0.020, 0.018, 0.017) * (0.5 + 0.9 * (1.0 - boil));
-float a = body * (1.0 - smoothstep(0.55, 1.0, Age)) * Fade;
+float a = body * (1.0 - smoothstep(0.55, 1.0, Age)) * Fade * smoothstep(70.0, 480.0, Dist);   // not in front of the player's eyes
 return float4((fire * glow * Tint + smoke * (1.0 - heat)) * a, a * lerp(0.92, 0.75, heat));
 """
 
@@ -107,7 +108,7 @@ def fireball_material():
     uv = node(m, unreal.MaterialExpressionTextureCoordinate, -900, -100)
     fade = node(m, unreal.MaterialExpressionDepthFade, -900, 300, fade_distance_default=60.0)
     c = custom(m, -500, 0, FIREBALL, [("UV", uv), ("Seed", sparam(m, "Seed", 0.0, -900, 0)), ("Age", sparam(m, "Age", 0.0, -900, 100)),
-                                      ("Intensity", sparam(m, "Intensity", 9.0, -900, 200)), ("Fade", fade), ("Tint", vparam(m, "Tint", (1.0, 1.0, 1.0), -900, 400))], unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+                                      ("Intensity", sparam(m, "Intensity", 9.0, -900, 200)), ("Fade", fade), ("Dist", node(m, unreal.MaterialExpressionPixelDepth, -900, 500)), ("Tint", vparam(m, "Tint", (1.0, 1.0, 1.0), -900, 400))], unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     rgb = node(m, unreal.MaterialExpressionComponentMask, -250, -40, r=True, g=True, b=True, a=False)
     al = node(m, unreal.MaterialExpressionComponentMask, -250, 80, r=False, g=False, b=False, a=True)
     MEL.connect_material_expressions(c, "", rgb, "")

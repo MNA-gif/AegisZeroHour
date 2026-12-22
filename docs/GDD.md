@@ -1490,7 +1490,7 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**.
 ### 19.2 Düşman okunabilirliği [ZORUNLU]
 - Düşman modelinin tamamını boyayan renkler kaldırılır (vurulunca beyaz, saldırıdan önce sarı).
 - Saldırı uyarısı: silahın ya da vuran elin ucunda kısa, küçük, **sarı bir mercek parlaması** (0,25–0,35 sn). Göze batmaz.
-- §5.2'deki "telegraph" kuralının süresi değişmez, yalnızca görüntüsü değişir. Glory Kill işareti (§18.8) kalır.
+- §5.2'deki "telegraph" kuralının süresi değişmez, yalnızca görüntüsü değişir. Glory Kill işareti (§18.8) kalır; sendeleyen düşmanın gövdesi turuncuya boyanmaz (22.12.2026).
 
 ### 19.3 Ragdoll [ZORUNLU]
 - Ceset hiçbir durumda havada donmaz: fizik ancak vücut yerde ve durgunken kapanır; kapanırken konum değişmez (ışınlanma yok).

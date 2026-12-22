@@ -241,8 +241,8 @@ def boat_data():
     S_ = lambda n: L("/Game/Aegis/Audio/SFX/Ch3/SFX_" + n); U = "/Game/Aegis/Audio/UI/SFX_UI_"
     # Boat space: bow +x, deck z 136, cabin x -60..330. Wide, stern, Emre, inside the cabin (visor), Emre again, wide.
     shots = [shot(0.0, (-3100, -1900, 620), (-1900, -1500, 420), (300, 0, 200), (200, 0, 180), 58, 0.15), shot(4.6, (-1180, 210, 300), (-1010, 170, 285), (-300, 0, 215), (-250, 20, 225), 60, 0.8),
-             shot(6.8, (-300, -150, 262), (-318, -112, 268), (-440, 50, 236), (-430, 50, 262), 52, 0.95), shot(12.4, (95, 60, 292), (120, 40, 290), (900, -30, 255), (900, 10, 262), 70, 0.9),
-             shot(24.2, (60, 20, 292), (20, 10, 290), (-470, 40, 232), (-470, 40, 232), 56, 0.9), shot(28.2, (-1500, 1300, 420), (-3200, 1900, 900), (100, 0, 180), (700, 0, 260), 58, 0.1)]
+             shot(6.8, (-285, -215, 268), (-300, -180, 272), (-400, 60, 262), (-395, 60, 268), 54, 0.95), shot(12.4, (352, 40, 318), (372, 26, 316), (1500, -30, 225), (1500, 10, 232), 70, 0.9),
+             shot(24.2, (-150, -70, 292), (-190, -55, 288), (-470, 40, 278), (-470, 40, 280), 48, 0.95), shot(28.2, (-1500, 1300, 420), (-3200, 1900, 900), (100, 0, 180), (700, 0, 260), 58, 0.1)]
     lines = [line(8.9, "Emre", "(Gülüyor) Abi şuna bak! Yer çekimi yok bunda resmen!", 3.0), line(24.8, "Emre", "Bir şey mi var abi?", 2.0), line(27.4, "Kaelen", "Yok. Dinlen.", 2.4)]
     fill(da_of("/Game/Aegis/Data/Story", "DA_BoatScene_Ch3", unreal.AegisBoatSceneData), boat_mesh=L(DIG + "/SM_Boat_Attack"), sea_mesh=L(DIG + "/SM_Night_Sea"), sea_material=L(DIG + "/M_NightSea"), gun_mesh=L("/Game/Aegis/Weapons/Vektor/SM_Vektor"),
          bottle_mesh=L(DIG + "/SM_Bottle"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=inst(DIG, "MI_SunBeam_Vektor", L(DIG + "/M_SunBeam"), dict(Power=0.13, Soft=3.6), dict(Color=(0.35, 0.55, 1.0))), emre_class=L("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class(),

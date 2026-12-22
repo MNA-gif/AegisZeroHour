@@ -206,9 +206,22 @@ void AAegisBoatScene::Night()
 			if (M->GetBoneIndex(Data->HandBone) == INDEX_NONE) { continue; }
 			Gun->AttachToComponent(M, FAttachmentTransformRules::KeepRelativeTransform, Data->HandBone);
 			Gun->SetRelativeTransform(Data->GunInHand);
+			GunHolder = M;
 			break;
 		}
 	}
+}
+
+void AAegisBoatScene::HoldGun()
+{
+	// The grip sits in the right hand and the hand guard in the left one, whatever the pose does.
+	if (!GunHolder || GunHolder->GetBoneIndex(Data->OtherHandBone) == INDEX_NONE) { return; }
+	const FVector R = GunHolder->GetSocketLocation(Data->HandBone), L = GunHolder->GetSocketLocation(Data->OtherHandBone);
+	const FVector Hold = (Data->GunGuard - Data->GunGrip).GetSafeNormal(), Want = (L - R).GetSafeNormal();
+	if (Want.IsNearlyZero()) { return; }
+	const FQuat Base = FRotationMatrix::MakeFromYZ(Want, FVector::UpVector).ToQuat();
+	const FQuat Q = FQuat::FindBetweenNormals(Base.RotateVector(Hold), Want) * Base;
+	Gun->SetWorldLocationAndRotation(R - Q.RotateVector(Data->GunGrip), Q);
 }
 
 void AAegisBoatScene::PlaceCamera(const FRotator& Roll, float Up)
@@ -273,16 +286,20 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 	// Emre lifts a bottle with the pull of the Vektor and lets it fall.
 	const float Rise = Ease((Clock - Data->BottleUp) / 1.1f) * (1.f - FMath::Square(FMath::Clamp((Clock - Data->BottleDown) / 0.32f, 0.f, 1.f)));
 	const bool bLift = Clock >= Data->BottleUp && Clock < Data->BottleDown;
-	Bottle->SetRelativeLocation(Data->BottleAt + FVector(0.f, 5.f * FMath::Sin(Clock * 2.1f), Data->BottleRise * Rise + 4.f * FMath::Sin(Clock * 3.3f) * Rise));
+	HoldGun();
+	// It floats up into the line of the barrel, wherever his hands hold the gun.
+	FVector High = Data->BottleAt + FVector(0.f, 0.f, Data->BottleRise);
+	if (GunHolder) { High = Hull->GetComponentTransform().InverseTransformPosition(Gun->GetComponentTransform().TransformPosition(FVector(0.f, Data->BottleAhead, 0.f)) + FVector(0.f, 0.f, Data->BottleRise * 0.7f)); }
+	Bottle->SetRelativeLocation(FMath::Lerp(Data->BottleAt, High + FVector(0.f, 5.f * FMath::Sin(Clock * 2.1f), 4.f * FMath::Sin(Clock * 3.3f)), Rise));
 	Bottle->SetRelativeRotation(FRotator(24.f * FMath::Sin(Clock * 1.4f) * Rise, Clock * 95.f * Rise, 18.f * Rise));
 	if (bLift && !bPulse && Data->PulseSound) { UGameplayStatics::PlaySound2D(this, Data->PulseSound, 0.7f); }
 	bPulse = bLift;
 	Beam->SetVisibility(bLift);
-	PulseLight->SetIntensity(bLift ? 7.f + 2.f * FMath::Sin(Clock * 31.f) : 0.f);
+	PulseLight->SetIntensity(bLift ? 26.f + 6.f * FMath::Sin(Clock * 31.f) : 0.f);
 	PulseLight->SetWorldLocation(Bottle->GetComponentLocation() + FVector(0.f, 0.f, 20.f));
 	if (bLift)
 	{
-		const FVector Muzzle = Gun->Bounds.Origin, To = Bottle->GetComponentLocation() + FVector(0.f, 0.f, 12.f);
+		const FVector Muzzle = Gun->GetComponentTransform().TransformPosition(Data->GunMuzzle), To = Bottle->GetComponentLocation() + FVector(0.f, 0.f, 12.f);
 		Beam->SetWorldLocationAndRotation(Muzzle, (To - Muzzle).Rotation());
 		Beam->SetWorldScale3D(FVector(FVector::Dist(Muzzle, To) / 100.f, 0.05f, 0.05f));
 	}

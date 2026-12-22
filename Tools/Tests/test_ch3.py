@@ -239,10 +239,18 @@ def s_mirrors(c):
 
 def s_defence(c):
     d = c.of(unreal.AegisServerDefense)[0]; term = c.one("Z4_ServerTerminal"); c.console("aegis.God 1"); c.console("aegis.AI.Freeze 1")
-    c.place(29250, 150, 5, 0); emre(c).set_actor_location(V(29250, 0, 110), False, True)
-    yield from until(c, lambda: d.is_running(), 9.0)
+    # The worst case: Emre is left behind in the canyon camp and an enemy fights next to the terminal. The chapter must go on by itself.
+    foe = [e for e in c.of(unreal.AegisEnemyBase) if not e.is_dead() and not e.get_boss()][0]; back = foe.get_actor_location()
+    foe.set_actor_location(term.get_actor_location() + V(-600, 500, 100), False, True); foe.get_detection().force_combat() if hasattr(foe.get_detection(), "force_combat") else unreal.AegisDamageLibrary.apply_damage(c.pawn, foe, 1.0, unreal.GameplayTag(), None)
+    c.place(29250, 150, 5, 0); emre(c).set_actor_location(V(1500, 0, 200), False, True); t0 = c.now()
+    yield from until(c, lambda: term.is_hacking(), 25.0); there = c.now() - t0; blocked = term.is_blocked()
+    yield from until(c, lambda: d.is_running(), 30.0)
+    check("Emre comes to the terminal from anywhere and hacks on, slower, with an enemy next to it", d.is_running() and there < 20.0, "hacking after %.1f s, slowed by the enemy %s, done after %.1f s" % (there, blocked, c.now() - t0))
+    foe.set_actor_location(back, False, True)
     ar = c.one("Siege_Director")
-    check("Emre's hack starts the download and the siege", d.is_running() and ar.get_state() == AS.ACTIVE, "running %s arena %s" % (d.is_running(), ar.get_state()))
+    near = [(e.get_name(), round(e.get_distance_to(term) / 100.0)) for e in c.of(unreal.AegisEnemyBase) if not e.is_dead() and e.get_distance_to(term) < 4000.0]
+    check("Emre's hack starts the download and the siege", d.is_running() and ar.get_state() == AS.ACTIVE, "running %s arena %s, emre %s, %.0f cm from the terminal, player %s, enemies near %s"
+          % (d.is_running(), ar.get_state(), emre(c).get_actor_location().to_tuple(), emre(c).get_distance_to(term), c.pawn.get_actor_location().to_tuple(), near))
     p0 = d.get_progress(); yield from wait(c, 2.0); p1 = d.get_progress()
     check("The download takes three minutes", 0.007 < p1 - p0 < 0.016, "%.4f in 2 s" % (p1 - p0))
     tw = c.of(unreal.AegisServerTower)[0]; en = [e for e in c.of(unreal.AegisEnemyBase) if not e.is_dead()][0]

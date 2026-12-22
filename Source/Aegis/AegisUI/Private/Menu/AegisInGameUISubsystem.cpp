@@ -173,7 +173,7 @@ void UAegisInGameUISubsystem::ShowKeyHint(const FText& Title, const FText& Line,
 	const TArray<FKey> Keys = Player ? Player->GetControlKeys(EAegisControl::Chrono) : TArray<FKey>();
 	if (Keys.Num() == 0 || !GEngine || !GEngine->GameViewport) { return; }
 	RemoveWidget(HintHolder);
-	HintHolder = SNew(SBox).Visibility(EVisibility::HitTestInvisible).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 330.f, 0.f, 0.f))
+	HintHolder = SNew(SBox).Visibility(EVisibility::HitTestInvisible).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 210.f, 0.f, 0.f))
 		[SAssignNew(Hint, SAegisKeyHint).Key(AAegisPlayerCharacter::GetKeyLabel(Keys[0])).Title(Title).Line(Line).Seconds(Seconds)];
 	GEngine->GameViewport->AddViewportWidgetContent(HintHolder.ToSharedRef(), 21);
 	AegisUI::PlaySound(PC, AegisUI::ESound::Change);

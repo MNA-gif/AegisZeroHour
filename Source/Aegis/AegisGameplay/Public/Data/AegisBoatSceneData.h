@@ -63,9 +63,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> VisorTickSound;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FVector EmreAt = FVector(-470.f, 40.f, 136.f);
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float EmreYaw = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float EmreYaw = -75.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FName HandBone = TEXT("hand_r");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FName OtherHandBone = TEXT("hand_l");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FTransform GunInHand;
+	/** Places on the gun model (barrel +Y): pistol grip, hand guard, muzzle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FVector GunGrip = FVector(0.f, -16.f, -5.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FVector GunGuard = FVector(0.f, 13.f, -4.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FVector GunMuzzle = FVector(0.f, 53.f, 2.4f);
+	/** How far in front of the gun's origin the bottle floats (gun model space: the hand scales the gun up). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float BottleAhead = 88.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") FVector BottleAt = FVector(-330.f, 60.f, 200.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float BottleRise = 95.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float Speed = 1500.f;
@@ -73,7 +80,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float PitchDegrees = 4.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boat") float Heave = 60.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float MoonIntensity = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float MoonIntensity = 1.9f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") FLinearColor MoonColor = FLinearColor(0.42f, 0.56f, 1.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") FRotator MoonAngle = FRotator(-28.f, 158.f, 0.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float FogDensity = 0.03f;

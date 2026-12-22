@@ -2968,7 +2968,8 @@ void AAegisEnemyBase::UpdateLook()
 		// On a character model the state shows as a glowing overlay; none in the normal state.
 		if (bUsesCharacterMesh && GetMesh())
 		{
-			bStateOverlayWanted = OverlayMaterial && !bDead && !bBeingExecuted && Glow > 0.f;   // GDD §19.2: no tint for hits, attacks or a plain stagger
+			// GDD §19.2: no tint over the whole body for hits, attacks or a stagger; the execution mark over the head shows the glory kill (§18.8).
+			bStateOverlayWanted = OverlayMaterial && !bDead && !bBeingExecuted && !bGloryStaggered && Glow > 0.f;
 			RefreshOverlay();
 		}
 	}

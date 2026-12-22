@@ -17,7 +17,7 @@ Format per entry: date · name · Done / Next / Problems.
 9. [done] Ch2 start: glacier (§19.8)
 10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
 11. [done, DLSS waits for its installer] NVIDIA DLSS + Reflex (§19.10)
-12. [built, last test runs open] Chapter 3 "Red Temple" complete (§7.3, §19.11)
+12. [done] Chapter 3 "Red Temple" complete (§7.3, §19.11)
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
@@ -31,8 +31,9 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 - **Own models:** canyon, temple and dig kits (`Tools/Content/Models/Desert`), own HL-07 Vektor (`Models/Weapons/build_vektor.py`), sand and stone materials, sandstorm (`DA_Air_Ch3`), roof map.
 - **Rourke Haddad, Drill Colossus:** three phases (drill and waves, under the sand, open cockpit). He breaks out of the sand overheated and stands still: that is the time to run round to the two coolers on his back. The pilot is silenced by hand.
 - **Emre** hacks, never stays locked out of a room, is quiet in cutscenes and is never drawn inside the camera.
-- **Map border:** 220 invisible walls.
-- **Fixed on the way, all chapters:** bare white balls on enemies whose armour broke (now an ember), fires without data burned with the engine's 5000 cd light, a new weapon goes into the hands at once.
+- **Map border:** 202 invisible walls.
+- **Boat scene:** Emre holds the Vektor in both hands, the beam starts at the muzzle and carries the bottle in front of him, his face is in the picture.
+- **Fixed on the way, all chapters:** a staggered enemy is no longer painted orange (the execution mark over the head stays), the Chrono card no longer covers the subtitles, a plasma or ice blast at the player's feet no longer whites out the screen, bare white balls on enemies whose armour broke (now an ember), fires without data burned with the engine's 5000 cd light, a new weapon goes into the hands at once.
 
 **Tested (PIE):** see the numbers in the commits; bot `ch3play` plays both ways with real input.
 
