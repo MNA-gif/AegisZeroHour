@@ -128,7 +128,7 @@ def light_mats():
     g = Mat(DIR, "M_SunBeam", blend=A_, shading=U_, two_sided=True); N_ = g.node
     c = g.code(BEAM, F3, dict(WP=N_(unreal.MaterialExpressionWorldPosition), Nrm=N_(unreal.MaterialExpressionVertexNormalWS), Cam=N_(unreal.MaterialExpressionCameraVectorWS), T=N_(unreal.MaterialExpressionTime), Depth=N_(unreal.MaterialExpressionPixelDepth),
                               Color=g.vector("Color", (1.0, 0.66, 0.26, 1)), Soft=g.scalar("Soft", 2.6), Power=g.scalar("Power", 0.5)))
-    g.out(c, P.MP_EMISSIVE_COLOR); b = g.done(); inst(DIR, "MI_SunBeam_Mirror", b, dict(Power=1.6, Soft=1.6)); inst(DIR, "MI_SunBeam_Shaft", b, dict(Power=0.055, Soft=2.4))
+    g.out(c, P.MP_EMISSIVE_COLOR); b = g.done(); inst(DIR, "MI_SunBeam_Mirror", b, dict(Power=0.62, Soft=2.6)); inst(DIR, "MI_SunBeam_Shaft", b, dict(Power=0.055, Soft=2.4))
     g = Mat(DIR, "M_Hologram", blend=A_, shading=U_, two_sided=True); N_ = g.node
     c = g.code(HOLO, F3, dict(WP=N_(unreal.MaterialExpressionWorldPosition), Nrm=N_(unreal.MaterialExpressionVertexNormalWS), Cam=N_(unreal.MaterialExpressionCameraVectorWS), T=N_(unreal.MaterialExpressionTime),
                               Color=g.vector("Color", (0.22, 0.62, 1.0, 1)), Power=g.scalar("Power", 1.6), Bad=g.scalar("Bad", 0.15)))

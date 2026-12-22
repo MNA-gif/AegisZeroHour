@@ -1892,6 +1892,7 @@ float AAegisEnemyBase::GetDamageTakenMultiplierFrom(const AActor* Source) const
 
 void AAegisEnemyBase::SetExternalDamageMultiplier(const UObject* Key, float Mult) { ExternalMultipliers.Add(Key, Mult); }
 void AAegisEnemyBase::ClearExternalDamageMultiplier(const UObject* Key) { ExternalMultipliers.Remove(Key); }
+void AAegisEnemyBase::ClearExternalDamageMultipliers() { ExternalMultipliers.Reset(); }
 
 float AAegisEnemyBase::HealHealth(float Amount)
 {

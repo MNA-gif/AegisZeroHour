@@ -958,6 +958,7 @@ void AAegisCompanion::MoveToHack(const FVector& Where)
 {
 	TaskSpot = Where;
 	bHaveTaskSpot = true;
+	TaskNearest = MAX_flt;
 	if (Mode == EAegisEmreMode::Revive || Mode == EAegisEmreMode::Supply)
 	{
 		bResumeTask = true;   // after the revive / throw he goes back to the terminal
@@ -1012,6 +1013,24 @@ void AAegisCompanion::Tick(float Dt)
 	if (Mode == EAegisEmreMode::Supply) { UpdatePose(); return; }
 
 	if (!bFollowing) { Mode = EAegisEmreMode::Task; }
+	if (Mode == EAegisEmreMode::Task && bHaveTaskSpot)
+	{
+		// A closed door or a gap on the way to the terminal: after 8 s without getting closer he appears next to the player
+		// (who stands in the right room) and walks from there, or the chapter could not go on.
+		const float Left = FVector::Dist2D(GetActorLocation(), TaskSpot);
+		if (Left < TaskNearest - 50.f) { TaskNearest = Left; TaskNearestAt = Now; }
+		else if (Left < 250.f) { TaskNearestAt = Now; }
+		else if (Now - TaskNearestAt > 8.0)
+		{
+			TaskNearestAt = Now;
+			const AAegisPlayerCharacter* P = GetPlayer();
+			if (P && FVector::Dist2D(P->GetActorLocation(), TaskSpot) < Left && TeleportNearPlayer())
+			{
+				TaskNearest = MAX_flt;
+				MoveToHack(TaskSpot);
+			}
+		}
+	}
 	else { Mode = bCombat ? EAegisEmreMode::Combat : EAegisEmreMode::Follow; }
 	if (bCombat && bFollowing)
 	{

@@ -45,6 +45,7 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> Fallback;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Loot") TObjectPtr<UPointLightComponent> Light;
 
 private:

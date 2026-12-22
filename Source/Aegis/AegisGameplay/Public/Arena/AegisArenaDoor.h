@@ -32,6 +32,8 @@ public:
 
 	/** Open before the arena starts (entry door) or closed (exit door). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Arena") bool bOpenAtStart = true;
+	/** Seconds to open or close for a door that belongs to no arena (0 = at once). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Arena") float OwnMoveTime = 0.f;
 
 protected:
 	virtual void BeginPlay() override;

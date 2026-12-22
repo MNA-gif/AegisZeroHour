@@ -61,7 +61,7 @@ void AAegisArenaDoor::SetOpen(bool bOpen, bool bInstant)
 {
 	bTargetOpen = bOpen;
 	bStateSet = true;
-	const float MoveTime = Data ? Data->DoorMoveTime : 0.f;
+	const float MoveTime = Data ? Data->DoorMoveTime : OwnMoveTime;
 	if (bInstant || MoveTime <= 0.f)
 	{
 		OpenAlpha = bOpen ? 1.f : 0.f;
@@ -77,7 +77,7 @@ void AAegisArenaDoor::SetOpen(bool bOpen, bool bInstant)
 void AAegisArenaDoor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	const float MoveTime = Data ? FMath::Max(Data->DoorMoveTime, KINDA_SMALL_NUMBER) : KINDA_SMALL_NUMBER;
+	const float MoveTime = FMath::Max(Data ? Data->DoorMoveTime : OwnMoveTime, KINDA_SMALL_NUMBER);
 	OpenAlpha = FMath::FInterpConstantTo(OpenAlpha, bTargetOpen ? 1.f : 0.f, DeltaSeconds, 1.f / MoveTime);
 	ApplyAlpha();
 	if (OpenAlpha == (bTargetOpen ? 1.f : 0.f))

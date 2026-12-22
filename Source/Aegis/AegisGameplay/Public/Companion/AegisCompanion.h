@@ -182,6 +182,8 @@ protected:
 	bool bEmpThrown = false;
 	bool bResumeTask = false;
 	bool bHaveTaskSpot = false;
+	float TaskNearest = MAX_flt;
+	double TaskNearestAt = 0.0;
 	FVector TaskSpot = FVector::ZeroVector;
 	float LastPlayerHealthFrac = 1.f;
 

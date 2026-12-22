@@ -33,10 +33,7 @@ AAegisPickup::AAegisPickup()
 	Mesh->SetCastShadow(false);
 	Mesh->SetVisibility(false);   // until InitPickup: the bare 1 m sphere was on screen for a frame at every drop
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (Sphere.Succeeded())
-	{
-		Mesh->SetStaticMesh(Sphere.Object);
-	}
+	Fallback = Sphere.Object;      // only for a loot type without a model
 }
 
 FGameplayTag AAegisPickup::TagFor(EAegisLootType Type)
@@ -99,6 +96,7 @@ void AAegisPickup::InitPickup(EAegisLootType InType, const UAegisLootTuning* InT
 		Light->SetVisibility(Tuning->LightIntensity > 0.f);
 		return;
 	}
+	Mesh->SetStaticMesh(Fallback);
 	Mesh->SetRelativeScale3D(FVector(Look.Scale));
 	if (Tuning->GrayboxMaterial)
 	{

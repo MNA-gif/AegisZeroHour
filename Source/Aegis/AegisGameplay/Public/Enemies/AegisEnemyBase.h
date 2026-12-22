@@ -251,6 +251,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetDamageTakenMultiplierFrom(const AActor* Source) const;
 	void SetExternalDamageMultiplier(const UObject* Key, float Mult);
 	void ClearExternalDamageMultiplier(const UObject* Key);
+	void ClearExternalDamageMultipliers();
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") float HealHealth(float Amount);
 	/** Buried: hidden, cannot be hit or attack, does not move (Sand Hunter ambush, Sand Claw tunnel). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsBuried() const { return bBuried; }

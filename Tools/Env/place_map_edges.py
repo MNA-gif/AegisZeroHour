@@ -19,6 +19,10 @@ SETUP = {
     "L_Ch2_WhiteSilence": dict(margin=2, gap=5, z=(-3800, 4200), floors=range(-3000, 1500, 300), cut=[],
                                # Turbine gallery: its jump gaps are wider than the gap that is closed (walls stood in the jumps once).
                                add=[(18200, -2100, 23800, 2100)]),
+    # The boat of the last scene lies 2.5 km away and is no place to walk.
+    "L_Ch3_CrimsonTemple": dict(margin=1, gap=5, z=(-2600, 5400), floors=range(-900, 2100, 300), add=[], far=-50000,
+                                # Inside the cliff beside the temple front (the bot and a priest got in there once, 22.12.2026).
+                                cut=[(15850, -7000, 18250, -1550), (15850, 1550, 18250, 7000)]),
 }
 CLASSES = ("AegisPickup", "AegisWeaponPickup", "AegisStash", "AegisWorkbench", "AegisCheckpoint", "AegisHackTerminal", "AegisFuseBox", "AegisStoryTrigger",
            "AegisArenaSpawnPoint", "AegisEnemyBase", "AegisPerchPoint", "AegisObjectiveMarker", "AegisElevator", "AegisChapterExit", "PlayerStart")
@@ -105,7 +109,7 @@ def run(preview=False):
         for k in CLASSES:
             t = getattr(unreal, k, None)
             hit = hit or (t is not None and isinstance(a, t))
-        if hit:
+        if hit and a.get_actor_location().x > S.get("far", -1.0e9):
             pts.append(a.get_actor_location())
     x0, x1 = min(p.x for p in pts) - 4000, max(p.x for p in pts) + 4000
     y0, y1 = min(p.y for p in pts) - 4000, max(p.y for p in pts) + 4000

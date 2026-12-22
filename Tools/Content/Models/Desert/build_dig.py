@@ -260,8 +260,35 @@ def vault():
     p = Part("SM_Beam_Tube", M); p.tube((0, 0, 0), (100, 0, 0), 50, "Glow", 20); keep(p, angle=60, uv=0)
 
 
+def door(name, W, H, T=70.0):
+    """Blast door slab, W wide (y), H high, built at full size and scaled into the 100 cm cube that AAegisArenaDoor stretches again."""
+    p = Part(name, M); w, h = W / 2, H / 2; B = lambda y0, y1, z0, z1, x, m, r=0.0: [p.box((s * x / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x, y1 - y0, z1 - z0), m, 0, 0, r) for s in (-1, 1)]
+    p.box((0, 0, 0), (30, W, H), "Steel")
+    B(-w, -w + 46, -h, h, T / 2, "Steel"); B(w - 46, w, -h, h, T / 2, "Steel"); B(-w, w, h - 44, h, T / 2, "Steel"); B(-w, w, -h, -h + 60, T / 2, "Steel"); B(-13, 13, -h, h, T / 2 - 4, "Steel")
+    n = max(2, round(H / 190))
+    for k in range(1, n):
+        z = lerp(-h, h, k / n); B(-w, w, z - 13, z + 13, T / 2 - 6, "Steel")
+    for k in range(n):                                                          # painted plates in the frame, worn, with bolts
+        z0, z1 = lerp(-h, h, k / n) + 26, lerp(-h, h, (k + 1) / n) - 26
+        if k == 0: z0 += 40
+        if k == n - 1: z1 -= 26
+        for a, b in ((-w + 62, -26), (26, w - 62)):
+            B(a, b, z0, z1, 23, "Paint")
+            for y in (a + 14, b - 14):
+                for z in (z0 + 14, z1 - 14):
+                    for s in (-1, 1): p.tube((s * 22, y, z), (s * 27, y, z), 5, "Steel", 6)
+    R = min(W, H) * 0.17
+    for s in (-1, 1):                                                           # lock wheel over the seam, light strips beside it
+        p.tube((s * 20, 0, 0), (s * (T / 2 - 1), 0, 0), R, "Steel", 28); p.tube((s * (T / 2 - 1), 0, 0), (s * (T / 2), 0, 0), R * 0.42, "Glow", 24)
+        for a in range(0, 360, 60):
+            y, z = math.cos(math.radians(a)) * R * 0.78, math.sin(math.radians(a)) * R * 0.78; p.tube((s * (T / 2 - 1), y, z), (s * (T / 2), y, z), R * 0.09, "Paint", 8)
+        for y in (-w + 23, w - 23): p.box((s * (T / 2 - 0.5), y, 0), (1.0, 9, H * 0.62), "Glow")
+    keep(p, bevel=1.2, angle=35, uv=1.4)                                        # bevels and UVs at full size, then into the cube
+    for q in OBJ[name].data.vertices: q.co.x /= T / 100; q.co.y /= W / 100; q.co.z /= H / 100
+
+
 bit("SM_Dig_DrillBit", 330, 760); bit("SM_Pool_Drill", 250, 900, 3.6)
-rig(); scaffold(); tower(); mast(); pit(); boat(); vault()
+rig(); scaffold(); tower(); mast(); pit(); boat(); vault(); door("SM_Blast_Door_Big", 960, 760); door("SM_Blast_Door", 520, 420)
 if args[0] != "-":
     for o in OBJ.values():
         export(o, args[0])
@@ -274,3 +301,4 @@ if len(args) > 1:
     view([(O["SM_Boat_Attack"], 0, 0, 0, 0)], s % 4, (900, -1500, 600), (-60, 0, 150), lens=24)
     view([(O["SM_Vault_Crate"], 0, 0, 0, 0), (O["SM_Vault_Lid"], 0, 72, 120, 0), (O["SM_Holo_Table"], 300, 60, 0, 0), (O["SM_Pit_Cooler"], -260, 0, 80, 230)], s % 5, (-100, -420, 260), (20, 0, 60), lens=24)
     view([(O["SM_Pool_Drill"], 0, 0, 0, 0)], s % 6, (-900, -700, 500), (0, 0, 400), lens=24)
+    view([(O["SM_Blast_Door_Big"], 0, 0, 0, 0), (O["SM_Blast_Door"], 0, 130, 0, 0)], s % 7, (-230, -30, 30), (0, 65, 0), tint=T, lens=24)

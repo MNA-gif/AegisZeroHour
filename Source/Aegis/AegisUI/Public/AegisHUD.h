@@ -102,6 +102,7 @@ protected:
 	void DrawHackObjective();
 	/** The goal line of UAegisObjectiveSubsystem (storm, mirrors, server defence, drill pit). */
 	void DrawObjectiveLine();
+	void DrawFadeBand(float CX, float Y, float W, float H);
 	/** Sharp runtime font, centred on X; returns the size. */
 	FVector2D DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color);
 	void DrawRoleIcons();

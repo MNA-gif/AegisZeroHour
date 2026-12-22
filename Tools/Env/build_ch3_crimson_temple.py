@@ -157,6 +157,16 @@ def stash(x, y, z, res, units, route, label):
     return a
 
 
+LOOT = unreal.AegisLootType
+
+
+def supply(x, y, z, loot, respawn, label, reach=6000.0):
+    """Ammo / Bio-Gel that lies there (again after `respawn` s; 0 = once)."""
+    a = spawn(unreal.AegisSupplySpot, x, y, z, 0, "Supply_" + label, "Supply")
+    for k, v in dict(type=loot, respawn_seconds=respawn, active_range=reach).items(): a.set_editor_property(k, v)
+    return a
+
+
 def story(x, y, z, ext, lines, label, on_start=False, wait_for=None):
     a = eas.spawn_actor_from_class(unreal.AegisStoryTrigger, V(x, y, z)); a.trigger.set_box_extent(V(*ext)); out = []
     for sp, text, delay, dur in lines:
@@ -176,7 +186,7 @@ def pickup(x, y, z, weapon, mode, label, speaker="", line=""):
 
 def blast_door(x, y, w, h, label, is_open):
     a = spawn(unreal.AegisArenaDoor, x, y, 0, 0, label); a.set_editor_property("open_at_start", is_open); a.set_actor_scale3d(V(1.4, w / 400, h / 300))
-    a.get_component_by_class(unreal.StaticMeshComponent).set_material(0, L(D + "MI_Dig_Paint")); return a
+    p = a.get_component_by_class(unreal.StaticMeshComponent); p.set_static_mesh(L(D + ("SM_Blast_Door_Big" if w > 700 else "SM_Blast_Door"))); a.set_editor_property("own_move_time", 1.1); return a
 
 
 def sound(name, x, y, z, label, vol=1.0, inner=400.0, fall=3000.0):
@@ -197,6 +207,7 @@ for y, k in ((4050, 2), (6300, 0), (-4750, 2), (-6900, 1)): put(WALLS[k], 500, y
 for x, y, yaw, k in ((-1700, 2850, 0, 0), (-4300, 2700, 8, 1), (-5000, 200, 90, 2), (-4900, -2300, 84, 0), (-3300, -3650, 180, 1), (-700, -3750, 176, 0)):
     put(WALLS[k], x, y, 1120, yaw, (1, 1, 0.9), "Canyon")
 put("Canyon_Arch", -250, -350, 1185, 90, 1.25, "Canyon")
+for y, yaw in ((-2110, 20), (2110, 200)): put("Canyon_Rock_A", 16260, y, -120, yaw, (2.0, 2.1, 2.6), "Rocks")                       # closes the gaps between the front and the cliff
 put("Temple_Facade", label="Facade"); put("Temple_Pyramid", label="Pyramid", solid=False)
 for k in range(46):                                                                     # boulders at the foot of the walls and in the open
     side = rnd.choice((-1, 1)); x = rnd.uniform(2200, 15200); y = side * rnd.uniform(4300 if side < 0 else 2600, 5350 if side < 0 else 4000) if k < 30 else rnd.uniform(-3800, 2600)
@@ -417,6 +428,7 @@ story(27900, 0, 200, (300, 1400, 400), [
 sound("Ch3/SFX_Server_Hum_Loop", 30200, 0, 400, "Server", 0.9, 700, 3200)
 
 # =============================================================================== Z5 · the records: what they really did
+for x, y in ((28300, -2350), (28300, 2350), (32000, -2350), (32000, 2350)): supply(x, y, 0, LOOT.AMMO_UNIVERSAL, 45.0, "Server_%d_%d" % (x, y), 5000.0)
 set_zone("Z5_Records", "Z5")
 checkpoint(33700, 0, 0, 6)
 put("Holo_Table", 34250, 0, 0, 0, 1.0, "Records")
@@ -431,6 +443,8 @@ story(34300, 100, 100, (450, 700, 250), [
 story(35000, -560, 100, (190, 190, 200), [
     ("Terminal", "ÇIKARIM YÖNTEMİ: —  //  OTURUM: KULLANICI TARAFINDAN AÇILDI", 0.3, 4.5),
     ("Terminal", "TELEMETRİ AKIŞI: VALKYRIE-MK9  //  AKTİF", 0.0, 2.5)], "Terminal_Side")
+
+for x, y, loot in ((33800, -520, LOOT.AMMO_UNIVERSAL), (33800, 520, LOOT.AMMO_UNIVERSAL), (34600, 560, LOOT.AMMO_UNIVERSAL), (34500, -300, LOOT.BIO_GEL_LARGE)): supply(x, y, 0, loot, 0.0, "Records_%d_%d" % (x, y), 1800.0)
 
 # =============================================================================== Z6 · drill pit, vault
 set_zone("Z6_DrillPit", "Z6"); CX = 40300.0
@@ -457,6 +471,8 @@ for a in range(0, 360, 45):
 for a in (20, 70, 110, 160, 200, 250, 290, 340):
     x, y = CX + 2300 * math.cos(math.radians(a)), 2300 * math.sin(math.radians(a)); put("Dig_Barrier", x, y, 0, a + 90, 1.25, "Pit")
 for a in (0, 90, 180, 270): light(CX + 2600 * math.cos(math.radians(a + 45)), 2600 * math.sin(math.radians(a + 45)), 1100, FLAME, 160, 3200, "Pit_%d" % a, 1.4)
+for k in range(8):                                                                       # the fight has no small enemies that could drop ammo
+    a = math.radians(k * 45 + 8); supply(CX + 2620 * math.cos(a), 2620 * math.sin(a), 0, LOOT.BIO_GEL_LARGE if k % 4 == 1 else LOOT.AMMO_UNIVERSAL, 40.0 if k % 4 == 1 else 24.0, "Pit_%d" % k)
 for x, y, res in ((37300, -1300, RES.NANO_ALLOY), (43300, 1300, RES.BIO_POLYMER)): stash(x, y, 5, res, 1, ROUTE.STORM, "Pit_%d" % x)
 crate = spawn(unreal.AegisVault, 46200, 0, 0, -90, "PrototypeVault"); crate.crate.set_static_mesh(L(D + "SM_Vault_Crate")); crate.lid.set_static_mesh(L(D + "SM_Vault_Lid"))
 vek = pickup(46200, 0, 130, "Vektor", unreal.AegisWeaponPickupMode.LOCKED, "Vektor", "Emre", "Bu tüfek mi, bilim kurgu mu abi?! Dikkat et, çekiyor bu şey!")

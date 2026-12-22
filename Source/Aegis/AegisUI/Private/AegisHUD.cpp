@@ -1641,12 +1641,7 @@ void AAegisHUD::DrawHackObjective()
 	else { Line = FString::Printf(TEXT("%s %d/%d"), *B->ObjectiveText.ToString(), Open + 1, Total); }
 	LastObjectiveText = Line;
 	const float Back = 640.f * S;
-	for (int32 i = 0; i < 32; ++i)   // a dark band that fades out to both sides
-	{
-		const float X0 = FMath::RoundToFloat(CX - Back * 0.5f + Back * i / 32.f), X1 = FMath::RoundToFloat(CX - Back * 0.5f + Back * (i + 1) / 32.f);
-		const float F = 1.f - FMath::Abs((i + 0.5f) / 16.f - 1.f);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * FMath::Min(1.f, F * 2.f)), X0, FMath::RoundToFloat(Y - 5.f * S), X1 - X0, FMath::RoundToFloat(82.f * S));
-	}
+	DrawFadeBand(CX, Y - 5.f * S, Back, 82.f * S);
 	const float Pop = bFlash ? 1.f + 0.25f * FMath::Square(FMath::Clamp(1.f - Since / 0.35f, 0.f, 1.f)) : 1.f;
 	DrawCardText(FText::FromString(Line), 21.f * Pop, CX, Y, bFlash ? Cyan : FLinearColor::White);
 	Y += 39.f * S;
@@ -1703,6 +1698,30 @@ void AAegisHUD::DrawHackObjective()
 	DrawCardText(FText::FromString(FString::Printf(TEXT("%.0f m"), FVector::Dist(Pawn->GetActorLocation(), T->GetActorLocation()) / 100.f)), 11.f, P.X, P.Y + R + 6.f * S, Ring);
 }
 
+void AAegisHUD::DrawFadeBand(float CX, float Y, float W, float H)
+{
+	// A dark band that fades out to both sides: four triangles with the alpha on their corners, so no steps show on a bright sky.
+	const FLinearColor Dark(0.f, 0.f, 0.f, 0.6f), Clear(0.f, 0.f, 0.f, 0.f);
+	const float X[4] = { CX - W * 0.5f, CX - W * 0.25f, CX + W * 0.25f, CX + W * 0.5f };
+	const FLinearColor C[4] = { Clear, Dark, Dark, Clear };
+	TArray<FCanvasUVTri> Tris;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FCanvasUVTri A, B;
+		A.V0_Pos = FVector2D(X[i], Y);         A.V0_Color = C[i];
+		A.V1_Pos = FVector2D(X[i + 1], Y);     A.V1_Color = C[i + 1];
+		A.V2_Pos = FVector2D(X[i], Y + H);     A.V2_Color = C[i];
+		B.V0_Pos = FVector2D(X[i + 1], Y);     B.V0_Color = C[i + 1];
+		B.V1_Pos = FVector2D(X[i + 1], Y + H); B.V1_Color = C[i + 1];
+		B.V2_Pos = FVector2D(X[i], Y + H);     B.V2_Color = C[i];
+		Tris.Add(A);
+		Tris.Add(B);
+	}
+	FCanvasTriangleItem Item(Tris, GWhiteTexture);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
 void AAegisHUD::DrawObjectiveLine()
 {
 	const UAegisObjectiveSubsystem* Sub = UAegisObjectiveSubsystem::Get(this);
@@ -1715,12 +1734,7 @@ void AAegisHUD::DrawObjectiveLine()
 	LastObjectiveText = O.Line.ToString();
 	const bool bBar = O.Progress >= 0.f, bState = !O.State.IsEmpty();
 	const float Back = 700.f * S, High = (38.f + (bBar ? 18.f : 0.f) + (bState ? 24.f : 0.f)) * S;
-	for (int32 i = 0; i < 32; ++i)   // a dark band that fades out to both sides
-	{
-		const float X0 = FMath::RoundToFloat(CX - Back * 0.5f + Back * i / 32.f), X1 = FMath::RoundToFloat(CX - Back * 0.5f + Back * (i + 1) / 32.f);
-		const float F = 1.f - FMath::Abs((i + 0.5f) / 16.f - 1.f);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * FMath::Min(1.f, F * 2.f)), X0, FMath::RoundToFloat(Y - 5.f * S), X1 - X0, FMath::RoundToFloat(High));
-	}
+	DrawFadeBand(CX, Y - 5.f * S, Back, High);
 	DrawCardText(O.Line, 20.f, CX, Y, O.bAlarm ? O.Color * FLinearColor(1.f, 1.f, 1.f, Beat) : FLinearColor::White);
 	Y += 37.f * S;
 	if (bBar)

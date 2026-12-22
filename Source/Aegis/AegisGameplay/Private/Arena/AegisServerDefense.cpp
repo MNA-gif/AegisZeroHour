@@ -80,7 +80,9 @@ void AAegisServerDefense::Finish()
 	if (P) { P->AddCameraShake(4.f); }
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && !It->GetBoss() && FVector::Dist(It->GetActorLocation(), At) < Data->PulseRadius) { UAegisDamageLibrary::ApplyDamage(P, *It, 9999.f, AegisTags::Damage_Type_Energy); }
+		if (It->IsDead() || It->GetBoss() || FVector::Dist(It->GetActorLocation(), At) >= Data->PulseRadius) { continue; }
+		It->ClearExternalDamageMultipliers();   // the pulse goes through the priests' domes
+		UAegisDamageLibrary::ApplyDamage(P, *It, 9999.f, AegisTags::Damage_Type_Energy);
 	}
 	if (Arena) { Arena->FinishArena(false); }
 	Say(TEXT("Ch3.DefDone"), TEXT("Emre"), LOCTEXT("DefDone", "Y\u00FCzde y\u00FCz! Sunucu a\u015F\u0131r\u0131 y\u00FCklendi, hepsini kavurdu! Veriler bende abi."), 4.f);
