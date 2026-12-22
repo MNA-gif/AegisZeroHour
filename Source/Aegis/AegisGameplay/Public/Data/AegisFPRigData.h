@@ -221,11 +221,7 @@ public:
 
 	// ---------- Walk bob (camera space; scaled by speed / run speed) ----------
 
-	/** Distance of one full bob cycle (two steps), cm. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob", meta = (ClampMin = "1", Units = "cm")) float BobStride = 260.f;
-	/** Not in GDD (Karahan 22.12.2026): bob cycles per second are capped. At the 950 cm/s run speed the stride alone gave
-	 *  3.7 cycles, a 7 Hz up / down shake of the arms. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob", meta = (ClampMin = "0.1", Units = "Hz")) float BobMaxRate = 1.25f;
+	// The bob runs on the clock of the footsteps (UAegisPlayerFootstepComponent), so the arms dip when a foot lands.
 	/** Side (Y) and up (Z) sway of the weapon, cm. X = push forward/back. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob") FVector BobLocation = FVector(0.4f, 1.1f, 0.9f);
 	/** Pitch, yaw, roll swing of the weapon, degrees. */

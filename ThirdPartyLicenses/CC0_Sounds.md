@@ -56,3 +56,17 @@ Built by `Tools/Content/make_heli_loop.py` (the MP3/OGG were decoded by importin
 |---|---|---|---|---|
 | SFX_Helicopter_Rotor_Loop (used: `DA_HelipadScene_Ch1.RotorSound`) | helicopter.mp3, clip 0.2-3.6 s, end crossfaded into the start | Helicopter Sounds | aquinn | https://opengameart.org/content/helicopter-sounds |
 | SFX_Helicopter_FlyBy (not used yet) | heli.ogg, faded at both ends | Helicopter SFX | WuxiaScrub | https://opengameart.org/content/helicopter-sfx |
+
+## Footsteps (CC0 1.0, OpenGameArt), downloaded 22.12.2026
+
+Mixed by `Tools/Content/make_footsteps.py` into `Tools/Content/Audio/Footsteps/SFX_Foot_*` (72 WAVs), imported by `setup_footsteps.py` as
+`Content/Aegis/Audio/Footsteps/SFX_Foot_*`. The weight layer, the landings and the suit foley also contain Lyra sounds (`Lyra.md`: Unreal projects only).
+
+| Pack | Author | Page |
+|---|---|---|
+| Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi, uploaded by Raassh | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone |
+| Metal footsteps on concrete | Thimras | https://opengameart.org/content/metal-footsteps-on-concrete |
+| 9 Wet Snow Steps | qubodup | https://opengameart.org/content/9-wet-snow-steps |
+| 42 Snow And Gravel Footsteps | Corsica_S, uploaded by qubodup | https://opengameart.org/content/42-snow-and-gravel-footsteps |
+
+`SFX_Jet_Glide_Loop` (jet glide) is mixed by the same script from our own `SFX_Wind_Blizzard` and `SFX_Steam_Hiss` (`Generated_SFX.md`) and filtered noise.

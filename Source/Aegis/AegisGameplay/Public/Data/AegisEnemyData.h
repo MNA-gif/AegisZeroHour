@@ -330,9 +330,13 @@ public:
 
 	// ---------- GDD §10 footsteps (one step per stride while moving on the ground; heard before the enemy is seen) ----------
 
-	/** Picked at random (never the same twice in a row). Empty = silent feet. */
+	/** Off = silent feet (hovering machines). The sounds come from the surface: Project Settings > Aegis Footsteps. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
-	TArray<TObjectPtr<class USoundBase>> FootstepSounds;
+	bool bFootsteps = true;
+
+	/** 0 = a person, 1 = a giant: heavy layer, deeper surface, the ground shakes a little near the player. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0", ClampMax = "1"))
+	float StepWeight = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
 	TObjectPtr<class USoundAttenuation> FootstepAttenuation;
@@ -340,15 +344,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
 	TObjectPtr<class USoundConcurrency> FootstepConcurrency;
 
-	/** Distance between two steps at WalkSpeed and at RunSpeed (blended by speed). */
+	/** Only for models without foot bones (the others step when a foot of the animation lands): distance between two
+	 *  steps at WalkSpeed and at RunSpeed (blended by speed). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "10", Units = "cm"))
-	float StepStrideWalk = 70.f;
+	float StepStrideWalk = 110.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "10", Units = "cm"))
-	float StepStrideRun = 125.f;
+	float StepStrideRun = 200.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0"))
-	float StepVolumeWalk = 0.45f;
+	float StepVolumeWalk = 0.55f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0"))
 	float StepVolumeRun = 1.f;

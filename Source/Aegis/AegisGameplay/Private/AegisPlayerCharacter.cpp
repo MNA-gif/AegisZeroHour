@@ -4,6 +4,7 @@
 #include "AegisPlayerCharacter.h"
 #include "Data/AegisSaveSubsystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
+#include "Combat/AegisFootsteps.h"
 #include "Data/AegisAccessibilitySettings.h"
 #include "AegisGameplay.h"
 #include "AegisCharacterMovementComponent.h"
@@ -80,6 +81,7 @@ AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectIni
 	StealthTakedownAbilityClass = UGA_StealthTakedown::StaticClass();
 	Chrono = CreateDefaultSubobject<UAegisChronoComponent>(TEXT("Chrono"));
 	FPRig = CreateDefaultSubobject<UAegisFPRigComponent>(TEXT("FPRig"));
+	Footsteps = CreateDefaultSubobject<UAegisPlayerFootstepComponent>(TEXT("Footsteps"));
 	Assist = CreateDefaultSubobject<UAegisPlayerAssistComponent>(TEXT("Assist"));
 	ChronoAbilityClass = UGA_ChronoReflex::StaticClass();
 

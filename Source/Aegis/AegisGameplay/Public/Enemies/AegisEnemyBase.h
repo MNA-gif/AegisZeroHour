@@ -11,6 +11,7 @@
 #include "GameFramework/Character.h"
 #include "GAS/AegisCombatant.h"
 #include "Enemies/AegisDetectionComponent.h"
+#include "Combat/AegisFootsteps.h"
 #include "AegisEnemyBase.generated.h"
 
 class UStaticMeshComponent;
@@ -505,9 +506,11 @@ private:
 	double NextVoiceTime = -100.0;
 	void PlayVoice(class USoundBase* Sound, bool bForce = false);
 	UFUNCTION() void HandleVoiceAlarm(EAegisAlarmState OldState, EAegisAlarmState NewState);
-	/** GDD §10 footsteps: distance walked since the last step, last sound index. */
+	/** GDD §10 footsteps: the feet of the animation, distance since the last step (models without feet), time in the air. */
+	FAegisFootPlants FootPlants;
 	float StepDistance = 0.f;
-	int32 LastStepSound = INDEX_NONE;
+	float StepAirTime = 0.f;
+	double LastStepTime = -100.0;
 	void UpdateFootsteps(float DeltaSeconds);
 public:
 	/** Tests: steps played so far and the surface of the last one (EPhysicalSurface index). */

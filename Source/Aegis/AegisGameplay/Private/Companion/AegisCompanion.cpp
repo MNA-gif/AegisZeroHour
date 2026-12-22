@@ -6,6 +6,8 @@
 #include "Companion/AegisCompanionThrowable.h"
 #include "Companion/AegisPlayerAssistComponent.h"
 #include "Data/AegisCompanionTuning.h"
+#include "Data/AegisFootstepSettings.h"
+#include "Sound/SoundAttenuation.h"
 #include "NiagaraSystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Enemies/AegisEnemyBase.h"
@@ -1012,9 +1014,27 @@ void AAegisCompanion::ScriptedDeath()
 	if (AAegisPlayerCharacter* P = GetPlayer()) { P->BeginOverdrive(); }
 }
 
+void AAegisCompanion::UpdateFootsteps(float Dt)
+{
+	// GDD §10: he is heard running along, a little softer than the enemies.
+	const int32 Plants = FootPlants.Update(GetMesh(), Dt);
+	const float Speed = GetVelocity().Size2D();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const UAegisFootstepSettings* S = UAegisFootstepSettings::Get();
+	if (Plants <= 0 || Speed < 80.f || !GetCharacterMovement()->IsMovingOnGround() || Now - LastStepTime < S->MinStepInterval) { return; }
+	LastStepTime = Now;
+	FAegisStepParams P;
+	P.Volume = S->CompanionVolume * FMath::Lerp(0.55f, 1.f, FMath::Clamp(Speed / 500.f, 0.f, 1.f));
+	P.Pitch = 1.03f;
+	P.Attenuation = S->CompanionAttenuation.LoadSynchronous();
+	AegisFootsteps::PlayStep(this, GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight()), P);
+	++StepCount;
+}
+
 void AAegisCompanion::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	UpdateFootsteps(Dt);
 	if (bDead) { return; }
 	// Pressed against the player's eyes in a tight room his head filled the whole screen: not drawn while the camera is that close.
 	if (const AAegisPlayerCharacter* Near = GetPlayer())

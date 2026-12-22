@@ -1,6 +1,7 @@
 // GDD §4.8 Glory Kill animations · GDD §4.2 movement feel · first-person arms and weapon motion.
 
 #include "Weapons/AegisFPRigComponent.h"
+#include "Combat/AegisFootsteps.h"
 #include "Weapons/AegisWeaponBase.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Data/AegisWeaponData.h"
@@ -804,8 +805,13 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	// --- walk bob (two steps per cycle; figure-8: side at half frequency)
 	const float BobTarget = (bGround && !bSliding) ? FMath::Clamp(Speed2D / RunSpeed, 0.f, 1.2f) : 0.f;
 	BobWeight = FMath::FInterpTo(BobWeight, BobTarget, DeltaTime, D.BobBlendSpeed);
-	BobPhase += (bGround && !bSliding ? FMath::Min(Speed2D / D.BobStride, D.BobMaxRate) : 0.f) * DeltaTime * 2.f * PI;
-	BobPhase = FMath::Fmod(BobPhase, 4.f * PI);
+	// The step sounds and the bob share one clock: the weapon is lowest (phase = 90 degrees, 270 degrees) when a foot lands.
+	if (const UAegisPlayerFootstepComponent* Steps = Player->FindComponentByClass<UAegisPlayerFootstepComponent>())
+	{
+		const float Wanted = static_cast<float>(FMath::Fmod(Steps->GetStepClock(), 4.0)) * PI + PI * 0.5f;
+		BobPhase += FMath::FindDeltaAngleRadians(BobPhase, Wanted) * FMath::Min(1.f, DeltaTime * 25.f);   // eased: starting and landing move the clock
+		BobPhase = FMath::Fmod(BobPhase + 4.f * PI, 4.f * PI);
+	}
 	const float S1 = FMath::Sin(BobPhase);
 	const float S2 = FMath::Sin(2.f * BobPhase);
 	const float Dip = 0.5f - 0.5f * FMath::Cos(2.f * BobPhase);   // one smooth dip per step (|sin| has a hard corner)

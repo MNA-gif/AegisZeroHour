@@ -298,6 +298,9 @@ protected:
 	/** First-person arms + weapon motion + melee / reload / glory kill moves. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|FP")
 	TObjectPtr<UAegisFPRigComponent> FPRig;
+	/** GDD §10: the player's own steps. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Sound")
+	TObjectPtr<class UAegisPlayerFootstepComponent> Footsteps;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Assist")
 	TObjectPtr<UAegisPlayerAssistComponent> Assist;
 

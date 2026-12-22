@@ -12,6 +12,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Companion/AegisPlayerAssistComponent.h"
+#include "Combat/AegisFootsteps.h"
 #include "AegisCompanion.generated.h"
 
 class UAegisCompanionTuning;
@@ -198,4 +199,12 @@ protected:
 	int32 EmpThrows = 0;
 	int32 Revives = 0;
 	int32 EmpStunned = 0;
+
+	/** GDD §10 footsteps, on the feet of the animation. */
+	void UpdateFootsteps(float Dt);
+	FAegisFootPlants FootPlants;
+	double LastStepTime = -100.0;
+	int32 StepCount = 0;
+public:
+	UFUNCTION(BlueprintPure, Category = "Aegis|Sound") int32 GetStepCount() const { return StepCount; }
 };
