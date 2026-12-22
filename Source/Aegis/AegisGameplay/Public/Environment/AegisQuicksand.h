@@ -19,11 +19,15 @@ class AEGISGAMEPLAY_API AAegisQuicksand : public AActor
 
 public:
 	AAegisQuicksand();
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Quicksand") TObjectPtr<UAegisTempleData> Data;
 	/** 0 = the data's PullRadius. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Quicksand", meta = (Units = "cm")) float Radius = 0.f;
+	/** Enemies plan their way round this circle (0 = they walk straight in). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Quicksand", meta = (Units = "cm")) float NavAvoidRadius = 0.f;
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Quicksand") TObjectPtr<class UCapsuleComponent> NavCore;
 	/** Off: calm sand (the drill stands still). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Quicksand") bool bRunning = true;
 	/** The funnel of sand (walkable). */

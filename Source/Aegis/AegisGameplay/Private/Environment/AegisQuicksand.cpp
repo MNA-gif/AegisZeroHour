@@ -5,6 +5,7 @@
 #include "AegisGameplayTags.h"
 #include "AegisPlayerCharacter.h"
 #include "Components/AudioComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/AegisTempleData.h"
 #include "Enemies/AegisBossComponent.h"
@@ -14,6 +15,7 @@
 #include "GAS/AegisDamageLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NavAreas/NavArea_Obstacle.h"
 
 AAegisQuicksand::AAegisQuicksand()
 {
@@ -26,6 +28,13 @@ AAegisQuicksand::AAegisQuicksand()
 	Drill->SetupAttachment(Sand);
 	Drill->SetCollisionProfileName(TEXT("NoCollision"));
 	Drill->SetCanEverAffectNavigation(false);
+	NavCore = CreateDefaultSubobject<UCapsuleComponent>(TEXT("NavCore"));
+	NavCore->SetupAttachment(Sand);
+	NavCore->SetCollisionProfileName(TEXT("NoCollision"));
+	NavCore->SetCapsuleSize(500.f, 600.f);
+	NavCore->bDynamicObstacle = true;
+	NavCore->SetAreaClassOverride(UNavArea_Obstacle::StaticClass());
+	NavCore->SetCanEverAffectNavigation(false);
 	Hum = CreateDefaultSubobject<UAudioComponent>(TEXT("Hum"));
 	Hum->SetupAttachment(Sand);
 	Hum->bAutoActivate = false;
@@ -33,6 +42,13 @@ AAegisQuicksand::AAegisQuicksand()
 	Hum->AttenuationOverrides.bAttenuate = true;
 	Hum->AttenuationOverrides.AttenuationShapeExtents = FVector(700.f);
 	Hum->AttenuationOverrides.FalloffDistance = 3800.f;
+}
+
+void AAegisQuicksand::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	if (NavAvoidRadius > 1.f) { NavCore->SetCapsuleSize(NavAvoidRadius, FMath::Max(NavAvoidRadius, 600.f)); }
+	NavCore->SetCanEverAffectNavigation(NavAvoidRadius > 1.f);
 }
 
 void AAegisQuicksand::BeginPlay()

@@ -17,7 +17,7 @@ OUT = os.path.join(PROJECT, "Saved", "Tests", "ch3play_results.txt")
 SEA_Z, PIT, PIT_EXITS, FIGHT_LIMIT = -700.0, (0, 0, 0, 0), {}, 100.0
 RESULTS, EVENTS = [], []
 WAY = {"tombs": [("walk", "Z2 catacombs", 18620, 1500), ("walk", "Z2 tombs east", 20600, 1650), ("walk", "Z2 tombs end", 22550, 1800)],
-       "pool": [("walk", "Z2 pool", 18900, -2250), ("walk", "Z2 pool rim", 20650, -3500), ("walk", "Z2 pool end", 22700, -2300)]}
+       "pool": [("walk", "Z2 pool", 18900, -2250), ("walk", "Z2 pool rim", 20650, -3180), ("walk", "Z2 pool end", 22700, -2300)]}
 ROUTE = [("walk", "T2 camp edge", -600, -350), ("walk", "Z1 slide foot", 5000, -1200), ("walk", "Z1 dig", 6900, 0), ("walk", "Z1 gate", 11900, 0), ("walk", "Z1 door", 15600, 0),
          ("walk", "Z2 hall", 16800, 0), ("way",), ("walk", "Z3 ante", 23500, 0), ("walk", "Z3 seal hall", 24700, 0), ("mirrors", "Z3 mirrors"),
          ("walk", "Z4 server", 28300, 0), ("siege", "Z4 siege"), ("walk", "Z5 records", 33900, 300), ("walk", "Z5 end", 35200, 0),
@@ -131,7 +131,7 @@ def boss(c, st):
         if bc.is_engaged(): phases.setdefault(bc.get_phase_index(), round(c.now() - t0))
         if c.now() - side[1] > 2.2: side[0], side[1] = -side[0], c.now()
         if sum(ammo(c)) == 0: equip(c, "Kodiak"); equip(c, "Wraith")
-        if sum(ammo(c)) < 20 and grab_loot(c, 6000): yield; continue
+        if sum(ammo(c)) < 20 and grab_loot(c, 6000, lambda q: math.hypot(q.x - 40300, q.y) < 3450): yield; continue   # not what lies behind the closed door
         op = [x for x in pit.get_coolers() if x.get_editor_property("mesh").is_visible()] if pit.are_coolers_open() else []
         to = b.get_actor_location() - c.loc()
         if pit.get_dive() != unreal.AegisDiveState.SURFACE:                          # run round the pit while he is under the sand

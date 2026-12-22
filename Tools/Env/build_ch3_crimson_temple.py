@@ -345,7 +345,7 @@ drone([(19000, 1680, 0), (20500, 1680, 0), (21900, 1680, 0)], pr2, "TombDrone_A"
 box(unreal.AegisAlarmZone, 20700, 2200, 250, (2450, 1600, 400), "Tombs_AlarmZone")
 stash(18400, 3620, 5, RES.BIO_POLYMER, 2, ROUTE.SHADOW, "Tombs_A"); stash(22900, 1100, 5, RES.NANO_ALLOY, 1, ROUTE.SHADOW, "Tombs_B")
 # --- sand pool
-sand = spawn(unreal.AegisQuicksand, 20650, -2250, 0, 0, "SandPool"); sand.sand.set_static_mesh(L(D + "SM_Sand_Pool")); sand.drill.set_static_mesh(L(D + "SM_Pool_Drill")); sand.drill.set_relative_location(V(0, 0, -330), False, False); sand.set_editor_property("data", TEMPLE)
+sand = spawn(unreal.AegisQuicksand, 20650, -2250, 0, 0, "SandPool"); sand.sand.set_static_mesh(L(D + "SM_Sand_Pool")); sand.drill.set_static_mesh(L(D + "SM_Pool_Drill")); sand.drill.set_relative_location(V(0, 0, -330), False, False); sand.set_editor_property("data", TEMPLE); sand.set_editor_property("nav_avoid_radius", 620.0)
 put("Pool_Floor", 20650, -2250, 0, label="PoolFloor", sub="Pool")
 for x, y, yaw in ((19750, -1420, 12), (21500, -1500, -20), (19800, -3080, -8), (21450, -3050, 24)): put("Temple_ColumnFallen", x, y, -8, yaw, 1.0, "Pool")
 for x in (18600, 19150, 22150, 22700):

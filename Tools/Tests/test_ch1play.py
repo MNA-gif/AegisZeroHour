@@ -135,10 +135,11 @@ def ammo(c):
     return w.get_ammo_in_magazine(), inv.get_reserve(w.get_weapon_data().get_editor_property("ammo_pool"))
 
 
-def grab_loot(c, radius=1500.0):
+def grab_loot(c, radius=1500.0, keep=None):
     """A player walks over the drops near him (ammo, health): returns True if it moved toward one."""
     near = [p for p in unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisPickup)
-            if (p.get_actor_location() - c.loc()).length() < radius and p.can_be_collected_by(c.pawn)]
+            if (p.get_actor_location() - c.loc()).length() < radius and p.can_be_collected_by(c.pawn)
+            and (keep is None or keep(p.get_actor_location()))]
     if not near:
         return False
     # Low on ammo: a player goes for the ammo boxes first, not the nearest shard.

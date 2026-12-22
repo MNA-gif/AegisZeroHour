@@ -84,18 +84,22 @@ def cone():
 def pool_floor():
     """Flat sand of the pool room round the funnel (2500 x 2100, hole r 1040; centre 0, 0)."""
     p = Part("SM_Pool_Floor", M); n = 144; prev = None; hx, hy = 1262, 1062
-    for t in (0, 0.25, 0.6, 1.0):
+    for t in (0, 0.25, 0.6, 1.0, 1.02):                                          # the last ring goes down behind the stone edge
         cur = []
         for k in range(n):
-            a = 2 * math.pi * k / n; c, s = math.cos(a), math.sin(a); r1 = max(min(hx / max(abs(c), 1e-6), hy / max(abs(s), 1e-6)), 1052); r = 1040 + (r1 - 1040) * t
-            cur.append(p.vert((r * c, r * s, 3 if 0 < t < 1 else (-2 if t == 0 else 6)), (0, 1, 0, 1)))
+            a = 2 * math.pi * k / n; c, s = math.cos(a), math.sin(a); r1 = max(min(hx / max(abs(c), 1e-6), hy / max(abs(s), 1e-6)), 1052); r = 1040 + (r1 - 1040) * min(t, 1) + (14 if t > 1 else 0)
+            cur.append(p.vert((r * c, r * s, 3 if 0 < t < 1 else (-2 if t == 0 else 6 if t == 1 else -30)), (0, 1, 0, 1)))
         if prev:
             for k in range(n): p.face((prev[k], cur[k], cur[(k + 1) % n], prev[(k + 1) % n]), "Rock")
         prev = cur
     return p.done(uv=0, angle=180)
 
 
-O = [neural_map(), sea(), bottle(), drone(), cone(), pool_floor()]
+def up(o):
+    facing_up(o); return o                                                      # it was built upside down: not drawn, no collision
+
+
+O = [neural_map(), sea(), bottle(), drone(), cone(), up(pool_floor())]
 if args[0] != "-":
     for o in O: export(o, args[0])
 if len(args) > 1:
