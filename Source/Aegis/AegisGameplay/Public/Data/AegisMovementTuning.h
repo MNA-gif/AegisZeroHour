@@ -71,6 +71,37 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "1"))
 	int32 MaxJumpCount = 2;
 
+	// ---------- Jet glide (Not in GDD, Emrecan 22.12.2026: hold Space while falling from a height to float down) ----------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide")
+	bool bGlideEnabled = true;
+
+	/** The glide opens only when the ground is at least this far below the feet, so a normal jump never floats. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", Units = "cm"))
+	float GlideMinHeight = 280.f;
+
+	/** It opens once the player falls at least this fast, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", Units = "cm/s"))
+	float GlideStartFallSpeed = 60.f;
+
+	/** Sink speed while gliding, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "1", Units = "cm/s"))
+	float GlideFallSpeed = 330.f;
+
+	/** How hard the jets catch a fast fall, cm/s^2 (soft catch, not a dead stop). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "1"))
+	float GlideBrake = 4200.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", ClampMax = "1"))
+	float GlideAirControl = 1.f;
+
+	/** Horizontal speed limit while gliding, cm/s; faster entries (dash, slide-jump) ease down to it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", Units = "cm/s"))
+	float GlideMaxSpeed = 820.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0"))
+	float GlideSpeedEase = 900.f;
+
 	// ---------- Mantle ----------
 
 	/** Ledges up to this height above the hands are climbed automatically. */

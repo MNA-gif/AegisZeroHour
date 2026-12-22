@@ -95,7 +95,11 @@ public:
 	bool TryGloryKill();
 	/** Stock bash (F with nothing to execute). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryMelee();
+	/** Not in GDD (Emrecan 22.12.2026): a swing (or the heavy stab) of the knife in hand. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool SwingWeapon(bool bHeavy);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetMeleeHits() const { return MeleeHits; }
+	/** Swings of the knife so far (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetSwingCount() const { return SwingCount; }
 
 	/** GDD §4.9: F behind an unalerted enemy runs UGA_StealthTakedown. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryStealthTakedown();
@@ -242,6 +246,7 @@ protected:
 	void Input_Move(const FInputActionValue& Value);
 	void Input_Look(const FInputActionValue& Value);
 	void Input_JumpPressed();
+	void Input_JumpReleased();
 	void Input_SlidePressed();
 	void Input_SlideReleased();
 	void Input_DashPressed();
@@ -299,6 +304,9 @@ protected:
 	/** First-person arms + weapon motion + melee / reload / glory kill moves. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|FP")
 	TObjectPtr<UAegisFPRigComponent> FPRig;
+	/** GDD §10: the player's own steps. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Sound")
+	TObjectPtr<class UAegisPlayerFootstepComponent> Footsteps;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Assist")
 	TObjectPtr<UAegisPlayerAssistComponent> Assist;
 
@@ -373,12 +381,22 @@ protected:
 
 	UFUNCTION() void HandleDashStarted();
 	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* Target);
-	void DoMeleeHit();
+	void DoMeleeHit(const struct FAegisMeleeStrike& Strike, class AAegisWeaponBase* BladeWeapon);
+	bool bHeavySwing = false;
+	int32 SwingCount = 0;
+	double LastSwingTime = -100.0;
 	double MeleeReadyTime = 0.0;
 	int32 MeleeHits = 0;
 	UFUNCTION() void HandleSlideStarted();
 	UFUNCTION() void HandleJumped(int32 JumpIndex);
 	UFUNCTION() void HandleGroundSlam();
+	/** Jet glide look and sound (Not in GDD, Emrecan 22.12.2026). */
+	UFUNCTION() void HandleGlideChanged(bool bGliding);
+	void UpdateGlideFeel(float DeltaSeconds);
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> GlideAudio;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GlideLight;
+	float GlideAlpha = 0.f;
+	float NextGlidePuff = 0.f;
 	UFUNCTION() void HandleShockwaveFeel(FVector Location, float Radius, bool bFromSlam);
 	UFUNCTION() void HandleLandedFrom(float FallHeight, bool bShockwave);
 	TWeakObjectPtr<class AAegisShockwaveFX> LastShockwaveFX;
@@ -396,6 +414,10 @@ private:
 	/** Low health state: heartbeat, breathing, sound mix, post process. */
 	void UpdateLowHealth(float DeltaSeconds);
 	float HurtPunchPitch = 0.f;
+	/** 0 = alive .. 1 = lying on the ground. */
+	float DeathFall = 0.f;
+	/** A key held at the moment of death never sends its release: let go of everything the player was doing. */
+	void ReleaseEverything();
 	float HurtPunchYaw = 0.f;
 	double LastGruntTime = -100.0;
 	double LastArmorHitTime = -100.0;

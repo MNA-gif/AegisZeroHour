@@ -11,6 +11,7 @@
 #include "Menu/AegisFrontEndSubsystem.h"
 #include "Menu/AegisMenuWidgets.h"
 #include "Menu/AegisUIStyle.h"
+#include "Menu/SAegisIntro.h"
 #include "Menu/SAegisSettingsPanel.h"
 #include "Misc/DateTime.h"
 #include "Widgets/Layout/SBox.h"
@@ -56,6 +57,7 @@ void SAegisFrontEnd::Construct(const FArguments& InArgs)
 
 	TSharedRef<SWidgetSwitcher> SwitcherRef = SNew(SWidgetSwitcher).WidgetIndex_Lambda([this]() { return Screen; });
 	Switcher = SwitcherRef;
+	if (bTitleShown && InArgs._PlayIntro) { Intro = SNew(SAegisIntro); }
 	SwitcherRef->AddSlot()[BuildTitle()];
 	SwitcherRef->AddSlot()[BuildMain()];
 	SwitcherRef->AddSlot()[BuildDifficulty()];
@@ -70,11 +72,16 @@ void SAegisFrontEnd::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		[
 			SNew(SAegisBackdrop)
+			.Visibility_Lambda([this]() { return Intro.IsValid() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
 			.Darkness_Lambda([this]() { return (Screen == EScreen::Settings || Screen == EScreen::Credits || Screen == EScreen::Load) ? 0.55f : (Screen == EScreen::Quit ? 0.7f : 0.f); })
 		]
 		+ SOverlay::Slot()
 		[
 			SwitcherRef
+		]
+		+ SOverlay::Slot()
+		[
+			SAssignNew(IntroLayer, SBox)[Intro.IsValid() ? StaticCastSharedRef<SWidget>(Intro.ToSharedRef()) : SNullWidget::NullWidget]
 		]
 		+ SOverlay::Slot()
 		[
@@ -86,7 +93,7 @@ void SAegisFrontEnd::Construct(const FArguments& InArgs)
 	];
 
 	OnScreenChanged.ExecuteIfBound(Screen);
-	if (Screen == EScreen::Title) { Sound(int32(ESound::Boot)); }
+	if (Screen == EScreen::Title && !Intro.IsValid()) { Sound(int32(ESound::Boot)); }
 }
 
 UObject* SAegisFrontEnd::Ctx() const { return Owner.Get(); }
@@ -207,7 +214,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildTitle()
 				.Text(LOCTEXT("Aegis", "AEGIS"))
 				.Font(Heading(120.f, 380.f))
 				.ColorAndOpacity_Lambda([TitleAlpha]() { return FSlateColor(WithAlpha(FLinearColor::White, TitleAlpha())); })
-				.ShadowOffset(FVector2D(0, 3)).ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.6f))
+				.ShadowOffset(FVector2D(0, 3)).ShadowColorAndOpacity_Lambda([TitleAlpha]() { return FLinearColor(0.f, 0.f, 0.f, 0.6f * TitleAlpha()); })
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, -16, 0, 0)
 			[
@@ -228,6 +235,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildTitle()
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(22, 0, 0, 0)
 				[
 					SNew(SAegisRule).Width(180.f).Color(IceBlue)
+					.Visibility_Lambda([TitleAlpha]() { return TitleAlpha() > 0.3f ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 64, 0, 0)
@@ -562,8 +570,24 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildQuit()
 // Flow
 // ---------------------------------------------------------------------------------------------------------------------
 
+void SAegisFrontEnd::EndIntro()
+{
+	if (!Intro.IsValid()) { return; }
+	const bool bSkipped = Intro->IsPlaying();
+	Intro->Skip();
+	Intro.Reset();
+	if (Switcher.IsValid()) { Switcher->SetVisibility(EVisibility::Visible); }
+	if (IntroLayer.IsValid()) { IntroLayer->SetVisibility(EVisibility::Collapsed); }
+	// The visor boot of the title starts now. After a skip the picture comes out of black.
+	ConstructTime = Now();
+	ScreenTime = ConstructTime;
+	FadeAlpha = bSkipped ? 1.f : 0.f;
+	Sound(int32(ESound::Boot));
+}
+
 void SAegisFrontEnd::GoTo(int32 NewScreen, bool bForward)
 {
+	EndIntro();
 	if (NewScreen == Screen || FadeAction) { return; }
 	if (Screen == EScreen::Title)
 	{
@@ -624,6 +648,18 @@ void SAegisFrontEnd::Tick(const FGeometry& Geo, const double Time, const float D
 {
 	const float Dt = FMath::Min(Delta, 0.1f);
 
+	if (Intro.IsValid())
+	{
+		// The title waits behind the opening: nothing of it has started yet.
+		ConstructTime = Now();
+		FadeAlpha = Intro->HasStarted() ? 0.f : 1.f;
+		if (Switcher.IsValid()) { Switcher->SetVisibility(EVisibility::Hidden); }
+		ScreenAlpha = 0.f;
+		if (!Intro->IsPlaying()) { EndIntro(); }
+		if (!HasKeyboardFocus()) { FSlateApplication::Get().SetAllUserFocus(SharedThis(this), EFocusCause::SetDirectly); }
+		return;
+	}
+
 	// Fade: in after construction, out before an action that leaves the menu.
 	if (FadeAction)
 	{
@@ -660,6 +696,11 @@ FReply SAegisFrontEnd::OnKeyDown(const FGeometry& Geo, const FKeyEvent& Key)
 {
 	if (FadeAction) { return FReply::Handled(); }
 	const FKey K = Key.GetKey();
+	if (Intro.IsValid())
+	{
+		if (Intro->HasStarted() && !Key.IsRepeat()) { EndIntro(); }
+		return FReply::Handled();
+	}
 	if (Screen == EScreen::Title)
 	{
 		if (Now() - ConstructTime > 1.0) { Sound(int32(ESound::Select)); GoTo(EScreen::Main); }
@@ -675,6 +716,11 @@ FReply SAegisFrontEnd::OnKeyDown(const FGeometry& Geo, const FKeyEvent& Key)
 
 FReply SAegisFrontEnd::OnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& Mouse)
 {
+	if (Intro.IsValid())
+	{
+		if (Intro->HasStarted()) { EndIntro(); }
+		return FReply::Handled();
+	}
 	if (Screen == EScreen::Title && !FadeAction && Now() - ConstructTime > 1.0)
 	{
 		Sound(int32(ESound::Select));

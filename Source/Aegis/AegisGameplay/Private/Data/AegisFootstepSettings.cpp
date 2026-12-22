@@ -11,12 +11,12 @@ namespace
 		return TSoftObjectPtr<USoundBase>(FSoftObjectPath(FString::Printf(TEXT("/Game/Aegis/Audio/Footsteps/%s.%s"), Name, Name)));
 	}
 
-	TArray<TSoftObjectPtr<USoundBase>> Set(const TCHAR* Kind)
+	TArray<TSoftObjectPtr<USoundBase>> Set(const TCHAR* Kind, int32 Num)
 	{
 		TArray<TSoftObjectPtr<USoundBase>> Out;
-		for (int32 i = 1; i <= 6; ++i)
+		for (int32 i = 1; i <= Num; ++i)
 		{
-			Out.Add(Snd(*FString::Printf(TEXT("SFX_Step_%s_%02d"), Kind, i)));
+			Out.Add(Snd(*FString::Printf(TEXT("SFX_%s_%02d"), Kind, i)));
 		}
 		return Out;
 	}
@@ -24,26 +24,27 @@ namespace
 
 UAegisFootstepSettings::UAegisFootstepSettings()
 {
-	// Types match DefaultEngine.ini [/Script/Engine.PhysicsSettings]: 1 Metal, 2 Concrete, 3 Wood, 4 Water, 5 Glass, 6 WetConcrete.
-	FAegisSurfaceFootsteps Metal;
-	Metal.Surface = SurfaceType1; Metal.Layer = Set(TEXT("Metal")); Metal.Volume = 0.8f; Metal.LayerVolume = 0.75f;
-	Surfaces.Add(Metal);
+	// Types match DefaultEngine.ini [/Script/Engine.PhysicsSettings]: 1 Metal, 2 Concrete, 3 Wood, 4 Water, 5 Glass, 6 WetConcrete, 7 Snow, 8 Sand.
+	// Sounds: Tools/Content/make_footsteps.py (all sets are mastered to one level).
+	auto Add = [this](EPhysicalSurface Type, const TCHAR* Kind, int32 Num, float Volume)
+	{
+		FAegisSurfaceFootsteps S;
+		S.Surface = Type; S.Sounds = Set(Kind, Num); S.Volume = Volume;
+		Surfaces.Add(S);
+	};
+	Add(SurfaceType1, TEXT("Foot_Metal"), 8, 0.95f);
+	Add(SurfaceType2, TEXT("Foot_Concrete"), 8, 1.f);
+	Add(SurfaceType3, TEXT("Foot_Wood"), 8, 1.f);
+	Add(SurfaceType4, TEXT("Step_Water"), 6, 0.75f);
+	Add(SurfaceType5, TEXT("Foot_Concrete"), 8, 1.f);
+	Add(SurfaceType6, TEXT("Foot_Wet"), 8, 1.f);
+	Add(SurfaceType7, TEXT("Foot_Snow"), 8, 1.f);
+	Add(SurfaceType8, TEXT("Foot_Sand"), 8, 1.f);
 
-	FAegisSurfaceFootsteps Concrete;
-	Concrete.Surface = SurfaceType2;
-	Surfaces.Add(Concrete);
-
-	FAegisSurfaceFootsteps Wood;
-	Wood.Surface = SurfaceType3; Wood.Layer = Set(TEXT("Wood")); Wood.Volume = 0.8f; Wood.LayerVolume = 0.8f;
-	Surfaces.Add(Wood);
-
-	FAegisSurfaceFootsteps Water;
-	Water.Surface = SurfaceType4; Water.Sounds = Set(TEXT("Water")); Water.Volume = 0.9f;
-	Surfaces.Add(Water);
-
-	FAegisSurfaceFootsteps Wet;
-	Wet.Surface = SurfaceType6; Wet.Layer = Set(TEXT("Splash")); Wet.LayerVolume = 0.45f;
-	Surfaces.Add(Wet);
+	HeavySounds = Set(TEXT("Foot_Heavy"), 8);
+	LandSounds = Set(TEXT("Foot_Land"), 4);
+	GearSounds = Set(TEXT("Foot_Gear"), 8);
+	JumpSounds = Set(TEXT("Foot_Jump"), 4);
 }
 
 const FAegisSurfaceFootsteps* UAegisFootstepSettings::Find(EPhysicalSurface Surface) const

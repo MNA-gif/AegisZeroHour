@@ -3,7 +3,7 @@
 Needs Content/ParagonKallari, ParagonLtBelica, ParagonMurdock and Lyra Content/Audio + Weapons (see README).
 - Enemy voice (PainSound / DeathSound / AttackSound / AlertSound) by the enemy's Paragon mesh family,
   VoiceAttenuation = Lyra ATT_Foley, VoiceSoundClass = SC_Voice.
-- Footsteps: Lyra Lyra_Plyr_Foot_L/R_01-06, ATT_Footstep_NPC, SCON_Footsteps (heavy enemies: pitch 0.78, louder, longer stride).
+- Footsteps are set up by setup_footsteps.py.
 - Ranged enemies without a ShotSound get the Wraith rifle shot.
 - DA_CombatTuning melee hit sounds, DA_FPRig equip sound.
 Only EMPTY slots are filled (hand-picked sounds stay). Set OVERWRITE = True to redo the voice slots.
@@ -83,19 +83,7 @@ for a in ar.get_assets_by_class(unreal.TopLevelAssetPath("/Script/AegisGameplay"
         did.append("voice_attenuation")
     if set_if(d, "voice_sound_class", voice_class):
         did.append("voice_sound_class")
-    steps = d.get_editor_property("footstep_sounds")
-    if footsteps and (len(steps) == 0 or all(x is None for x in steps)):
-        d.set_editor_property("footstep_sounds", footsteps)
-        did.append("footstep_sounds")
-    if set_if(d, "footstep_attenuation", step_att):
-        did.append("footstep_attenuation")
-    if set_if(d, "footstep_concurrency", step_conc):
-        did.append("footstep_concurrency")
-    heavy = any(k in str(a.asset_name) for k in HEAVY)
-    if heavy and did and "footstep_sounds" in did:
-        d.set_editor_property("step_pitch", 0.78)
-        d.set_editor_property("step_volume_run", 1.35)
-        d.set_editor_property("step_stride_run", 150.0)
+    # Footsteps: Tools/Content/setup_footsteps.py
     if d.get_editor_property("ranged_attack") and set_if(d, "shot_sound", rifle_shot):
         did.append("shot_sound")
     if did:

@@ -136,9 +136,10 @@ def scenario(c):
     check("Need: health 30 % < 35 % -> 2 Bio-Gel at ~85 %; ammo 20 % < 30 % -> 2 universal mags at ~85 %",
           near(h, 0.85, 0.03) and near(m, 0.85, 0.03), "Bio-Gel x2 %.3f, mags x2 %.3f" % (h, m))
 
-    s = sample(c, ctx_of(health=0.36, ammo=0.31), N)
+    tune = c.loot.get_tuning(); at = tune.get_editor_property("need_ammo_threshold"); mag = tune.get_editor_property("universal_mag_ammo"); cap = tune.get_editor_property("max_pickups_on_ground")
+    s = sample(c, ctx_of(health=0.36, ammo=at + 0.01), N)
     none = rate(s, lambda d: d.get(L.BIO_GEL_SMALL, 0) >= 2 or d.get(L.AMMO_UNIVERSAL, 0) > 0)
-    check("Need thresholds: 36 % health and 31 % ammo give no need drops", none == 0.0, "need drops in %.3f of kills" % none)
+    check("Need thresholds: just above them (health 36 %, ammo threshold of the data + 1 %) there are no need drops", none == 0.0, "need drops in %.3f of kills" % none)
 
     s = sample(c, ctx_of(kill=K.GLORY_KILL, health=0.30, ammo=0.20), N)
     shards = all(d.get(L.ARMOR_SHARD, 0) in ((3, 4) if base_shard else (3,)) for d in s)
@@ -217,7 +218,7 @@ def scenario(c):
     c.loot.spawn_drops([L.AMMO_UNIVERSAL], V(-1500 + 200, 0, 0))
     yield from wait_until(c, lambda: len(c.collected) > n, 1.5)
     k1 = c.inv.get_reserve(KIN)
-    check("Universal mag: 60 % of 40 = +24 to the held Wraith's Kinetic pool", k0 < 240 and k1 - k0 == 24, "Kinetic pool %d -> %d" % (k0, k1))
+    check("Universal mag: 60 % of its size goes to the held Wraith's Kinetic pool", k0 < 240 and k1 - k0 == min(240 - k0, round(mag * 0.6)), "Kinetic pool %d -> %d" % (k0, k1))
 
     eco = unreal.AegisEconomySubsystem.get(c.world)
     n0 = eco.get_fragments_collected(unreal.AegisResourceType.NANO_ALLOY)
@@ -231,10 +232,10 @@ def scenario(c):
     c.clear_pickups()
     yield
     first = c.loot.spawn_drops([L.AMMO_SMALL] * 3, V(2000, 2000, 0))
-    rest = c.loot.spawn_drops([L.AMMO_SMALL] * 12, V(2000, 2000, 0))
+    rest = c.loot.spawn_drops([L.AMMO_SMALL] * cap, V(2000, 2000, 0))
     yield
     alive_first = sum(1 for p in first if unreal.SystemLibrary.is_valid(p) and not p.is_actor_being_destroyed())
-    check("15 drops -> 12 on the ground, the 3 oldest removed", c.loot.get_pickup_count() == 12 and alive_first == 0 and len(c.pickups()) == 12,
+    check("3 more than the cap (%d) -> the cap on the ground, the 3 oldest removed" % cap, c.loot.get_pickup_count() == cap and alive_first == 0 and len(c.pickups()) == cap,
           "count %d, actors %d, oldest alive %d" % (c.loot.get_pickup_count(), len(c.pickups()), alive_first))
     # ---- 4b. Models (Not in GDD, Karahan 13.12.2026): every type shows its Blender model, glow in its colour, light, float + spin ----
     c.clear_pickups()

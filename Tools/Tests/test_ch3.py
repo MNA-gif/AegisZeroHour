@@ -245,6 +245,11 @@ def s_mirrors(c):
 
 
 def s_defence(c):
+    # The enemies of the mirror court may have put the player down: Emre has to pick him up first, and quickly.
+    a = c.pawn.get_component_by_class(unreal.AegisPlayerAssistComponent)
+    if a.is_downed():
+        c.console("aegis.God 1"); t1 = c.now(); yield from until(c, lambda: not a.is_downed(), 20.0)
+        check("Emre picks the downed player up without standing around", not a.is_downed() and c.now() - t1 < 12.0, "%.1f s" % (c.now() - t1))
     d = c.of(unreal.AegisServerDefense)[0]; term = c.one("Z4_ServerTerminal"); c.console("aegis.God 1"); c.console("aegis.AI.Freeze 1")
     # The worst case: Emre is left behind in the canyon camp and an enemy fights next to the terminal. The chapter must go on by itself.
     foe = [e for e in c.of(unreal.AegisEnemyBase) if not e.is_dead() and not e.get_boss()][0]; back = foe.get_actor_location()

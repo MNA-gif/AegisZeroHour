@@ -24,6 +24,14 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
+## 23.12.2026 (2) · Nebil · Merge with Emrecan's work of 22.12
+
+**Done:** both sides kept. Binary files that both had changed: our version is the base, Emrecan's part was put back with his own scripts (`setup_footsteps.py`, `setup_glide.py`, `place_ammo.py`: 24 ammo crates in Ch1, 23 in Ch2). Code: a cutscene and the death fall both hide the weapon; the opening does not play when the menu opens on the credits. `L_Ch4_NeonAbattoir` and `L_MainMenu_End` added to `MapsToCook`.
+**Tested:** full editor build; suites sidearms 23, weapons 24, fparms 27, takedown 10, glory 106, gore 25, hud 20, loot 22, voice 13, ch1story 11, bossdeath 10, edges4 4, ch1 41, ch2 42, ch4end 18, ch3 45, death 13 (first run 12).
+**Not tested:** Chapter 4 with the pistol and the greatsword in the play bot, the new voices by ear, a packaged build.
+**Next:** Nebil plays Chapter 4 from the menu and listens to the voices.
+**Problems:** if the picture hangs for a moment while the player dies, the pause behind the death screen comes later (`TickDeath` counts at most 0.1 s per frame); seen once, on the first death of the test.
+
 ## 23.12.2026 · Nebil · Chapter 4 "Neon Abattoir" playable to the credits, voices of Chapters 3 and 4
 
 **Done:**
@@ -33,7 +41,7 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 - The Chapter 4 test bot walks round cover to an enemy it cannot see.
 
 **Tested:** play bot on Chapter 4: deck 22 s, bridges 39 s, plant 60 s, twins 45 s, lift, garden, gallery 36 s, Vural's scene and Vural 36 s; Sterling to the end menu in the earlier `ch4end` run. Every line of the Vural, Sterling, ending and boat scenes has its recording in the table; recording lengths checked against the scene times.
-**Not tested:** the last full bot run was closed from outside during Sterling's scene, so no complete run from start to end in one go; suites `edges4` and `glory` did not run after it; the new voices have not been heard in the game or by ear; a packaged build.
+**Not tested:** the last full bot run was closed from outside during Sterling's scene, so no complete run from start to end in one go; the new voices have not been heard in the game or by ear; a packaged build.
 **Next:** merge with Emrecan's work of 22.12, run those suites, Nebil listens to the voices.
 **Problems:** the play bots overwrite the autosave.
 
@@ -119,6 +127,51 @@ His voice is the old recording processed on the PC (`make_dying_vo.py`): slower,
 **Not tested:** `ch2play`; the rocks seen in play.
 **Next:** none.
 **Problems:** saving L_Ch2 on a PC without Frostscape empties the 32 rocks again. Install the pack there, or run the script afterwards on a PC that has it.
+## 22.12.2026 · Emrecan · Glide, footsteps, pistol + plasma greatsword, more ammo, opening, death screen (GDD §20)
+
+**Done:**
+- **Glide:** hold Space while falling from a height. **Footsteps:** new recordings for everyone on eight surfaces.
+- **Pistol (2) and plasma greatsword (3)**, always carried, not in the save list; collected weapons are on 1 and 4-7. `Tools/Content/setup_sidearms.py`, `knife_moves.py`; values in `DA_Weapon_Pistol` / `DA_Weapon_Knife`.
+- **Pistol reload:** magazine out, new one in, slide racked, each step with its own sound (events on the reload move; `make_sidearm_sfx.py`).
+- **Plasma greatsword** (replaces the knife and the first blade; the weapon id is still `Knife`): about 1.5 m, held with both hands. Model `build_knife.py`, materials `M_BladeBeam/Halo/Trail/Spine/Wave`, sounds `make_sidearm_sfx.py`, poses `knife_moves.py`, all applied by `setup_sidearms.py`.
+  - Three wide slashes, a heavy cleave that sends a plasma wave (`AAegisBladeWave`), kills cut the limbs along the line of the cut (`NoteBladeCut`).
+  - 8 executions and 2 takedowns of its own (`GloryKills` / `Takedowns` in the weapon data), used by `GA_GloryKill` / `GA_StealthTakedown` while the sword is in the hands.
+  - Rig: `bTwoHandedHilt`, `ElbowDrop`, moves with `bFlow` run on one curve through their keys, `Bury` hides the part of the blade inside a body.
+- **Death screen:** the weapon drops, the view falls, then the world is paused until the respawn (`UAegisSaveSubsystem::TickDeath`, real time). Everything held is released, so nothing is stuck afterwards.
+- **Loot of a close kill** no longer hangs in the air on the player's or the enemy's head.
+- **Pistol meshes are not in git** (cut from the Lyra pistol, the repository is public): `Content/Python/init_unreal.py` makes them at the first editor start.
+- **Ammo:** more drops, bigger pickups, open ammo crates in all three chapters (24 / 23 / 20), `Tools/Env/place_ammo.py`.
+- **Opening:** team names, three shots in the rain, countdown, logo, then the title. Any key skips. `SAegisIntro`, `Tools/Env/setup_intro.py`, Project Settings > Game > Aegis Opening.
+
+**Tested:** PIE suites with the greatsword: sidearms 23/23, weapons 24, fparms 27, arsenal 17, hud 20, loot 22, takedown 10, glory 105, gore 25, death 13/13, emre 29, phaseb 24, all passed. All swings, 8 executions, 2 takedowns and the wave were looked at frame by frame. The opening ran in the real game window (`-game`) without an error.
+
+Chapters with these changes: ch1story 10, ch1 41, ch2 42, ch3 45, and the play bots finished all three chapters (ch1play 5/5, ch2play 8/8, ch3play 9/9).
+
+**Fixed on the way:** Emre could stop 161 cm from the downed player with a revive reach of 160 cm and never revive (see debug.md).
+
+**Not tested:** a real package, a playthrough by a person, the sound levels by ear.
+
+**Next:** play the three chapters once from the menu and judge the ammo amount (`DT_LootRules`, `DA_LootTuning`); package a Shipping build on a PC with 40 GB free.
+
+**Problems:** the editor crashed once in D3D12 / Slate during `shot showui` at the start of PIE; the real game window ran the same opening without a crash. The repository is public and already holds gibs cut from Paragon meshes: decide in the team whether to make it private.
+
+---
+
+## 22.12.2026 · Emrecan · Release check: crash on the way to Chapter 2, Shipping build, packaging lists, cleanup
+
+**Done:**
+- **Crash when Chapter 2 loads in `-game` (see debug.md):** 18 curves were missing on the shared `SK_Ch1_Fedai_Skeleton`. New `Tools/Setup/fix_skeleton_curves.py` finds and saves such skeletons; run it after retargeting animations.
+- **The Shipping target did not compile:** `AegisBoatScene.cpp` used `ADirectionalLight::GetComponent()`, which exists only in the editor. Now `GetLightComponent()`.
+- **The chapters were missing from a packaged build:** `DefaultGame.ini` had one always-cook folder and no maps, and that switches off "cook everything". The menu and the three chapters are in `MapsToCook` now, the folders of assets loaded by path in `DirectoriesToAlwaysCook`. **A new chapter map must be added there.**
+- The cook commandlet ended with exit code 1 (GameFeatures plugin without a `GameFeatureData` rule), which stops packaging: rule added to `DefaultGame.ini`.
+- `M_Graybox` had no Nanite usage flag, so Nanite meshes with it got the default material (Chapter 3).
+- Deleted `Content/Aegis/_to_delete` (147 assets) and three redirectors that nothing used (still in the git history).
+
+**Tested:** Editor and Shipping build succeeded. `-game`: Chapter 1 -> 2 and 2 -> 3 opened with the `open` command, each ran 25 s without a crash.
+
+**Not tested:** a playthrough, the PIE suites after these changes, a real package (this PC has about 15 GB free, it needs about 40).
+
+**Next:** free disk space, package, play the exe from the menu to the end of Chapter 3. Feature freeze until the final (24.12.2026).
 
 ---
 

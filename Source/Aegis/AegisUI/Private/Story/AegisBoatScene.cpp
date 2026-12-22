@@ -153,8 +153,8 @@ void AAegisBoatScene::Night()
 	if (Sun)
 	{
 		Sun->SetActorRotation(Data->MoonAngle);
-		Sun->GetComponent()->SetIntensity(Data->MoonIntensity);
-		Sun->GetComponent()->SetLightColor(Data->MoonColor);
+		Sun->GetLightComponent()->SetIntensity(Data->MoonIntensity);
+		Sun->GetLightComponent()->SetLightColor(Data->MoonColor);
 	}
 	if (Sky) { Sky->GetLightComponent()->SetIntensity(Data->SkyLight); }
 	if (Fog)
@@ -280,7 +280,7 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 	if (Sun)
 	{
 		const float F = FlashLeft > 0.f ? FMath::Square(FlashLeft / 0.42f) * (FMath::Fmod(FlashLeft, 0.16f) > 0.05f ? 1.f : 0.25f) : 0.f;
-		Sun->GetComponent()->SetIntensity(Data->MoonIntensity + Data->Flash * F);
+		Sun->GetLightComponent()->SetIntensity(Data->MoonIntensity + Data->Flash * F);
 	}
 
 	// Emre lifts a bottle with the pull of the Vektor and lets it fall.

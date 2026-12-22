@@ -203,6 +203,8 @@ private:
 	float LastVisorCrack = 0.f;
 
 	FString LastAmmoText;
+	int32 ShownSlot = INDEX_NONE;
+	double SlotShownAt = -100.0;
 	FString LastVitalsText;
 	float LastCrosshairGap = 0.f;
 	float MarkerStart = -100.f;

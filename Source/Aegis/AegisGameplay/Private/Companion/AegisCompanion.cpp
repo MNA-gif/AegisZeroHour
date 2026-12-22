@@ -6,6 +6,8 @@
 #include "Companion/AegisCompanionThrowable.h"
 #include "Companion/AegisPlayerAssistComponent.h"
 #include "Data/AegisCompanionTuning.h"
+#include "Data/AegisFootstepSettings.h"
+#include "Sound/SoundAttenuation.h"
 #include "NiagaraSystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Enemies/AegisEnemyBase.h"
@@ -912,7 +914,10 @@ void AAegisCompanion::UpdateRevive()
 			ThrowEmp();
 			return;
 		}
-		if (D <= T->ReviveReach && (bEmpThrown || !IsEmpNeeded()))
+		// He may come to rest a little outside the reach (a step, an edge of the navmesh, another body): he bends down there all the same.
+		// 23.12.2026: he stood 161 cm away with a reach of 160 and let the player bleed out.
+		const bool bAtRest = Now - ReviveStepStart > 1.5 && D <= T->ReviveReach * 1.5f && GetVelocity().Size2D() < 10.f;
+		if ((D <= T->ReviveReach || bAtRest) && (bEmpThrown || !IsEmpNeeded()))
 		{
 			AI->StopMovement();
 			ReviveStep = EReviveStep::Reviving;
@@ -924,7 +929,7 @@ void AAegisCompanion::UpdateRevive()
 		{
 			NextReviveMove = Now + 0.5;
 			const FVector Side = (GetActorLocation() - PL).GetSafeNormal2D();
-			if (!MoveNear(PL + Side * 90.f)) { AI->MoveToActor(P, 80.f); }
+			if (!MoveNear(PL + Side * 40.f)) { AI->MoveToActor(P, 40.f); }   // a walk ends up to 75 cm before its goal (acceptance + capsule)
 			bFollowing = false;
 		}
 		// Stuck (no path, a gap): give it 7 s, then appear next to the player rather than let him bleed out.
@@ -1012,9 +1017,27 @@ void AAegisCompanion::ScriptedDeath()
 	if (AAegisPlayerCharacter* P = GetPlayer()) { P->BeginOverdrive(); }
 }
 
+void AAegisCompanion::UpdateFootsteps(float Dt)
+{
+	// GDD §10: he is heard running along, a little softer than the enemies.
+	const int32 Plants = FootPlants.Update(GetMesh(), Dt);
+	const float Speed = GetVelocity().Size2D();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const UAegisFootstepSettings* S = UAegisFootstepSettings::Get();
+	if (Plants <= 0 || Speed < 80.f || !GetCharacterMovement()->IsMovingOnGround() || Now - LastStepTime < S->MinStepInterval) { return; }
+	LastStepTime = Now;
+	FAegisStepParams P;
+	P.Volume = S->CompanionVolume * FMath::Lerp(0.55f, 1.f, FMath::Clamp(Speed / 500.f, 0.f, 1.f));
+	P.Pitch = 1.03f;
+	P.Attenuation = S->CompanionAttenuation.LoadSynchronous();
+	AegisFootsteps::PlayStep(this, GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight()), P);
+	++StepCount;
+}
+
 void AAegisCompanion::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	UpdateFootsteps(Dt);
 	if (bDead) { return; }
 	// Pressed against the player's eyes in a tight room his head filled the whole screen: not drawn while the camera is that close.
 	if (const AAegisPlayerCharacter* Near = GetPlayer())

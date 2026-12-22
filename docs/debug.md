@@ -1,5 +1,24 @@
 # Debug log (newest on top)
 
+## 23.12.2026 · Emrecan · Emre stands next to the downed player and does not revive
+- **When I:** ran the `ch3` suite after the greatsword work.
+- **I expected:** Emre at the server terminal within 12 s.
+- **But:** he needed more than 25 s, twice in a row.
+- **Log (own probe):** `emre 29089 150 v 0 REVIVE ... player 29250 150` for 20 s: 161 cm away, `ReviveReach` is 160.
+- **Cause:** the walk aimed at a point 90 cm from the player, and a move ends up to 75 cm before its goal (acceptance 40 + capsule), so he could come to rest outside the reach.
+- **The fix:** `AAegisCompanion::UpdateRevive` aims 40 cm from the player, and he also revives when he has come to rest within 1.5 x the reach.
+- **Did it work?** Yes: six falls from six directions and 161-1200 cm, revived after 2.5-3.9 s each; emre 29/29, ch3 45/45, ch3play 9/9.
+
+## 22.12.2026 · Emrecan · Crash on the way from Chapter 1 to Chapter 2 (`-game`)
+- **When I:** played with `UnrealEditor.exe <project> -game` and finished Chapter 1.
+- **I expected:** Chapter 2 to load.
+- **But:** the game closed with the Unreal crash window, every time.
+- **Output Log:** `EXCEPTION_ACCESS_VIOLATION reading address 0x0000000000000000`, UnrealEd <- Engine <- `UAnimSequence::PostLoad` <- `UEngine::LoadMap`. The addresses match `UEditorEngine::BeginTransaction` and `USkeleton::AccumulateCurveMetaData` in the DLL export tables.
+- **Cause:** `UAnimCurveMetaData::AddCurveMetaData` calls `GEditor->BeginTransaction` without a null check, and GEditor is null in `-game`. It runs when an animation has material / morph curves its skeleton does not know. Three retargeted clips (Frost `Emote_Master_ShieldBang_T3_Tripo`, Haddad `Death_Tripo`, SandClaw `Death_A_Tripo`) added 18 curves to `SK_Ch1_Fedai_Skeleton` on every load.
+- **My prompt:** "oyun hata veriyor 2. bölüme geçerken kapatıyor kendini".
+- **The fix:** `Tools/Setup/fix_skeleton_curves.py` loads every animation in the editor and saves the skeletons that got new curves. The first try saved only the Paragon skeletons and changed nothing: measure which skeleton grows, do not guess.
+- **Did it work?** Yes: the second run of the script saves 0 skeletons, Chapter 1 -> 2 and 2 -> 3 load and keep running. PIE never crashed on this, because GEditor exists there.
+
 ## 20.12.2026 · Nebil · Accessibility game speed lost after the first kill
 - **When I:** checked the project against the game-feel skill ("one owner of game speed, restore the speed that was there before").
 - **I expected:** the GDD §13 game speed option (50-100 %) to slow the whole game.

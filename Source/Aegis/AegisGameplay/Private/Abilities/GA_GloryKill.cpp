@@ -68,9 +68,12 @@ bool UGA_GloryKill::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 
 namespace
 {
-	int32 MoveDirection(const UAegisFPRigData& Rig, int32 Index)
+	// The memory of the last kill is one number: those of a blade in the hands count from here.
+	constexpr int32 BladeKills = 100;
+
+	int32 MoveDirection(const TArray<FAegisFPMove>& Kills, int32 Index)
 	{
-		const int32 D = Rig.GloryKills[Index].Direction;
+		const int32 D = Kills[Index].Direction;
 		return D >= 0 ? D : Index / 3;
 	}
 
@@ -140,25 +143,31 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	int32 Index = INDEX_NONE;
 	if (RigData && Rig->IsRigReady())
 	{
+		// Not in GDD (Emrecan 22.12.2026): the greatsword has its own executions.
+		const AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr;
+		const bool bBlade = Held && Held->IsMelee() && Held->GetWeaponData()->GloryKills.Num() > 0;
+		const TArray<FAegisFPMove>& Kills = bBlade ? Held->GetWeaponData()->GloryKills : RigData->GloryKills;
+		const int32 First = bBlade ? BladeKills : 0;
 		const int32 Forced = CVarAegisGloryForce.GetValueOnGameThread();
-		if (RigData->GloryKills.IsValidIndex(Forced))
+		if (Kills.IsValidIndex(Forced))
 		{
 			Index = Forced;
-			Dir = MoveDirection(*RigData, Forced);
+			Dir = MoveDirection(Kills, Forced);
 		}
 		else
 		{
 			TArray<int32> Options;
-			for (int32 I = 0; I < RigData->GloryKills.Num(); ++I)
+			for (int32 I = 0; I < Kills.Num(); ++I)
 			{
-				if (I != Player->GetLastExecutionVariant() && MoveDirection(*RigData, I) == Dir && CanPlay(RigData->GloryKills[I], *Enemy, BlowDir))
+				if (I + First != Player->GetLastExecutionVariant() && MoveDirection(Kills, I) == Dir && CanPlay(Kills[I], *Enemy, BlowDir))
 				{
 					Options.Add(I);
 				}
 			}
 			Index = Options.Num() > 0 ? Options[FMath::RandRange(0, Options.Num() - 1)] : INDEX_NONE;
 		}
-		Move = RigData->GloryKills.IsValidIndex(Index) ? &RigData->GloryKills[Index] : nullptr;
+		Move = Kills.IsValidIndex(Index) ? &Kills[Index] : nullptr;
+		Index += Move ? First : 0;
 	}
 	Enemy->SetExecutionFacing(Dir == 1 ? -Away : Away);
 
@@ -246,6 +255,10 @@ void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Streng
 	if (!Player.IsValid() || !Enemy)
 	{
 		return;
+	}
+	if (Event != EAegisFPEvent::Sound && Event != EAegisFPEvent::Throw)
+	{
+		if (AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr) { Held->FlashBeam(); }
 	}
 	switch (Event)
 	{

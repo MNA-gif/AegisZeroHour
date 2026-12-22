@@ -66,3 +66,29 @@ Built by `Tools/Content/make_stash_sfx.py` from packs that were already download
 | SFX_Stash_Open (used: `DA_EconomyTuning.StashOpenSound`) | sfx100v2_lock_open_01.ogg | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
 | | fw_02.ogg | 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/25-cc0-bang-firework-sfx |
 | | noise_02.ogg | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+
+## Pistol reload and plasma blade (CC0 1.0, OpenGameArt), downloaded 22.12.2026
+
+Mixed by `Tools/Content/make_sidearm_sfx.py` into `Tools/Content/Audio/Sidearms/SFX_Pistol_*` and `SFX_Blade_*`, imported by `setup_sidearms.py` as
+`Content/Aegis/Audio/Sidearms/*`. The sounds of the blade are synthesised by the same script.
+
+| Pack | Author | Page |
+|---|---|---|
+| Gun Reload Sound Effects | bmaczero | https://opengameart.org/content/gun-reload-sound-effects |
+| Gun reload sounds | Joaken | https://opengameart.org/content/gun-reload-sounds |
+| 2 Gun Reloads | starninjas | https://opengameart.org/content/2-gun-reloads |
+| equipment clicks III | Jahalo dev | https://opengameart.org/content/equipment-clicks-iii |
+
+## Footsteps (CC0 1.0, OpenGameArt), downloaded 22.12.2026
+
+Mixed by `Tools/Content/make_footsteps.py` into `Tools/Content/Audio/Footsteps/SFX_Foot_*` (72 WAVs), imported by `setup_footsteps.py` as
+`Content/Aegis/Audio/Footsteps/SFX_Foot_*`. The weight layer, the landings and the suit foley also contain Lyra sounds (`Lyra.md`: Unreal projects only).
+
+| Pack | Author | Page |
+|---|---|---|
+| Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi, uploaded by Raassh | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone |
+| Metal footsteps on concrete | Thimras | https://opengameart.org/content/metal-footsteps-on-concrete |
+| 9 Wet Snow Steps | qubodup | https://opengameart.org/content/9-wet-snow-steps |
+| 42 Snow And Gravel Footsteps | Corsica_S, uploaded by qubodup | https://opengameart.org/content/42-snow-and-gravel-footsteps |
+
+`SFX_Jet_Glide_Loop` (jet glide) is mixed by the same script from our own `SFX_Wind_Blizzard` and `SFX_Steam_Hiss` (`Generated_SFX.md`) and filtered noise.

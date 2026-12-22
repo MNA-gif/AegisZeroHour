@@ -50,6 +50,13 @@ public:
 	/** Camera shake per point of damage taken (degrees), capped. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float DamageShakePerPoint = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float MaxShake = 2.5f;
+
+	/** Death (Not in GDD, Emrecan 22.12.2026): the view sinks this far (cm) and tips over within DeathFallTime while the weapon drops out of view. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0", Units = "cm")) float DeathCameraDrop = 105.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death") FRotator DeathCameraTilt = FRotator(9.f, -6.f, 34.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0.05", Units = "s")) float DeathFallTime = 0.55f;
+	/** Death: the weapon and the hands are gone from the picture after this long (s), before the view falls. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0.01", Units = "s")) float DeathWeaponDropTime = 0.12f;
 	/** Camera shake is smooth noise at this speed (random values per frame looked like jitter, Karahan 22.12.2026). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "1", Units = "Hz")) float ShakeFrequency = 17.f;
 
@@ -70,6 +77,23 @@ public:
 	/** GDD §4.2 slide: sparks from the floor all through the slide (one burst every this many seconds). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.02", Units = "s")) float SlideSparkInterval = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement") TObjectPtr<class UNiagaraSystem> SlideSparkFX;
+
+	// ---------- Jet glide (Not in GDD, Emrecan 22.12.2026) ----------
+	/** One-shot when the jets open, and the air loop while they run (faded with the glide). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide") TObjectPtr<USoundBase> GlideStartSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", ClampMax = "4")) float GlideStartVolume = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide") TObjectPtr<USoundBase> GlideLoopSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", ClampMax = "4")) float GlideLoopVolume = 0.6f;
+	/** Puffs from the boots, one every GlideFXInterval seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide") TObjectPtr<class UNiagaraSystem> GlideFX;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0.05", Units = "s")) float GlideFXInterval = 0.32f;
+	/** Wider view while gliding, degrees, and how fast every part of the glide look blends (1/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0")) float GlideFov = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0.1")) float GlideBlendSpeed = 7.f;
+	/** Jet light under the boots. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide") FLinearColor GlideLightColor = FLinearColor(0.35f, 0.75f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0")) float GlideLightIntensity = 1200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glide", meta = (ClampMin = "0", Units = "cm")) float GlideLightRadius = 900.f;
 
 	// ---------- Upgrade feel (Not in GDD: "the upgraded weapon must feel stronger", Nebil 12.12.2026) ----------
 	// Power level = number of active mods on the weapon (0..3). Each level adds these on top of the base feel.

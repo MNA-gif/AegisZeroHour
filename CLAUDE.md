@@ -771,3 +771,18 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - A world trace does not see actors spawned earlier in the same script run (the hit is empty, a "0 when nothing is hit" fallback then builds things at height 0): ask the mesh itself with `component.line_trace_component(...)` and assert the hit. The Chapter 3 camp was 12 m under the ground that way (22.12.2026).
 - Test suites must start at the level's own PlayerStart (`STARTS[...] = None` in `run_suites.py`): a hand-written start position hid that bug.
 - `RebuildNavigation` right after a level loads does nothing ("navigation build is locked (flags: 0x20)" in the log): wait some seconds and call it again.
+- All `init_unreal.py` start scripts share one `__main__`: keep everything inside a function, or another plugin's script overwrites a global before your tick callback uses it.
+- The repository is PUBLIC: never commit Lyra / Fab meshes or parts cut from them (`Content/Aegis/Weapons/Pistol/` is made locally by `Content/Python/init_unreal.py`).
+- One Rusher has 50 armour that takes 70 % of a hit until it is gone: a damage test must add `get_armor()` to `get_health()`.
+- `shot showui` in a freshly started PIE crashed the editor once in D3D12 / Slate (22.12.2026); photograph the real game window (`-game`, `PrintWindow`) instead.
+- Ammo crates: `Tools/Env/place_ammo.py` (`AMMO_DO = "place"`) in the open chapter, again after layout changes.
+- The camera's additive offset (falls, tilts) does not move the first-person hands: a view that sinks shows them from below. Take the weapon out of the picture first (`DeathWeaponDropTime`).
+- `GetSwingCount()` is the place in the chain (it starts again at 1), not a total: test a slash with `rig.is_playing_move()`.
+- While the player is dead the game is paused after 0.6 s: a test measures the respawn in real time (`time.time()`), or sets `auto_respawn_delay` to 0 on `AegisSaveSubsystem`.
+- Traces that look for the floor near a fight must skip pawns, or things land on somebody's head (loot of a close kill, 22.12.2026).
+- First-person moves ease to a stop at every key unless the move has `bFlow` (one curve through all keys, a repeated key is a hold): swings need it, or they stutter.
+- First-person meshes are drawn over the world: a blade stuck in a body must be masked past the skin (`Bury` on the move, `BurySkinDepth`), or it is seen in front of the enemy.
+- A sword cut whose plane goes through the eye shows the blade as a thin line: tilt the edge (`turned()` in `knife_moves.py`).
+- Do not close the editor window while a test suite runs: the log just ends in the middle, with no crash and no "ALL DONE".
+- Long test runs: start the editor with `-RenderOffScreen` (no window). Nobody can close or minimize it by accident, and suites, bots and MCP work the same.
+- `AI->MoveToLocation` ends up to acceptance radius + capsule radius before its goal: a "close enough" check must be wider than that, or the pawn waits for ever.

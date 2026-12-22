@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Data/AegisSaveGame.h"
 #include "AegisSaveSubsystem.generated.h"
@@ -61,6 +62,10 @@ public:
 
 	/** Respawn automatically this long after death when a checkpoint exists (0 = never; tests and menus drive it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float AutoRespawnDelay = 3.f;
+	/** Real time after death until the world stands still behind the death screen (the player is on the ground by then). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float DeathFreezeDelay = 0.6f;
+	/** 0..1 of the way back to the checkpoint (the bar of the death screen). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") float GetRespawnProgress() const;
 
 	UFUNCTION() void HandlePlayerDied();
 
@@ -86,7 +91,12 @@ private:
 	bool bHasLevelStart = false;
 	UPROPERTY() TObjectPtr<UAegisSaveGame> CarryOver;   // set at a chapter exit, applied in the next map
 	TWeakObjectPtr<AAegisPlayerCharacter> BoundPlayer;
-	FTimerHandle RespawnTimer;
+	/** Runs in real time: the game is paused behind the death screen, so a world timer would never fire. */
+	bool TickDeath(float DeltaSeconds);
+	void EndDeath();
+	FTSTicker::FDelegateHandle DeathTicker;
+	float DeathClock = 0.f;
+	bool bDeathPaused = false;
 	UPROPERTY() TObjectPtr<UAegisSaveGame> CheckpointState;   // the state at the checkpoint (respawn restores it)
 	int32 Deaths = 0;
 	TSet<FName> SeenBossIntros;

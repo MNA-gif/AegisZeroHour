@@ -3,6 +3,7 @@
 #include "Menu/AegisMenuGameMode.h"
 
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Data/AegisUserOptions.h"
@@ -13,8 +14,10 @@
 #include "GameFramework/SpectatorPawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Menu/AegisFrontEndSubsystem.h"
+#include "Menu/AegisIntroSettings.h"
 #include "Menu/AegisMusicSubsystem.h"
 #include "Menu/SAegisFrontEnd.h"
+#include "Menu/SAegisIntro.h"
 #include "Sound/SoundBase.h"
 
 // =====================================================================================================================
@@ -66,6 +69,7 @@ void AAegisMenuPlayerController::BeginPlay()
 	UAegisFrontEndSubsystem* FE = UAegisFrontEndSubsystem::Get(this);
 	const bool bSkipTitle = FE && FE->HasSeenTitle();
 	const bool bCredits = FE && FE->TakeCredits();
+	bIntro = !bSkipTitle && !bCredits && UAegisIntroSettings::Get()->bPlayOpening && GEngine && GEngine->GameViewport;
 
 	if (GEngine && GEngine->GameViewport)
 	{
@@ -73,6 +77,7 @@ void AAegisMenuPlayerController::BeginPlay()
 			.Owner(this)
 			.SkipTitle(bSkipTitle)
 			.Credits(bCredits)
+			.PlayIntro(bIntro)
 			.OnScreenChanged(FOnAegisMenuScreen::CreateUObject(this, &AAegisMenuPlayerController::HandleScreenChanged));
 		GEngine->GameViewport->AddViewportWidgetContent(Menu.ToSharedRef(), 10);
 
@@ -84,12 +89,9 @@ void AAegisMenuPlayerController::BeginPlay()
 	}
 
 	// Menu music and rain (GDD §10: the Aegis theme in the main menu). Assets in Project Settings > Aegis Audio.
+	// With the opening sequence the music waits for its end (TickIntro).
 	const UAegisAudioSettings* Audio = UAegisAudioSettings::Get();
-	if (USoundBase* Track = MenuMusic ? MenuMusic.Get() : Audio->MainMenuMusic.LoadSynchronous())
-	{
-		Music = UGameplayStatics::CreateSound2D(this, Track, 1.f, 1.f, 0.f, nullptr, true, false);
-		if (Music) { Music->FadeIn(2.5f); }
-	}
+	if (!bIntro) { StartMusic(2.5f); }
 	if (USoundBase* Rain = Audio->MainMenuAmbience.LoadSynchronous())
 	{
 		if (UAudioComponent* Amb = UGameplayStatics::CreateSound2D(this, Rain, Audio->MainMenuAmbienceVolume, 1.f, 0.f, nullptr, false, false))
@@ -98,6 +100,82 @@ void AAegisMenuPlayerController::BeginPlay()
 		}
 	}
 }
+
+void AAegisMenuPlayerController::StartMusic(float FadeSeconds)
+{
+	if (bMusicStarted) { return; }
+	bMusicStarted = true;
+	if (USoundBase* Track = MenuMusic ? MenuMusic.Get() : UAegisAudioSettings::Get()->MainMenuMusic.LoadSynchronous())
+	{
+		Music = UGameplayStatics::CreateSound2D(this, Track, 1.f, 1.f, 0.f, nullptr, true, false);
+		if (Music) { Music->FadeIn(FadeSeconds); }
+	}
+}
+
+void AAegisMenuPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	if (bIntro) { TickIntro(); }
+}
+
+void AAegisMenuPlayerController::TickIntro()
+{
+	const TSharedPtr<SAegisIntro> Intro = Menu.IsValid() ? Menu->GetIntro() : nullptr;
+	const UAegisIntroSettings& D = *UAegisIntroSettings::Get();
+	const bool bOver = !Intro.IsValid() || !Intro->IsPlaying();
+	if (!bOver && Intro->HasStarted() && !IntroSound)
+	{
+		if (USoundBase* S = D.Sound.LoadSynchronous()) { IntroSound = UGameplayStatics::SpawnSound2D(this, S, D.SoundVolume, 1.f, FMath::Max(0.f, Intro->GetTime())); }
+	}
+
+	float Alpha = 0.f;
+	const int32 Shot = bOver ? -1 : Intro->GetShot(Alpha);
+	const ACameraActor* A = D.Shots.IsValidIndex(Shot) ? Cast<ACameraActor>(FindCamera(D.Shots[Shot].From)) : nullptr;
+	const ACameraActor* B = D.Shots.IsValidIndex(Shot) ? Cast<ACameraActor>(FindCamera(D.Shots[Shot].To)) : nullptr;
+	if (A && B)
+	{
+		if (!IntroCamera)
+		{
+			IntroCamera = GetWorld()->SpawnActor<ACameraActor>();
+			IntroCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+		}
+		const UCameraComponent* CA = A->GetCameraComponent();
+		const UCameraComponent* CB = B->GetCameraComponent();
+		UCameraComponent* C = IntroCamera->GetCameraComponent();
+		IntroCamera->SetActorLocationAndRotation(FMath::Lerp(A->GetActorLocation(), B->GetActorLocation(), Alpha), FQuat::Slerp(A->GetActorQuat(), B->GetActorQuat(), Alpha));
+		C->SetFieldOfView(FMath::Lerp(CA->FieldOfView, CB->FieldOfView, Alpha));
+		C->PostProcessSettings = CA->PostProcessSettings;
+		C->PostProcessSettings.DepthOfFieldFocalDistance = FMath::Lerp(CA->PostProcessSettings.DepthOfFieldFocalDistance, CB->PostProcessSettings.DepthOfFieldFocalDistance, Alpha);
+		if (GetViewTarget() != IntroCamera) { SetViewTarget(IntroCamera); }
+		if (Shot != IntroShot)
+		{
+			// A hard cut: no motion blur and no temporal history over it.
+			IntroCamera->GetCameraComponent()->NotifyCameraCut();
+			if (PlayerCameraManager) { PlayerCameraManager->SetGameCameraCutThisFrame(); }
+		}
+	}
+	else if (IntroShot >= 0 || bOver)
+	{
+		if (AActor* Cam = FindCamera(CurrentShot)) { if (GetViewTarget() == IntroCamera) { SetViewTarget(Cam); } }
+	}
+	IntroShot = Shot;
+
+	if (bOver || Intro->IsPastZero()) { StartMusic(bOver ? 1.5f : 3.f); }
+	if (bOver)
+	{
+		// Skipped: the sound of the sequence goes quickly; at its natural end only the tail is left.
+		if (IntroSound && IntroSound->IsPlaying()) { IntroSound->FadeOut(0.5f, 0.f); }
+		bIntro = false;
+	}
+}
+
+float AAegisMenuPlayerController::GetIntroTime() const
+{
+	const TSharedPtr<SAegisIntro> Intro = Menu.IsValid() ? Menu->GetIntro() : nullptr;
+	return Intro.IsValid() && Intro->IsPlaying() ? Intro->GetTime() : -1.f;
+}
+void AAegisMenuPlayerController::IntroSeek(float Seconds) { if (Menu.IsValid() && Menu->GetIntro()) { Menu->GetIntro()->Seek(Seconds); } }
+void AAegisMenuPlayerController::IntroSkip() { if (Menu.IsValid()) { Menu->EndIntro(); } }
 
 void AAegisMenuPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 {

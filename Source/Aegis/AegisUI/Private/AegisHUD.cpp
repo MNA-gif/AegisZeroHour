@@ -3,6 +3,7 @@
 #include "AegisHUD.h"
 #include "Story/AegisHelipadScene.h"
 #include "Story/AegisBoatScene.h"
+#include "Data/AegisSaveSubsystem.h"
 #include "Data/AegisBoatSceneData.h"
 #include "Story/AegisStoryScene.h"
 #include "Abilities/GA_GloryKill.h"
@@ -571,19 +572,26 @@ void AAegisHUD::DrawDeathScreen(const AAegisPlayerCharacter* Player)
 {
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	if (DeathShownAt < 0.0) { DeathShownAt = Now; }
-	const float A = FMath::Clamp(float(Now - DeathShownAt) / 0.6f, 0.f, 1.f);
-	DrawRect(FLinearColor(0.12f, 0.f, 0.f, 0.55f * A), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f * A), 0.f, Canvas->ClipY * 0.42f, Canvas->ClipX, Canvas->ClipY * 0.16f);
-	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
-	UFont* Small = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float S = Canvas->ClipY / 1080.f;
-	const FString Title = TEXT("NEURAL LINK LOST");
-	const FString Sub = TEXT("VALKYRIE: restoring vitals - back to the last checkpoint");
-	float W = 0.f, H = 0.f;
-	GetTextSize(Title, W, H, Font, 2.2f * S);
-	DrawText(Title, FLinearColor(1.f, 0.25f, 0.18f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.45f, Font, 2.2f * S);
-	GetTextSize(Sub, W, H, Small, 1.1f * S);
-	DrawText(Sub, FLinearColor(0.85f, 0.85f, 0.85f, A), Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.53f, Small, 1.1f * S);
+	const float A = FMath::SmoothStep(0.f, 0.6f, float(Now - DeathShownAt));
+	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
+	const FLinearColor Red(1.f, 0.20f, 0.14f, A);
+	// The visor goes dark red and the picture closes from above and below; the world stands still behind it.
+	DrawRect(FLinearColor(0.10f, 0.f, 0.f, 0.62f * A), 0.f, 0.f, W, H);
+	const float Lid = H * 0.16f * A;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.92f), 0.f, 0.f, W, Lid);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.92f), 0.f, H - Lid, W, Lid);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), 0.f, H * 0.40f, W, H * 0.20f);
+	if (!HUDData || !HUDData->CardFont) { return; }
+	const float Flicker = A < 1.f && FMath::Fmod(Now * 23.0, 1.0) < 0.35 ? 0.45f : 1.f;
+	DrawCardText(FText::FromString(TEXT("NEURAL LINK LOST")), 58.f, W * 0.5f, H * 0.425f, FLinearColor(Red.R, Red.G, Red.B, A * Flicker));
+	const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this);
+	const bool bBack = Save && Save->AutoRespawnDelay > 0.f;
+	if (!bBack) { return; }
+	DrawCardText(FText::FromString(Save->HasCheckpoint() ? TEXT("VALKYRIE: RESTORING VITALS - BACK TO THE LAST CHECKPOINT") : TEXT("VALKYRIE: RESTORING VITALS - BACK TO THE START")),
+		20.f, W * 0.5f, H * 0.515f, FLinearColor(0.88f, 0.88f, 0.88f, A));
+	const float BarW = 420.f * S, X = (W - BarW) * 0.5f, Y = H * 0.562f;
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.14f * A), X, Y, BarW, 4.f * S);
+	DrawRect(Red, X, Y, BarW * Save->GetRespawnProgress(), 4.f * S);
 }
 
 // GDD §7.3 hucumbot: black bars, the fade, and Kaelen's visor: two radio traces with the same time stamp, joined by a red line.
@@ -1029,6 +1037,14 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
 	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
 	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
+	if (Weapon->IsMelee())
+	{
+		// A blade: only the point.
+		const float R = FMath::Max(1.5f, HUDData->CrosshairThickness * S);
+		LastCrosshairGap = Gap;
+		DrawRect(HUDData->CrosshairColor, Centre.X - R, Centre.Y - R, 2.f * R, 2.f * R);
+		return;
+	}
 	const float Len = HUDData->CrosshairLength * S;
 	const float Thick = FMath::Max(1.f, HUDData->CrosshairThickness * S);
 	LastCrosshairGap = Gap;
@@ -1310,10 +1326,12 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const UAegisWeaponData* Data = Weapon->GetWeaponData();
 	const int32 Mag = Weapon->GetAmmoInMagazine();
 	const int32 Pool = Inventory->GetReserve(Data->AmmoPool);
-	const bool bLow = Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
+	const bool bBlade = Weapon->IsMelee();
+	const bool bLow = !bBlade && Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
 	// Player-facing weapon names will come from ST_UI (GDD §16.1.8); the dev id stands in until then.
-	const FString Name = Data->WeaponId.ToString().ToUpper() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
-	const FString Count = FString::Printf(TEXT("%d / %d"), Mag, Pool);
+	const FString Name = Data->GetHUDName() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
+	// A knife has no count; the pistol has spare magazines without end (infinity sign).
+	const FString Count = bBlade ? FString() : (Data->bInfiniteReserve ? FString::Printf(TEXT("%d / %c"), Mag, static_cast<TCHAR>(0x221E)) : FString::Printf(TEXT("%d / %d"), Mag, Pool));
 	LastAmmoText = Name + TEXT(" | ") + Count;
 
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
@@ -1326,6 +1344,36 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const float Y = Canvas->ClipY - D.Margin * S;
 	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
 	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
+	// The carried weapons and their keys for a moment after a change.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (ShownSlot != Inventory->GetCurrentSlot()) { SlotShownAt = ShownSlot == INDEX_NONE ? -100.0 : Now; ShownSlot = Inventory->GetCurrentSlot(); }
+	const float Age = static_cast<float>(Now - SlotShownAt);
+	if (Age < D.SlotListTime)
+	{
+		const float A = FMath::Clamp((D.SlotListTime - Age) / FMath::Max(0.01f, D.SlotListFade), 0.f, 1.f);
+		const float ListScale = Scale * D.SlotListScale;
+		float RowY = Y - H - NH - 14.f * S;
+		for (int32 Key = Inventory->GetWeaponCount() + Inventory->GetSidearmCount(); Key >= 1; --Key)
+		{
+			const int32 Slot = Inventory->KeyToSlot(Key);
+			const AAegisWeaponBase* W2 = Inventory->GetWeaponInSlot(Slot);
+			if (!W2 || !W2->GetWeaponData()) { continue; }
+			const bool bHeld = Slot == Inventory->GetCurrentSlot();
+			const FString Row = W2->GetWeaponData()->GetHUDName();
+			const FString Cap = FString::FromInt(Key);
+			float RW = 0.f, RH = 0.f, CW = 0.f, CH = 0.f;
+			GetTextSize(Row, RW, RH, Font, ListScale);
+			GetTextSize(Cap, CW, CH, Font, ListScale);
+			RowY -= RH + 9.f * S;
+			const float Box = RH + 4.f * S;
+			FLinearColor C = bHeld ? D.TextColor : D.TextColor * 0.6f;
+			C.A = A * (bHeld ? 1.f : 0.75f);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), X - Box, RowY - 2.f * S, Box, Box);
+			if (bHeld) { DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - Box, RowY - 2.f * S + Box, Box, 2.f * S); }
+			DrawText(Cap, C, X - Box * 0.5f - CW * 0.5f, RowY, Font, ListScale);
+			DrawText(Row, C, X - Box - RW - 9.f * S, RowY, Font, ListScale);
+		}
+	}
 	// Upgrade power pips (one per active mod) left of the weapon name.
 	const int32 Power = Weapon->GetPowerLevel();
 	for (int32 i = 0; i < Power; ++i)

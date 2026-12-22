@@ -129,6 +129,18 @@ struct FAegisFPMove
 	/** 0 = wrist blade in, 1 = out. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPScalarKey> Blade;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPEventKey> Events;
+	/** Not in GDD (Emrecan 22.12.2026): moving parts of the weapon. Slide: 0 = forward, 1 = pulled back. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") TArray<FAegisFPScalarKey> Slide;
+	/** The magazine falls out at X, the left hand brings a fresh one from Y, it is seated at Z (0 = it stays in). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") FVector MagazineTimes = FVector::ZeroVector;
+	/** Weapon, camera and body run through their keys in one flowing curve instead of easing to a stop at each one (swings of a heavy blade). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") bool bFlow = false;
+	/** Plasma blade: 1 = the part of the blade that is inside the target is not drawn (first-person things are drawn over the world). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Blade") TArray<FAegisFPScalarKey> Bury;
+	/** Plasma blade: slant of the cut on the screen (deg): 0 = level, 90 = straight down, + = the right end is higher. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Blade") float CutAngle = 0.f;
+	/** The weapon eases from where the move before it left it over this time (knife combos), instead of from the rest pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (ClampMin = "0", Units = "s")) float BlendIn = 0.f;
 
 	// ---- GDD §19.9: executions on the floor
 	/** 0 front, 1 back, 2 air; -1 = from the place in the list (index / 3). */
@@ -200,6 +212,9 @@ public:
 	/** Not in GDD (Karahan 21.12.2026): soft IK. Past this share of the arm's reach the hand eases toward full reach
 	 *  instead of snapping the arm straight (a nearly straight two-bone arm makes the elbow jump with every bob). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0.5", ClampMax = "1")) float SoftReachStart = 0.88f;
+	/** Not in GDD (Emrecan 22.12.2026): with a one-handed weapon the shoulders follow a thrust the arm is too short for, up to this far
+	 *  (otherwise the knife leaves the fist). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", Units = "cm")) float ShoulderFollow = 14.f;
 	/** Share of the hand's roll given to the forearm twist bones (smooth wrists). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ForearmTwistShare = 0.5f;
 	/** The support hand closes its fingers like the grip hand (mirrored), with the index finger wrapped like the middle
@@ -221,11 +236,7 @@ public:
 
 	// ---------- Walk bob (camera space; scaled by speed / run speed) ----------
 
-	/** Distance of one full bob cycle (two steps), cm. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob", meta = (ClampMin = "1", Units = "cm")) float BobStride = 260.f;
-	/** Not in GDD (Karahan 22.12.2026): bob cycles per second are capped. At the 950 cm/s run speed the stride alone gave
-	 *  3.7 cycles, a 7 Hz up / down shake of the arms. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob", meta = (ClampMin = "0.1", Units = "Hz")) float BobMaxRate = 1.25f;
+	// The bob runs on the clock of the footsteps (UAegisPlayerFootstepComponent), so the arms dip when a foot lands.
 	/** Side (Y) and up (Z) sway of the weapon, cm. X = push forward/back. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bob") FVector BobLocation = FVector(0.4f, 1.1f, 0.9f);
 	/** Pitch, yaw, roll swing of the weapon, degrees. */
@@ -261,6 +272,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float AirLift = 0.004f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float AirPitch = 0.006f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float AirMax = 5.f;
+	/** Jet glide (Not in GDD, Emrecan 22.12.2026): the weapon rises and leans, and floats slowly (cm, degrees, Hz). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") FVector GlideOffset = FVector(-1.5f, 0.f, 1.8f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") FRotator GlideRotation = FRotator(3.f, 0.f, -6.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideFloat = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideFloatRate = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideCameraRoll = 0.7f;
 	/** Landing: spring push per cm/s of impact speed (weapon cm and camera cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float LandWeaponKick = 0.012f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float LandCameraKick = 0.008f;
@@ -298,6 +315,8 @@ public:
 	/** GDD §4.8: 3 directions x 3 variations: index = direction * 3 + variation.
 	 *  Direction 0 front, 1 back, 2 air; variation 0 wrist blade, 1 hydraulic fist, 2 weapon stock. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> GloryKills;
+	/** Plasma blade in a body (Move.Bury): the skin is this far in front of the target bone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Glory", meta = (ClampMin = "0", Units = "cm")) float BurySkinDepth = 14.f;
 	/** GDD §4.9 / §18.7: silent takedowns from behind; one that was not just played is picked. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> Takedowns;
 };

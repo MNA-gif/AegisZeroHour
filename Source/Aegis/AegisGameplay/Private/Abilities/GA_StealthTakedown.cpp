@@ -101,13 +101,16 @@ void UGA_StealthTakedown::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	UAegisFPRigComponent* Rig = Player->GetFPRig();
 	const UAegisFPRigData* RigData = Rig && Rig->IsRigReady() ? Rig->GetRigData() : nullptr;
 	const FAegisFPMove* Move = nullptr;
-	if (RigData && RigData->Takedowns.Num() > 0)
+	const AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr;
+	const bool bBlade = Held && Held->IsMelee() && Held->GetWeaponData()->Takedowns.Num() > 0;   // Not in GDD (Emrecan 22.12.2026)
+	if (RigData && (bBlade || RigData->Takedowns.Num() > 0))
 	{
+		const TArray<FAegisFPMove>& Moves = bBlade ? Held->GetWeaponData()->Takedowns : RigData->Takedowns;
 		const int32 Forced = CVarAegisTakedownForce.GetValueOnGameThread();
-		int32 Index = RigData->Takedowns.IsValidIndex(Forced) ? Forced : FMath::RandRange(0, RigData->Takedowns.Num() - 1);
-		if (Index == LastMove && Forced < 0) { Index = (Index + 1) % RigData->Takedowns.Num(); }
+		int32 Index = Moves.IsValidIndex(Forced) ? Forced : FMath::RandRange(0, Moves.Num() - 1);
+		if (Index == LastMove && Forced < 0) { Index = (Index + 1) % Moves.Num(); }
 		LastMove = Index;
-		Move = &RigData->Takedowns[Index];
+		Move = &Moves[Index];
 	}
 	const FVector Back = -Enemy->GetActorForwardVector().GetSafeNormal2D();
 	const float Gap = Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Tuning->StealthTakedownStandOff;
@@ -176,6 +179,12 @@ void UGA_StealthTakedown::HandleRigEvent(EAegisFPEvent Event, FName Bone, float 
 		const USkeletalMeshComponent* Mesh = Enemy->GetMesh();
 		const FVector At = Mesh && Mesh->GetBoneIndex(Bone) != INDEX_NONE ? Mesh->GetBoneLocation(Bone) : Enemy->GetActorLocation();
 		if (Strength > 0.05f) { Enemy->SpawnWoundFX(At, (Player->GetActorLocation() - At).GetSafeNormal() + FVector(0.f, 0.f, 0.3f), Strength); }
+		Player->AddCameraShake(Player->GetFeelTuning()->GloryKillShake * 0.35f);
+	}
+	else if (Event == EAegisFPEvent::Gore)
+	{
+		// The greatsword takes the head off (quiet: the piece only drops).
+		Enemy->SeverLimb(Bone, (Player->GetActorRightVector() + FVector(0.f, 0.f, 0.4f)).GetSafeNormal(), Strength);
 		Player->AddCameraShake(Player->GetFeelTuning()->GloryKillShake * 0.35f);
 	}
 	else if (Event == EAegisFPEvent::Kill)

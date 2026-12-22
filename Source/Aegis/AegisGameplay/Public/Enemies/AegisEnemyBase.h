@@ -11,6 +11,7 @@
 #include "GameFramework/Character.h"
 #include "GAS/AegisCombatant.h"
 #include "Enemies/AegisDetectionComponent.h"
+#include "Combat/AegisFootsteps.h"
 #include "AegisEnemyBase.generated.h"
 
 class UStaticMeshComponent;
@@ -109,6 +110,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FName GetLimbForHit(const FHitResult& Hit) const;
 	/** Not in GDD (Karahan 13.12.2026): the limb at Bone (or the nearest limb above it) comes off and flies along Dir
 	 *  with a wound burst. False when gore is off (aegis.Gore 0 / violence filter), there is no piece or it is gone. */
+	/** A blade goes through along a line (Slash = its direction, Spread = half its length in degrees seen from From): the limbs on it come off if
+	 *  this blow kills. Call it before the damage. */
+	void NoteBladeCut(const FVector& From, const FVector& Dir, const FVector& Slash, float Spread, int32 MaxLimbs, float Reach);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") bool SeverLimb(FName Bone, FVector Dir, float SpeedScale = 1.f);
 	/** Blood + cybernetic fluid + sparks burst at Location, spraying along Dir (gore subsystem; sparks only with the
 	 *  violence filter / aegis.Gore 0). */
@@ -519,9 +523,11 @@ private:
 	double NextVoiceTime = -100.0;
 	void PlayVoice(class USoundBase* Sound, bool bForce = false);
 	UFUNCTION() void HandleVoiceAlarm(EAegisAlarmState OldState, EAegisAlarmState NewState);
-	/** GDD §10 footsteps: distance walked since the last step, last sound index. */
+	/** GDD §10 footsteps: the feet of the animation, distance since the last step (models without feet), time in the air. */
+	FAegisFootPlants FootPlants;
 	float StepDistance = 0.f;
-	int32 LastStepSound = INDEX_NONE;
+	float StepAirTime = 0.f;
+	double LastStepTime = -100.0;
 	void UpdateFootsteps(float DeltaSeconds);
 public:
 	/** Tests: steps played so far and the surface of the last one (EPhysicalSurface index). */

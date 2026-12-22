@@ -2228,6 +2228,24 @@ void AAegisEnemyBase::NoteBulletHit(const FHitResult& Hit, const FVector& ShotDi
 	ShotLimbs.Add(GetLimbForHit(Hit));
 }
 
+void AAegisEnemyBase::NoteBladeCut(const FVector& From, const FVector& Dir, const FVector& Slash, float Spread, int32 MaxLimbs, float Reach)
+{
+	constexpr int32 Steps = 4;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisBladeCut), false, GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
+	auto Limbs = [this]() { int32 N = 0; for (const FName L : ShotLimbs) { N += L != NAME_None; } return N; };
+	if (ShotHitsFrame != GFrameCounter) { ShotHits.Reset(); ShotLimbs.Reset(); }
+	for (int32 I = 0; I <= Steps * 2 && Limbs() < MaxLimbs; ++I)
+	{
+		// From the middle outward, both sides in turn.
+		const float At = static_cast<float>((I + 1) / 2) / Steps * (I % 2 ? 1.f : -1.f);
+		const FVector Ray = (Dir + Slash * FMath::Tan(FMath::DegreesToRadians(Spread * At))).GetSafeNormal();
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From + Ray * Reach, ECC_Visibility, Params) || Hit.GetActor() != this) { continue; }
+		const FName Limb = GetLimbForHit(Hit);
+		if (Limb != NAME_None && !(ShotHitsFrame == GFrameCounter && ShotLimbs.Contains(Limb))) { NoteBulletHit(Hit, (Dir + Slash * 0.5f).GetSafeNormal()); }
+	}
+}
+
 FName AAegisEnemyBase::GetLimbForHit(const FHitResult& Hit) const
 {
 	if (!EnemyData || !bUsesCharacterMesh)
@@ -2399,61 +2417,62 @@ void AAegisEnemyBase::UpdateFootsteps(float DeltaSeconds)
 {
 	const UAegisEnemyData* D = EnemyData;
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (!D || D->FootstepSounds.Num() == 0 || !Move || bDead || bBuried) { return; }
-	const float Speed = GetVelocity().Size2D();
-	if (!Move->IsMovingOnGround() || Speed < D->StepMinSpeed)
+	if (!D || !D->bFootsteps || !Move || bDead || bBuried) { return; }
+	const UAegisFootstepSettings* S = UAegisFootstepSettings::Get();
+
+	FAegisStepParams P;
+	P.Pitch = D->StepPitch;
+	P.Weight = D->StepWeight;
+	P.Attenuation = D->FootstepAttenuation;
+	P.Concurrency = D->FootstepConcurrency;
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight());
+
+	// The feet are always followed, so the first step after standing still is caught too.
+	const int32 Plants = bUsesCharacterMesh ? FootPlants.Update(GetMesh(), DeltaSeconds) : -1;
+	if (!Move->IsMovingOnGround())
 	{
-		// Half a stride: the first step after starting comes quickly.
-		StepDistance = D->StepStrideWalk * 0.5f;
+		StepAirTime += DeltaSeconds;
 		return;
 	}
-	const float RunAlpha = D->RunSpeed > D->WalkSpeed ? FMath::Clamp((Speed - D->WalkSpeed) / (D->RunSpeed - D->WalkSpeed), 0.f, 1.f) : 1.f;
-	const float Stride = FMath::Lerp(D->StepStrideWalk, D->StepStrideRun, RunAlpha);
-	StepDistance += Speed * DeltaSeconds;
-	if (StepDistance < Stride) { return; }
-	StepDistance = FMath::Fmod(StepDistance, Stride);
+	bool bStep = false;
+	if (StepAirTime > 0.25f)
+	{
+		// Down from a jump, a ledge or a launch.
+		P.bLanding = true;
+		P.Volume = D->StepVolumeRun;
+		bStep = true;
+	}
+	StepAirTime = 0.f;
 
-	// Surface under the feet (physical material of the ground) picks the sound set and the layer on top.
-	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight());
-	const UAegisFootstepSettings* Steps = UAegisFootstepSettings::Get();
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisFootstep), false, this);
-	Params.bReturnPhysicalMaterial = true;
-	FHitResult Ground;
-	LastStepSurface = SurfaceType_Default;
-	if (GetWorld()->LineTraceSingleByChannel(Ground, Feet + FVector(0.f, 0.f, 20.f), Feet - FVector(0.f, 0.f, Steps->TraceDepth), ECC_Visibility, Params))
+	const float Speed = GetVelocity().Size2D();
+	if (!bStep)
 	{
-		LastStepSurface = UPhysicalMaterial::DetermineSurfaceType(Ground.PhysMaterial.Get());
-	}
-	const FAegisSurfaceFootsteps* Surf = Steps->Find(LastStepSurface);
-
-	const float Volume = FMath::Lerp(D->StepVolumeWalk, D->StepVolumeRun, RunAlpha) * (Surf ? Surf->Volume : 1.f);
-	const float Pitch = D->StepPitch * FMath::FRandRange(0.94f, 1.06f);
-	const FVector At = Ground.bBlockingHit ? Ground.ImpactPoint : Feet;
-
-	USoundBase* Sound = nullptr;
-	if (Surf && Surf->Sounds.Num() > 0)
-	{
-		Sound = Surf->Sounds[FMath::RandRange(0, Surf->Sounds.Num() - 1)].LoadSynchronous();
-	}
-	else
-	{
-		int32 Index = FMath::RandRange(0, D->FootstepSounds.Num() - 1);
-		if (D->FootstepSounds.Num() > 1 && Index == LastStepSound) { Index = (Index + 1) % D->FootstepSounds.Num(); }
-		LastStepSound = Index;
-		Sound = D->FootstepSounds[Index];
-	}
-	if (Sound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, Pitch, 0.f, D->FootstepAttenuation, D->FootstepConcurrency);
-	}
-	if (Surf && Surf->Layer.Num() > 0)
-	{
-		if (USoundBase* Layer = Surf->Layer[FMath::RandRange(0, Surf->Layer.Num() - 1)].LoadSynchronous())
+		if (Speed < D->StepMinSpeed)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, Layer, At, Volume * Surf->LayerVolume, Pitch, 0.f, D->FootstepAttenuation);
+			StepDistance = D->StepStrideWalk * 0.5f;
+			return;
+		}
+		const float RunAlpha = D->RunSpeed > D->WalkSpeed ? FMath::Clamp((Speed - D->WalkSpeed) / (D->RunSpeed - D->WalkSpeed), 0.f, 1.f) : 1.f;
+		const float Stride = FMath::Lerp(D->StepStrideWalk, D->StepStrideRun, RunAlpha);
+		P.Volume = FMath::Lerp(D->StepVolumeWalk, D->StepVolumeRun, RunAlpha);
+		StepDistance += Speed * DeltaSeconds;
+		// The pose decides; without foot bones (or when a montage holds the feet still) the distance does.
+		bStep = Plants > 0 || StepDistance > Stride * (Plants < 0 ? 1.f : 2.2f);
+		if (!bStep || LocalTime - LastStepTime < S->MinStepInterval) { return; }
+	}
+	StepDistance = 0.f;
+	LastStepTime = LocalTime;
+	LastStepSurface = AegisFootsteps::PlayStep(this, Feet, P);
+	++StepCount;
+
+	if (P.Weight > 0.f && S->HeavyShake > 0.f)
+	{
+		if (AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+		{
+			const float Near = 1.f - FMath::Clamp(FVector::Dist(Player->GetActorLocation(), GetActorLocation()) / S->HeavyShakeRadius, 0.f, 1.f);
+			if (Near > 0.f && Player->GetCharacterMovement()->IsMovingOnGround()) { Player->AddCameraShake(S->HeavyShake * P.Weight * Near * (P.bLanding ? 2.f : 1.f)); }
 		}
 	}
-	++StepCount;
 }
 
 void AAegisEnemyBase::HandleVoiceAlarm(EAegisAlarmState OldState, EAegisAlarmState NewState)
