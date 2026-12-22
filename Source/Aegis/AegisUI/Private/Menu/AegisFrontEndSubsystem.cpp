@@ -5,6 +5,7 @@
 
 #include "AegisPlayerCharacter.h"
 #include "Data/AegisDifficultySubsystem.h"
+#include "Data/AegisGpuFeatures.h"
 #include "Data/AegisSaveSubsystem.h"
 #include "Data/AegisUserOptions.h"
 #include "Engine/GameInstance.h"
@@ -33,6 +34,8 @@ void UAegisFrontEndSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PreLoadHandle = FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &UAegisFrontEndSubsystem::HandlePreLoadMap);
 	PostLoadHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UAegisFrontEndSubsystem::HandlePostLoadMap);
 	UAegisUserOptions::ApplyAudio(GetGameInstance());
+	// GDD 19.10. In a packaged game the DLSS plugin loads after this subsystem: there the first map load applies it.
+	if (GIsEditor) { UAegisGpuFeatures::Apply(); }
 }
 
 void UAegisFrontEndSubsystem::Deinitialize()
@@ -189,6 +192,8 @@ void UAegisFrontEndSubsystem::HandlePreLoadMap(const FString& MapName)
 
 void UAegisFrontEndSubsystem::HandlePostLoadMap(UWorld* World)
 {
+	static bool bGpuApplied = false;
+	if (!bGpuApplied) { bGpuApplied = true; UAegisGpuFeatures::Apply(); }
 	if (!World || PendingLoadSlot < 0) { return; }
 	PendingWorld = World;
 	PendingTries = 0;

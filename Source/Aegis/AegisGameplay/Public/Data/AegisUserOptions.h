@@ -27,6 +27,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Gameplay", meta = (ClampMin = "0.1", ClampMax = "3")) float MouseSensitivity = 1.f;
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Gameplay") bool bInvertY = false;
 
+	// ---------- Video beside UGameUserSettings (GDD §19.10; UAegisGpuFeatures applies them) ----------
+	/** EAegisUpscaler: 0 TSR, 1 DLAA, 2 .. 5 DLSS quality .. ultra performance. Falls back to TSR where DLSS cannot run. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Video", meta = (ClampMin = "0", ClampMax = "5")) int32 Upscaler = 2;
+	/** The player's own resolution scale, kept while DLSS sets the scale. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Video", meta = (ClampMin = "25", ClampMax = "100")) float TsrScale = 100.f;
+	/** EAegisReflex: 0 off, 1 on, 2 on + boost. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Video", meta = (ClampMin = "0", ClampMax = "2")) int32 ReflexMode = 1;
+
 	/** Writes every option to GameUserSettings.ini. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Options") static void Save();
 

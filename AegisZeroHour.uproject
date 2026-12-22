@@ -63,6 +63,22 @@
 			"Enabled": true
 		},
 		{
+			"Name": "Reflex",
+			"Enabled": true,
+			"Optional": true,
+			"SupportedTargetPlatforms": [
+				"Win64"
+			]
+		},
+		{
+			"Name": "DLSS",
+			"Enabled": true,
+			"Optional": true,
+			"SupportedTargetPlatforms": [
+				"Win64"
+			]
+		},
+		{
 			"Name": "AndroidFileServer",
 			"Enabled": false
 		}

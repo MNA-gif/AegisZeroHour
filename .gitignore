@@ -66,3 +66,6 @@ __pycache__/
 
 # Blender backup copies
 *.blend1
+
+# NVIDIA DLSS plugin: its licence does not allow a source repository; install with Tools/Setup/install_dlss.ps1
+Plugins/NVIDIA/

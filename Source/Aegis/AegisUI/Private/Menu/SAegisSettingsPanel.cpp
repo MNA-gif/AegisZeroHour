@@ -4,6 +4,7 @@
 
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
+#include "Data/AegisGpuFeatures.h"
 #include "Data/AegisUserOptions.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
@@ -184,9 +185,28 @@ TSharedRef<SWidget> SAegisSettingsPanel::BuildTab(int32 Tab)
 			[]() { UGameUserSettings* V = Video(); const int32 L = V ? V->GetOverallScalabilityLevel() : 3; return L < 0 ? 3 : L; },
 			[this](int32 N) { if (UGameUserSettings* V = Video()) { V->SetOverallScalabilityLevel(N); ApplyVideo(); } },
 			[](int32 N) { static const TCHAR* Names[] = { TEXT("LOW"), TEXT("MEDIUM"), TEXT("HIGH"), TEXT("EPIC"), TEXT("CINEMATIC") }; return FText::FromString(Names[FMath::Clamp(N, 0, 4)]); });
-		AddRow(Tab, Box, LOCTEXT("ResScale", "RESOLUTION SCALE"), LOCTEXT("ResScaleD", "Internal render resolution, upscaled by TSR. Lower is faster."), 25, 100, 5, true,
+		// GDD §19.10: DLSS where the PC can run it, else TSR; the description says why.
+		const bool bDLSS = UAegisGpuFeatures::IsDLSSAvailable();
+		AddRow(Tab, Box, LOCTEXT("Upscaler", "UPSCALING"), bDLSS ? LOCTEXT("UpscalerD", "NVIDIA DLSS draws fewer pixels and rebuilds the picture with AI. DLAA keeps full resolution for the best edges.") : UAegisGpuFeatures::GetDLSSProblem(),
+			0, bDLSS ? 5 : 0, 1, false,
+			[]() { return int32(UAegisGpuFeatures::GetUpscaler()); },
+			[](int32 N) { UAegisGpuFeatures::SetUpscaler(EAegisUpscaler(N)); if (UGameUserSettings* V = Video()) { V->ApplySettings(false); V->SaveSettings(); } },
+			[](int32 N)
+			{
+				static const FText Names[] = { LOCTEXT("UpTsr", "TSR"), LOCTEXT("UpDlaa", "NVIDIA DLAA"), LOCTEXT("UpQ", "DLSS QUALITY"), LOCTEXT("UpB", "DLSS BALANCED"),
+					LOCTEXT("UpP", "DLSS PERFORMANCE"), LOCTEXT("UpU", "DLSS ULTRA PERFORMANCE") };
+				return Names[FMath::Clamp(N, 0, 5)];
+			}, bDLSS);
+		const bool bReflex = UAegisGpuFeatures::IsReflexAvailable();
+		AddRow(Tab, Box, LOCTEXT("Reflex", "NVIDIA REFLEX"), bReflex ? LOCTEXT("ReflexD", "Shortens the time from your click to the picture. Boost keeps the GPU clock high for a little more.")
+			: GIsEditor ? LOCTEXT("ReflexEdD", "Off inside the Unreal editor. Start the game itself to use it.") : LOCTEXT("ReflexNoD", "Needs an NVIDIA GeForce graphics card on Windows."), 0, 2, 1, false,
+			[bReflex]() { return bReflex ? int32(UAegisGpuFeatures::GetReflex()) : 0; },
+			[](int32 N) { UAegisGpuFeatures::SetReflex(EAegisReflex(N)); },
+			[](int32 N) { return N == 0 ? LOCTEXT("ReflexOff", "OFF") : (N == 1 ? LOCTEXT("ReflexOn", "ON") : LOCTEXT("ReflexBoost", "ON + BOOST")); }, bReflex);
+		AddRow(Tab, Box, LOCTEXT("ResScale", "RESOLUTION SCALE"), LOCTEXT("ResScaleD", "Internal render resolution, upscaled by TSR. Lower is faster. DLSS sets it by itself."), 25, 100, 5, true,
 			[]() { UGameUserSettings* V = Video(); if (!V) { return 100; } float N, Cur, Min, Max; V->GetResolutionScaleInformationEx(N, Cur, Min, Max); return Cur > 1.f ? FMath::Clamp(FMath::RoundToInt(Cur), 25, 100) : 100; /* 0 = not set yet = native */ },
-			[this](int32 N) { if (UGameUserSettings* V = Video()) { V->SetResolutionScaleValueEx(float(N)); ApplyVideo(); } }, Percent);
+			[this](int32 N) { if (UGameUserSettings* V = Video()) { V->SetResolutionScaleValueEx(float(N)); ApplyVideo(); } }, Percent,
+			TAttribute<bool>::CreateLambda([]() { return UAegisGpuFeatures::GetUpscaler() == EAegisUpscaler::TSR; }));
 		struct FGroup { FText Name; FText Desc; int32 (UGameUserSettings::*Get)() const; void (UGameUserSettings::*Set)(int32); };
 		const FGroup Groups[] = {
 			{ LOCTEXT("QShadow", "SHADOWS"), LOCTEXT("QShadowD", "Virtual shadow map quality."), &UGameUserSettings::GetShadowQuality, &UGameUserSettings::SetShadowQuality },
@@ -331,6 +351,7 @@ void SAegisSettingsPanel::ApplyVideo()
 {
 	if (UGameUserSettings* V = Video())
 	{
+		UAegisGpuFeatures::Apply();   // a quality preset also changes the render scale: DLSS takes its own back
 		V->ApplySettings(false);
 		V->SaveSettings();
 	}

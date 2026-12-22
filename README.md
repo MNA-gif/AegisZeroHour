@@ -28,6 +28,8 @@ Every `docs/PROGRESS.md` entry and commit message starts with the author's name 
 4. Right-click `AegisZeroHour.uproject` -> **Generate Visual Studio project files**, open the `.sln`, build **Development Editor / Win64**, then open the project.
 5. Optional: the editor plugin **VibeUE** (Fab) is used for AI-assisted editing (Claude via MCP, see `CLAUDE.md`). Without it, disable it in Edit -> Plugins.
 
+6. Optional, NVIDIA RTX cards: **DLSS**. Close the editor and run `Tools/Setup/install_dlss.ps1` (downloads NVIDIA's plugin, shows its licence, installs into `Plugins/NVIDIA/`, which is not in git). Without it the game uses TSR. NVIDIA Reflex comes with the engine. See `ThirdPartyLicenses/NVIDIA_DLSS.md`.
+
 ## Play
 
 Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` (Chapter 1) or `Content/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence` (Chapter 2) and press Play. Finishing Chapter 1 opens Chapter 2 and carries the weapons over. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).

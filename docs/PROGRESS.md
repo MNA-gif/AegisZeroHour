@@ -16,11 +16,24 @@ Format per entry: date · name · Done / Next / Problems.
 8. [Ch1, Ch2 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch3 sand (`DA_Air_Ch3`).
 9. [done] Ch2 start: glacier (§19.8)
 10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
-11. [ ] NVIDIA DLSS + Reflex (§19.10)
+11. [done, DLSS waits for its installer] NVIDIA DLSS + Reflex (§19.10)
 12. [ ] Chapter 3 "Red Temple" complete (§7.3, §19.11)
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · NVIDIA Reflex and DLSS (§19.10)
+
+**Done:**
+- **Settings > Video:** UPSCALING (TSR, DLAA, DLSS Quality / Balanced / Performance / Ultra Performance) and NVIDIA REFLEX (Off / On / On + Boost). What the PC cannot run is grey and the description says why; the picture then stays on TSR (`UAegisGpuFeatures`). The choice is saved with the player's options.
+- **Reflex** is part of the engine and on for everybody with a GeForce card.
+- **DLSS** is an NVIDIA plugin with its own licence, so it is not in the repo: each developer runs `Tools/Setup/install_dlss.ps1` once and accepts the licence there (`ThirdPartyLicenses/NVIDIA_DLSS.md`, README step 6). Without it the project opens and plays as before.
+
+**Tested (PIE, RTX 4070 Laptop):** `gpu` 4/4: the three Reflex modes reach the plugin (the engine keeps Reflex off inside the editor, the test switches it on with `t.EnableReflexInEditor`), fallback to TSR without the DLSS plugin. Picture of the settings page.
+
+**Problems:** DLSS itself is not tested yet: the plugin has to be installed first (licence).
 
 ---
 
