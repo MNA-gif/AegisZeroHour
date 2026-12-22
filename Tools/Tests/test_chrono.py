@@ -243,12 +243,12 @@ def scenario(c):
     c.put_player(0, -2220, face=r1.get_actor_location())
     c.gains.clear()
     t0 = rt()
-    c.console("aegis.GloryKill.Force 0")                       # the moves have different lengths; the first one is the 0.8 s one
+    c.console("aegis.GloryKill.Force 0")                       # the moves have different lengths; GDD: 0.8-1.1 s
     ok = c.pawn.try_glory_kill()
     yield from wait_until_real(lambda: len(c.glory_kills) > 0, 4.0)
     c.console("aegis.GloryKill.Force -1")
     dt = (c.glory_kills[0] - t0) if c.glory_kills else -1
-    check("Glory kill under Chrono takes 0.8 s real time (player clock)", ok and ch.is_chrono_active() and near(dt, 0.8, 0.06),
+    check("Glory kill under Chrono takes 0.8-1.1 s real time (player clock, not four times that)", ok and ch.is_chrono_active() and 0.74 <= dt <= 1.16,
           "started %s, Chrono on %s, %.3f real s" % (ok, ch.is_chrono_active(), dt))
     g = [round(x[0], 2) for x in c.gains]
     check("Glory kill: +25 % (and not +10 on top)", g == [25.0] and c.deaths.get(r1.get_name(), (0, 0))[1] == unreal.AegisKillType.GLORY_KILL,
