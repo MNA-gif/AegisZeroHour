@@ -185,6 +185,7 @@ protected:
 	bool bHaveTaskSpot = false;
 	float TaskNearest = MAX_flt;
 	double TaskNearestAt = 0.0;
+	double NextTaskCatchUp = 0.0;
 	FVector TaskSpot = FVector::ZeroVector;
 	float LastPlayerHealthFrac = 1.f;
 

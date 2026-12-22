@@ -18,7 +18,7 @@ Format per entry: date · name · Done / Next / Problems.
 10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
 11. [done, DLSS waits for its installer] NVIDIA DLSS + Reflex (§19.10)
 12. [done] Chapter 3 "Red Temple" complete (§7.3, §19.11)
-13. [ ] All suites, screenshots, final pass
+13. [done] All suites, screenshots, final pass. Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
@@ -30,14 +30,14 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 - **The whole chapter, camp to boat:** canyon camp and slide, outer dig with the shield priests, temple front, sun hall with the mirror puzzle, two ways down (torch-lit catacombs or the flooded pool), seal door, three-minute server defence, records with the red light, drill pit, vault, night boat scene, chapter report. Chapter 2 leads into it.
 - **Own models:** canyon, temple and dig kits (`Tools/Content/Models/Desert`), own HL-07 Vektor (`Models/Weapons/build_vektor.py`), sand and stone materials, sandstorm (`DA_Air_Ch3`), roof map.
 - **Rourke Haddad, Drill Colossus:** three phases (drill and waves, under the sand, open cockpit). He breaks out of the sand overheated and stands still: that is the time to run round to the two coolers on his back. The pilot is silenced by hand.
-- **Emre** hacks, never stays locked out of a room, is quiet in cutscenes and is never drawn inside the camera.
+- **Emre** hacks, catches up at once when he is far behind a called terminal (he used to walk for up to a minute), never stays locked out of a room, is quiet in cutscenes and is never drawn inside the camera.
 - **Map border:** 202 invisible walls.
 - **Boat scene:** Emre holds the Vektor in both hands, the beam starts at the muzzle and carries the bottle in front of him, his face is in the picture.
 - **Fixed on the way, all chapters:** a staggered enemy is no longer painted orange (the execution mark over the head stays), the Chrono card no longer covers the subtitles, a plasma or ice blast at the player's feet no longer whites out the screen, bare white balls on enemies whose armour broke (now an ember), fires without data burned with the engine's 5000 cd light, a new weapon goes into the hands at once.
 
-**Tested (PIE):** see the numbers in the commits; bot `ch3play` plays both ways with real input.
+**Tested (PIE):** `ch3` 43/43 three times in a row, `ch1` 41, `ch2` 42, `edges` / `edges2` / `edges3` 4 each, the mechanic suites each green on their last run (the ones a late fix touched were run again). The bot `ch3play` plays camp to boat both ways with real input: 9/9, 442 s (tombs) and 501 s (pool), about 60 fps, 53-57 in the worst 5 %.
 
-**Problems:** see the open list.
+**Problems:** the bot beats Haddad in about a minute with god mode on; how long a person needs is not measured. The sandstorm loop is loud (-8 LUFS) and was not judged by ear.
 
 ---
 

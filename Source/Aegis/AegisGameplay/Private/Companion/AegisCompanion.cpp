@@ -1043,7 +1043,20 @@ void AAegisCompanion::Tick(float Dt)
 		// A closed door or a gap on the way to the terminal: after 8 s without getting closer he appears next to the player
 		// (who stands in the right room) and walks from there, or the chapter could not go on.
 		const float Left = FVector::Dist2D(GetActorLocation(), TaskSpot);
-		if (Left < TaskNearest - 50.f) { TaskNearest = Left; TaskNearestAt = Now; }
+		// Left far behind he would walk there for up to a minute: the catch-up rule of following counts here too.
+		const AAegisPlayerCharacter* Ahead = GetPlayer();
+		if (Ahead && Now >= NextTaskCatchUp && FVector::Dist(GetActorLocation(), Ahead->GetActorLocation()) > GetTuning()->CatchUpTeleportDistance
+			&& FVector::Dist2D(Ahead->GetActorLocation(), TaskSpot) < Left && Ahead->GetCharacterMovement()->IsMovingOnGround())
+		{
+			NextTaskCatchUp = Now + 1.0;
+			if (TeleportNearPlayer())
+			{
+				TaskNearest = MAX_flt;
+				TaskNearestAt = Now;
+				MoveToHack(FVector(TaskSpot));
+			}
+		}
+		else if (Left < TaskNearest - 50.f) { TaskNearest = Left; TaskNearestAt = Now; }
 		else if (Left < 250.f) { TaskNearestAt = Now; }
 		else if (Now - TaskNearestAt > 8.0)
 		{

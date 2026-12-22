@@ -245,7 +245,7 @@ def s_defence(c):
     c.place(29250, 150, 5, 0); emre(c).set_actor_location(V(1500, 0, 200), False, True); t0 = c.now()
     yield from until(c, lambda: term.is_hacking(), 25.0); there = c.now() - t0; blocked = term.is_blocked()
     yield from until(c, lambda: d.is_running(), 30.0)
-    check("Emre comes to the terminal from anywhere and hacks on, slower, with an enemy next to it", d.is_running() and there < 20.0, "hacking after %.1f s, slowed by the enemy %s, done after %.1f s" % (there, blocked, c.now() - t0))
+    check("Emre comes to the terminal from anywhere and hacks on, slower, with an enemy next to it", d.is_running() and there < 12.0, "hacking after %.1f s, slowed by the enemy %s, done after %.1f s" % (there, blocked, c.now() - t0))
     foe.set_actor_location(back, False, True)
     ar = c.one("Siege_Director")
     near = [(e.get_name(), round(e.get_distance_to(term) / 100.0)) for e in c.of(unreal.AegisEnemyBase) if not e.is_dead() and e.get_distance_to(term) < 4000.0]
