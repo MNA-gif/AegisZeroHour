@@ -203,6 +203,9 @@ void UAegisEnemyAbilityComponent::UpdateDome()
 		if (UMaterialInstanceDynamic* M = DomeMesh->CreateDynamicMaterialInstance(0)) { M->SetVectorParameterValue(TEXT("Color"), S.DomeColor); }
 	}
 	DomeMesh->SetVisibility(true);
+	// GDD 7.3: nothing gets through from outside; whoever steps in shoots at full strength.
+	const APawn* Shooter = UGameplayStatics::GetPlayerPawn(this, 0);
+	const bool bInside = Shooter && FVector::Dist(Shooter->GetActorLocation(), O->GetActorLocation()) <= S.DomeRadius;
 	TArray<TWeakObjectPtr<AAegisEnemyBase>> Now;
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
@@ -210,7 +213,7 @@ void UAegisEnemyAbilityComponent::UpdateDome()
 		if (A->IsDead()) { continue; }
 		if (FVector::Dist(A->GetActorLocation(), O->GetActorLocation()) <= S.DomeRadius)
 		{
-			A->SetExternalDamageMultiplier(this, S.DomeDamageMultiplier);
+			A->SetExternalDamageMultiplier(this, bInside ? 1.f : S.DomeDamageMultiplier);
 			Now.Add(A);
 		}
 	}

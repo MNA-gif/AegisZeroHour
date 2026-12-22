@@ -7,7 +7,7 @@ from kit_lib import *
 
 args = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-M = ["Glow", "Glass", "Water"]
+M = ["Glow", "Glass", "Water", "Paint", "Steel", "Rock"]
 rnd = random.Random(14)
 
 
@@ -59,11 +59,48 @@ def bottle():
     return p.done(uv=0, angle=50)
 
 
-O = [neural_map(), sea(), bottle()]
+def drone():
+    """Watch drone of a Techno-Priest, 70 across, looks along +x."""
+    p = Part("SM_Watch_Drone", M); T = 2 * math.pi
+    p.loft([(x, [(r * math.cos(T * k / 14), r * math.sin(T * k / 14) * 0.8) for k in range(14)]) for x, r in ((-19, 4), (-16, 11), (-6, 15), (6, 15), (14, 12), (18, 8.5))], "Paint")
+    p.tube((17, 0, 0), (23, 0, 0), 8, "Steel", 16, 9.5); p.tube((22, 0, 0), (23.6, 0, 0), 7.2, "Glow", 16)
+    ring = [(1 + 0 * k, 33 * math.cos(T * k / 28), 33 * math.sin(T * k / 28)) for k in range(29)]; p.path(ring, 2.1, "Steel", 7)
+    for a in (45, 135, 225, 315):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); p.tube((0, 12 * c, 10 * s), (1, 33 * c, 33 * s), 1.7, "Steel", 8); p.box((1, 34 * c, 34 * s), (13, 6, 6), "Paint", roll=a); p.box((-6.5, 34 * c, 34 * s), (2.5, 4, 4), "Glow", roll=a)
+    p.tube((-12, 0, 11), (-26, 0, 31), 0.7, "Steel", 6, 0.35); p.tube((-10, 5, 10), (-17, 9, 26), 0.6, "Steel", 6, 0.3); p.box((-3, 0, -15), (20, 9, 5), "Steel")
+    return p.done(bevel=0.35, uv=0.5)
+
+
+def cone():
+    """Cone of light: 100 long, radius 40; vertex colour R = 1 at the lamp, 0 at the far end."""
+    p = Part("SM_Drone_Cone", M); n = 40; rows = []
+    for i in range(9):
+        t = i / 8; rows.append([p.vert((2 + 98 * t, (0.9 + 39.1 * t) * math.cos(2 * math.pi * k / n), (0.9 + 39.1 * t) * math.sin(2 * math.pi * k / n)), (1 - t, 0, 0, 1)) for k in range(n)])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(n): p.face((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]), "Glow")
+    return p.done(uv=0, angle=180)
+
+
+def pool_floor():
+    """Flat sand of the pool room round the funnel (2500 x 2100, hole r 1040; centre 0, 0)."""
+    p = Part("SM_Pool_Floor", M); n = 144; prev = None; hx, hy = 1262, 1062
+    for t in (0, 0.25, 0.6, 1.0):
+        cur = []
+        for k in range(n):
+            a = 2 * math.pi * k / n; c, s = math.cos(a), math.sin(a); r1 = max(min(hx / max(abs(c), 1e-6), hy / max(abs(s), 1e-6)), 1052); r = 1040 + (r1 - 1040) * t
+            cur.append(p.vert((r * c, r * s, 3 if 0 < t < 1 else (-2 if t == 0 else 6)), (0, 1, 0, 1)))
+        if prev:
+            for k in range(n): p.face((prev[k], cur[k], cur[(k + 1) % n], prev[(k + 1) % n]), "Rock")
+        prev = cur
+    return p.done(uv=0, angle=180)
+
+
+O = [neural_map(), sea(), bottle(), drone(), cone(), pool_floor()]
 if args[0] != "-":
     for o in O: export(o, args[0])
 if len(args) > 1:
     T = {"Glow": ((0.3, 0.7, 1), (0.3, 0.7, 1)), "Glass": ((0.1, 0.3, 0.12), (0.2, 0.4, 0.2)), "Water": ((0.02, 0.04, 0.06), (0.05, 0.07, 0.09))}
     s = args[1].replace(".png", "_%d.png")
     view([(O[0], 0, 0, 0, 0)], s % 1, (20, -165, 30), (0, 0, -5), tint=T, lens=35)
+    view([(O[3], 0, 0, 0, 25)], s % 3, (95, -75, 35), (0, 0, 0), tint=T, lens=35)
     view([(O[2], 0, 0, 0, 0)], s % 2, (0, -70, 25), (0, 0, 14), tint=T, lens=35)
