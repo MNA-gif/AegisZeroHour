@@ -421,6 +421,8 @@ TArray<FKey> AAegisPlayerCharacter::GetControlKeys(EAegisControl Control, bool b
 			if (Key.IsGamepadKey() == bGamepad) { Out.AddUnique(Key); }
 		}
 	}
+	// The mapping order is W S A D: everybody reads W A S D.
+	if (Out.Num() == 4 && Out[1] == EKeys::S && Out[2] == EKeys::A) { Out.Swap(1, 2); }
 	return Out;
 }
 

@@ -30,6 +30,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather")
 	TObjectPtr<UDirectionalLightComponent> FlashLight;
 
+	/** §19.7 rain round the camera, on the screen and on the weapon (DA_WeatherTuning.Air). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather")
+	TObjectPtr<class UAegisAirComponent> Air;
+
 	/** Starts a lightning flash now (also used by aegis.Weather.Lightning). */
 	UFUNCTION(BlueprintCallable, Category = "Weather")
 	void TriggerLightning();

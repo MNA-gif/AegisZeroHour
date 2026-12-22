@@ -182,7 +182,7 @@ def run(preview=False):
     for n, (ax, at, a, b) in enumerate(walls):
         loc = V(at, (a + b) / 2, zc) if ax == "X" else V((a + b) / 2, at, zc)
         w = eas.spawn_actor_from_class(unreal.AegisPawnBlocker, loc)
-        half = (b - a) / 2 + 20.0
+        half = (b - a) / 2                               # no overlap: at inner corners it would stick out as a pocket that holds the player
         w.box.set_box_extent(V(20, half, zh) if ax == "X" else V(half, 20, zh))
         w.set_actor_label("MapEdge_%03d" % n)
         w.set_folder_path("MapEdge")

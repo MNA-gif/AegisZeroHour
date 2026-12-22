@@ -2,7 +2,9 @@
 
 #include "Environment/AegisWeatherController.h"
 
+#include "Data/AegisAirTuning.h"
 #include "Data/AegisWeatherTuning.h"
+#include "Environment/AegisAirComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "EngineUtils.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -23,6 +25,9 @@ AAegisWeatherController::AAegisWeatherController()
 	Rain = CreateDefaultSubobject<UNiagaraComponent>(TEXT("Rain"));
 	Rain->SetupAttachment(RootComponent);
 	Rain->SetAutoActivate(false);
+
+	Air = CreateDefaultSubobject<UAegisAirComponent>(TEXT("Air"));
+	Air->SetupAttachment(RootComponent);
 
 	FlashLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("FlashLight"));
 	FlashLight->SetupAttachment(RootComponent);
@@ -50,7 +55,8 @@ void AAegisWeatherController::BeginPlay()
 	}
 
 	Collection = Tuning->WeatherCollection.LoadSynchronous();
-	if (UNiagaraSystem* System = Tuning->RainSystem.LoadSynchronous())
+	if (UAegisAirTuning* AirTuning = Tuning->Air.LoadSynchronous()) { Air->Setup(AirTuning); }
+	else if (UNiagaraSystem* System = Tuning->RainSystem.LoadSynchronous())
 	{
 		Rain->SetAsset(System);
 		Rain->Activate(true);
@@ -69,6 +75,7 @@ void AAegisWeatherController::ApplyWeather(float InWetness, float InRainIntensit
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, TEXT("Wetness"), FMath::Clamp(InWetness, 0.f, 1.f));
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, TEXT("RainIntensity"), FMath::Clamp(InRainIntensity, 0.f, 1.f));
 	}
+	if (Air) { Air->SetAmount(InRainIntensity); }
 	if (Rain)
 	{
 		Rain->SetVisibility(InRainIntensity > 0.01f);
@@ -104,6 +111,12 @@ void AAegisWeatherController::TriggerLightning()
 	FlashStartTime = GetWorld()->GetTimeSeconds();
 	bDoubleFlash = Tuning && FMath::FRand() < Tuning->DoubleFlashChance;
 	++LightningCount;
+	// The bolt stands somewhere on the horizon, mostly where the player can see it (M_NightSky draws it).
+	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const float Yaw = (Cam ? float(Cam->GetCameraRotation().Yaw) : 0.f) + FMath::FRandRange(-75.f, 75.f);
+	const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+	if (Collection) { UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, TEXT("StormDir"), FLinearColor(float(Dir.X), float(Dir.Y), FMath::FRand() * 50.f, 1.f)); }
+	if (FlashLight) { FlashLight->SetWorldRotation(FRotator(-38.f, Yaw + 180.f, 0.f)); }
 	ScheduleNextLightning();
 }
 

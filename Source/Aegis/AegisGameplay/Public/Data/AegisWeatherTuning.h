@@ -7,6 +7,7 @@
 #include "Engine/DataAsset.h"
 #include "AegisWeatherTuning.generated.h"
 
+class UAegisAirTuning;
 class UNiagaraSystem;
 class UMaterialParameterCollection;
 
@@ -19,6 +20,10 @@ public:
 	/** Niagara rain (streaks around the camera + splashes around the actor). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets")
 	TSoftObjectPtr<UNiagaraSystem> RainSystem;
+
+	/** Not in GDD (Karahan 22.12.2026, §19.7): rain round the camera, splashes, drops on screen and weapon. Set = replaces RainSystem. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets")
+	TSoftObjectPtr<UAegisAirTuning> Air;
 
 	/** MPC_Weather: scalars Wetness, RainIntensity, LightningFlash read by M_PortSurface / M_RainStreak. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets")

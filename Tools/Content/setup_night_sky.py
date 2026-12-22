@@ -12,6 +12,7 @@ EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 MAT = "/Game/Aegis/Materials/Sky"
+MPC = "/Game/Aegis/Environment/Weather/MPC_Weather"
 RADIUS = 500000.0          # cm; the fog stops at FOG_CUTOFF
 FOG_CUTOFF = 300000.0
 
@@ -119,6 +120,28 @@ float3 cc = CloudColor * (0.55 + 0.9 * (1.0 - thick));
 cc += MoonColor * (exp(-ang * 3.2) * 0.05 + exp(-ang * 11.0) * 0.13) * (1.0 - 0.75 * thick);         // silver lining
 cc += Glow * (0.18 + 0.82 * side) * pow(1.0 - up, 3.0) * 0.8;                                         // lit by the town from below
 dens *= smoothstep(-0.02, 0.10, d.z);
+// Thunderstorm: the clouds light up from inside round the strike, and a branched bolt stands on the horizon.
+if (Storm > 0.0)
+{
+  float2 az = normalize(d.xy + 1e-5);
+  float across = atan2(StormDir.x * az.y - StormDir.y * az.x, dot(StormDir.xy, az)), high = d.z;
+  float seed = StormDir.z;
+  float lit = Flash * exp(-(across * across * 1.6 + high * high * 2.4));
+  cc += float3(0.42, 0.50, 0.72) * lit * (0.25 + 1.3 * cn2) * (1.25 - 0.8 * thick) * Storm;
+  float bolt = 0.0;
+  [loop] for (int b = 0; b < 4; b++)
+  {
+    float top = b == 0 ? 0.50 : 0.36 - b * 0.07;                                    // branches leave the trunk lower down
+    float fall = saturate((top - high) / top);
+    float trunk = (s.fbm(float3(high * 9.0, seed, 1.0), 5) - 0.5) * 0.34;
+    float x0 = trunk + (b == 0 ? 0.0 : (b % 2 ? 1.0 : -1.0) * fall * (0.10 + 0.05 * b) + (s.fbm(float3(high * 16.0, seed + b * 7.0, 4.0), 4) - 0.5) * 0.16 * fall);
+    float w0 = (b == 0 ? 0.0016 : 0.0008) * (0.5 + high * 1.4);
+    float dx = abs(across - x0);
+    bolt += (saturate(1.6 - dx / w0) * (b == 0 ? 1.0 : 0.5) + 0.05 * exp(-dx * 55.0)) * step(high, top) * smoothstep(0.0, 0.015, high) * (b == 0 ? 1.0 : 1.0 - fall * 0.8);
+  }
+  sky += float3(0.75, 0.86, 1.0) * bolt * Flash * 9.0 * Storm;
+  dens *= 1.0 - saturate(bolt * Flash * 1.2) * smoothstep(0.42, 0.20, high);      // below the cloud base the bolt is in the open
+}
 col = lerp(col + sky * smoothstep(0.0, 0.16, d.z) * (1.0 - haze), cc, dens * 0.96);
 return max(col, 0.0) * Brightness;
 """
@@ -126,11 +149,11 @@ return max(col, 0.0) * Brightness;
 VECTORS = {"Zenith": (0.0016, 0.0026, 0.0060), "Horizon": (0.010, 0.013, 0.022), "Glow": (0.10, 0.042, 0.014), "GlowDir": (1.0, 0.0, 0.0),
            "BandDir": (0.55, 0.62, 0.42), "MoonDir": (0.627, -0.526, 0.574), "MoonColor": (2.6, 2.9, 3.4), "CloudColor": (0.010, 0.013, 0.020),
            "Wind": (0.006, 0.003, 0.0), "AuroraDir": (1.0, 0.0, 0.0)}
-SCALARS = {"Stars": 1.0, "Milky": 0.05, "MoonSize": 0.035, "Aurora": 0.0, "CloudCover": 0.45, "CloudScale": 0.9, "Brightness": 1.0}
+SCALARS = {"Storm": 0.0, "Stars": 1.0, "Milky": 0.05, "MoonSize": 0.035, "Aurora": 0.0, "CloudCover": 0.45, "CloudScale": 0.9, "Brightness": 1.0}
 
 INSTANCES = {
     # Rusty Rain: broken rain clouds, cold moon over the orange port. The moon stands where the level's moon light comes from.
-    "MI_Sky_Ch1": ({"Glow": (0.11, 0.046, 0.015), "GlowDir": (1.0, 0.25, 0.0)}, {"CloudCover": 0.47, "Stars": 3.2, "Milky": 0.26, "MoonSize": 0.075}),
+    "MI_Sky_Ch1": ({"Glow": (0.13, 0.055, 0.018), "GlowDir": (1.0, 0.25, 0.0), "CloudColor": (0.016, 0.019, 0.027)}, {"CloudCover": 0.66, "Stars": 1.8, "Milky": 0.08, "MoonSize": 0.075, "Storm": 1.0, "CloudScale": 1.15}),
     # White Silence: clear polar night, dense stars, aurora.
     "MI_Sky_Ch2": ({"MoonDir": (-0.785, -0.453, 0.423), "AuroraDir": (1.0, 0.2, 0.0), "Zenith": (0.0012, 0.0030, 0.0070), "Horizon": (0.012, 0.022, 0.034), "Glow": (0.010, 0.020, 0.022), "CloudColor": (0.010, 0.016, 0.022)},
                    {"CloudCover": 0.30, "Stars": 3.4, "Milky": 0.30, "Aurora": 0.9, "MoonSize": 0.050}),
@@ -176,6 +199,15 @@ def sky_material():
         n = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -1100, y); y += 90
         n.set_editor_property("parameter_name", k)
         n.set_editor_property("default_value", v)
+        src.append((k, n))
+    # Lightning comes from the weather (MPC_Weather); without a weather controller Flash stays 0.
+    mpc = load(MPC)
+    if "StormDir" not in [str(p.get_editor_property("parameter_name")) for p in mpc.get_editor_property("vector_parameters")]:
+        v = unreal.CollectionVectorParameter(); v.set_editor_property("parameter_name", "StormDir"); v.set_editor_property("default_value", unreal.LinearColor(1, 0, 0, 1))
+        mpc.set_editor_property("vector_parameters", list(mpc.get_editor_property("vector_parameters")) + [v]); EAL.save_loaded_asset(mpc)
+    for k, p in (("Flash", "LightningFlash"), ("StormDir", "StormDir")):
+        n = MEL.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, -1100, y); y += 90
+        n.set_editor_property("collection", mpc); n.set_editor_property("parameter_name", p)
         src.append((k, n))
     ins = []
     for k, _ in src:

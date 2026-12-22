@@ -52,8 +52,18 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<USceneComponent> TailRotorPivot;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> TailRotor;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UAudioComponent> RotorAudio;
+	/** §19.7: search light under the nose, red strobe on the tail. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class USpotLightComponent> SearchLight;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class UPointLightComponent> Strobe;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class UPointLightComponent> CabinLight;
+	/** Rotor wind on the ground now, 0..1 (1.6 for a moment at touch-down). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Story") float GetWash() const { return Wash; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TObjectPtr<UAegisHelipadSceneData> Data;
+	/** §19.7: rotor wind and our own helicopter. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TSoftObjectPtr<class UAegisRotorWashData> WashAsset;
+	/** True while the MH-6 is missing on this machine and the Kestrel flies. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Story") bool UsesOwnHelicopter() const { return bOwnHelicopter; }
 	/** Locked while the scene runs; the scene ends the chapter itself. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TObjectPtr<AAegisChapterExit> ChapterExit;
 	/** The scene waits for this enemy to be dead (the chapter boss). */
@@ -95,6 +105,15 @@ private:
 	double PhaseStart = 0.0;
 	bool bPlayerInside = false;
 	UPROPERTY() TObjectPtr<AAegisCompanion> Emre;
+	void TickWind(float Dt);
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WashMeshes;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> WashMIDs;
+	UPROPERTY(Transient) TObjectPtr<class UAegisRotorWashData> WashData;
+	bool bOwnHelicopter = false;
+	float Wash = 0.f;
+	float WashJolt = 0.f;
+	float WashClock = 0.f;
+	bool bTouchedDown = false;
 	bool bEmreLanded = false;
 	bool bEmreAirborne = false;               // seen in the air after the jump (landing counts only after that)
 	double EmreLandedAt = 0.0;

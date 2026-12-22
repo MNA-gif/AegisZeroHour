@@ -115,8 +115,8 @@ def s_content(c):
     mpc = unreal.load_asset("/Game/Aegis/Environment/Weather/MPC_Weather")
     wet = unreal.MaterialLibrary.get_scalar_parameter_value(c.world, mpc, "Wetness")
     check("Weather: rain running, wetness 1, lightning in 20-40 s",
-          len(wcs) == 1 and wcs[0].rain.is_active() and abs(wet - 1.0) < 0.01 and 20 <= wcs[0].get_next_lightning_time() <= 41,
-          "rain %s, wetness %.2f, next lightning at %.1f s" % (wcs[0].rain.is_active(), wet, wcs[0].get_next_lightning_time()))
+          len(wcs) == 1 and unreal.AegisAirComponent.get(c.world).get_layers() >= 3 and unreal.AegisAirComponent.get(c.world).get_amount() > 0.9 and abs(wet - 1.0) < 0.01 and 20 <= wcs[0].get_next_lightning_time() <= 41,
+          "rain %.2f, wetness %.2f, next lightning at %.1f s" % (unreal.AegisAirComponent.get(c.world).get_amount(), wet, wcs[0].get_next_lightning_time()))
 
 
 def s_tutorial(c):

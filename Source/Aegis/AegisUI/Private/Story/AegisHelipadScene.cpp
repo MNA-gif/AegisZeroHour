@@ -2,6 +2,7 @@
 
 #include "Story/AegisHelipadScene.h"
 #include "Data/AegisHelipadSceneData.h"
+#include "Data/AegisRotorWashData.h"
 #include "Menu/AegisInGameUISubsystem.h"
 #include "Companion/AegisCompanion.h"
 #include "Combat/AegisSubtitleSubsystem.h"
@@ -10,7 +11,12 @@
 #include "AegisPlayerCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Environment/AegisAirComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -36,6 +42,7 @@ namespace
 AAegisHelipadScene::AAegisHelipadScene()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;   // the spray is placed relative to this frame's camera
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Pad"));
 
 	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
@@ -61,6 +68,31 @@ AAegisHelipadScene::AAegisHelipadScene()
 	RotorAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("RotorAudio"));
 	RotorAudio->SetupAttachment(Flight);
 	RotorAudio->bAutoActivate = false;
+	SearchLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("SearchLight"));
+	SearchLight->SetupAttachment(Flight);
+	SearchLight->SetRelativeLocation(FVector(190.f, 0.f, 45.f));
+	SearchLight->SetOuterConeAngle(15.f);
+	SearchLight->SetInnerConeAngle(7.f);
+	SearchLight->SetAttenuationRadius(6500.f);
+	SearchLight->SetLightColor(FLinearColor(0.82f, 0.92f, 1.f));
+	SearchLight->SetVolumetricScatteringIntensity(9.f);
+	SearchLight->SetVisibility(false);
+	Strobe = CreateDefaultSubobject<UPointLightComponent>(TEXT("Strobe"));
+	Strobe->SetupAttachment(Flight);
+	Strobe->SetRelativeLocation(FVector(-430.f, 0.f, 210.f));
+	Strobe->SetLightColor(FLinearColor(1.f, 0.08f, 0.04f));
+	Strobe->SetAttenuationRadius(1600.f);
+	Strobe->SetCastShadows(false);
+	Strobe->SetVisibility(false);
+	CabinLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CabinLight"));
+	CabinLight->SetupAttachment(Flight);
+	CabinLight->SetRelativeLocation(FVector(10.f, -40.f, 214.f));
+	CabinLight->SetLightColor(FLinearColor(1.f, 0.16f, 0.08f));
+	CabinLight->SetIntensity(14.f);
+	CabinLight->SetAttenuationRadius(420.f);
+	CabinLight->SetCastShadows(false);
+	CabinLight->SetVisibility(false);
+	WashAsset = TSoftObjectPtr<UAegisRotorWashData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/Story/DA_RotorWash.DA_RotorWash")));
 	Tags.Add(TEXT("StoryTrigger"));
 }
 
@@ -73,6 +105,21 @@ void AAegisHelipadScene::OnConstruction(const FTransform& Transform)
 void AAegisHelipadScene::ApplyLook()
 {
 	if (!Data) { return; }
+	WashData = WashAsset.LoadSynchronous();
+	bOwnHelicopter = !Data->BodyMesh && WashData && WashData->BodyMesh;
+	if (bOwnHelicopter)
+	{
+		Body->SetStaticMesh(WashData->BodyMesh);
+		Body->SetRelativeTransform(FTransform::Identity);
+		MainRotor->SetStaticMesh(WashData->MainRotorMesh);
+		MainRotorPivot->SetRelativeTransform(FTransform::Identity);
+		MainRotor->SetRelativeLocation(FVector::ZeroVector);
+		RotorHub->SetStaticMesh(nullptr);
+		TailRotor->SetStaticMesh(WashData->TailFanMesh);
+		TailRotorPivot->SetRelativeTransform(FTransform(WashData->TailFanPivot));
+		TailRotor->SetRelativeLocation(-WashData->TailFanPivot);
+		return;
+	}
 	const float S = Data->MeshScale;
 	const FRotator Yaw(0.f, Data->MeshYaw, 0.f);
 	Body->SetStaticMesh(Data->BodyMesh);
@@ -93,6 +140,23 @@ void AAegisHelipadScene::BeginPlay()
 	Super::BeginPlay();
 	ApplyLook();
 	Flight->SetVisibility(false, true);
+	if (WashData && WashData->WashMesh)
+	{
+		for (UMaterialInterface* M : WashData->WashMaterials)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+			C->SetStaticMesh(WashData->WashMesh);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCanEverAffectNavigation(false);
+			C->SetCastShadow(false);
+			C->SetupAttachment(RootComponent);
+			C->RegisterComponent();
+			C->SetWorldScale3D(FVector(WashData->WashRadius / 600.0));
+			C->SetVisibility(false);
+			WashMeshes.Add(C);
+			WashMIDs.Add(C->CreateDynamicMaterialInstance(0, M));
+		}
+	}
 	if (ChapterExit) { ChapterExit->bLocked = true; }
 }
 
@@ -145,10 +209,12 @@ void AAegisHelipadScene::Tick(float DeltaSeconds)
 	// Rotors turn the whole time the helicopter is out.
 	const float Main = FMath::Fmod(GetWorld()->GetTimeSeconds() * Data->MainRotorSpeed, 360.0);
 	const float Tail = FMath::Fmod(GetWorld()->GetTimeSeconds() * Data->TailRotorSpeed, 360.0);
-	MainRotorPivot->SetRelativeRotation(FRotator(0.f, Data->MeshYaw + Main, 0.f));
-	TailRotorPivot->SetRelativeRotation(FRotator(0.f, Data->MeshYaw, 0.f).Quaternion() * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Tail)));
+	const float BaseYaw = bOwnHelicopter ? 0.f : Data->MeshYaw;
+	MainRotorPivot->SetRelativeRotation(FRotator(0.f, BaseYaw + Main, 0.f));
+	TailRotorPivot->SetRelativeRotation(FRotator(0.f, BaseYaw, 0.f).Quaternion() * FQuat(bOwnHelicopter ? FVector::YAxisVector : FVector::XAxisVector, FMath::DegreesToRadians(Tail)));
 
 	TickFlight(DeltaSeconds, T);
+	TickWind(DeltaSeconds);
 	switch (Phase)
 	{
 	case EAegisHelipadPhase::EmreOut: TickEmre(T); break;
@@ -189,6 +255,63 @@ void AAegisHelipadScene::TickFlight(float Dt, double T)
 		if (S >= 1.f) { SetPhase(EAegisHelipadPhase::EmreOut); }
 	}
 	Flight->SetRelativeLocationAndRotation(Pos, Rot);
+}
+
+// GDD §19.7 (Karahan 22.12.2026): the landing is felt: spray and scraps fly off the pad, the rain bends away, the wind pushes the
+// player back, the ground trembles and jolts when the skids touch it.
+void AAegisHelipadScene::TickWind(float Dt)
+{
+	if (!WashData) { return; }
+	const float Low = 1.f - FMath::Clamp(GetHeightAbovePad() / WashData->WashHeight, 0.f, 1.f);
+	const float Off = FMath::Clamp(float(FVector(Flight->GetRelativeLocation().X, Flight->GetRelativeLocation().Y, 0.0).Size()) / 2600.f, 0.f, 1.f);
+	const bool bStanding = Phase != EAegisHelipadPhase::Approach && Phase != EAegisHelipadPhase::Settle;
+	const bool bJolt = bStanding && !bTouchedDown;
+	if (bJolt)
+	{
+		bTouchedDown = true;
+		WashJolt = 0.75f;
+	}
+	const float Goal = bStanding ? WashData->WashOnPad : Smooth(Low) * (1.f - Off);
+	Wash = FMath::FInterpTo(Wash - WashJolt, Goal, Dt, 1.6f);
+	WashJolt = FMath::FInterpTo(WashJolt, 0.f, Dt, 2.2f);
+	Wash += WashJolt;
+	WashClock += Dt;
+	const FVector Pad = GetActorLocation();
+	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const FVector Eye = Cam ? Cam->GetCameraLocation() : Pad;
+	for (int32 i = 0; i < WashMeshes.Num(); ++i)
+	{
+		WashMeshes[i]->SetVisibility(Wash > 0.02f);
+		WashMIDs[i]->SetVectorParameterValue(TEXT("Center"), FLinearColor(float(Pad.X), float(Pad.Y), float(Pad.Z)));
+		WashMIDs[i]->SetVectorParameterValue(TEXT("Eye"), FLinearColor(float(Eye.X), float(Eye.Y), float(Eye.Z)));
+		WashMIDs[i]->SetScalarParameterValue(TEXT("Strength"), Wash);
+		WashMIDs[i]->SetScalarParameterValue(TEXT("Radius"), WashData->WashRadius);
+		WashMIDs[i]->SetScalarParameterValue(TEXT("Clock"), WashClock);
+	}
+	if (UAegisAirComponent* Air = UAegisAirComponent::Get(this)) { Air->SetDownwash(Pad, Wash); }
+
+	SearchLight->SetVisibility(true);
+	SearchLight->SetIntensity(WashData->SearchLight * (bStanding ? 0.35f : 1.f));
+	// The beam leads to the pad on the way in, then sweeps slowly.
+	const FVector Aim = (Pad + FVector(420.f * FMath::Sin(WashClock * 0.9f), 300.f * FMath::Sin(WashClock * 0.63f), 0.f)) - SearchLight->GetComponentLocation();
+	SearchLight->SetWorldRotation(bStanding ? GetActorRotation() + FRotator(-9.f, 14.f * FMath::Sin(WashClock * 0.5f), 0.f) : Aim.Rotation());
+	Strobe->SetVisibility(true);
+	CabinLight->SetVisibility(true);
+	const float Beat = FMath::Fmod(WashClock, 1.15f);
+	Strobe->SetIntensity(WashData->Strobe * (Beat < 0.07f || (Beat > 0.16f && Beat < 0.23f) ? 1.f : 0.f));
+
+	AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Player || Phase == EAegisHelipadPhase::Cut || Phase == EAegisHelipadPhase::Done) { return; }
+	const FVector To = Player->GetActorLocation() - Pad;
+	const float Near = 1.f - FMath::Clamp(float(To.Size()) / WashData->ShakeRadius, 0.f, 1.f);
+	Player->AddCameraShake(WashData->Rumble * Wash * Smooth(Near) * 14.f * Dt);   // the shake decays by 14 per second: this holds it
+	if (bJolt && Near > 0.f)
+	{
+		Player->AddCameraShake(WashData->TouchdownShake * Smooth(Near));
+		if (WashData->TouchdownSound) { UGameplayStatics::PlaySoundAtLocation(this, WashData->TouchdownSound, Pad); }
+	}
+	const float Push = FMath::Clamp(1.f - float(To.Size2D()) / WashData->WashRadius, 0.f, 1.f) * Wash * WashData->PlayerPush;
+	if (Push > 1.f) { Player->GetCharacterMovement()->AddImpulse(To.GetSafeNormal2D() * Push * Dt, true); }
 }
 
 void AAegisHelipadScene::SpawnEmre()

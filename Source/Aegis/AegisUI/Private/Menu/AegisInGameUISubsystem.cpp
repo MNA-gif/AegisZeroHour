@@ -194,7 +194,9 @@ void UAegisInGameUISubsystem::UpdateControls(float DeltaTime)
 	if (Hint.IsValid() && Hint->IsGone()) { RemoveWidget(HintHolder); Hint.Reset(); }
 	if (bCovered || PC->IsPaused()) { return; }
 
-	const float Real = static_cast<float>(FApp::GetDeltaTime());
+	// A long loading frame counts as one short one, and nothing opens before the key bindings are there to be shown.
+	const float Real = FMath::Min(static_cast<float>(FApp::GetDeltaTime()), 0.1f);
+	if (Player->GetControlKeys(EAegisControl::Chrono).Num() == 0) { return; }
 	LevelTime += Real;
 	SinceHint += Real;
 

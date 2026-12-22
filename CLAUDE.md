@@ -747,3 +747,8 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Decals have no tangent basis: `M_GoreDecal` and `M_BulletHole` rebuild it from ddx/ddy of the world position and output a world-space normal (`tangent_space_normal` False). `DecalColor` (4 floats per decal, `SetDecalColor`) carries per-decal data without dynamic materials; its alpha needs the output pin "RGBA".
 - A decal maps U along its local Z axis and V along Y: images whose direction is +X need the decal's Z along the flight.
 - `UAegisAttackGlintComponent` is created with the first flash: `get_attack_glint()` is None before that.
+- The first frames of a chapter are one long load: UI that opens at a level start must wait until the key bindings exist (`GetControlKeys` not empty) and cap its time step, or it draws without key caps and is gone before anyone sees it.
+- Particles placed by a shader (`setup_air.py`): the mesh is a cloud of tiny quads and the material moves each one relative to the camera; everything that moves with the camera must tick in `TG_PostUpdateWork` and pass the eye position itself. Unlit-looking sprites at night need Glow ~0.4, 0.01 is invisible.
+- After roofs or buildings of Chapter 1 change, run `Tools/Env/bake_rain_height.py`, or it rains inside.
+- Never save `DA_HelipadScene_Ch1` on a machine without the MH-6 (Fab): the references are null there and the save wipes them. Rotor wind and the own helicopter live in `DA_RotorWash`.
+- `MaterialParameterCollection` in Python: read `get_editor_property("vector_parameters")`, the plain attribute does not exist.

@@ -12,8 +12,8 @@ Format per entry: date · name · Done / Next / Problems.
 4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
 5. [Ch1 done] Invisible walls, floating bright lights in Ch1 (§19.5). Left: Ch2 (run `fix_floating_lights.py` + `place_map_edges.py` there after the glacier start of point 9, then suite `edges2`), Ch3 when it exists.
 6. [done] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
-7. [next, code written 22.12. 03:56, NOT built or run yet: `UAegisAirComponent`, `DA_Air_Ch1`, `Tools/Env/bake_rain_height.py` then `Tools/Content/setup_air.py`, rotor wind in `AAegisHelipadScene::TickWind`] Ch1 rain, drops on screen and weapon, helicopter landing (§19.7)
-8. [ ] Atmosphere pass of every chapter, at least 2x (§19.7)
+7. [done] Ch1 rain, drops on screen and weapon, storm, helicopter landing (§19.7)
+8. [Ch1 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch2 snow / blizzard / aurora, Ch3 sand, both with `AAegisAirActor` + their own `DA_Air_*`.
 9. [ ] Ch2 start: glacier (§19.8)
 10. [ ] New glory kills: leg rip, arm rip, head stomp; keep the head rip as it is (§19.9)
 11. [ ] NVIDIA DLSS + Reflex (§19.10)
@@ -21,6 +21,21 @@ Format per entry: date · name · Done / Next / Problems.
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Chapter 1 storm and the helicopter landing (§19.7)
+
+**Done:**
+- **Rain (`UAegisAirComponent`, `DA_Air_Ch1`):** 7000 streaks placed by the shader round the camera, falling at 29 m/s, with a wind that turns after the player and blows into the eyes in gusts. Splashes, low mist and spray are further layers of the same component. A baked roof height map (`Tools/Env/bake_rain_height.py`) keeps it dry indoors.
+- **Water on the screen and on the weapon:** beads and runners refract the picture outdoors and dry under a roof; weapon and arms carry beads through an overlay material.
+- **Storm sky:** heavier clouds, lightning inside the clouds and a branched bolt; the flash light comes from the side of the bolt.
+- **Helicopter landing:** rotor wind (ring of spray, scraps, bent rain, a push on the player), rumble that grows with the approach, a jolt at touchdown, search light, strobe, red cabin light. Values: `DA_RotorWash`.
+- **Our own helicopter "Kestrel"** (`Tools/Content/Models/Vehicles/build_kestrel.py`): the MH-6 of the scene is a Fab asset outside the repo, so without the pack Emre jumped out of thin air. The Kestrel now flies whenever the MH-6 is missing.
+- **Fixed:** the controls card showed no keys when it opened during the first load of Chapter 1.
+**Tested:** suites `air` (new), `ch1story`, `controls`, `ch1`, `ch1play`: 9/9, 10/10, 9/9, 41/41, 5/5 (and `edges` 4/4). Pictures of rain, bolt, approach, touchdown.
+**Next:** point 9 (Chapter 2 glacier start), then Chapter 2 air and border.
+**Problems:** nobody has listened to the landing yet; `DA_RotorWash.TouchdownSound` is empty.
 
 ---
 

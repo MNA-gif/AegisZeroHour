@@ -23,6 +23,8 @@ STARTS["bossintro"] = {"location": {"x": 17900, "y": -1100, "z": 120}, "rotation
 STARTS["ch1story"] = STARTS["ch1"]
 LEVELS["edges"] = LEVELS["ch1"]
 STARTS["edges"] = STARTS["ch1"]
+LEVELS["air"] = LEVELS["ch1"]
+STARTS["air"] = STARTS["ch1"]
 LEVELS["edges2"] = LEVELS["ch2"]
 if "ch2" in STARTS:
     STARTS["edges2"] = STARTS["ch2"]
