@@ -136,6 +136,13 @@ def s_content(c):
     check("Chapter 3 content: 4 arenas, 8 checkpoints, 3 mirrors, 18 torches, 3 drones, 4 scaffolds, vault, boat, exit", not bad, "wrong: %s" % bad if bad else "ok")
     ids = sorted((str(a.get_editor_property("checkpoint_id")), a.get_editor_property("chapter_start"), a.get_editor_property("boss_start")) for a in c.of(unreal.AegisCheckpoint))
     check("Checkpoint 1 starts the chapter, checkpoint 7 starts the boss", ids[0] == ("Ch3_CP01", True, False) and ids[-1] == ("Ch3_CP07", False, True), str(ids))
+    def ground(a):   # height above the first surface seen from 9 m up; a point under the desert floor gives a big negative number
+        l = a.get_actor_location(); h = unreal.SystemLibrary.line_trace_single(c.world, V(l.x, l.y, l.z + (1500 if l.x < 15000 else 200)), V(l.x, l.y, l.z - 900), unreal.TraceTypeQuery.ECC_VISIBILITY, True, [a, c.pawn], unreal.DrawDebugTrace.NONE, True)
+        return round(l.z - h.to_tuple()[5].z) if h else -9999
+    spots = {a.get_actor_label(): ground(a) for k in (unreal.PlayerStart, unreal.AegisCheckpoint, unreal.AegisWorkbench) for a in c.of(k) if "PIE" not in a.get_class().get_name()}
+    low = {k: v for k, v in spots.items() if v < -15 or v > 160}
+    check("Player start, bench and all checkpoints stand on free ground", not low and len(spots) == 9, "wrong: %s" % low if low else str(spots))
+    check("The player begins on his feet in the camp, Emre beside him", c.feet() > 1150 and emre(c) is not None and emre(c).get_actor_location().z > 1150, "feet %.0f, Emre %s" % (c.feet(), emre(c) and round(emre(c).get_actor_location().z)))
     boss = c.one("Boss_Haddad")
     check("Haddad stands in the pit in the drill colossus (5500 hp)", boss is not None and boss.get_boss() is not None and abs(boss.get_max_health() - 5500) < 1, str(boss and boss.get_max_health()))
     check("GDD §7.3 lines are placed", n(unreal.AegisStoryTrigger) >= 10, "%d story triggers" % n(unreal.AegisStoryTrigger))

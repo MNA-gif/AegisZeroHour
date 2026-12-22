@@ -768,3 +768,6 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Bots and players miss thin interactables (mirrors edge-on): the interact trace falls back to a 16 cm sphere (`InteractAssistRadius`).
 - Restoring the minimized editor main window (`ShowWindow`) crashed Slate / D3D12 once (22.12.2026), and `Process.MainWindowHandle` can be another window of the editor: save first, or restart the editor instead.
 - Translucent blast cards need a fade by `PixelDepth`, or a blast at the player's feet covers the whole screen.
+- A world trace does not see actors spawned earlier in the same script run (the hit is empty, a "0 when nothing is hit" fallback then builds things at height 0): ask the mesh itself with `component.line_trace_component(...)` and assert the hit. The Chapter 3 camp was 12 m under the ground that way (22.12.2026).
+- Test suites must start at the level's own PlayerStart (`STARTS[...] = None` in `run_suites.py`): a hand-written start position hid that bug.
+- `RebuildNavigation` right after a level loads does nothing ("navigation build is locked (flags: 0x20)" in the log): wait some seconds and call it again.

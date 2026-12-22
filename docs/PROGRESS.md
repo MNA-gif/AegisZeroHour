@@ -24,6 +24,18 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
+## 22.12.2026 · Karahan · Chapter 3 start was under the ground
+
+**Done:**
+- The PlayerStart, checkpoint 1, Emre, the bench and the whole camp stood 12 m under the desert floor, so a player coming from Chapter 2 fell out of the map. The build script measured the ground with a world trace that cannot see actors spawned in the same run. It now asks the field mesh; the cover of the outer dig follows the dunes too. Level, navmesh, roof map and map borders rebuilt.
+- Checkpoint 2 lay inside a stack of pipes: pipes moved.
+- The Chapter 3 suites start at the level's own PlayerStart and check that the start, the bench and every checkpoint stand on free ground.
+
+**Tested:** `ch3` 45/45, `edges3` 4/4, bot from the camp through both dig arenas (74 s, not stuck), pictures of the dig.
+**Next:** the bot run of the temple half was stopped early (Karahan wanted to play); nothing was changed there.
+
+---
+
 ## 22.12.2026 · Karahan · Chapter 3 "Red Temple" (§7.3, §19.11)
 
 **Done:**

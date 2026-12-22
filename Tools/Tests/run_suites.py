@@ -29,7 +29,15 @@ LEVELS["edges2"] = LEVELS["ch2"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch2play"] = STARTS["edges2"] = STARTS["ch2"]
 LEVELS["ch3"] = LEVELS["ch3play"] = LEVELS["edges3"] = "/Game/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple"
-STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = {"location": {"x": -3100, "y": -350, "z": 1320}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
+STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = None   # None = the PlayerStart of the level, where a real player begins (a fixed start once hid a PlayerStart under the ground)
+
+
+def player_start():
+    a = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if isinstance(a, unreal.PlayerStart))
+    l, r = a.get_actor_location(), a.get_actor_rotation()
+    return {"location": {"x": l.x, "y": l.y, "z": l.z}, "rotation": {"pitch": 0, "yaw": r.yaw, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
+
+
 TIMEOUTS = {"ch3": 600, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
 DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
 
@@ -104,7 +112,7 @@ def step():
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {
-                    "bSimulate": False, "playMode": "PlayMode_InViewPort", "startTransform": STARTS[name]}})
+                    "bSimulate": False, "playMode": "PlayMode_InViewPort", "startTransform": STARTS[name] or player_start()}})
             else:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE")
             st["phase"], st["t"] = "wait_pie", now

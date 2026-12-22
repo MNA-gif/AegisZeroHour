@@ -86,8 +86,11 @@ def camp(name, x, y, z, yaw=0.0, s=1.0):
 
 
 def gz(x, y, top=3500.0):
-    h = unreal.SystemLibrary.line_trace_single(world, V(x, y, top), V(x, y, -900), unreal.TraceTypeQuery.ECC_VISIBILITY, True, [], unreal.DrawDebugTrace.NONE, True)
-    return h.to_tuple()[5].z if h else 0.0
+    """Height of the desert floor. Asks the field mesh itself: a world trace does not see actors spawned in the same script run
+    (every height came back as 0 and the camp was built 12 m under the ground)."""
+    r = FIELD.static_mesh_component.line_trace_component(V(x, y, top), V(x, y, -900), True, False, False)
+    assert r, "no ground at %s %s" % (x, y)
+    return r[0].z
 
 
 def light(x, y, z, color, cd, radius, label, vol=1.0, shadow=False, spot=None, pitch=-90.0, yaw=0.0, source=20.0):
@@ -197,7 +200,7 @@ def sound(name, x, y, z, label, vol=1.0, inner=400.0, fall=3000.0):
 
 # =============================================================================== the desert
 set_zone("Z0_Desert", "W0")
-put("Dig_Field", label="Field"); put("Desert_Mesas", 22000, 0, -300, 0, (1.4, 1.4, 1.25), solid=False, label="Mesas")   # ring round everything: inner radius 36400
+FIELD = put("Dig_Field", label="Field"); put("Desert_Mesas", 22000, 0, -300, 0, (1.4, 1.4, 1.25), solid=False, label="Mesas")   # ring round everything: inner radius 36400
 WALLS = ("Canyon_Wall_A", "Canyon_Wall_B", "Canyon_Wall_C")
 for i, x in enumerate(range(2100, 17000, 2600)):                                       # both sides of the canyon
     put(WALLS[i % 3], x, 6250 + rnd.uniform(-120, 120), -60, rnd.uniform(-5, 5), (1.0, 1.0, rnd.uniform(1.0, 1.25)), "Canyon")
@@ -256,7 +259,7 @@ for x, y, yaw in ((5600, -700, 30), (8900, 1100, 200), (11300, -1300, 80), (1330
     z = gz(x, y); put("Dig_FloodMast", x, y, z - 4, yaw, 1.0, "Dig")
 for x, y, yaw in ((6100, 0, 90), (6400, -1500, 70), (7600, 900, 100), (8800, -1200, 90), (9000, 300, 85), (10600, -900, 95), (10900, 900, 90), (11900, -200, 80), (12700, -1000, 100), (12900, 700, 90), (13900, 300, 90), (13900, -500, 90), (7200, -2300, 60), (12300, -2700, 120)):
     put("Dig_Barrier", x, y, gz(x, y) - 6, yaw + rnd.uniform(-8, 8), (1.25, 1.2, 1.15), "Cover")
-for x, y, yaw in ((5300, -1700, 100), (8100, -400, 15), (10100, 200, 95), (11700, 1000, 160), (13200, -1700, 30), (6900, 2900, 0)): put("Dig_Pipes", x, y, gz(x, y) - 4, yaw, 1.15, "Cover")
+for x, y, yaw in ((5300, -1050, 100), (8100, -400, 15), (10100, 200, 95), (11700, 1000, 160), (13200, -1700, 30), (6900, 2900, 0)): put("Dig_Pipes", x, y, gz(x, y) - 4, yaw, 1.15, "Cover")
 for x, y, n, yaw in ((7300, -1100, "Temple_PillarBroken", 0), (9700, -300, "Temple_ColumnFallen", 30), (12300, -1700, "Temple_PillarBroken", 0), (13000, 100, "Temple_ColumnFallen", 100), (14500, 700, "Temple_PillarBroken", 0), (14500, -700, "Temple_PillarBroken", 40), (10800, 1700, "Temple_Rubble", 0), (11800, -1000, "Temple_Rubble", 90)):
     put(n, x, y, gz(x, y) - 14, yaw, 1.1, "Cover")
 for y in (-620, 620):
