@@ -22,6 +22,7 @@ enum class EAegisMoveMode : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisJumpedSignature, int32, JumpIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisMoveEventSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisGlideSignature, bool, bGliding);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisShockwaveSignature, FVector, Location, float, Radius, bool, bFromSlam);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FAegisLandedSignature, float, FallHeight, bool, bShockwave);
 
@@ -41,6 +42,7 @@ public:
 
 	// Input entry points, called by the character.
 	void JumpPressed();
+	void JumpReleased() { bJumpHeld = false; }
 	void SlidePressed();
 	void SlideReleased();
 	void DashPressed();
@@ -49,6 +51,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") bool IsDashing() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") bool IsMantling() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") bool IsGroundSlamming() const { return bSlamming; }
+	/** Not in GDD (Emrecan 22.12.2026): floating down on the suit jets, Space held. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") bool IsGliding() const { return bGliding; }
 	/** GDD §4.2: the first part of a dash ignores damage. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") bool IsDashInvulnerable() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") int32 GetDashCharges() const { return DashCharges; }
@@ -64,6 +68,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisMoveEventSignature OnDashStarted;
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisMoveEventSignature OnGroundSlamStarted;
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisMoveEventSignature OnMantleStarted;
+	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisGlideSignature OnGlideChanged;
 	/** Landing from 600+ cm or after a ground slam. Damage is applied by the damage system (M0 step 4). */
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Movement") FAegisShockwaveSignature OnLandingShockwave;
 	/** Every landing (fall height from the apex, cm; true when it made a shock wave). */
@@ -84,6 +89,7 @@ public:
 	void ClearSpeedMultiplier(FName Source) { SpeedMultipliers.Remove(Source); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement") float GetExternalSpeedMultiplier() const;
 	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
+	virtual FVector NewFallVelocity(const FVector& InitialVelocity, const FVector& Gravity, float DeltaTime) const override;
 
 protected:
 	TMap<FName, float> SpeedMultipliers;
@@ -96,6 +102,8 @@ private:
 	void SetAegisMode(EAegisMoveMode Mode);
 
 	bool TryJump();
+	void UpdateGlide(float DeltaTime);
+	bool HasGlideHeight() const;
 
 	void StartSlide();
 	void StopSlide();
@@ -125,6 +133,10 @@ private:
 	double LeftGroundTime = 0.0;
 	bool bLeavingGroundByJump = false;
 	float FallApexZ = 0.f;
+
+	// Jet glide
+	bool bJumpHeld = false;
+	bool bGliding = false;
 
 	// Slide
 	bool bSlideHeld = false;

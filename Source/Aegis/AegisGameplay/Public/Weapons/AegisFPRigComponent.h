@@ -164,6 +164,8 @@ private:
 	float AirPitchNow = 0.f;
 	float StrafeRollNow = 0.f;
 	float SlideAlpha = 0.f;
+	float GlideAlpha = 0.f;
+	float GlideClock = 0.f;
 	float CrouchAlpha = 0.f;
 	float EquipAlpha = 1.f;
 	FVector SpringPos = FVector::ZeroVector;

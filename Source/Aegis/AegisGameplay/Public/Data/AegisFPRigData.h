@@ -261,6 +261,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float AirLift = 0.004f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float AirPitch = 0.006f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float AirMax = 5.f;
+	/** Jet glide (Not in GDD, Emrecan 22.12.2026): the weapon rises and leans, and floats slowly (cm, degrees, Hz). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") FVector GlideOffset = FVector(-1.5f, 0.f, 1.8f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") FRotator GlideRotation = FRotator(3.f, 0.f, -6.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideFloat = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideFloatRate = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air", meta = (ClampMin = "0")) float GlideCameraRoll = 0.7f;
 	/** Landing: spring push per cm/s of impact speed (weapon cm and camera cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float LandWeaponKick = 0.012f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Air") float LandCameraKick = 0.008f;

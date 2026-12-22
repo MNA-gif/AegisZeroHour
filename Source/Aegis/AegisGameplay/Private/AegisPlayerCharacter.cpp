@@ -42,6 +42,8 @@
 #include "AbilitySystemComponent.h"
 #include "Data/AegisUserOptions.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Sound/SoundMix.h"
 #include "Sound/SoundBase.h"
@@ -138,6 +140,7 @@ void AAegisPlayerCharacter::BeginPlay()
 		Move->OnDashStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleDashStarted);
 		Move->OnSlideStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleSlideStarted);
 		Move->OnJumped.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleJumped);
+		Move->OnGlideChanged.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleGlideChanged);
 		Move->OnGroundSlamStarted.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleGroundSlam);
 		Move->OnLandingShockwave.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleShockwaveFeel);
 		Move->OnLandedFrom.AddUniqueDynamic(this, &AAegisPlayerCharacter::HandleLandedFrom);
@@ -302,6 +305,60 @@ void AAegisPlayerCharacter::HandleJumped(int32 JumpIndex)
 		AddFovPunch(Feel->DoubleJumpFov);
 		if (Feel->DoubleJumpSound) { UGameplayStatics::PlaySound2D(this, Feel->DoubleJumpSound); }
 		if (Feel->DoubleJumpFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DoubleJumpFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), FRotator::ZeroRotator); }
+	}
+}
+
+void AAegisPlayerCharacter::HandleGlideChanged(bool bGliding)
+{
+	if (!bGliding) { return; }
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	if (Feel->GlideStartSound) { UGameplayStatics::PlaySound2D(this, Feel->GlideStartSound, Feel->GlideStartVolume); }
+	NextGlidePuff = 0.f;
+	if (Feel->GlideLoopSound && !GlideAudio)
+	{
+		GlideAudio = UGameplayStatics::CreateSound2D(this, Feel->GlideLoopSound, 1.f, 1.f, 0.f, nullptr, false, false);
+	}
+	if (!GlideLight && Feel->GlideLightIntensity > 0.f)
+	{
+		GlideLight = NewObject<UPointLightComponent>(this, TEXT("GlideLight"));
+		GlideLight->SetupAttachment(GetRootComponent());
+		GlideLight->SetIntensity(0.f);
+		GlideLight->SetCastShadows(false);
+		GlideLight->SetAttenuationRadius(Feel->GlideLightRadius);
+		GlideLight->SetLightColor(Feel->GlideLightColor);
+		GlideLight->RegisterComponent();
+		GlideLight->SetRelativeLocation(FVector(0.f, 0.f, -80.f));
+	}
+}
+
+void AAegisPlayerCharacter::UpdateGlideFeel(float DeltaSeconds)
+{
+	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
+	const bool bGliding = Move && Move->IsGliding();
+	if (!bGliding && GlideAlpha <= 0.f) { return; }
+	const UAegisFeelTuning* Feel = GetFeelTuning();
+	GlideAlpha = FMath::FInterpTo(GlideAlpha, bGliding ? 1.f : 0.f, DeltaSeconds, Feel->GlideBlendSpeed);
+	if (!bGliding && GlideAlpha < 0.01f) { GlideAlpha = 0.f; }
+
+	const float Flicker = 0.85f + 0.15f * FMath::PerlinNoise1D(static_cast<float>(FMath::Fmod(GetWorld()->GetTimeSeconds(), 1000.0)) * 14.f);
+	if (GlideLight) { GlideLight->SetIntensity(Feel->GlideLightIntensity * GlideAlpha * Flicker); }
+	if (GlideAudio)
+	{
+		if (bGliding && !GlideAudio->IsPlaying()) { GlideAudio->Play(FMath::FRandRange(0.f, 1.f)); }
+		// Moving sideways through the air sounds faster than hanging still.
+		const float Speed = FMath::Clamp(GetVelocity().Size2D() / 900.f, 0.f, 1.f);
+		GlideAudio->SetVolumeMultiplier(FMath::Max(0.001f, Feel->GlideLoopVolume * GlideAlpha * FMath::Lerp(0.8f, 1.f, Speed)));
+		GlideAudio->SetPitchMultiplier(FMath::Lerp(0.94f, 1.08f, Speed));
+		if (GlideAlpha <= 0.f) { GlideAudio->Stop(); }
+	}
+	if (bGliding && Feel->GlideFX)
+	{
+		NextGlidePuff -= DeltaSeconds;
+		if (NextGlidePuff <= 0.f)
+		{
+			NextGlidePuff = Feel->GlideFXInterval;
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->GlideFX, GetActorLocation() - FVector(0.f, 0.f, 95.f), FRotator(-90.f, 0.f, 0.f));
+		}
 	}
 }
 
@@ -588,6 +645,7 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateFeel(DeltaSeconds);
+	UpdateGlideFeel(DeltaSeconds);
 	UpdateCameraTilt(DeltaSeconds);
 	UpdateAimZoom(DeltaSeconds);
 	UpdateSlideKick();
@@ -780,7 +838,7 @@ void AAegisPlayerCharacter::UpdateAimZoom(float DeltaSeconds)
 	// GDD §11 FOV slider (80..120, UAegisUserOptions): shifts the camera's base FOV (90 = the Blueprint value).
 	const float BaseFov = BaseFieldOfView + (UAegisUserOptions::Get()->FieldOfView - 90.f);
 	AimFov = FMath::FInterpTo(AimFov > 0.f ? AimFov : BaseFov, BaseFov / Zoom, DeltaSeconds, Speed);
-	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick + (Chrono ? Chrono->GetFovOffset() : 0.f)) * (Zoom > 1.f ? 0.3f : 1.f));
+	FirstPersonCamera->SetFieldOfView(AimFov + (FovPunch + DashFovKick + GetFeelTuning()->GlideFov * GlideAlpha + (Chrono ? Chrono->GetFovOffset() : 0.f)) * (Zoom > 1.f ? 0.3f : 1.f));
 }
 
 float AAegisPlayerCharacter::GetAimLookScale() const
@@ -1076,6 +1134,11 @@ void AAegisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 	if (MoveAction)  { Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AAegisPlayerCharacter::Input_Move); }
 	if (LookAction)  { Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAegisPlayerCharacter::Input_Look); }
 	if (JumpAction)  { Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_JumpPressed); }
+	if (JumpAction)
+	{
+		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_JumpReleased);
+		Input->BindAction(JumpAction, ETriggerEvent::Canceled, this, &AAegisPlayerCharacter::Input_JumpReleased);
+	}
 	if (SlideAction)
 	{
 		Input->BindAction(SlideAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_SlidePressed);
@@ -1150,6 +1213,11 @@ void AAegisPlayerCharacter::Input_JumpPressed()
 {
 	if (IsActionLocked()) { return; }
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->JumpPressed(); }
+}
+
+void AAegisPlayerCharacter::Input_JumpReleased()
+{
+	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->JumpReleased(); }
 }
 
 void AAegisPlayerCharacter::Input_SlidePressed()

@@ -240,6 +240,7 @@ protected:
 	void Input_Move(const FInputActionValue& Value);
 	void Input_Look(const FInputActionValue& Value);
 	void Input_JumpPressed();
+	void Input_JumpReleased();
 	void Input_SlidePressed();
 	void Input_SlideReleased();
 	void Input_DashPressed();
@@ -377,6 +378,13 @@ protected:
 	UFUNCTION() void HandleSlideStarted();
 	UFUNCTION() void HandleJumped(int32 JumpIndex);
 	UFUNCTION() void HandleGroundSlam();
+	/** Jet glide look and sound (Not in GDD, Emrecan 22.12.2026). */
+	UFUNCTION() void HandleGlideChanged(bool bGliding);
+	void UpdateGlideFeel(float DeltaSeconds);
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> GlideAudio;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GlideLight;
+	float GlideAlpha = 0.f;
+	float NextGlidePuff = 0.f;
 	UFUNCTION() void HandleShockwaveFeel(FVector Location, float Radius, bool bFromSlam);
 	UFUNCTION() void HandleLandedFrom(float FallHeight, bool bShockwave);
 	TWeakObjectPtr<class AAegisShockwaveFX> LastShockwaveFX;

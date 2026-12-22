@@ -872,15 +872,18 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 
 	SlideAlpha = FMath::FInterpTo(SlideAlpha, bSliding ? 1.f : 0.f, DeltaTime, 10.f);
 	CrouchAlpha = FMath::FInterpTo(CrouchAlpha, (MoveComp->IsCrouching() && !bSliding) ? 1.f : 0.f, DeltaTime, 10.f);
+	GlideAlpha = FMath::FInterpTo(GlideAlpha, MoveComp->IsGliding() ? 1.f : 0.f, DeltaTime, 7.f);
+	GlideClock = FMath::Fmod(GlideClock + DeltaTime * D.GlideFloatRate * 2.f * PI, 4.f * PI);
+	const FVector GlideLoc = (D.GlideOffset + FVector(0.f, FMath::Sin(GlideClock * 0.5f), FMath::Sin(GlideClock)) * D.GlideFloat) * GlideAlpha;
 	const float Steady = Weapon ? FMath::Lerp(1.f, D.AimSteady, Weapon->GetAimAlpha()) : 1.f;   // aiming keeps the sights still
 
-	WeaponLoc = (BobLoc + Inertia + AirOffset + SpringPos + D.SlideOffset * SlideAlpha + D.CrouchOffset * CrouchAlpha) * Steady
+	WeaponLoc = (BobLoc + Inertia + AirOffset + GlideLoc + SpringPos + D.SlideOffset * SlideAlpha + D.CrouchOffset * CrouchAlpha) * Steady
 		+ FVector(0.f, Sway.Yaw * D.SwayShift, Sway.Pitch * D.SwayShift) * Steady
 		+ D.EquipOffset * Equip + MoveWeaponLoc + D.HiddenWeaponOffset * FMath::Max(MoveHide, ExternalHide);
 	WeaponRot = FRotator(
-		(BobRot.Pitch + Sway.Pitch + AirPitchNow) * Steady + D.SlideRotation.Pitch * SlideAlpha + D.EquipRotation.Pitch * Equip + MoveWeaponRot.Pitch + D.HiddenWeaponRotation.Pitch * FMath::Max(MoveHide, ExternalHide),
-		(BobRot.Yaw + Sway.Yaw) * Steady + D.SlideRotation.Yaw * SlideAlpha + D.EquipRotation.Yaw * Equip + MoveWeaponRot.Yaw + D.HiddenWeaponRotation.Yaw * FMath::Max(MoveHide, ExternalHide),
-		(BobRot.Roll + Sway.Roll + StrafeRollNow * D.StrafeRoll) * Steady + D.SlideRotation.Roll * SlideAlpha + D.EquipRotation.Roll * Equip + MoveWeaponRot.Roll + D.HiddenWeaponRotation.Roll * FMath::Max(MoveHide, ExternalHide));
+		(BobRot.Pitch + Sway.Pitch + AirPitchNow + D.GlideRotation.Pitch * GlideAlpha) * Steady + D.SlideRotation.Pitch * SlideAlpha + D.EquipRotation.Pitch * Equip + MoveWeaponRot.Pitch + D.HiddenWeaponRotation.Pitch * FMath::Max(MoveHide, ExternalHide),
+		(BobRot.Yaw + Sway.Yaw + D.GlideRotation.Yaw * GlideAlpha) * Steady + D.SlideRotation.Yaw * SlideAlpha + D.EquipRotation.Yaw * Equip + MoveWeaponRot.Yaw + D.HiddenWeaponRotation.Yaw * FMath::Max(MoveHide, ExternalHide),
+		(BobRot.Roll + Sway.Roll + StrafeRollNow * D.StrafeRoll + D.GlideRotation.Roll * GlideAlpha) * Steady + D.SlideRotation.Roll * SlideAlpha + D.EquipRotation.Roll * Equip + MoveWeaponRot.Roll + D.HiddenWeaponRotation.Roll * FMath::Max(MoveHide, ExternalHide));
 	if (Weapon)
 	{
 		Weapon->SetProceduralOffset(WeaponLoc, WeaponRot);
@@ -889,7 +892,7 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 
 	// camera: tiny bob, strafe roll, landing dip, + the move's camera keys
 	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * Dip * BobWeight + CamSpringPos);
-	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll);
+	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll + FMath::Sin(GlideClock * 0.5f) * D.GlideCameraRoll * GlideAlpha);
 }
 
 FTransform UAegisFPRigComponent::GripInCamera(bool bRight, bool bMagazine) const

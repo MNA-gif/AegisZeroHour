@@ -157,11 +157,15 @@ void UAegisCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick
 		DashRechargeProgress = 0.f;
 	}
 
+	UpdateGlide(DeltaTime);
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bGliding && !IsFalling()) { UpdateGlide(0.f); }   // landed, dashed or climbed this frame: the jets stop at once
 
 	if (IsFalling() && UpdatedComponent)
 	{
-		FallApexZ = FMath::Max(FallApexZ, static_cast<float>(UpdatedComponent->GetComponentLocation().Z));
+		// The jets take the energy out of the fall: only the height after a glide counts for the landing.
+		const float Z = static_cast<float>(UpdatedComponent->GetComponentLocation().Z);
+		FallApexZ = bGliding ? Z : FMath::Max(FallApexZ, Z);
 	}
 
 	// Jump buffer: a press kept for JumpBufferTime is used as soon as a jump is possible (e.g. on landing).
@@ -230,6 +234,7 @@ void UAegisCharacterMovementComponent::PhysCustom(float DeltaTime, int32 Iterati
 
 void UAegisCharacterMovementComponent::JumpPressed()
 {
+	bJumpHeld = true;
 	bJumpBuffered = true;
 	JumpPressTime = LocalTime;
 	TryJump();
@@ -301,6 +306,54 @@ bool UAegisCharacterMovementComponent::TryJump()
 	}
 	OnJumped.Broadcast(JumpIndex);
 	return true;
+}
+
+// ---------------------------------------------------------------- jet glide (Not in GDD, Emrecan 22.12.2026)
+
+bool UAegisCharacterMovementComponent::HasGlideHeight() const
+{
+	const float HalfHeight = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Start = UpdatedComponent->GetComponentLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisGlide), false, CharacterOwner);
+	return !GetWorld()->LineTraceTestByChannel(Start, Start - FVector(0.f, 0.f, HalfHeight + Tuning->GlideMinHeight), UpdatedComponent->GetCollisionObjectType(), Params);
+}
+
+void UAegisCharacterMovementComponent::UpdateGlide(float DeltaTime)
+{
+	// Opens high above the ground, then stays open down to the landing while Space is held.
+	const bool bCan = Tuning && Tuning->bGlideEnabled && bJumpHeld && CharacterOwner && UpdatedComponent && IsFalling() && !bSlamming;
+	const bool bWant = bCan && (bGliding ? Velocity.Z < 50.f : (Velocity.Z <= -Tuning->GlideStartFallSpeed && HasGlideHeight()));
+	if (bWant != bGliding)
+	{
+		bGliding = bWant;
+		if (Tuning) { AirControl = bGliding ? Tuning->GlideAirControl : Tuning->AirControl; }
+		if (AegisMoveDebug())
+		{
+			UE_LOG(LogAegisGameplay, Log, TEXT("[Move] Glide %s Vz=%.0f"), bGliding ? TEXT("start") : TEXT("end"), Velocity.Z);
+		}
+		OnGlideChanged.Broadcast(bGliding);
+	}
+	if (bGliding)
+	{
+		const float Speed = Velocity.Size2D();
+		if (Speed > Tuning->GlideMaxSpeed)
+		{
+			const float Scale = FMath::Max(Tuning->GlideMaxSpeed, Speed - Tuning->GlideSpeedEase * DeltaTime) / Speed;
+			Velocity.X *= Scale;
+			Velocity.Y *= Scale;
+		}
+	}
+}
+
+FVector UAegisCharacterMovementComponent::NewFallVelocity(const FVector& InitialVelocity, const FVector& Gravity, float DeltaTime) const
+{
+	FVector Result = Super::NewFallVelocity(InitialVelocity, Gravity, DeltaTime);
+	if (bGliding && Tuning && Result.Z < -Tuning->GlideFallSpeed)
+	{
+		// Faster than the sink speed: the jets push back. Otherwise gravity just stops at the sink speed.
+		Result.Z = FMath::Min(-Tuning->GlideFallSpeed, FMath::Max(Result.Z, InitialVelocity.Z + Tuning->GlideBrake * DeltaTime));
+	}
+	return Result;
 }
 
 // ---------------------------------------------------------------- slide / crouch / slam
