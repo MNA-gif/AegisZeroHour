@@ -82,6 +82,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetHealth() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetMaxHealth() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetArmor() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") float GetMaxArmor() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsDead() const { return bDead; }
 	/** GDD §4.9 detection meter. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisDetectionComponent* GetDetection() const { return Detection; }
@@ -314,6 +315,9 @@ protected:
 	void SetStaggerTag(bool bOn);
 	void Die(AActor* Killer, EAegisKillType KillType, bool bHeadshot = false);
 	void DetachHitLimbs();
+	/** GDD §19.1: the head breaks into pieces (no whole head flies off). */
+	void BurstHead(FVector Dir);
+	void ThrowChunks(const FVector& From, const FVector& Dir, int32 Chunks, float Speed, float ConeDegrees);
 	void DetachBlastLimbs();
 	UPROPERTY(Transient) TObjectPtr<const class UAegisExplosiveData> PendingBlast;
 	FVector BlastCentre = FVector::ZeroVector;
@@ -369,10 +373,20 @@ private:
 	FVector RagdollDirOverride = FVector::ZeroVector;
 	bool bHasRagdollDir = false;
 	float LastHitDamage = 0.f;
+	FVector KillBlowDir = FVector::ZeroVector;
+	float KillBlowSpeed = 0.f;
+	float KillBlowUp = 0.f;
+	bool bKillBlowBurst = false;
+	bool bPowerBlow = false;
 	/** Turns the model into a ragdoll with the impulse of the last shot (GDD §4.8 feel). */
 	void StartRagdoll();
 public:
 	/** The corpse falls this way if the enemy dies this frame (shock wave, blast). */
+	/** GDD §19.1: what the blow of this frame does if it kills (throw speed of the body, burst head). */
+	void SetKillBlow(const FVector& Dir, float Speed, float Up, bool bInBurstHead) { KillBlowDir = Dir.GetSafeNormal2D(); KillBlowSpeed = Speed; KillBlowUp = Up; bKillBlowBurst = bInBurstHead; }
+	void ClearKillBlow() { KillBlowSpeed = 0.f; bKillBlowBurst = false; bPowerBlow = false; }
+	/** GDD §19.1: this hit goes through a front shield (Ice Breaker). */
+	void SetPowerBlow() { bPowerBlow = true; }
 	void SetRagdollDirection(const FVector& Dir) { RagdollDirOverride = Dir.GetSafeNormal(); bHasRagdollDir = !RagdollDirOverride.IsNearlyZero(); }
 private:
 	void ApplyHitReaction(const FAegisDamageResult& Result);

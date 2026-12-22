@@ -20,7 +20,8 @@ RESULTS = []
 WEAPONS = ["Wraith", "Vektor", "Kodiak", "Breacher", "ARC9"]
 HITSCAN = ["Wraith", "Vektor", "Kodiak", "Breacher"]   # ARC9 chains between targets: listed, not banded
 # TTK bands for a Doom-like arena shooter (body hits, inside falloff range, no reload counted).
-# fodder: effective HP <= 220, heavy: up to 1500, boss: above.
+LIGHT_MAX_HP = 320   # GDD §19.1 (22.12.2026): the medium class dies from 2 Breacher body shots, so no minimum time for it
+# fodder and medium: effective HP <= 320 (was 220), heavy: up to 1500, boss: above.
 FODDER_MAX_BEST, FODDER_MAX_STARTER = 1.0, 1.5      # s: best weapon / the Wraith
 HEAVY_MIN, HEAVY_MAX_STARTER = 0.5, 6.0             # s: no instant kill on a heavy; the Wraith still gets there
 BOSS_MIN_BEST = 5.0                                 # s: a boss never melts in a few seconds
@@ -73,7 +74,7 @@ def ttk_checks():
             cells.append("%5.2f / %5.2f (%3d)" % (tb, th, nb))
         lines.append("%-18s %6.0f  " % (e, hp) + "  ".join(cells))
         best = min(body[w] for w in HITSCAN)
-        if hp <= 220:
+        if hp <= LIGHT_MAX_HP:
             if best > FODDER_MAX_BEST or body["Wraith"] > FODDER_MAX_STARTER:
                 bad.append("%s fodder: best %.2f s, Wraith %.2f s" % (e, best, body["Wraith"]))
         elif hp <= 1500:

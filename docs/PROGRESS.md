@@ -6,8 +6,8 @@ Format per entry: date · name · Done / Next / Problems.
 
 ## OPEN LIST (Karahan, 22.12.2026 request, GDD §19) — work top to bottom, one commit + push each, no questions to the user
 
-1. [next] Weapons: Wraith 615 RPM, Breacher power + impact, ADS clipping, walking arm shake (§19.1)
-2. [ ] Enemy tints removed, yellow lens flare before an attack (§19.2)
+1. [done] Weapons: Wraith 615 RPM, Breacher power + impact, ADS clipping, walking arm shake (§19.1)
+2. [next] Enemy tints removed, yellow lens flare before an attack (§19.2)
 3. [ ] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
 4. [ ] Blood look, no blue blood, parallax bullet holes (§19.4)
 5. [ ] Invisible walls, floating bright lights in Ch1 (§19.5)
@@ -21,6 +21,20 @@ Format per entry: date · name · Done / Next / Problems.
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Weapons, revision 2 (§19.1)
+
+**Done:**
+- **Arm shake:** the walk bob followed the stride, so at run speed the arms went up and down 7 times a second. Capped at 1.25 cycles per second (`DA_FPRig` `BobMaxRate`), smooth dip instead of a hard corner. Fast shake (4.5-20 Hz) of the hand: 0.33 cm -> 0.03 cm. Camera shake is smooth noise now, not a random value per frame.
+- **Aiming:** the rifle's eye point was its front post, so the camera sat inside the receiver, past the red dot sight. The eye is now 26-27 cm behind the red dot window, with a red dot on the HUD. `ViewModelAimDepthScale` keeps the near plane out of the stock.
+- **Wraith:** 820 -> 615 RPM, damage 18 -> 22 (246 -> 225 per second).
+- **Breacher:** a medium enemy (health + armor up to 320, no elite, no boss) dies from 2 body shots or 1 head shot up to 10 m; goes through the Ice Breaker's front shield; 17 damage per pellet, tighter cone, the first pellet goes exactly to the crosshair. A kill throws the body back, a head kill bursts the head; shake, hit-stop, blood cloud, heavy sound. All in `DA_Weapon_Breacher` "Power".
+
+**Tested (PIE):** new suite `breacher` 38/38; `feel` 11/11, `weapons` 24/24, `fparms` 27/27, `gore` 22/22, `enemy` 17/17, `mods` 22/22, `upgrade` 17/17. `fps` 9/10: the balance table still counted the medium class as heavy; its limit moved from 220 to 320 (required by the 2-shot rule), rerun with the next step.
+
+**Problems:** a corpse was seen hanging in the air 1.6 s after death (next step).
 
 ---
 

@@ -355,6 +355,11 @@ float AAegisEnemyBase::GetMaxHealth() const
 	return AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetMaxHealthAttribute());
 }
 
+float AAegisEnemyBase::GetMaxArmor() const
+{
+	return AbilitySystem ? AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetMaxArmorAttribute()) : 0.f;
+}
+
 float AAegisEnemyBase::GetArmor() const
 {
 	return AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetArmorAttribute());
@@ -1165,7 +1170,22 @@ void AAegisEnemyBase::DressCut(FName Limb, const FTransform& BoneTransform, cons
 		}
 	}
 	// Chunks of meat / machine.
-	const int32 Chunks = GS->ChunksPerCut + (bHead ? GS->ChunksPerHead : 0);
+	ThrowChunks(Cut, (Out + Dir).GetSafeNormal(), GS->ChunksPerCut + (bHead ? GS->ChunksPerHead : 0), GS->ChunkSpeed, 55.f);
+	// A glory kill plays its own rip / pop sounds.
+	if (!bBeingExecuted)
+	{
+		if (USoundBase* Sound = bHead ? GS->HeadOffSound.Get() : GS->LimbOffSound.Get())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, Cut);
+		}
+	}
+}
+
+void AAegisEnemyBase::ThrowChunks(const FVector& From, const FVector& Dir, int32 Chunks, float Speed, float ConeDegrees)
+{
+	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
+	if (!GS || !IsGoreAllowed()) { return; }
+	const float Cyber = EnemyData->CyberFluidShare;
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	for (int32 i = 0; i < Chunks; ++i)
@@ -1176,21 +1196,13 @@ void AAegisEnemyBase::DressCut(FName Limb, const FTransform& BoneTransform, cons
 		{
 			break;
 		}
-		const FVector At = Cut + FMath::VRand() * 3.f;
+		const FVector At = From + FMath::VRand() * 3.f;
 		if (AAegisGib* Chunk = GetWorld()->SpawnActor<AAegisGib>(AAegisGib::StaticClass(), At, FMath::VRand().Rotation(), Params))
 		{
-			const FVector V = FMath::VRandCone((Out + Dir).GetSafeNormal(), FMath::DegreesToRadians(55.f)) * GS->ChunkSpeed * FMath::FRandRange(0.5f, 1.2f)
+			const FVector V = FMath::VRandCone(Dir, FMath::DegreesToRadians(ConeDegrees)) * Speed * FMath::FRandRange(0.5f, 1.2f)
 				+ FVector(0.f, 0.f, 160.f) + GetVelocity();
 			Chunk->Tags.Add(TEXT("GoreChunk"));
 			Chunk->Launch(Set[FMath::RandRange(0, Set.Num() - 1)], FVector(FMath::FRandRange(0.55f, 1.05f)), V, FMath::VRand() * 720.f, GS->ChunkLife);
-		}
-	}
-	// A glory kill plays its own rip / pop sounds.
-	if (!bBeingExecuted)
-	{
-		if (USoundBase* Sound = bHead ? GS->HeadOffSound.Get() : GS->LimbOffSound.Get())
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, Cut);
 		}
 	}
 }
@@ -1822,7 +1834,7 @@ float AAegisEnemyBase::GetDamageTakenMultiplierFrom(const AActor* Source) const
 	{
 		if (P.Key.IsValid()) { M = FMath::Min(M, P.Value); }   // a dome and a bond do not stack: the stronger one counts
 	}
-	if (EnemyData && EnemyData->Special.FrontShieldHalfAngle > 0.f && Source)
+	if (EnemyData && EnemyData->Special.FrontShieldHalfAngle > 0.f && Source && !bPowerBlow)   // a close shotgun blast breaks through
 	{
 		const FVector To = (Source->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		const float Cos = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), To);
@@ -2210,6 +2222,34 @@ void AAegisEnemyBase::DetachBlastLimbs()
 	}
 }
 
+void AAegisEnemyBase::BurstHead(FVector Dir)
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	const UAegisGoreSettings* GS = EnemyData ? EnemyData->Gore.Get() : nullptr;
+	if (!SkelMesh || !GS || !IsGoreAllowed() || DetachedLimbs.Contains(EnemyData->HeadBone)) { return; }
+	const FName Limb = EnemyData->HeadBone;
+	const FTransform T = SkelMesh->GetSocketTransform(Limb, RTS_World);
+	SkelMesh->HideBoneByName(Limb, PBO_Term);
+	if (BloodShell) { BloodShell->HideBoneByName(Limb, PBO_Term); }
+	DetachedLimbs.Add(Limb);
+	LastGib = nullptr;
+	DressCut(Limb, T, Dir, nullptr);
+	// The skull is gone in every direction, most of it along the shot; the wall behind gets the rest.
+	const FVector C = T.GetLocation() + FVector(0.f, 0.f, 9.f);
+	SpawnWoundFX(C, Dir, GS->HeadBurstBlood);
+	SpawnWoundFX(C, FVector::UpVector + Dir * 0.3f, GS->HeadBurstBlood * 0.7f);
+	SpawnWoundFX(C, FVector(-Dir.X, -Dir.Y, 0.4f), GS->HeadBurstBlood * 0.45f);
+	ThrowChunks(C, Dir, GS->HeadBurstChunks, GS->HeadBurstSpeed, 85.f);
+	if (UAegisGoreSubsystem* Gore = UAegisGoreSubsystem::Get(this, GS))
+	{
+		for (int32 i = 0; i < GS->HeadBurstSplatters; ++i)
+		{
+			Gore->SpawnExitSplatter(C, (Dir + FMath::VRand() * 0.35f).GetSafeNormal(), GS->HeadBurstBlood, EnemyData->CyberFluidShare, this);
+		}
+	}
+	UE_LOG(LogAegisGameplay, Log, TEXT("%s head burst"), *GetName());
+}
+
 void AAegisEnemyBase::DetachHitLimbs()
 {
 	if (CVarAegisGore.GetValueOnGameThread() <= 0 || UAegisAccessibilityLibrary::Get()->bViolenceFilter || !EnemyData || !bUsesCharacterMesh || ShotHitsFrame != GFrameCounter)
@@ -2221,7 +2261,8 @@ void AAegisEnemyBase::DetachHitLimbs()
 		const FName Bone = ShotLimbs[i];
 		if (Bone != NAME_None && !DetachedLimbs.Contains(Bone))
 		{
-			SeverLimb(Bone, ShotHits[i].Value.GetSafeNormal(), 1.f);
+			if (bKillBlowBurst && Bone == EnemyData->HeadBone) { BurstHead(ShotHits[i].Value.GetSafeNormal()); }
+			else { SeverLimb(Bone, ShotHits[i].Value.GetSafeNormal(), 1.f); }
 		}
 	}
 	ShotHits.Reset();
@@ -2464,7 +2505,12 @@ void AAegisEnemyBase::StartRagdoll()
 	const float Scale = 1.f + FMath::Min(EnemyData->RagdollOverkillMax, GetMaxHealth() > 0.f ? LastHitDamage / GetMaxHealth() : 0.f);
 	const FVector Impulse = bLimpRagdoll ? Dir * 40.f : Dir * EnemyData->RagdollImpulse * Scale + FVector::UpVector * EnemyData->RagdollUpImpulse;
 	// Momentum + push together never above the cap (a sprinting enemy hit by a blast still drops near where it died).
-	const FVector WholeBody = (RunVelocity + Impulse * EnemyData->RagdollWholeBodyShare).GetClampedToMaxSize(EnemyData->RagdollMaxSpeed);
+	FVector WholeBody = (RunVelocity + Impulse * EnemyData->RagdollWholeBodyShare).GetClampedToMaxSize(EnemyData->RagdollMaxSpeed);
+	if (KillBlowSpeed > 0.f && !bLimpRagdoll)
+	{
+		// GDD §19.1: a shotgun blast stops a running enemy and throws it back.
+		WholeBody = KillBlowDir * KillBlowSpeed + FVector(0.f, 0.f, KillBlowUp);
+	}
 	// The whole body moves together (momentum + most of the push); the hit bone gets the rest, so the body twists
 	// around the wound instead of one limb flying off alone.
 	SkelMesh->AddImpulseToAllBodiesBelow(WholeBody, SkelMesh->GetBoneName(0), /*bVelChange*/ true, /*bIncludeSelf*/ true);

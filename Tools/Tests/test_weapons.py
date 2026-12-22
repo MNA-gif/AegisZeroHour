@@ -227,7 +227,7 @@ def scenario(c):
     yield from wait(c, 0.1)
     s = c.shots[0] if c.shots else (0, 0, 0, "")
     check("Breacher semi auto: holding fires once", len(c.shots) == 1, "%d shots in 1 s hold" % len(c.shots))
-    check("Breacher at 2 m: 9 pellets hit, one damage event of 9 x 12 = 108", s[1] == 9 and c.dummy.get_hit_count() == 1 and near(c.dummy.get_last_damage(), 108.0, 0.01),
+    check("Breacher at 2 m: 9 pellets hit, one damage event of 9 x 17 = 153", s[1] == 9 and c.dummy.get_hit_count() == 1 and near(c.dummy.get_last_damage(), 153.0, 0.01),
           "pellets hit %d, dummy events %d, damage %.1f" % (s[1], c.dummy.get_hit_count(), c.dummy.get_last_damage()))
 
     # Semi-auto rate limit: taps faster than 180 RPM do not fire faster

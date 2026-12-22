@@ -121,6 +121,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Mods") void ApplyArmorMods();
 	UFUNCTION() void HandleModBought(const class UAegisModData* Mod);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void StartHitStop(float Seconds);
+	/** Not in GDD (Karahan 22.12.2026): a hit-stop at least this long (heavy weapons on top of the normal one). */
+	void ExtendHitStop(float Seconds);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") const UAegisFeelTuning* GetFeelTuning() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Feel") bool IsInHitStop() const { return HitStopRemaining > 0.f; }
 	/** How many hit-stops have started (tests and HUD read this; a stop can be shorter than a frame). */

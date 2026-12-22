@@ -690,11 +690,12 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	// --- walk bob (two steps per cycle; figure-8: side at half frequency)
 	const float BobTarget = (bGround && !bSliding) ? FMath::Clamp(Speed2D / RunSpeed, 0.f, 1.2f) : 0.f;
 	BobWeight = FMath::FInterpTo(BobWeight, BobTarget, DeltaTime, D.BobBlendSpeed);
-	BobPhase += (bGround && !bSliding ? Speed2D : 0.f) * DeltaTime / D.BobStride * 2.f * PI;
+	BobPhase += (bGround && !bSliding ? FMath::Min(Speed2D / D.BobStride, D.BobMaxRate) : 0.f) * DeltaTime * 2.f * PI;
 	BobPhase = FMath::Fmod(BobPhase, 4.f * PI);
 	const float S1 = FMath::Sin(BobPhase);
 	const float S2 = FMath::Sin(2.f * BobPhase);
-	const FVector BobLoc(D.BobLocation.X * S2 * BobWeight, D.BobLocation.Y * S1 * BobWeight, -D.BobLocation.Z * FMath::Abs(S1) * BobWeight);
+	const float Dip = 0.5f - 0.5f * FMath::Cos(2.f * BobPhase);   // one smooth dip per step (|sin| has a hard corner)
+	const FVector BobLoc(D.BobLocation.X * S2 * BobWeight, D.BobLocation.Y * S1 * BobWeight, -D.BobLocation.Z * Dip * BobWeight);
 	const FRotator BobRot(D.BobRotation.Pitch * S2 * BobWeight, D.BobRotation.Yaw * S1 * BobWeight, D.BobRotation.Roll * S1 * BobWeight);
 
 	// --- look sway: the weapon lags behind the look and springs back
@@ -773,7 +774,7 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	}
 
 	// camera: tiny bob, strafe roll, landing dip, + the move's camera keys
-	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * FMath::Abs(S1) * BobWeight + CamSpringPos);
+	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * Dip * BobWeight + CamSpringPos);
 	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll);
 }
 

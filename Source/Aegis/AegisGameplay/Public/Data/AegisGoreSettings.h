@@ -102,6 +102,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Caps", meta = (Units = "s")) float PieceStreamTime = 1.1f;
 
 	// ---------- Chunks (small meat / machine bits on a cut) ----------
+	/** GDD §19.1 burst head: pieces, their speed, blood strength, stains on the wall behind. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HeadBurst", meta = (ClampMin = "0")) int32 HeadBurstChunks = 16;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HeadBurst", meta = (ClampMin = "0", Units = "cm/s")) float HeadBurstSpeed = 620.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HeadBurst", meta = (ClampMin = "0")) float HeadBurstBlood = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HeadBurst", meta = (ClampMin = "0")) int32 HeadBurstSplatters = 4;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chunks") TArray<TObjectPtr<UStaticMesh>> FleshChunks;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chunks") TArray<TObjectPtr<UStaticMesh>> CyberChunks;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chunks", meta = (ClampMin = "0")) int32 ChunksPerCut = 3;

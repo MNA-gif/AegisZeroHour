@@ -50,6 +50,8 @@ public:
 	/** Camera shake per point of damage taken (degrees), capped. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float DamageShakePerPoint = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "0")) float MaxShake = 2.5f;
+	/** Camera shake is smooth noise at this speed (random values per frame looked like jitter, Karahan 22.12.2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot", meta = (ClampMin = "1", Units = "Hz")) float ShakeFrequency = 17.f;
 
 	// ---------- Movement juice (dash / slide / double jump / landing) ----------
 	/** Dash: FOV widening (decays back), camera roll toward the dash side, shake. */

@@ -193,6 +193,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (ClampMin = "0", Units = "cm"))
 	float MaxRange = 10000.f;
 
+	// ---------- Close-range power (Not in GDD §6.1, GDD §19.1, Karahan 22.12.2026: the Breacher) ----------
+
+	/** Inside this range a medium enemy (health + armor up to MediumMaxHealth, no elite, no boss) dies from
+	 *  MediumBodyShots good body shots, or from one shot aimed at the head. 0 = off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0", Units = "cm")) float PowerRange = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0")) float MediumMaxHealth = 320.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "1")) int32 MediumBodyShots = 2;
+	/** Pellets that must reach the body (not a shield or plate) for a good body shot. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "1")) int32 MediumBodyPellets = 4;
+	/** A lethal shot throws the body back at this speed (cm/s) and up at the second one. 0 = the enemy's own values. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0", Units = "cm/s")) float KillThrowSpeed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0", Units = "cm/s")) float KillThrowUp = 120.f;
+	/** A lethal head shot bursts the head instead of knocking it off in one piece. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power") bool bBurstHead = false;
+	/** Impact on an enemy: camera shake (degrees), hit-stop (s) on a hit / on a kill, blood cloud size, heavy sound. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0")) float ImpactShake = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0", Units = "s")) float ImpactHitStop = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0", Units = "s")) float KillHitStop = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power", meta = (ClampMin = "0")) float ImpactBlood = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Power") TObjectPtr<USoundBase> ImpactSound;
+
 	// ---------- Ammo ----------
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "1"))
@@ -289,6 +310,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim") FVector SightOffset = FVector::ZeroVector;
 	/** Model rotation while aiming (the barrel straight along the view). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim") FRotator AimRotation = FRotator(0.f, -90.f, 0.f);
+	/** Model kick (back / pitch) left while aiming, so the recoil never pushes the model through the eye. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim", meta = (ClampMin = "0", ClampMax = "1")) float AimViewKick = 0.45f;
 	/** Eye to sight distance (cm) and the time to raise the sights. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim", meta = (ClampMin = "0", Units = "cm")) float AimEyeDistance = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Aim", meta = (ClampMin = "0.01", Units = "s")) float AimRaiseTime = 0.16f;

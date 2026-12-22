@@ -183,6 +183,12 @@ void AAegisPlayerCharacter::StartHitStop(float Seconds)
 	}
 }
 
+void AAegisPlayerCharacter::ExtendHitStop(float Seconds)
+{
+	if (HitStopRemaining > 0.f) { HitStopRemaining = FMath::Max(HitStopRemaining, Seconds); }
+	else { StartHitStop(Seconds); }
+}
+
 void AAegisPlayerCharacter::EndHitStop()
 {
 	HitStopRemaining = 0.f;
@@ -986,9 +992,11 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 	Offset.Yaw += HurtPunchYaw;
 	if (CameraShake > 0.01f)
 	{
-		Offset.Pitch += FMath::FRandRange(-1.f, 1.f) * CameraShake;
-		Offset.Yaw += FMath::FRandRange(-1.f, 1.f) * CameraShake;
-		Offset.Roll += FMath::FRandRange(-1.f, 1.f) * CameraShake * 0.5f;
+		// Smooth noise in real time (a hit-stop must not freeze the shake).
+		const float T = static_cast<float>(FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 1000.0)) * GetFeelTuning()->ShakeFrequency;
+		Offset.Pitch += FMath::PerlinNoise1D(T) * CameraShake * 1.6f;
+		Offset.Yaw += FMath::PerlinNoise1D(T + 137.31f) * CameraShake * 1.6f;
+		Offset.Roll += FMath::PerlinNoise1D(T + 291.77f) * CameraShake * 0.8f;
 	}
 	if (!Offset.IsNearlyZero(0.01f) || !OffsetLocation.IsNearlyZero(0.01f))
 	{

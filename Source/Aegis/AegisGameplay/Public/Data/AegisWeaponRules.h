@@ -41,4 +41,9 @@ public:
 	 *  not sink into walls). Times the nearest visible forearm part (~25 cm) it must stay above the 5 cm near plane. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float ViewModelDepthScale = 0.45f;
+
+	/** Not in GDD (Karahan 22.12.2026): the same scale while aiming. The stock lies right under the eye then: with the hip
+	 *  value the near plane cut it open and the player looked into the model. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
+	float ViewModelAimDepthScale = 0.7f;
 };

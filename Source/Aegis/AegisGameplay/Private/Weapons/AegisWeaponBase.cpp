@@ -10,6 +10,7 @@
 #include "AegisPlayerCharacter.h"
 #include "Data/AegisFeelTuning.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Data/AegisEnemyData.h"
 #include "Data/AegisWeaponData.h"
 #include "Data/AegisWeaponRules.h"
 #include "GAS/AegisDamageLibrary.h"
@@ -116,11 +117,20 @@ void AAegisWeaponBase::ApplyViewTransform()
 	}
 	// Kick, then the rig's motion rotating the whole model around its rest point (the hands follow through the grips).
 	const FQuat Proc = ProcRotation.Quaternion();
-	const FVector Local = -FVector(Data->ViewKickBack * Kick, 0.f, 0.f);
+	const bool bHasSight = !Data->SightOffset.IsNearlyZero();
+	const float KickView = Kick * (bHasSight ? FMath::Lerp(1.f, Data->AimViewKick, AimAlpha) : 1.f);
+	const FVector Local = -FVector(Data->ViewKickBack * KickView, 0.f, 0.f);
+	if (const UAegisWeaponRules* Rules = bEquipped && Inventory ? Inventory->GetRules() : nullptr)
+	{
+		if (UCameraComponent* Camera = Cast<UCameraComponent>(GetRootComponent() ? GetRootComponent()->GetAttachParent() : nullptr))
+		{
+			Camera->SetFirstPersonScale(bHasSight ? FMath::Lerp(Rules->ViewModelDepthScale, Rules->ViewModelAimDepthScale, AimAlpha) : Rules->ViewModelDepthScale);
+		}
+	}
 	// Not in GDD (Karahan 21.12.2026): aiming brings the sight window onto the eye line (barrel along the view).
 	FVector RestOffset = Data->ViewOffset;
 	FQuat RestRot = Data->ViewRotation.Quaternion();
-	if (!Data->SightOffset.IsNearlyZero() && AimAlpha > 0.f)
+	if (bHasSight && AimAlpha > 0.f)
 	{
 		const float A = FMath::SmoothStep(0.f, 1.f, AimAlpha);
 		const FQuat AimRot = Data->AimRotation.Quaternion();
@@ -129,7 +139,7 @@ void AAegisWeaponBase::ApplyViewTransform()
 		RestRot = FQuat::Slerp(RestRot, AimRot, A);
 	}
 	const FVector Offset = RestOffset + ProcLocation + Proc.RotateVector(Local);
-	const FRotator KickNow(Data->ViewKickPitch * Kick, KickRot.Yaw * Kick, KickRot.Roll * Kick);
+	const FRotator KickNow(Data->ViewKickPitch * KickView, KickRot.Yaw * KickView, KickRot.Roll * KickView);
 	const FQuat Rot = Proc * KickNow.Quaternion() * RestRot;
 	ViewMesh->SetRelativeLocationAndRotation(Offset, Rot);
 }
@@ -776,6 +786,10 @@ bool AAegisWeaponBase::FireShot()
 
 	TMap<TObjectPtr<AActor>, int32> PelletCounts;
 
+	// Close-range power (GDD §19.1): pellets that reached the body / the head of each enemy, and the way they came.
+	struct FPowerHit { int32 Body = 0; int32 Head = 0; bool bAimedHead = false; FVector Point = FVector::ZeroVector; };
+	TMap<TObjectPtr<AActor>, FPowerHit> PowerHits;
+
 	if (Data->Kind == EAegisWeaponKind::Arc)
 	{
 		// Chain arc (ARC-9): one ray finds the first target, the arc jumps on from there.
@@ -784,7 +798,8 @@ bool AAegisWeaponBase::FireShot()
 	}
 	else for (int32 Pellet = 0; Pellet < Data->PelletsPerShot; ++Pellet)
 	{
-		const FVector FirstDir = SpreadRad > 0.f ? FMath::VRandCone(Aim, SpreadRad) : Aim;
+		// The first pellet of a blast goes exactly where the crosshair points.
+		const FVector FirstDir = SpreadRad > 0.f && !(Pellet == 0 && Data->PelletsPerShot > 1) ? FMath::VRandCone(Aim, SpreadRad) : Aim;
 		FVector SegStart = ViewLocation;
 		FVector SegDir = FirstDir;
 		float Travelled = 0.f;
@@ -840,7 +855,15 @@ bool AAegisWeaponBase::FireShot()
 				{
 					Enemy->NoteBulletHit(Hit, SegDir);   // the limbs this shot hit come off if it kills
 					// Armor plates take the hit, a weak point turns it lethal (damage that goes on to the body).
+					const float Before = PelletDamage;
 					PelletDamage = Enemy->ProcessPelletHit(Hit, SegDir, PelletDamage);
+					if (Travelled <= Data->PowerRange && PelletDamage >= Before * 0.5f)
+					{
+						FPowerHit& PH = PowerHits.FindOrAdd(HitActor);
+						(bHead ? PH.Head : PH.Body) += 1;
+						PH.bAimedHead |= bHead && Pellet == 0;
+						if (Pellet == 0 || PH.Point.IsZero()) { PH.Point = Hit.ImpactPoint; }
+					}
 				}
 				DamageByTarget.FindOrAdd(HitActor) += PelletDamage;
 				if (PierceLeft > 0)
@@ -882,7 +905,50 @@ bool AAegisWeaponBase::FireShot()
 	// One damage event per target per shot (a Breacher blast is one hit, not nine).
 	for (const TPair<TObjectPtr<AActor>, float>& Pair : DamageByTarget)
 	{
-		UAegisDamageLibrary::ApplyDamage(OwnerPawn, Pair.Key, Pair.Value, Data->DamageType, nullptr, HeadshotTargets.Contains(Pair.Key));
+		float ShotDamage = Pair.Value;
+		bool bHeadshot = HeadshotTargets.Contains(Pair.Key);
+		AAegisEnemyBase* PowerTarget = Cast<AAegisEnemyBase>(Pair.Key.Get());
+		const FPowerHit* PH = PowerTarget && !PowerTarget->IsDead() ? PowerHits.Find(Pair.Key) : nullptr;
+		if (PH)
+		{
+			const UAegisEnemyData* ED = PowerTarget->GetEnemyData();
+			const float Total = PowerTarget->GetMaxHealth() + PowerTarget->GetMaxArmor();
+			const bool bHeadBlow = PH->bAimedHead || PH->Head >= 2;
+			if (ED && !ED->bElite && !PowerTarget->GetBoss() && Total <= Data->MediumMaxHealth)
+			{
+				PowerTarget->SetPowerBlow();
+				if (bHeadBlow)
+				{
+					ShotDamage = FMath::Max(ShotDamage, PowerTarget->GetHealth() + PowerTarget->GetArmor() + 1.f);
+				}
+				else if (PH->Body >= Data->MediumBodyPellets)
+				{
+					ShotDamage = FMath::Max(ShotDamage, Total / Data->MediumBodyShots + 1.f);
+				}
+			}
+			bHeadshot = bHeadBlow || (bHeadshot && PH->Body < Data->MediumBodyPellets);
+			if (Data->KillThrowSpeed > 0.f)
+			{
+				PowerTarget->SetKillBlow(Aim, Data->KillThrowSpeed, Data->KillThrowUp, Data->bBurstHead && bHeadBlow);
+			}
+		}
+		UAegisDamageLibrary::ApplyDamage(OwnerPawn, Pair.Key, ShotDamage, Data->DamageType, nullptr, bHeadshot);
+		if (PH)
+		{
+			PowerTarget->ClearKillBlow();
+			const bool bKilled = PowerTarget->IsDead();
+			if (Data->ImpactBlood > 0.f)
+			{
+				PowerTarget->SpawnWoundFX(PH->Point, Aim, Data->ImpactBlood * (bKilled ? 1.4f : 1.f));    // out of the back
+				PowerTarget->SpawnWoundFX(PH->Point, -Aim, Data->ImpactBlood * 0.6f);                     // back at the shooter
+			}
+			if (Data->ImpactSound) { UGameplayStatics::PlaySoundAtLocation(this, Data->ImpactSound, PH->Point); }
+			if (AAegisPlayerCharacter* Feeler = Cast<AAegisPlayerCharacter>(OwnerPawn))
+			{
+				Feeler->AddCameraShake(Data->ImpactShake * (bKilled ? 1.5f : 1.f));
+				Feeler->ExtendHitStop(bKilled ? Data->KillHitStop : Data->ImpactHitStop);
+			}
+		}
 		if (AAegisEnemyBase* Enemy = Cast<AAegisEnemyBase>(Pair.Key.Get()); Enemy && !Enemy->IsDead())
 		{
 			// Dragon's Breath: the target burns. Shock Choke: enough pellets in one shot stagger it.

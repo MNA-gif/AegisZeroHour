@@ -886,6 +886,18 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 {
 	const float S = UIScale();
 	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	if (Weapon->GetAimAlpha() > 0.55f && !Weapon->GetWeaponData()->SightOffset.IsNearlyZero())
+	{
+		// GDD §19.1: through the sight only its red dot is left (the cross would cover the target).
+		const float A = FMath::Clamp((Weapon->GetAimAlpha() - 0.55f) / 0.3f, 0.f, 1.f);
+		LastCrosshairGap = HUDData->CrosshairBaseGap * S;
+		for (int32 i = 3; i >= 0; --i)
+		{
+			const float R = (1.3f + i * 1.1f) * S;
+			DrawRect(FLinearColor(1.f, 0.06f + (i == 0 ? 0.22f : 0.f), 0.04f, A * (i == 0 ? 1.f : 0.16f)), Centre.X - R, Centre.Y - R, 2.f * R, 2.f * R);
+		}
+		return;
+	}
 	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
 	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
 	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
