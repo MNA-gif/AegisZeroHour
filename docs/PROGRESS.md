@@ -10,17 +10,33 @@ Format per entry: date · name · Done / Next / Problems.
 2. [done] Enemy tints removed, yellow lens flare before an attack (§19.2)
 3. [done] Ragdolls never hang or teleport; weight and muscle resistance (§19.3)
 4. [done] Blood look, no blue blood, parallax bullet holes (§19.4)
-5. [Ch1, Ch2 done] Invisible walls, floating bright lights (§19.5). Left: Ch3 when it exists (`place_map_edges.py`, suite `edges3`).
+5. [done] Invisible walls, floating bright lights, all three chapters (§19.5)
 6. [done] Controls card at the start of Ch1, Chrono-Reflex hint (§19.6)
 7. [done] Ch1 rain, drops on screen and weapon, storm, helicopter landing (§19.7)
-8. [Ch1, Ch2 done] Atmosphere pass of every chapter, at least 2x (§19.7). Left: Ch3 sand (`DA_Air_Ch3`).
+8. [done] Atmosphere pass of every chapter, at least 2x (§19.7)
 9. [done] Ch2 start: glacier (§19.8)
 10. [done] New glory kills: leg rip, arm rip, head stomp; the head rip is untouched (§19.9)
 11. [done, DLSS waits for its installer] NVIDIA DLSS + Reflex (§19.10)
-12. [ ] Chapter 3 "Red Temple" complete (§7.3, §19.11)
+12. [built, last test runs open] Chapter 3 "Red Temple" complete (§7.3, §19.11)
 13. [ ] All suites, screenshots, final pass
 
 Finished before: the 21.12.2026 list (GDD §18), all 11 points.
+
+---
+
+## 22.12.2026 · Karahan · Chapter 3 "Red Temple" (§7.3, §19.11)
+
+**Done:**
+- **The whole chapter, camp to boat:** canyon camp and slide, outer dig with the shield priests, temple front, sun hall with the mirror puzzle, two ways down (torch-lit catacombs or the flooded pool), seal door, three-minute server defence, records with the red light, drill pit, vault, night boat scene, chapter report. Chapter 2 leads into it.
+- **Own models:** canyon, temple and dig kits (`Tools/Content/Models/Desert`), own HL-07 Vektor (`Models/Weapons/build_vektor.py`), sand and stone materials, sandstorm (`DA_Air_Ch3`), roof map.
+- **Rourke Haddad, Drill Colossus:** three phases (drill and waves, under the sand, open cockpit). He breaks out of the sand overheated and stands still: that is the time to run round to the two coolers on his back. The pilot is silenced by hand.
+- **Emre** hacks, never stays locked out of a room, is quiet in cutscenes and is never drawn inside the camera.
+- **Map border:** 220 invisible walls.
+- **Fixed on the way, all chapters:** bare white balls on enemies whose armour broke (now an ember), fires without data burned with the engine's 5000 cd light, a new weapon goes into the hands at once.
+
+**Tested (PIE):** see the numbers in the commits; bot `ch3play` plays both ways with real input.
+
+**Problems:** see the open list.
 
 ---
 

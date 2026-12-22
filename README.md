@@ -32,13 +32,14 @@ Every `docs/PROGRESS.md` entry and commit message starts with the author's name 
 
 ## Play
 
-Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` (Chapter 1) or `Content/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence` (Chapter 2) and press Play. Finishing Chapter 1 opens Chapter 2 and carries the weapons over. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).
+Open `Content/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain` (Chapter 1), `Content/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence` (Chapter 2) or `Content/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple` (Chapter 3) and press Play. Finishing a chapter opens the next one and carries the weapons over. Controls: `docs/GDD.md` §4.1 (WASD, Space jump / double jump, Shift dash, Ctrl slide, LMB fire, V suppressor, Q Chrono, F takedown / execution, E interact).
 
 ## Tests and tools
 
 - PIE test suites: `Tools/Tests/` (run with `run_suites.py`, results in `Saved/Tests/`). Chapter 1: `ch1` (34 checks), `ch1story` and `ch1play` (play-test bot, bridge -> helipad). Chapter 2: `ch2` (36 checks).
 - The Chapter 1 grey box is built by `Tools/Env/build_ch1_rusty_rain.py` (re-runnable); the port kit meshes by `Tools/Env/build_port_kit.py`.
 - Chapter 2 is built by `Tools/Env/build_ch2_white_silence.py`, then dressed by `dress_ch2_exterior.py`, `dress_ch2_interior.py` and `Tools/Content/setup_ch2_ambience.py` (all re-runnable).
+- Chapter 3 is built by `Tools/Env/build_ch3_crimson_temple.py` from the kits in `Tools/Content/Models/Desert` (`setup_desert_kit.py`, `setup_ch3_data.py`), then `bake_rain_height.py` and `place_map_edges.py` (all re-runnable). Suites: `ch3`, `ch3play` (bot, ways `tombs` and `pool`), `edges3`.
 
 ## Rules
 

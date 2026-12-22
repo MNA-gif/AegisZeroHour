@@ -756,3 +756,13 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - `place_map_edges.py` puts walls where the navmesh ends, and that includes jump gaps: list such areas in the level's `add` boxes, then run the play bot.
 - Own environment kits: Blender helpers in `Tools/Content/Models/kit_lib.py` (Unreal coordinates; `view()` renders a picture from inside the kit), materials with `Tools/Content/mat_lib.py`.
 - A "roof over the head" trace needs a height limit, or a plane wing 10 m up stops the snow.
+- Python scripts run in the editor share one `__main__`: a global named `st` in one script broke another one. Use distinct names in setup scripts.
+- A light component without values burns with the engine default of 5000 cd: an effect actor spawned without its data asset must switch its light off (Chapter 3 boss white-out).
+- After re-importing level meshes run `RebuildNavigation` again and wait about 45 s before testing paths; then `bake_rain_height.py` and `place_map_edges.py`.
+- A body killed while it lies on the floor starts inside it and the solver launches it: lift it out first.
+- Reflex stays off inside the editor unless `t.EnableReflexInEditor 1`.
+- `meta = (Units = ...)` is not allowed on a `TArray` property (UHT error).
+- A chapter report ends the game world: a PIE test must finish at the end of the last scene.
+- Emre's hack terminal repeats `MoveToHack` every second: timers there may reset only when the target changes.
+- A box in `build_temple.py` (`block()`) must keep the handedness of its corners, or its faces turn inside out.
+- Bots and players miss thin interactables (mirrors edge-on): the interact trace falls back to a 16 cm sphere (`InteractAssistRadius`).
