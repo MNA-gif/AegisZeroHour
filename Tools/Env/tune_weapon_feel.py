@@ -1,3 +1,4 @@
+# Run Tools/Content/setup_weapon_models.py (WEAPON_STEPS "data") after this script: it sets the hands, sights and muzzles of the own weapon models.
 import unreal
 # GDD §4.10 / §6.1 Weapons · feel pass (Karahan 21.12.2026, after play-testing: "near zero recoil, the first SMG fires
 # too fast and does not kick, aiming is only a zoom, the weapon is held at a wrong angle").

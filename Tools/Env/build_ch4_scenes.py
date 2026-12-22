@@ -1,0 +1,130 @@
+# Chapter 4 cutscenes: Vural and Emre in the rotunda, Sterling in the throne room, the ending. Data: /Game/Aegis/Data/Story/DA_Scene_Ch4_*.
+# Runs after "play" (needs Boss_Vural, Boss_Sterling, Emre) and setup_ch4_anims.py. Places count from the scene actor, x = towards the throne.
+W = begin("scenes")
+C, H = "/Game/Aegis/Characters/", "/Game/Aegis/Characters/Story/Ch4/"
+SFX, MUS, STORY = "/Game/Aegis/Audio/SFX/", "/Game/Aegis/Audio/Music/", "/Game/Aegis/Data/Story/"
+KAELEN, EMRE, VURAL, LANTERN = C + "Player/Valkyrie/SK_Kaelen_Valkyrie", C + "Companions/Emre/SK_Emre", C + "Bosses/Vural/SK_Boss_Vural", C + "Story/Lantern/SK_Lantern"
+STERLING, ANGEL, LANTERN_B = C + "Bosses/Sterling/SK_Boss_Sterling", C + "Bosses/Sterling/SK_Boss_Seraphim01", C + "Story/Lantern/SK_Lantern_B"
+IDLE, JOG, FALL, DYING = C + "Enemies/Support/Tripo/Idle_Relaxed_Tripo", C + "Enemies/Rusher/Tripo/Jog_Fwd_Tripo", C + "Enemies/Rusher/Tripo/A_Rusher_GloryFall_Back_Tripo", C + "Bosses/Malik/Tripo/A_Malik_Dying"
+EV = unreal.AegisSceneEvent; KS, ES, VS = 1.8, 1.72, 1.9                             # heights: Kaelen 1.80, Emre 1.72, Vural 1.90
+
+
+def an(p): a = L(p if p.startswith("/") else H + p); assert a, p; return a
+
+
+def ay(p): return 0.0 if not p.startswith("/") or "/Story/" in p else -90.0         # Lyra clips look along +Y, the ones made for the story along +X
+
+
+def who(id, mesh=None, anim=None, at=(0, 0, 0), yaw=0.0, s=1.0, prop=None, hidden=False, held=None, bone=None, mat=None, turn=None):
+    k = dict(id=id, at=V(*at), turn=R(*(turn or (0, yaw, 0))), scale=s, hidden=hidden)
+    if mesh: k["mesh"] = L(mesh); assert k["mesh"], mesh
+    if prop: k["prop"] = L(prop); assert k["prop"], prop
+    if anim: k.update(anim=an(anim), anim_yaw=ay(anim))
+    if held: k.update(held_by=held, bone=bone)
+    if mat: k["material"] = L(mat)
+    return props(unreal.AegisSceneActor(), **k)
+
+
+def B(at, type, **k): return props(unreal.AegisSceneBeat(), at=at, type=type, **k)
+def anim(at, w, a, loop=True): return B(at, EV.ANIM, who=w, anim=an(a), anim_yaw=ay(a), loop=loop)
+def move(at, w, to, yaw, sec, soft=True): return B(at, EV.MOVE, who=w, to=V(*to), turn=R(0, yaw, 0), seconds=sec, loop=soft)
+def show(at, w): return B(at, EV.SHOW, who=w)
+def hide(at, w): return B(at, EV.HIDE, who=w)
+def snd(at, name, vol=1.0, pitch=1.0): s = L(name if name.startswith("/") else SFX + name); assert s, name; return B(at, EV.SOUND, sound=s, value=vol, seconds=pitch)
+def music(at, name, vol, fade): s = L(MUS + name) if EAL.does_asset_exist(MUS + name) else None; return B(at, EV.MUSIC, sound=s, value=vol, seconds=fade)
+def flash(at, to, cd, color, sec=0.2, w=None): return B(at, EV.FLASH, who=w or "", to=V(*to), value=cd, color=unreal.LinearColor(*color), seconds=sec)
+def shake(at, cm): return B(at, EV.SHAKE, value=cm)
+def shot(at, a, b, la, lb=None, fov=50.0, unrest=1.0, f=3.2): return props(unreal.AegisSceneShot(), at=at, from_=V(*a), to=V(*(b or a)), look_from=V(*la), look_to=V(*(lb or la)), fov=fov, unrest=unrest, fstop=f)
+def say(at, sp, text, dur): return props(unreal.AegisSceneLine(), at=at, speaker=sp, text=unreal.Text(text), duration=dur)
+def card(at, dur, text, color, size=2.0, y=0.5, blink=False): return props(unreal.AegisSceneCard(), at=at, duration=dur, text=unreal.Text(text), color=unreal.LinearColor(*color), size=size, y=y, blink=blink)
+
+
+def scene(name, at, ext, trig, cast, beats, shots, lines, cards=(), end=10.0, actor=None, **data):
+    p = STORY + "DA_Scene_Ch4_" + name; d = L(p) if EAL.does_asset_exist(p) else None
+    if not d: f = unreal.DataAssetFactory(); f.set_editor_property("data_asset_class", unreal.AegisStorySceneData); d = unreal.AssetToolsHelpers.get_asset_tools().create_asset("DA_Scene_Ch4_" + name, STORY[:-1], unreal.AegisStorySceneData, f)
+    props(d, cast=cast, beats=sorted(beats, key=lambda b: b.get_editor_property("at")), shots=shots, lines=lines, cards=list(cards), end=end, **data); EAL.save_loaded_asset(d)
+    a = spawn(unreal.AegisStoryScene, *at, 0, "Scene_" + name); a.trigger.set_relative_location(V(*trig), False, False); a.trigger.set_box_extent(V(*ext)); return props(a, data=d, **(actor or {}))
+
+
+T = SKY + 900; NOWHERE = (0, 0, -3000)
+emre, vural, sterling = find("Emre"), find("Boss_Vural"), find("Boss_Sterling"); assert emre and vural and sterling
+BLUE, GOLDC, SHOT = (0.25, 0.6, 1.0, 1), (1.0, 0.72, 0.25, 1), (1.0, 0.75, 0.4, 1)
+
+# =============================================================================== 1 · rotunda: "Kalkanını… indirdim abi…"
+zone("Z5_Gallery", "Z5"); GUN = "/Game/Audio/Sounds/Weapons/Pistol/MSS_Weapons_Pistol_Fire"
+body = eas.spawn_actor_from_class(unreal.SkeletalMeshActor, V(29550, -60, SKY), R(0, 0)); bc = body.skeletal_mesh_component; bc.set_skinned_asset_and_update(L(EMRE)); body.set_actor_scale3d(V(ES, ES, ES))
+scene("Vural", (29800, 0, SKY), (450, 1300, 400), (-1650, 0, 200), [
+    who("K", KAELEN, IDLE, (-760, -90, 0), 0, KS), who("E", EMRE, IDLE, (-620, 130, 0), 0, ES), who("V", VURAL, "A_Stand_Smoke", (500, 0, 0), 180, VS),
+    who("Cig", prop=O + "SM_Ocean_Cigarette", held="V", bone="hand_r", at=(5.2, 0.6, 1.6), s=0.55),
+    who("Shield", prop=O + "SM_Ocean_Shield_Glass", at=(500, 0, 100), s=1.35, hidden=True),
+    who("Card", prop=O + "SM_Ocean_KeyCard", at=(-338, -52, 1.2), turn=(0, 35, 0), s=1.2, hidden=True), who("Tag", prop=O + "SM_Ocean_DogTag", at=(-326, -36, 1.4), turn=(0, 160, 0), s=1.2, hidden=True)],
+    [music(0.0, "MUS_Ch4_Tension", 0.7, 2.0),
+     hide(17.6, "Cig"), anim(17.6, "V", IDLE),
+     anim(19.0, "E", JOG), move(19.0, "E", (375, 10, 0), 0, 1.75, False), show(20.55, "Shield"), flash(20.6, (380, 0, 130), 160, BLUE, 0.5), snd(20.6, "SFX_Slam_Hydraulic", 1.2, 1.3), shake(20.6, 7),
+     anim(20.65, "E", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), hide(21.35, "Shield"), flash(21.35, (420, 0, 130), 420, BLUE, 0.5), snd(21.35, "Ch2/SFX_Ice_Shatter", 1.3, 0.8), shake(21.35, 12),
+     anim(22.3, "V", "A_Choke_Hold"), anim(22.3, "E", "A_Choke_Victim"), move(22.3, "E", (450, 0, 19), 0, 0.0), snd(22.3, "SFX_Gore_Grab", 1.3, 0.8),
+     music(22.3, "", 0.0, 0.1)] +
+    [b for t in (24.4, 25.05, 25.7) for b in (snd(t, GUN, 1.1, 0.75), snd(t + 0.02, "SFX_Gore_FleshHit", 1.0, 0.8), flash(t, (470, -30, 105), 220, SHOT, 0.12), shake(t, 9))] +
+    [anim(26.8, "V", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), anim(26.8, "E", FALL, False), move(26.8, "E", (-120, -40, 0), 0, 0.75), snd(27.45, "SFX_Break_Metal", 0.8, 0.7), snd(27.45, "SFX_Gore_FleshHit", 1.2, 0.6), shake(27.45, 6),
+     anim(28.6, "V", IDLE), anim(28.6, "E", DYING), move(28.6, "E", (-250, -60, 0), 90, 0.0), anim(28.6, "K", "A_Kneel_Hold"), move(28.6, "K", (-250, -170, 0), 90, 0.0),
+     snd(28.6, "SFX_Chrono_Heartbeat", 0.8, 0.8), snd(31.5, "SFX_Chrono_Heartbeat", 0.7, 0.7), snd(34.4, "SFX_Chrono_Heartbeat", 0.6, 0.6),
+     show(36.2, "Card"), show(36.2, "Tag"), snd(36.3, "SFX_Glory_StockHit", 0.35, 1.6),
+     snd(39.8, "SFX_OffScreenWarning", 0.8, 0.8), snd(41.0, "SFX_OffScreenWarning", 0.8, 0.8), flash(39.9, (0, 0, 0), 60, (1, 0.05, 0.02, 1), 3.5, "K"), snd(39.9, "SFX_GlassCannon_Charge", 0.9, 0.6)],
+    [shot(0, (-1120, -210, 185), (-1010, -190, 180), (500, 10, 130), fov=42, f=0),
+     shot(4.7, (190, -150, 165), (240, -120, 168), (500, 0, 158), fov=40), shot(10.8, (-770, 195, 178), (-735, 185, 174), (500, 0, 120), fov=40, f=0),
+     shot(16.2, (330, 60, 105), (350, 50, 108), (500, 0, 168), fov=44), shot(18.9, (-250, -900, 170), (-60, -900, 165), (-250, 40, 95), (300, 0, 95), 50, 2.5, 0),
+     shot(20.5, (330, -430, 90), (320, -400, 95), (450, 0, 125), fov=52, unrest=3.0), shot(22.3, (430, -300, 148), (440, -250, 150), (468, 0, 138), fov=46, unrest=1.6),
+     shot(24.35, (300, -90, 170), (310, -85, 168), (500, 10, 158), fov=46, unrest=2.5), shot(25.6, (-560, -30, 150), (-580, -40, 152), (-760, -90, 160), fov=36, unrest=1.4),
+     shot(26.75, (-520, -420, 60), (-520, -400, 55), (430, -10, 110), (-120, -40, 40), 55, 2.5, 0),
+     shot(28.6, (-540, 50, 100), (-490, 25, 92), (-245, -100, 72), (-245, -95, 62), 46, 0.7), shot(32.6, (-345, -20, 66), (-336, -26, 60), (-250, -72, 24), None, 34, 0.6),
+     shot(36.2, (-388, -66, 44), (-380, -62, 36), (-331, -44, 1), None, 38, 0.4), shot(39.0, (-250, 10, 80), (-250, -20, 88), (-250, -140, 104), None, 40, 0.5)],
+    [say(0.8, "Vural", "Yıllarca sizin gibi idealist aptalların kıçını topladım!", 4.2), say(4.7, "Vural", "Helios bana tek seferde, Aegis'in ömrüm boyunca vereceği maaşın on katını verdi.", 5.9),
+     say(10.75, "Vural", "Kerem'in koordinatlarını ben sattım. Sizi her seferinde boş tesislere ben yolladım.", 5.5), say(16.4, "Vural", "Artık ayak bağı olmanızdan bıktım!", 2.5), say(19.1, "Kaelen", "Emre, bekle! Kalkanı var!", 2.2),
+     say(29.4, "Emre", "Kalkanını… indirdim abi…", 3.0), say(33.0, "Emre", "Kerem'i kurtar…", 2.6)],
+    [card(39.8, 3.0, "UYARI: SINIRLAYICILAR DEVRE DIŞI — OVERDRIVE AKTİF", (1.0, 0.08, 0.05, 1), 2.0, 0.7, True)], 43.0,
+    dict(sleeper=vural, hide_during=[body], move_player=True, player_after=V(-420, -200, 100), player_yaw=12.0, emre_dies=True, seen_beyond=2700.0), key_light=9.0)
+# Emre stays where he fell: hidden from the start, the end of the scene shows everything in hide_during.
+bc.set_update_animation_in_editor(True); bc.override_animation_data(L(DYING), False, False, 0.0, 0.0); tag(body, "Emre_Body", "Story", False); bc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); body.set_editor_property("hidden", True)
+
+# =============================================================================== 2 · throne room: Sterling
+zone("Z6_Throne", "Z6"); SEAT = (1580, 0, 158)
+seat = eas.spawn_actor_from_class(unreal.SkeletalMeshActor, V(37000 + SEAT[0], 0, T + SEAT[2]), R(0, 180)); sc = seat.skeletal_mesh_component; sc.set_skinned_asset_and_update(L(LANTERN)); seat.set_actor_scale3d(V(KS, KS, KS))
+sc.set_update_animation_in_editor(True); sc.override_animation_data(an("A_Throne_Slumped"), True, True, 0.0, 1.0); sc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); tag(seat, "LANTERN_Seat", "Story", False)
+CABLE = (1590, 0, 226); cable = put("NeckCable", 37000 + CABLE[0], 0, T + CABLE[2], 0, 1.0, "Story", False, half=False, label="LANTERN_Cable")
+SP = (1150, -260, 0)
+scene("Sterling", (37000, 0, T), (260, 1900, 400), (-2100, 0, 200), [
+    who("K", KAELEN, IDLE, (-1750, 40, 0), 0, KS), who("S", STERLING, "A_Stand_Back", SP, 15, KS), who("A", ANGEL, C + "Enemies/Rusher/Tripo/Jump_Fall_Loop_Tripo", (1150, -260, 1500), 90, 3.0, hidden=True)],
+    [music(0.0, "MUS_Ch4_Tension", 0.5, 2.0), move(6.6, "S", SP, 188, 1.8), anim(13.8, "S", "A_Stand_Arms"),
+     show(21.4, "A"), move(21.4, "A", (1150, -260, 0), 90, 1.5), snd(21.4, "Ch2/SFX_Turbine_Whoosh", 1.0, 0.8), hide(22.7, "S"), flash(22.75, (1150, -300, 160), 1400, GOLDC, 0.9), snd(22.8, "Explosion/SFX_Explosion_Big", 0.9, 0.6), shake(22.8, 16),
+     anim(22.9, "A", C + "Enemies/Rusher/Tripo/Idle_Combat_NonAdditive_Tripo"), snd(23.4, "Ch2/SFX_Steam_Hiss", 1.0, 0.8)],
+    [shot(0, (-2080, -120, 200), (-1960, -100, 190), (1300, 0, 190), None, 46, 0.8, 0), shot(6.3, (700, -480, 150), (770, -450, 155), (1150, -260, 158), None, 42, 0.8), shot(11.0, (1010, 10, 175), (1180, 6, 185), (1150, -240, 160), (1560, -10, 215), 46, 0.8),
+     shot(13.7, (860, -330, 60), (890, -320, 66), (1150, -250, 185), None, 50, 0.8), shot(21.3, (430, 150, 70), (380, 170, 80), (1150, -260, 420), (1150, -260, 220), 58, 1.5, 0)],
+    [say(1.2, "Sterling", "Kaelen Yılmaz. MK-IX. Ne kadar zarif bir makine. Ne kadar… veri dolu.", 6.2), say(8.4, "Sterling", "Bu tahtı ben inşa etmedim, Kaelen. Ben yalnızca oturmayı bekledim.", 5.2),
+     say(13.9, "Sterling", "İnsanlık zayıf. Biz onlara kusursuz bir itaat ve evrim sunuyoruz. Arkadaşının zihni yeni dünyanın temel taşı olacak!", 8.0)],
+    (), 24.8, dict(sleeper=sterling, seen_beyond=0.0), key_light=9.0)
+
+# =============================================================================== 3 · the ending
+KP, LP = (1270, 20, 0), (1270, -16, 0); X0, V0 = 3700.0, 52.0; walk = lambda t: X0 + (t - 31.0) * V0   # the walk on the terrace, cm / s
+exit_ = spawn(unreal.AegisChapterExit, 41900, 0, T + 500, 0, "ChapterExit"); exit_.set_editor_property("locked", True); exit_.trigger.set_box_extent(V(5, 5, 5))
+KES = "/Game/Aegis/Vehicles/Kestrel/SM_Kestrel_"
+heli = [put(KES + "Body", 42150, 0, T + 8, 180, 1.0, "Terrace", True, half=True, label="Kestrel")]
+scene("Ending", (37000, 0, T), (2350, 2350, 900), (0, 0, 300), [
+    who("K", KAELEN, "A_Walk_Slow", (740, 0, 0), 0, KS), who("L", LANTERN, "A_Throne_Slumped", SEAT, 180, KS), who("LB", LANTERN_B, "A_Carry_Face_L", (walk(47.5), 36, 0), 0, KS, hidden=True),
+    who("Wire", prop=O + "SM_Ocean_NeckCable", at=CABLE), who("Tag", prop=O + "SM_Ocean_DogTag", at=(1241, 31, 141), turn=(-90, 150, 0), s=1.5, hidden=True)],
+    [move(0, "K", (1030, 0, 0), 0, 4.2, False), music(0.0, "", 0.0, 0.1), snd(0.2, "Ch2/SFX_Wind_Blizzard", 0.35, 0.7),
+     anim(4.4, "K", "A_Cable_Pull", False), move(4.4, "K", (1452, 0, 92), 0, 0.0),
+     flash(5.7, (1540, 0, 235), 130, GOLDC, 0.35), snd(5.7, "Ch2/SFX_Laser_Off", 1.0, 0.8), shake(5.7, 4), flash(7.7, (1540, 0, 235), 240, GOLDC, 0.6), snd(7.7, "SFX_Break_Metal", 0.8, 1.1), snd(7.7, "Ch2/SFX_Laser_Off", 1.0, 0.6), shake(7.7, 7), hide(7.75, "Wire"), anim(7.9, "L", "A_Throne_Wake", False),
+     anim(10.6, "K", "A_Carry_Stand_K"), anim(10.6, "L", "A_Carry_Stand_L"), move(10.6, "K", KP, 180, 0.0), move(10.6, "L", LP, 180, 0.0), snd(10.7, "SFX_Glory_StockHit", 0.4, 0.6), music(11.0, "MUS_Ch4_Finale", 0.8, 0.6),
+     anim(14.8, "L", "A_Carry_Ask_L", False), show(20.4, "Tag"),
+     anim(31.0, "K", "A_Carry_Walk_K"), anim(31.0, "L", "A_Carry_Walk_L"), move(31.0, "K", (walk(31), 0, 0), 0, 0.0), move(31.0, "L", (walk(31), 36, 0), 0, 0.0), hide(31.0, "Tag"),
+     move(31.05, "K", (walk(56), 0, 0), 0, 25.0, False), move(31.05, "L", (walk(56), 36, 0), 0, 25.0, False),
+     hide(47.5, "L"), show(47.5, "LB"), move(47.5, "LB", (walk(56), 36, 0), 0, 8.5, False),
+     flash(49.6, (-6, 10, 74), 130, GOLDC, 0.09, "LB")],
+    [shot(0, (420, -170, 210), (560, -140, 200), (1100, 0, 130), (1500, 0, 190), 48, 1.0, 0), shot(4.4, (1425, 135, 232), (1432, 122, 236), (1530, 0, 222), None, 56, 1.2, 2.8), shot(8.4, (1440, -120, 235), (1455, -95, 238), (1575, 0, 240), None, 44, 0.8),
+     shot(10.6, (980, -60, 120), (1010, -50, 130), (1270, 0, 125), None, 46, 0.8), shot(14.8, (1120, -40, 150), (1135, -38, 152), (1270, -14, 148), None, 38, 0.6), shot(20.4, (1186, 62, 156), (1202, 53, 150), (1243, 28, 142), None, 36, 0.4),
+     shot(25.4, (1070, 40, 158), (1085, 36, 158), (1270, 4, 146), None, 40, 0.6), shot(31.0, (3330, -90, 175), (3560, -70, 190), (4300, 20, 150), (4900, 20, 150), 52, 0.8, 0),
+     shot(41.0, (walk(41) + 250, 60, 150), (walk(47.5) + 190, 50, 150), (walk(41), 18, 142), (walk(47.5), 18, 142), 42, 0.7), shot(47.5, (walk(47.5) + 150, 60, 152), (walk(50.4) + 92, 50, 152), (walk(47.5), 38, 150), (walk(50.4), 38, 150), 34, 0.4, 2.4),
+     shot(50.4, (walk(50.4) + 92, 50, 148), (walk(54.2) + 80, 48, 147), (walk(50.4) + 8, 46, 145), (walk(54.2) + 8, 46, 144), 28, 0.2, 4.0)],
+    [say(15.8, "Kerem", "Emre… o nerede?", 3.0), say(25.6, "Kaelen", "O görevini yaptı kardeşim. Hadi eve dönelim.", 4.2), say(50.8, "Kerem", "[alçak sesle güler]", 3.2)],
+    (), 54.2, dict(wait_for_dead=sterling, wait_after=2.0, hide_during=[seat, cable], credits=True), end_fade=0.0, key_light=8.0)
+done()

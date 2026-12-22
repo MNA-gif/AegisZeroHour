@@ -346,6 +346,8 @@ function OnEnemyKilled(enemy, killType):
 - **[YASAK]** Nano-Alaşım ve Biyo-Polimer tam birim olarak düşmanlardan düşmez. Düşmanlardan yalnızca **parça** (3 parça = 1 birim) düşer (bkz. 4.12).
 
 ### 4.8 Vahşi yakın dövüş infazı (Glory Kill)
+
+> 22.12.2026 (Nebil): infazların sonu ağırlaştırıldı (direnç, ani kopuş, kısa bekleyiş); süreler artık 1,04–2,32 sn (`HEAVY`, `fp_glory_moves.py`).
 | Parametre | Değer [AYAR] |
 |---|---|
 | Sendeleme eşiği | Can %20 altı (Overdrive'da %35) |
@@ -654,6 +656,7 @@ Kamera, limana bakan yüksek bir demiryolu köprüsünden aşağı süzülür. �
 - **Bitiş:** Can 0'a düşünce Malik dizlerinin üstüne çöker → sinematik.
 
 **İşkence / sorgu sahnesi (16:30–17:30)**
+- **Uygulanan hâli (22.12.2026, Nebil):** Can 0'a düşünce Malik ölmez, sırtüstü düşer ve can çekişirken üç repliğini söyler (her replik ayrı kamera planı, Boşluk = repliği geç). Son replikten sonra kamera Kaelen'in gözüne döner, oyuncu tetiğe basar ve onu başından vurur. Kod `AAegisBossDeath`, ayarlar `DA_Boss_Malik` > Death Scene. Aşağıdaki E ile basınç sorgusu yapılmadı.
 - Kaelen, Malik'i konteyner duvarına çiviler. Kamera birinci şahıs kalır (kontrol kesilmez, kısıtlıdır).
 - Oyuncu **E'yi basılı tutarak** hidrolik eldivenin basıncını artırır. Basınç göstergesi 3 kademedir. Her kademede Malik'in sibernetik kolu ve kaburgalarından gelen ses ve görüntü sertleşir, eldivenin hidrolik sesi yükselir.
 - **Diyalog (kademelere bağlı):**
@@ -666,7 +669,7 @@ Kamera, limana bakan yüksek bir demiryolu köprüsünden aşağı süzülür. �
 - **Erişilebilirlik:** "Şiddet seviyesi: Azaltılmış" ayarında sorgu sahnesi kısaltılır ve basılı tutma tek bir basışa indirilir.
 
 **Bölüm geçiş ara sahnesi (17:30–18:00)**
-Aegis tahliye helikopteri limana iner. Helikopterden 21 yaşındaki Emre heyecanla atlar, yağmurda kayar, toparlanır ve selam durur.
+Aegis tahliye helikopteri limana iner; 21 yaşındaki Emre içeride oturmaktadır. Oyuncu helikopterin yanına yaklaşınca ara sahne başlar: helikopter havalanır, Emre oturduğu yerden selam durur ve konuşmalar şehrin üzerinde uçarken geçer. Pervane sesi arka planda hafifler. (Nebil 22.12.2026; önceki sürümde Emre helikopterden atlıyordu.)
 > **EMRE:** "Operasyon uzmanı Emre Soylu, emrinizdeyim kom- şey, abi! Ya da… nasıl hitap etmem gerekiyorsa."
 > **VURAL (telsiz):** "Yanına taze kan verdim Kaelen. Emre sistem kırmada iyidir. Sibirya'ya uçuyorsunuz, bu piçlerin izini kaybetmeyin."
 

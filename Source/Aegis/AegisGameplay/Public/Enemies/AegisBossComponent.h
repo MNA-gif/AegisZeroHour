@@ -62,6 +62,9 @@ public:
 	/** The intro scene is over: the fight starts now. */
 	void FinishIntro();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsInIntro() const { return bInIntro; }
+	/** A lethal hit: true = he goes into his death scene instead of dying (DeathLines in the data, GDD §7.1). */
+	bool BeginDying(AActor* Killer);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsDying() const { return bDying; }
 	/** Its intro scene played (the HUD shows no second name card). */
 	bool HadIntro() const { return bIntroDone; }
 	/** GDD §18.2: back on the last navmesh point it stood on (fell into the sea or off the map). */
@@ -116,6 +119,11 @@ private:
 	bool bEngaged = false;
 	bool bInIntro = false;
 	bool bIntroDone = false;
+	bool bDying = false;
+	double DyingSince = 0.0;
+	TWeakObjectPtr<AActor> DyingKiller;
+	TWeakObjectPtr<class AAegisBossDeath> DeathScene;
+	void UpdateDying();
 	bool bHasSafe = false;
 	FVector LastSafe = FVector::ZeroVector;
 	double NextSafety = 0.0;

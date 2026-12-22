@@ -80,6 +80,8 @@ protected:
 	bool DrawCutCard();
 	/** GDD 7.3: the boat scene (bars, fade, visor). True = nothing else is drawn. */
 	bool DrawBoatScene();
+	/** Bars, cards, black and subtitles of a cutscene from data (AAegisStoryScene). */
+	bool DrawStoryScene();
 	/** GDD §7.2: frost on the visor edges and the breath fogging it in the cold (AAegisSnowfall). */
 	void DrawVisorCold();
 	/** GDD §18.1: downed screen (bleed-out ring, Emre coming / reviving), supply lock edge glow, Emre's revive status. */
@@ -95,6 +97,8 @@ protected:
 	void DrawBosses();
 	/** GDD §18.2: cinema bars and name card. True while the scene owns the screen (no other HUD then). */
 	bool DrawBossIntro();
+	/** GDD §7.1: cinema bars and the trigger prompt of the boss death scene. True while it runs. */
+	bool DrawBossDeath();
 	void DrawThermal(const class AAegisWeaponBase* Weapon);
 	void DrawAltFire(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
@@ -113,7 +117,11 @@ protected:
 	TWeakObjectPtr<AAegisEnemyBase> LockedEnemy;
 	double LockStart = -10.0;
 	bool bLastMarkerOnEdge = false;
-	void DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float S);
+	/** Stat panel of the workbench screen (screen pixels, S = UI scale). */
+	void DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float Y1, float S);
+	int32 LastBenchTab = INDEX_NONE;
+	int32 LastBenchSelection = INDEX_NONE;
+	double BenchTabShownAt = -10.0;
 public:
 	/** Last drawn subtitle strings / role icon count (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") TArray<FString> GetLastSubtitleTexts() const { return LastSubtitleTexts; }

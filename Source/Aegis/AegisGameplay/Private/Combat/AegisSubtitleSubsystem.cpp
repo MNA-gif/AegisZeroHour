@@ -89,6 +89,13 @@ bool UAegisSubtitleSubsystem::IsVoicePlaying() const
 	return false;
 }
 
+void UAegisSubtitleSubsystem::StopVoice(FName Speaker)
+{
+	if (TWeakObjectPtr<UAudioComponent>* V = ActiveVoices.Find(Speaker)) { if (V->IsValid()) { (*V)->FadeOut(0.05f, 0.f); } }
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	for (FAegisSubtitleLine& L : History) { if (L.Speaker == Speaker) { L.EndTime = FMath::Min(L.EndTime, Now); } }
+}
+
 float UAegisSubtitleSubsystem::PlayVoice(FName Speaker, const FText& Text)
 {
 	const UAegisVoiceTable* Table = GetVoiceTable();

@@ -8,6 +8,10 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 AAegisStash::AAegisStash()
@@ -95,6 +99,15 @@ void AAegisStash::UpdateLook()
 		MID->SetVectorParameterValue(TEXT("Color"), C);
 	}
 
+	const int32 LedSlot = Mesh->GetMaterialIndex(T->StashLedSlot);
+	Leds = nullptr;
+	if (LedSlot != INDEX_NONE)
+	{
+		Mesh->SetMaterial(LedSlot, nullptr);
+		Leds = Mesh->CreateDynamicMaterialInstance(LedSlot);
+		if (Leds) { Leds->SetVectorParameterValue(TEXT("Color"), Kind); }
+	}
+
 	UMaterialInstanceDynamic* Glow = nullptr;
 	if (!bOpened && T->StashGlowMaterial)
 	{
@@ -108,8 +121,30 @@ void AAegisStash::UpdateLook()
 	Light->SetRelativeLocation(FVector(0.f, 0.f, B.Origin.Z + B.BoxExtent.Z + 40.f));
 	Light->SetLightColor(Kind);
 	Light->SetAttenuationRadius(T->StashLightRadius);
-	Light->SetIntensity(bOpened ? 0.f : T->StashLightIntensity);
-	Light->SetVisibility(!bOpened && T->StashLightIntensity > 0.f);
+	SetLedLevel(bOpened ? 0.f : 1.f);
+}
+
+void AAegisStash::SetLedLevel(float Level)
+{
+	const UAegisEconomyTuning* T = AegisStashTuning(this);
+	LedLevel = Level;
+	if (Leds) { Leds->SetScalarParameterValue(TEXT("Glow"), T->StashLedGlow * Level); }
+	Light->SetIntensity(T->StashLightIntensity * Level);
+	Light->SetVisibility(T->StashLightIntensity * Level > 0.f);
+}
+
+void AAegisStash::TickLedsOff()
+{
+	// Like a lamp losing power: weaker and weaker, with short drop-outs.
+	const UAegisEconomyTuning* T = AegisStashTuning(this);
+	const int32 Step = FMath::FloorToInt32(float(GetWorld()->GetTimeSeconds() - LedOffStart) / FMath::Max(T->StashLedOffTime, 0.01f) * T->StashLedFlicker.Num());
+	if (!T->StashLedFlicker.IsValidIndex(Step))
+	{
+		SetLedLevel(0.f);
+		GetWorldTimerManager().ClearTimer(LedTimer);
+		return;
+	}
+	SetLedLevel(T->StashLedFlicker[Step]);
 }
 
 void AAegisStash::SetContents(EAegisResourceType InResource, int32 InUnits)
@@ -121,7 +156,7 @@ void AAegisStash::SetContents(EAegisResourceType InResource, int32 InUnits)
 
 bool AAegisStash::IsGlowing() const
 {
-	return !bOpened && (Mesh->GetOverlayMaterial() != nullptr || Light->IsVisible());
+	return !bOpened && (Leds != nullptr || Mesh->GetOverlayMaterial() != nullptr || Light->IsVisible());
 }
 
 bool AAegisStash::Open()
@@ -135,5 +170,13 @@ bool AAegisStash::Open()
 	E->AddUnits(Resource == EAegisResourceType::NanoAlloy ? Units : 0, Resource == EAegisResourceType::BioPolymer ? Units : 0);
 	E->NotifyStashOpened(this);
 	UpdateLook();
+	const UAegisEconomyTuning* T = AegisStashTuning(this);
+	if (T->StashOpenSound) { UGameplayStatics::PlaySoundAtLocation(this, T->StashOpenSound, GetActorLocation(), T->StashOpenVolume); }
+	if (Leds && T->StashLedOffTime > 0.f)
+	{
+		LedOffStart = GetWorld()->GetTimeSeconds();
+		SetLedLevel(1.f);
+		GetWorldTimerManager().SetTimer(LedTimer, this, &AAegisStash::TickLedsOff, 0.02f, true);
+	}
 	return true;
 }

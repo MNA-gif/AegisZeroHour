@@ -39,6 +39,15 @@ void AAegisElevator::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	// The engine cube is 100 cm and centred: the platform's top face is Size.Z / 2 above the actor origin.
+	if (CabinMesh)
+	{
+		Platform->SetStaticMesh(CabinMesh);
+		Platform->SetWorldScale3D(FVector::OneVector);   // the first construction, before the cabin was set, scaled it as a platform
+		StepOn->SetUsingAbsoluteScale(true);
+		StepOn->SetBoxExtent(FVector(Size.X * 0.5f - 20.f, Size.Y * 0.5f - 20.f, 60.f));
+		StepOn->SetRelativeLocation(FVector(0.f, 0.f, 62.f));
+		return;
+	}
 	Platform->SetWorldScale3D(Size / 100.f);
 	if (PlatformMaterial) { Platform->SetMaterial(0, PlatformMaterial); }
 	// Trigger slab 120 cm tall standing on the top face (absolute scale, so the extent is in cm).
@@ -56,7 +65,7 @@ void AAegisElevator::BeginPlay()
 
 void AAegisElevator::StartRide()
 {
-	if (bMoving || bArrived || StartAt >= 0.0) { return; }
+	if (bLocked || bMoving || bArrived || StartAt >= 0.0) { return; }
 	StartAt = GetWorld()->GetTimeSeconds() + StartDelay;
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s: ride starts in %.1f s"), *GetName(), StartDelay);
 }

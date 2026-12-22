@@ -23,6 +23,8 @@ SETUP = {
     "L_Ch3_CrimsonTemple": dict(margin=1, gap=5, z=(-2600, 5400), floors=range(-900, 2100, 300), add=[], far=-50000,
                                 # Inside the cliff beside the temple front (the bot and a priest got in there once, 22.12.2026).
                                 cut=[(15850, -7000, 18250, -1550), (15850, 1550, 18250, 7000)]),
+    # Two floors of the same tower 120 m apart: the walls go through both, the two halves do not lie over each other.
+    "L_Ch4_NeonAbattoir": dict(margin=1, gap=5, z=(-2200, 15500), floors=list(range(-1400, 700, 300)) + list(range(11900, 13300, 300)), cut=[], add=[]),
 }
 CLASSES = ("AegisPickup", "AegisWeaponPickup", "AegisStash", "AegisWorkbench", "AegisCheckpoint", "AegisHackTerminal", "AegisFuseBox", "AegisStoryTrigger",
            "AegisArenaSpawnPoint", "AegisEnemyBase", "AegisPerchPoint", "AegisObjectiveMarker", "AegisElevator", "AegisChapterExit", "PlayerStart")

@@ -22,8 +22,15 @@ if (-not $Zip) {
     $Zip = Join-Path $env:TEMP "aegis_dlss_8.9.0.zip"
     if (-not (Test-Path $Zip) -or (Get-Item $Zip).Length -ne $Size) {
         Write-Host "Downloading the DLSS plugin 8.9.0 from developer.nvidia.com (1.17 GB) ..."
-        & curl.exe -L --fail -o $Zip $Url
-        if ($LASTEXITCODE -ne 0) { throw "Download failed. Get the UE 5.8 plugin from https://developer.nvidia.com/rtx/dlss/get-started and pass it with -Zip." }
+        # A dropped connection goes on from the part that is already here (also when the script is started again).
+        if ((Test-Path $Zip) -and (Get-Item $Zip).Length -gt $Size) { Move-Item -Force $Zip "$Zip.bad" }
+        for ($Try = 1; $Try -le 20; $Try++) {
+            & curl.exe -L --fail --connect-timeout 20 --speed-limit 1000 --speed-time 30 -C - -o $Zip $Url
+            if ((Test-Path $Zip) -and (Get-Item $Zip).Length -eq $Size) { break }
+            Write-Host "Connection lost, try $Try of 20: going on from where it stopped ..."
+            Start-Sleep -Seconds 3
+        }
+        if (-not (Test-Path $Zip) -or (Get-Item $Zip).Length -ne $Size) { throw "Download failed. Get the UE 5.8 plugin from https://developer.nvidia.com/rtx/dlss/get-started and pass it with -Zip." }
     }
 }
 $Zip = (Resolve-Path $Zip).Path

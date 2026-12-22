@@ -13,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Menu/SAegisLoadingScreen.h"
+#include "Misc/PackageName.h"
 #include "MoviePlayer.h"
 #include "TimerManager.h"
 #include "UObject/UObjectGlobals.h"
@@ -20,6 +21,9 @@
 DEFINE_LOG_CATEGORY_STATIC(LogAegisFrontEnd, Log, All);
 
 const TCHAR* UAegisFrontEndSubsystem::MainMenuMap = TEXT("/Game/Aegis/Levels/L_MainMenu");
+static constexpr int32 LastChapter = 4;
+/** After the credits the menu shows the platform with the sign "AEGIS" (Tools/Env/build_menu_end.py). */
+static const TCHAR* EndMenuMap = TEXT("/Game/Aegis/Levels/L_MainMenu_End");
 const TCHAR* UAegisFrontEndSubsystem::FirstChapterMap = TEXT("/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain");
 
 UAegisFrontEndSubsystem* UAegisFrontEndSubsystem::Get(const UObject* WorldContext)
@@ -93,7 +97,7 @@ void UAegisFrontEndSubsystem::ReturnToMainMenu()
 FString UAegisFrontEndSubsystem::GetNextChapterMap() const
 {
 	const int32 Current = GetChapterInfo(FString()).Number;
-	if (Current <= 0 || Current >= 5) { return FString(); }
+	if (Current <= 0 || Current >= LastChapter) { return FString(); }
 	const FString Prefix = FString::Printf(TEXT("L_Ch%d_"), Current + 1);
 	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	TArray<FAssetData> Maps;
@@ -108,10 +112,19 @@ FString UAegisFrontEndSubsystem::GetNextChapterMap() const
 	return FString();
 }
 
+void UAegisFrontEndSubsystem::FinishGame()
+{
+	if (UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(this)) { D->SetGameFinished(true); }
+	PendingLoadSlot = -1;
+	bCreditsPending = true;
+	bTitleSeen = true;
+	OpenMap(FPackageName::DoesPackageExist(EndMenuMap) ? EndMenuMap : MainMenuMap);
+}
+
 void UAegisFrontEndSubsystem::OpenNextChapter()
 {
 	const int32 Current = GetChapterInfo(FString()).Number;
-	if (Current >= 5)
+	if (Current >= LastChapter)
 	{
 		if (UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(this)) { D->SetGameFinished(true); }
 	}
@@ -143,14 +156,13 @@ FAegisChapterInfo UAegisFrontEndSubsystem::GetChapterInfo(const FString& MapPack
 		Map = World ? UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) : FString();
 	}
 
-	// GDD §7: the five chapters (only Chapter 1 is built so far; the others are matched by their planned folder names).
+	// Chapter 4 ends the story: the headquarters of GDD §7.5 stands on top of the ocean platform (Nebil 22.12.2026).
 	struct FRow { const TCHAR* Key; int32 Number; const TCHAR* Title; const TCHAR* Location; };
 	static const FRow Rows[] = {
 		{ TEXT("L_Ch1"), 1, TEXT("RUSTY RAIN"),            TEXT("Abandoned container port  //  midnight") },
 		{ TEXT("L_Ch2"), 2, TEXT("WHITE SILENCE"),         TEXT("Siberian cryogenic foundry  //  underground") },
 		{ TEXT("L_Ch3"), 3, TEXT("CRIMSON TEMPLE"),        TEXT("Gobi Desert dig site  //  noon") },
-		{ TEXT("L_Ch4"), 4, TEXT("NEON ABATTOIR"),         TEXT("Floating ocean bio-lab  //  storm") },
-		{ TEXT("L_Ch5"), 5, TEXT("GOLDEN CAGE"),           TEXT("Helios Central Tower  //  sky sanctuary") },
+		{ TEXT("L_Ch4"), 4, TEXT("NEON ABATTOIR"),         TEXT("Helios ocean platform  //  storm") },
 	};
 	FAegisChapterInfo Info;
 	for (const FRow& R : Rows)

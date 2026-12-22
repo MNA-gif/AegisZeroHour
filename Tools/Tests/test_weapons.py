@@ -128,7 +128,7 @@ def scenario(c):
     d = w.get_muzzle_location() - cam.get_camera_location()
     fwd = d.dot(cam.get_actor_forward_vector())
     check("Weapon model on the camera, muzzle in front",
-          vm.static_mesh is not None and vm.static_mesh.get_name() == "SM_Rifle" and w.root_component.get_attach_parent().get_name() == "FirstPersonCamera"
+          vm.static_mesh is not None and vm.static_mesh.get_name() == "SM_Wraith_View" and w.root_component.get_attach_parent().get_name() == "FirstPersonCamera"
           and 30.0 < fwd < 150.0 and vm.is_visible(),
           "mesh %s parent %s muzzle fwd %.1f cm" % (vm.static_mesh.get_name() if vm.static_mesh else None, w.root_component.get_attach_parent().get_name(), fwd))
     fx = w.get_effects_spawned()

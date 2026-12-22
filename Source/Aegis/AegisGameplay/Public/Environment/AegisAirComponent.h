@@ -35,6 +35,10 @@ public:
 	/** Rotor wind: pushes the particles away from this point on the ground. Strength 0 = off. */
 	UFUNCTION(BlueprintCallable, Category = "Air") void SetDownwash(FVector Center, float Strength);
 
+	/** A cutscene camera inside a vehicle: no rain in the picture or on the lens, at once (a trace finds no roof there). */
+	void SetIndoors(bool bInside);
+	bool IsIndoors() const { return bIndoors; }
+
 	UFUNCTION(BlueprintPure, Category = "Air") FVector GetVelocity() const { return Velocity; }
 	UFUNCTION(BlueprintPure, Category = "Air") float GetLensWet() const { return LensWet; }
 	UFUNCTION(BlueprintPure, Category = "Air") float GetBodyWet() const { return BodyWet; }
@@ -75,6 +79,7 @@ private:
 	float LensWet = 0.f, LensClock = 0.f, BodyWet = 0.f, BodyClock = 0.f;
 	float NextRoof = 0.f, NextDress = 0.f;
 	bool bRoof = false;
+	bool bIndoors = false;
 	bool bFirst = true;
 };
 

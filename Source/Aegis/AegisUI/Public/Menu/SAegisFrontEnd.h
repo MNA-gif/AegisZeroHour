@@ -19,9 +19,11 @@ class AEGISUI_API SAegisFrontEnd : public SCompoundWidget
 public:
 	enum EScreen : int32 { Title, Main, Difficulty, Load, Settings, Credits, Quit, Count };
 
-	SLATE_BEGIN_ARGS(SAegisFrontEnd) : _SkipTitle(false) {}
+	SLATE_BEGIN_ARGS(SAegisFrontEnd) : _SkipTitle(false), _Credits(false) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Owner)
 		SLATE_ARGUMENT(bool, SkipTitle)
+		/** Open on the credits (the story was just finished). */
+		SLATE_ARGUMENT(bool, Credits)
 		/** Tells the owner which screen is up (camera moves between the title and the menu shots). */
 		SLATE_EVENT(FOnAegisMenuScreen, OnScreenChanged)
 	SLATE_END_ARGS()

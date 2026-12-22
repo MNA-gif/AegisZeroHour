@@ -91,7 +91,7 @@ void AAegisWeatherController::UpdateShelter()
 	const FVector From = Cam->GetCameraLocation();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisRainShelter), false, Cam->GetViewTarget());
 	FHitResult Hit;
-	const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, From, From + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
+	const bool bRoof = (Air && Air->IsIndoors()) || GetWorld()->LineTraceSingleByChannel(Hit, From, From + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
 	if (bRoof != bSheltered)
 	{
 		bSheltered = bRoof;

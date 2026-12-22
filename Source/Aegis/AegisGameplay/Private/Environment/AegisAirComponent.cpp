@@ -106,6 +106,15 @@ void UAegisAirComponent::SetDownwash(FVector Center, float Strength)
 	Wash = FVector4(Center, FMath::Max(Strength, 0.f));
 }
 
+void UAegisAirComponent::SetIndoors(bool bInside)
+{
+	if (bIndoors == bInside) { return; }
+	bIndoors = bInside;
+	NextRoof = 0.f;
+	if (bInside) { LensWet = 0.f; }
+	Open = bInside ? 0.f : 1.f;
+}
+
 void UAegisAirComponent::Undress()
 {
 	for (const TWeakObjectPtr<UMeshComponent>& M : WetMeshes)
@@ -152,6 +161,7 @@ void UAegisAirComponent::TickComponent(float Dt, ELevelTick TickType, FActorComp
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisAirRoof), false, Cam->GetViewTarget());
 		bRoof = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + FVector(0.0, 0.0, Tuning->RoofHeight), ECC_Visibility, Params);
 	}
+	bRoof |= bIndoors;
 	Open = bFirst ? (bRoof ? 0.f : 1.f) : Step(Open, bRoof ? 0.f : 1.f, Dt, 0.6f);
 
 	// Wind: the world's, plus one that turns after the player and blows into their eyes, both in gusts.
@@ -165,7 +175,7 @@ void UAegisAirComponent::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	CamVelocity = bFirst || Moved.Size() > 6000.0 ? FVector::ZeroVector : FMath::Lerp(CamVelocity, Moved, 1.f - FMath::Exp(-Dt * 14.f));
 	LastCam = Eye;
 
-	const float Shown = Amount * (Tuning->bFadeUnderRoof ? Open : 1.f);
+	const float Shown = bIndoors ? 0.f : Amount * (Tuning->bFadeUnderRoof ? Open : 1.f);
 	for (int32 i = 0; i < Volumes.Num(); ++i)
 	{
 		FBlown& B = Blown[i];

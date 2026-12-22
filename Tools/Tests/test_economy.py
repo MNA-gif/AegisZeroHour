@@ -119,6 +119,7 @@ def scenario(c):
     yield from frames(3)
     focus = c.pawn.get_focused_interactable() == s
     prompt = c.hud.get_prompt_text()
+    lit = (s.get_led_level(), s.is_glowing())
     c.pawn.start_interact()
     t0 = c.now()
     yield from wait_until(c, lambda: s.is_opened(), 2.0)
@@ -133,6 +134,15 @@ def scenario(c):
           focus and prompt == "[E] Open stash" and abs(took - t.stash_open_time) < 0.12 and after[0] == 2 and after[1] == "" and after[2]
           and c.u(R.BIO_POLYMER) == 2 and c.opened == [s.get_name()] and c.eco.get_stashes_opened() == 1,
           "focus %s, prompt '%s', took %.2f s, Bio %d, prompt after '%s', opened %s" % (focus, prompt, took, after[0], after[1], c.opened))
+
+    yield from wait(c, t.stash_led_off_time)
+    dark = (s.get_led_level(), s.is_glowing())
+    check("The LED strips of a stash are on while it is full and go out when it is taken", lit == (1.0, True) and dark == (0.0, False),
+          "full: level %.2f, glowing %s; taken: level %.2f, glowing %s" % (lit + dark))
+
+    snd = t.stash_open_sound
+    check("The stash has its opening sound, and it lasts as long as the LEDs flicker", snd is not None and snd.get_editor_property("duration") >= t.stash_led_off_time,
+          "%s %.2f s, LEDs %.2f s" % (snd.get_name() if snd else None, snd.get_editor_property("duration") if snd else 0, t.stash_led_off_time))
 
     # ---------------- spending ----------------
     before = (c.u(R.NANO_ALLOY), c.u(R.BIO_POLYMER))

@@ -1,6 +1,6 @@
 # GDD §4.8 Glory Kill animations · PIE test of the animated executions: 3 directions (front / back / from the air) x
 # 3 variations = 9 first-person moves (Tools/Content/fp_glory_moves.py), and the six of GDD §19.9 (floor stomp, leg rip, both
-# arms, knee stomp, arm rip from behind, landing stomp; up to 1.95 s).
+# arms, knee stomp, arm rip from behind, landing stomp; up to 2.32 s).
 # Every move: runs its time on the arms rig, lands its blows (the enemy flinches), kills with kill type GloryKill,
 # the player stays invulnerable, the look direction comes back; moves with a Gore key take the head / arm off.
 # The automatic choice: direction from where the player stands (front / behind / falling), never the same move twice.
@@ -22,7 +22,7 @@ ALSO = {10: "head", 11: "upperarm_r", 13: "head"}      # the second thing the mo
 FALLS = {9, 10, 12, 14}                                # moves that throw the enemy on the floor
 ROLES = ["Rusher", "GlassCannon", "Support"] * 3 + ["Rusher", "GlassCannon", "Support", "GlassCannon", "Rusher", "Support"]
 # GDD 18.8: 0.8 .. 1.1 s per move; moves whose torn-off piece stays in the left hand for a while.
-TIMES = [1.1, 1.05, 0.9, 0.8, 1.0, 0.8, 0.8, 0.8, 0.8, 1.8, 1.95, 1.5, 1.7, 1.35, 1.4]
+TIMES = [1.47, 1.40, 1.23, 1.08, 1.34, 1.04, 1.10, 1.08, 1.06, 2.10, 2.32, 1.88, 1.99, 1.72, 1.70]      # with the heavy finish (HEAVY)
 HOLDS = {0, 1, 4, 10, 11, 13}
 
 
@@ -103,7 +103,7 @@ def run_move(c, index, role):
     name, invulnerable, max_blade, max_time, held = "", False, 0.0, 0.0, False
     mesh = e.get_editor_property("mesh")
     stand, low = mesh.get_socket_location("head").z, 1e9
-    while c.now() - t0 < 3.0:
+    while c.now() - t0 < 3.5:
         if c.rig.is_playing_move():
             name = str(c.rig.get_move_name()) or name
             max_time = max(max_time, c.rig.get_move_time())
@@ -159,6 +159,11 @@ def scenario(c):
     check("Rig: 15 glory kill moves", c.rig.is_rig_ready() and len(c.pawn.get_fp_rig_data().get_editor_property("glory_kills")) == 15
           if hasattr(c.pawn, "get_fp_rig_data") else c.rig.is_rig_ready(), "ready %s" % c.rig.is_rig_ready())
 
+    rig = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
+    silent = [str(m.get_editor_property("name")) for m in rig.get_editor_property("glory_kills")
+              if not any(k.get_editor_property("sound") and "GloryHeavy" in k.get_editor_property("sound").get_name() for k in m.get_editor_property("events"))]
+    check("Every move has its heavy tear / crush sound", not silent, "without: %s" % silent)
+
     # ---- every move on every enemy body type ----
     for i in range(len(NAMES)):
         yield from run_move(c, i, ROLES[i])
@@ -174,7 +179,7 @@ def scenario(c):
         c.pawn.try_glory_kill()
         yield
         picks.append(str(c.rig.get_move_name()))
-        yield from wait(c, 2.4)   # longer than the longest move (1.95 s)
+        yield from wait(c, 2.8)   # longer than the longest move (2.32 s)
         c.console("aegis.AI.Freeze 1")
         c.bury(e)
     front = all(p.startswith("GK_Front") for p in picks[:3])

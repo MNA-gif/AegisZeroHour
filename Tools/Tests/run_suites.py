@@ -21,6 +21,7 @@ STARTS = {"ch1": {"location": {"x": -17600, "y": 4000, "z": 1300}, "rotation": {
 STARTS["ch1play"] = STARTS["ch1"]
 STARTS["bossintro"] = {"location": {"x": 17900, "y": -1100, "z": 120}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch1story"] = STARTS["ch1"]
+LEVELS["bossdeath"], STARTS["bossdeath"] = LEVELS["ch1"], STARTS["bossintro"]
 LEVELS["edges"] = LEVELS["ch1"]
 STARTS["edges"] = STARTS["ch1"]
 LEVELS["air"] = LEVELS["ch1"]
@@ -31,6 +32,8 @@ STARTS["ch2play"] = STARTS["edges2"] = STARTS["ch2"]
 LEVELS["ch3"] = LEVELS["ch3play"] = LEVELS["edges3"] = "/Game/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple"
 STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = None   # None = the PlayerStart of the level, where a real player begins (a fixed start once hid a PlayerStart under the ground)
 
+LEVELS["ch4play"] = LEVELS["ch4end"] = LEVELS["edges4"] = "/Game/Aegis/Levels/L_Ch4_NeonAbattoir/L_Ch4_NeonAbattoir"
+STARTS["ch4play"] = STARTS["ch4end"] = STARTS["edges4"] = None
 
 def player_start():
     a = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if isinstance(a, unreal.PlayerStart))
@@ -38,7 +41,7 @@ def player_start():
     return {"location": {"x": l.x, "y": l.y, "z": l.z}, "rotation": {"pitch": 0, "yaw": r.yaw, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 
 
-TIMEOUTS = {"ch3": 600, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
+TIMEOUTS = {"ch4play": 1500, "ch4end": 700, "ch3": 600, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
 DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
 
 
@@ -69,6 +72,7 @@ def step():
         if st["i"] >= len(SUITES):
             unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 0")
             unreal.SystemLibrary.execute_console_command(None, "aegis.Boss.Intro 1")
+            unreal.SystemLibrary.execute_console_command(None, "aegis.Boss.DeathScene 1")
             log("ALL DONE")
             unreal.unregister_slate_post_tick_callback(builtins.suite_handle)
             return
@@ -108,7 +112,8 @@ def step():
             if os.path.exists(out(name)):
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
-            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
+            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play", "ch4play", "ch4end") else 0),
+                        "aegis.Boss.DeathScene %d" % (1 if name in ("bossdeath", "ch1play", "ch4play", "ch4end") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {

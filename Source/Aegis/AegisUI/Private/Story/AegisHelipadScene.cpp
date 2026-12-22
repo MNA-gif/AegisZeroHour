@@ -4,7 +4,11 @@
 #include "Data/AegisHelipadSceneData.h"
 #include "Data/AegisRotorWashData.h"
 #include "Menu/AegisInGameUISubsystem.h"
-#include "Companion/AegisCompanion.h"
+#include "Companion/AegisPlayerAssistComponent.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Interaction/AegisStoryTrigger.h"
@@ -36,6 +40,17 @@ namespace
 		return M;
 	}
 
+	USkeletalMeshComponent* MakePerson(AActor* Owner, const TCHAR* Name, USceneComponent* Parent)
+	{
+		USkeletalMeshComponent* M = Owner->CreateDefaultSubobject<USkeletalMeshComponent>(Name);
+		M->SetupAttachment(Parent);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetGenerateOverlapEvents(false);
+		M->SetCanEverAffectNavigation(false);
+		M->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		return M;
+	}
+
 	float Smooth(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 }
 
@@ -64,6 +79,30 @@ AAegisHelipadScene::AAegisHelipadScene()
 	TailRotorPivot = CreateDefaultSubobject<USceneComponent>(TEXT("TailRotorPivot"));
 	TailRotorPivot->SetupAttachment(Flight);
 	TailRotor = MakeMesh(this, TEXT("TailRotor"), TailRotorPivot);
+
+	Emre = MakePerson(this, TEXT("Emre"), Flight);
+	Kaelen = MakePerson(this, TEXT("Kaelen"), Flight);
+	Pilot = MakePerson(this, TEXT("Pilot"), Flight);
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(RootComponent);
+	Camera->SetUsingAbsoluteLocation(true);
+	Camera->SetUsingAbsoluteRotation(true);
+	RideLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RideLight"));
+	RideLight->SetupAttachment(Flight);
+	RideLight->SetIntensityUnits(ELightUnits::Candelas);
+	RideLight->SetAttenuationRadius(500.f);
+	RideLight->SetSourceRadius(25.f);
+	RideLight->SetVisibility(false);
+	HullLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HullLight"));
+	HullLight->SetupAttachment(Flight);
+	HullLight->SetUsingAbsoluteLocation(true);
+	HullLight->SetUsingAbsoluteRotation(true);
+	HullLight->SetIntensityUnits(ELightUnits::Candelas);
+	HullLight->SetInnerConeAngle(14.f);
+	HullLight->SetOuterConeAngle(30.f);
+	HullLight->SetAttenuationRadius(4000.f);
+	HullLight->SetVolumetricScatteringIntensity(0.f);
+	HullLight->SetVisibility(false);
 
 	RotorAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("RotorAudio"));
 	RotorAudio->SetupAttachment(Flight);
@@ -107,6 +146,20 @@ void AAegisHelipadScene::ApplyLook()
 	if (!Data) { return; }
 	WashData = WashAsset.LoadSynchronous();
 	bOwnHelicopter = !Data->BodyMesh && WashData && WashData->BodyMesh;
+	const FAegisHeliCabin& Seats = Cabin();
+	const FVector Size(Data->PeopleScale);
+	const auto Seat = [&Size](USkeletalMeshComponent* C, USkeletalMesh* Mesh, UAnimSequence* Anim, const FVector& At, float Yaw)
+	{
+		C->SetSkeletalMeshAsset(Mesh);
+		C->SetRelativeTransform(FTransform(FRotator(0.f, Yaw, 0.f), At, Size));
+		if (Mesh && Anim) { C->PlayAnimation(Anim, true); }
+	};
+	Seat(Emre, Data->EmreMesh, Data->EmreIdle, Seats.EmreSeat, Seats.PassengerYaw);
+	Seat(Kaelen, Data->KaelenMesh, Data->KaelenIdle, Seats.KaelenSeat, Seats.PassengerYaw);
+	Seat(Pilot, Data->PilotMesh, Data->PilotIdle, Seats.PilotSeat, 0.f);
+	if (Data->PilotMaterial) { for (int32 i = 0; i < Pilot->GetNumMaterials(); ++i) { Pilot->SetMaterial(i, Data->PilotMaterial); } }
+	Kaelen->SetVisibility(false);
+	RideLight->SetRelativeLocation(Seats.LightAt);
 	if (bOwnHelicopter)
 	{
 		Body->SetStaticMesh(WashData->BodyMesh);
@@ -133,6 +186,11 @@ void AAegisHelipadScene::ApplyLook()
 	MainRotor->SetRelativeLocation(-Data->MainRotorPivot);
 	RotorHub->SetRelativeLocation(-Data->MainRotorPivot);
 	TailRotor->SetRelativeLocation(-Data->TailRotorPivot);
+}
+
+const FAegisHeliCabin& AAegisHelipadScene::Cabin() const
+{
+	return bOwnHelicopter ? WashData->Cabin : Data->Cabin;
 }
 
 void AAegisHelipadScene::BeginPlay()
@@ -164,6 +222,9 @@ void AAegisHelipadScene::Play()
 {
 	if (Phase != EAegisHelipadPhase::Waiting || !Data) { return; }
 	Flight->SetVisibility(true, true);
+	Kaelen->SetVisibility(false);
+	RideLight->SetVisibility(false);
+	HullLight->SetVisibility(false);
 	if (Data->RotorSound)
 	{
 		RotorAudio->SetSound(Data->RotorSound);
@@ -217,12 +278,14 @@ void AAegisHelipadScene::Tick(float DeltaSeconds)
 	TickWind(DeltaSeconds);
 	switch (Phase)
 	{
-	case EAegisHelipadPhase::EmreOut: TickEmre(T); break;
-	case EAegisHelipadPhase::Lines: TickEmre(T); TickLines(T); break;
+	case EAegisHelipadPhase::Boarding: TickBoarding(); break;
+	case EAegisHelipadPhase::Takeoff: TickTakeoff(T); break;
+	case EAegisHelipadPhase::Lines: TickLines(T); break;
 	case EAegisHelipadPhase::Cut:
 	case EAegisHelipadPhase::Done: TickCut(T); break;
 	default: break;
 	}
+	if (bOnBoard) { UpdateCamera(DeltaSeconds); }
 }
 
 void AAegisHelipadScene::TickFlight(float Dt, double T)
@@ -252,7 +315,28 @@ void AAegisHelipadScene::TickFlight(float Dt, double T)
 		const float S = FMath::Clamp(float(T / Data->SettleTime), 0.f, 1.f);
 		Pos = FVector(0.f, 0.f, Hover.Z * (1.f - Smooth(S)) + Data->HoverBob * FMath::Sin(T * 2.3) * (1.f - S));
 		Rot = FRotator(Data->FlarePitch * 0.5f * (1.f - Smooth(S)), 0.f, 0.f).Quaternion();
-		if (S >= 1.f) { SetPhase(EAegisHelipadPhase::EmreOut); }
+		if (S >= 1.f) { SetPhase(EAegisHelipadPhase::Boarding); }
+	}
+	else if (RideClock >= 0.0)
+	{
+		// Cruise along the coast.
+		RideClock += Dt;
+		const float C = float(RideClock);
+		const FVector Dir = FRotator(0.f, Data->RideYaw, 0.f).Vector();
+		const FVector At = Data->RideStart + Dir * Data->RideSpeed * C + FVector(0.f, 0.f, Data->HoverBob * 2.f * FMath::Sin(C * 0.9f));
+		const FRotator R(Data->RidePitch + Data->RideSway * 0.5f * FMath::Sin(C * 0.7f + 1.f), Data->RideYaw + Data->RideSway * 0.5f * FMath::Sin(C * 0.31f), Data->RideSway * FMath::Sin(C * 0.53f));
+		Flight->SetWorldLocationAndRotation(At, R);
+		return;
+	}
+	else if (Phase == EAegisHelipadPhase::Takeoff)
+	{
+		// Up, the nose comes round to the sea and dips, then away.
+		const float A = FMath::Max(0.f, float(T) - Data->BoardFade) / Data->TakeoffTime;
+		const float Turn = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Data->TakeoffYaw);
+		const float Go = FMath::Max(0.f, A - 0.3f) / 0.7f;
+		Pos = FRotator(0.f, Turn, 0.f).Vector() * Data->TakeoffForward * Go * Go;
+		Pos.Z = Data->TakeoffHeight * FMath::Pow(A, 1.6f);
+		Rot = FRotator(-15.f * Smooth(Go * 1.6f), Turn * Smooth(A * 1.5f), 7.f * FMath::Sin(PI * FMath::Min(1.f, A * 1.5f))).Quaternion();
 	}
 	Flight->SetRelativeLocationAndRotation(Pos, Rot);
 }
@@ -264,14 +348,16 @@ void AAegisHelipadScene::TickWind(float Dt)
 	if (!WashData) { return; }
 	const float Low = 1.f - FMath::Clamp(GetHeightAbovePad() / WashData->WashHeight, 0.f, 1.f);
 	const float Off = FMath::Clamp(float(FVector(Flight->GetRelativeLocation().X, Flight->GetRelativeLocation().Y, 0.0).Size()) / 2600.f, 0.f, 1.f);
-	const bool bStanding = Phase != EAegisHelipadPhase::Approach && Phase != EAegisHelipadPhase::Settle;
+	const bool bFlying = Phase == EAegisHelipadPhase::Takeoff || bOnBoard;
+	const bool bStanding = Phase == EAegisHelipadPhase::Boarding;
 	const bool bJolt = bStanding && !bTouchedDown;
 	if (bJolt)
 	{
 		bTouchedDown = true;
 		WashJolt = 0.75f;
 	}
-	const float Goal = bStanding ? WashData->WashOnPad : Smooth(Low) * (1.f - Off);
+	const float Goal = RideClock >= 0.0 ? 0.f : bStanding ? WashData->WashOnPad : Smooth(Low) * (1.f - Off);
+	if (RideClock >= 0.0) { Wash = WashJolt = 0.f; }
 	Wash = FMath::FInterpTo(Wash - WashJolt, Goal, Dt, 1.6f);
 	WashJolt = FMath::FInterpTo(WashJolt, 0.f, Dt, 2.2f);
 	Wash += WashJolt;
@@ -294,14 +380,14 @@ void AAegisHelipadScene::TickWind(float Dt)
 	SearchLight->SetIntensity(WashData->SearchLight * (bStanding ? 0.35f : 1.f));
 	// The beam leads to the pad on the way in, then sweeps slowly.
 	const FVector Aim = (Pad + FVector(420.f * FMath::Sin(WashClock * 0.9f), 300.f * FMath::Sin(WashClock * 0.63f), 0.f)) - SearchLight->GetComponentLocation();
-	SearchLight->SetWorldRotation(bStanding ? GetActorRotation() + FRotator(-9.f, 14.f * FMath::Sin(WashClock * 0.5f), 0.f) : Aim.Rotation());
+	SearchLight->SetWorldRotation(bStanding || bFlying ? Flight->GetComponentRotation() + FRotator(bFlying ? -25.f : -9.f, 14.f * FMath::Sin(WashClock * 0.5f), 0.f) : Aim.Rotation());
 	Strobe->SetVisibility(true);
 	CabinLight->SetVisibility(true);
 	const float Beat = FMath::Fmod(WashClock, 1.15f);
 	Strobe->SetIntensity(WashData->Strobe * (Beat < 0.07f || (Beat > 0.16f && Beat < 0.23f) ? 1.f : 0.f));
 
 	AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!Player || Phase == EAegisHelipadPhase::Cut || Phase == EAegisHelipadPhase::Done) { return; }
+	if (!Player || bFlying) { return; }
 	const FVector To = Player->GetActorLocation() - Pad;
 	const float Near = 1.f - FMath::Clamp(float(To.Size()) / WashData->ShakeRadius, 0.f, 1.f);
 	Player->AddCameraShake(WashData->Rumble * Wash * Smooth(Near) * 14.f * Dt);   // the shake decays by 14 per second: this holds it
@@ -314,78 +400,152 @@ void AAegisHelipadScene::TickWind(float Dt)
 	if (Push > 1.f) { Player->GetCharacterMovement()->AddImpulse(To.GetSafeNormal2D() * Push * Dt, true); }
 }
 
-void AAegisHelipadScene::SpawnEmre()
+void AAegisHelipadScene::TickBoarding()
 {
-	if (!Data->EmreClass) { return; }
-	const FVector Door = GetActorTransform().TransformPosition(Data->DoorOffset);
-	const FVector Jump = GetActorRotation().RotateVector(Data->JumpVelocity);
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	Emre = GetWorld()->SpawnActor<AAegisCompanion>(Data->EmreClass, Door, FRotator(0.f, Jump.Rotation().Yaw, 0.f), Params);
-	if (!Emre) { return; }
-	Emre->bFollowing = false;
-	Emre->bHelpInCombat = false;
-	Emre->LaunchCharacter(Jump, true, true);
-	UE_LOG(LogTemp, Log, TEXT("%s: Emre jumps out (%s)"), *GetName(), *Emre->GetName());
+	if (FVector::Dist2D(PlayerLocation(), Flight->GetComponentLocation()) > Data->BoardDistance) { return; }
+	SetPhase(EAegisHelipadPhase::Takeoff);
+	BoardStart = GetWorld()->GetTimeSeconds();
+	HoldWorld(true);
+	UE_LOG(LogTemp, Log, TEXT("%s: the player boards"), *GetName());
 }
 
-void AAegisHelipadScene::TickEmre(double T)
+void AAegisHelipadScene::HoldWorld(bool bHold)
 {
-	if (Phase == EAegisHelipadPhase::EmreOut && !Emre && T >= Data->JumpDelay)
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It) { It->SetCinematicHold(bHold); }
+	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!P) { return; }
+	if (bHold)
 	{
-		SpawnEmre();
-		if (!Emre) { if (StoryClear()) { StartLines(); } return; }
+		P->GetCharacterMovement()->StopMovementImmediately();
+		if (UAegisWeaponInventoryComponent* Inv = P->GetWeaponInventory()) { Inv->StopFire(); Inv->AltFireReleased(); }
 	}
-	if (!Emre) { return; }
+	if (UAegisPlayerAssistComponent* A = P->GetAssist()) { A->SetCinematicLock(bHold); }
+	if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+	{
+		PC->SetIgnoreMoveInput(bHold);
+		PC->SetIgnoreLookInput(bHold);
+	}
+}
+
+void AAegisHelipadScene::TickTakeoff(double T)
+{
+	if (!bOnBoard && T >= Data->BoardFade)
+	{
+		bOnBoard = true;
+		SetTickGroup(TG_PrePhysics);   // the camera flies along: it must be moved before the view is taken from it
+		Kaelen->SetVisibility(true);
+		if (AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			P->SetSceneHidesRig(true);
+			P->SetActorHiddenInGame(true);
+			if (APlayerController* PC = Cast<APlayerController>(P->GetController())) { PC->SetViewTarget(this); }
+		}
+	}
+	if (bOnBoard && T >= Data->BoardFade + Data->TakeoffTime && StoryClear()) { StartRide(); }
+}
+
+void AAegisHelipadScene::StartRide()
+{
+	RideClock = 0.0;
+	TickFlight(0.f, 0.0);
+	RideLight->SetIntensity(Data->RideLight);
+	RideLight->SetLightColor(Data->RideLightColor);
+	RideLight->SetVisibility(true);
+	RotorAudio->AdjustVolume(Data->RotorRideFade, Data->RotorVolumeInRide);
+	RotorAudio->SetLowPassFilterEnabled(true);
+	RotorAudio->SetLowPassFilterFrequency(Data->RotorLowPassInRide);
+	StartLines();
+	UE_LOG(LogTemp, Log, TEXT("%s: the ride starts"), *GetName());
+}
+
+bool AAegisHelipadScene::WantsSkip() const
+{
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || NextLine == 0 || GetWorld()->GetTimeSeconds() - LineStart < 0.5) { return false; }
+	for (const FKey& K : { EKeys::SpaceBar, EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom })
+	{
+		if (PC->WasInputKeyJustPressed(K)) { return true; }
+	}
+	return false;
+}
+
+void AAegisHelipadScene::UpdateCamera(float Dt)
+{
+	const TArray<FAegisRideShot>& Shots = Cabin().Shots;
 	const double Now = GetWorld()->GetTimeSeconds();
-	const FVector P = PlayerLocation();
-	// Landed = back on the ground after the jump arc (or 2 s after the jump if he never left the ground).
-	if (Emre->GetCharacterMovement()->IsFalling()) { bEmreAirborne = true; }
-	if (!bEmreLanded && Emre->GetCharacterMovement()->IsMovingOnGround() && (bEmreAirborne ? T > Data->JumpDelay + 0.1 : T > Data->JumpDelay + 2.0))
+	// The last shot whose line has begun. The first line's shot also covers the silence before it.
+	int32 Want = 0;
+	const int32 Said = Phase == EAegisHelipadPhase::Takeoff ? -1 : FMath::Max(0, NextLine - 1);
+	const float Since = NextLine > 0 ? float(Now - LineStart) : 0.f;
+	for (int32 i = 0; i < Shots.Num(); ++i)
 	{
-		bEmreLanded = true;
-		EmreLandedAt = Now;
-		Emre->GetCharacterMovement()->StopMovementImmediately();
-		if (Data->SlipMontage) { Emre->PlayAnimMontage(Data->SlipMontage); }
+		if (Shots[i].Line < Said || (Shots[i].Line == Said && Since >= Shots[i].At)) { Want = i; }
 	}
-	// Walk order after the slip; aimed again when the player has moved on (he follows a player who walks off).
-	// Also again when he stands still short of the player (an order given while he still slid is dropped by the AI).
-	const bool bStuckShort = Emre->GetVelocity().Size2D() < 5.f && FVector::Dist2D(Emre->GetActorLocation(), P) > Data->MeetDistance + 90.f;
-	const bool bReaim = bEmreWalking && Phase != EAegisHelipadPhase::Cut && Phase != EAegisHelipadPhase::Done
-		&& Now - MeetOrderAt > 0.6 && (FVector::Dist2D(P, MeetFrom) > Data->MeetDistance * 0.6f || bStuckShort);
-	if (bEmreLanded && (!bEmreWalking || bReaim) && Now - EmreLandedAt >= Data->SlipTime)
+	if (!Shots.IsValidIndex(Want)) { return; }
+	ShotTime += Dt;
+	if (Want != Shot)
 	{
-		bEmreWalking = true;
-		MeetFrom = P;
-		MeetOrderAt = Now;
-		FVector Away = (Emre->GetActorLocation() - P).GetSafeNormal2D();
-		if (Away.IsNearlyZero()) { Away = FVector::ForwardVector; }
-		// Off to the side of the player's view, the side that is further from where he looks.
-		const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
-		const FVector View = Pawn ? Pawn->GetControlRotation().Vector().GetSafeNormal2D() : Away;
-		FVector A = Away.RotateAngleAxis(Data->MeetSideAngle, FVector::UpVector);
-		FVector B = Away.RotateAngleAxis(-Data->MeetSideAngle, FVector::UpVector);
-		if (FVector::DotProduct(A, View) > FVector::DotProduct(B, View)) { Swap(A, B); }
-		// The far side first, then the other side, then straight between him and the player (a narrow jetty).
-		if (!Emre->MoveNear(P + A * Data->MeetDistance) && !Emre->MoveNear(P + B * Data->MeetDistance))
-		{
-			Emre->MoveNear(P + Away * Data->MeetDistance);
-		}
+		Shot = Want;
+		ShotTime = 0.f;
+		if (APlayerCameraManager* M = UGameplayStatics::GetPlayerCameraManager(this, 0)) { M->SetGameCameraCutThisFrame(); }
 	}
-	if (Phase == EAegisHelipadPhase::EmreOut && bEmreWalking)
+	const FAegisRideShot& S = Shots[Shot];
+	const FTransform Heli = Flight->GetComponentTransform();
+	const FVector Local = FMath::Lerp(S.From, S.To, FMath::Clamp(ShotTime / FMath::Max(0.1f, S.Seconds), 0.f, 1.f));
+	const FVector Look = Heli.TransformPosition(S.Look);
+	FVector At;
+	switch (S.Space)
 	{
-		const bool bThere = FVector::Dist2D(Emre->GetActorLocation(), P) <= Data->MeetDistance + 90.f;
-		if (((bThere && Now - EmreLandedAt > Data->SlipTime + 0.4) || Now - EmreLandedAt >= Data->SlipTime + Data->MeetMaxWait) && StoryClear())
-		{
-			StartLines();
-		}
+	case EAegisRideSpace::Follow: At = Heli.GetLocation() + FRotator(0.f, Heli.Rotator().Yaw, 0.f).RotateVector(Local); break;
+	case EAegisRideSpace::Pad: At = GetActorTransform().TransformPosition(Local); break;
+	default: At = Heli.TransformPosition(Local); break;
 	}
-	// Once he has stopped, he looks at the player while he talks.
-	if (bEmreWalking && Emre->GetVelocity().Size2D() < 20.f)
+	// In the cabin the horizon tilts, the people do not.
+	FRotator R = (Look - At).Rotation();
+	if (S.Space == EAegisRideSpace::Cabin) { R = FRotationMatrix::MakeFromXZ(Look - At, Heli.GetUnitAxis(EAxis::Z)).Rotator(); }
+	const float C = float(Now);
+	R.Pitch += Data->RideCameraShake * (FMath::PerlinNoise1D(C * 1.1f) + 0.35f * FMath::PerlinNoise1D(C * 9.f));
+	R.Yaw += Data->RideCameraShake * FMath::PerlinNoise1D(C * 0.9f + 50.f);
+	R.Roll += Data->RideCameraShake * FMath::PerlinNoise1D(C * 0.7f + 90.f);
+	Camera->SetWorldLocationAndRotation(At, R);
+	Camera->SetFieldOfView(S.Fov);
+	if (UAegisAirComponent* Air = UAegisAirComponent::Get(this)) { Air->SetIndoors(S.Space == EAegisRideSpace::Cabin); }
+	const float Side = Heli.InverseTransformPosition(At).Y < 0.0 ? -1.f : 1.f;
+	HullLight->SetVisibility(true);
 	{
-		const FRotator Want(0.f, (P - Emre->GetActorLocation()).Rotation().Yaw, 0.f);
-		Emre->SetActorRotation(FMath::RInterpTo(Emre->GetActorRotation(), Want, GetWorld()->GetDeltaSeconds(), 6.f));
+		const FVector Off(Data->HullLightAt.X, FMath::Abs(Data->HullLightAt.Y) * Side, Data->HullLightAt.Z);
+		const FVector From = Heli.GetLocation() + FRotator(0.f, Heli.Rotator().Yaw, 0.f).RotateVector(Off);
+		HullLight->SetWorldLocationAndRotation(From, (Heli.TransformPosition(FVector(-60.f, 0.f, 170.f)) - From).Rotation());
+		HullLight->SetLightColor(Data->RideLightColor);
+		HullLight->SetIntensity(Data->HullLight * (S.Space == EAegisRideSpace::Cabin ? Data->HullLightInCabin : S.Space == EAegisRideSpace::Pad ? Data->HullLightOnPad : 1.f));
 	}
+	if (RideClock >= 0.0)
+	{
+		// The red cabin lamp becomes the lights of the city that pass the open door.
+		const float K = FMath::Frac(float(RideClock) / Data->CityLightEvery);
+		const FVector Mid = Cabin().LightAt;
+		CabinLight->SetRelativeLocation(FVector(Mid.X + 260.f * (1.f - 2.f * K), Mid.Y + 60.f * Side, Mid.Z - 10.f));
+		CabinLight->SetLightColor(Data->CityLightColor);
+		CabinLight->SetIntensityUnits(ELightUnits::Candelas);
+		CabinLight->SetIntensity(Data->CityLight * FMath::Square(FMath::Sin(PI * K)));
+	}
+	FPostProcessSettings& PP = Camera->PostProcessSettings;
+	PP.bOverride_DepthOfFieldFocalDistance = true;
+	PP.DepthOfFieldFocalDistance = FMath::Max(30.f, FVector::Dist(At, Look));
+	PP.bOverride_DepthOfFieldFstop = true;
+	PP.DepthOfFieldFstop = Data->RideFstop;
+}
+
+float AAegisHelipadScene::GetLetterbox() const
+{
+	return BoardStart < 0.0 || !Data ? 0.f : Smooth(float((GetWorld()->GetTimeSeconds() - BoardStart) / Data->BoardFade));
+}
+
+float AAegisHelipadScene::GetBoardBlack() const
+{
+	if (BoardStart < 0.0 || !Data) { return 0.f; }
+	const float X = float((GetWorld()->GetTimeSeconds() - BoardStart) / Data->BoardFade);
+	return bOnBoard ? FMath::Clamp(2.2f - X, 0.f, 1.f) : FMath::Clamp(X, 0.f, 1.f);
 }
 
 bool AAegisHelipadScene::StoryClear() const
@@ -403,6 +563,21 @@ void AAegisHelipadScene::StartLines()
 void AAegisHelipadScene::TickLines(double T)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextLineAt && WantsSkip())
+	{
+		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->StopVoice(Data->Lines[NextLine - 1].Speaker); }
+		NextLineAt = Now;
+	}
+	if (bEmreTalking && !Emre->IsPlaying())
+	{
+		bEmreTalking = false;
+		Emre->PlayAnimation(Data->EmreIdle, true);
+	}
+	if (bKaelenRadio && !Kaelen->IsPlaying())
+	{
+		bKaelenRadio = false;
+		Kaelen->PlayAnimation(Data->KaelenIdle, true);
+	}
 	while (NextLine < Data->Lines.Num() && Now >= NextLineAt)
 	{
 		const FAegisStoryLine& L = Data->Lines[NextLine];
@@ -413,6 +588,17 @@ void AAegisHelipadScene::TickLines(double T)
 			if (!L.Sound) { Hold = FMath::Max(Hold, Subs->GetVoiceDuration(L.Text)); }	// wait for the voice before the next line
 		}
 		if (L.Sound) { UGameplayStatics::PlaySound2D(this, L.Sound); }
+		if (L.Speaker == TEXT("Emre") && Data->EmreTalk)
+		{
+			Emre->PlayAnimation(Data->EmreTalk, false);
+			bEmreTalking = true;
+		}
+		if (L.Speaker == TEXT("Vural") && Data->KaelenRadio)
+		{
+			Kaelen->PlayAnimation(Data->KaelenRadio, false);
+			bKaelenRadio = true;
+		}
+		LineStart = Now;
 		++NextLine;
 		NextLineAt = Now + Hold + (Data->Lines.IsValidIndex(NextLine) ? Data->Lines[NextLine].Delay : 0.f);
 	}
@@ -421,11 +607,6 @@ void AAegisHelipadScene::TickLines(double T)
 		SetPhase(EAegisHelipadPhase::Cut);
 		CutStart = Now;
 		TypedChars = 0;
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
-		{
-			PC->SetIgnoreMoveInput(true);
-			PC->SetIgnoreLookInput(true);
-		}
 		if (RotorAudio->IsPlaying()) { RotorAudio->AdjustVolume(Data->CutFadeTime, Data->RotorVolumeInCut); }
 		UE_LOG(LogTemp, Log, TEXT("%s: cut to Vural"), *GetName());
 	}
@@ -449,6 +630,7 @@ void AAegisHelipadScene::TickCut(double T)
 			PC->ResetIgnoreLookInput();
 		}
 		RotorAudio->Stop();
+		if (UAegisAirComponent* Air = UAegisAirComponent::Get(this)) { Air->SetIndoors(false); }
 		if (ChapterExit)
 		{
 			ChapterExit->bLocked = false;
@@ -492,7 +674,7 @@ const AAegisHelipadScene* AAegisHelipadScene::FindActive(const UObject* WorldCon
 	if (!World) { return nullptr; }
 	for (TActorIterator<AAegisHelipadScene> It(World); It; ++It)
 	{
-		if (It->CutStart >= 0.0) { return *It; }
+		if (It->BoardStart >= 0.0) { return *It; }
 	}
 	return nullptr;
 }

@@ -65,6 +65,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Chrono")
 	UAegisChronoComponent* GetChrono() const { return Chrono; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") UAegisFPRigComponent* GetFPRig() const { return FPRig; }
+	/** A scene films the place where the player stands: no floating arms in the shot. */
+	void SetSceneHidesRig(bool bHide) { bSceneHidesRig = bHide; }
 	/** Look input multiplier from the aim zoom (1 at the hip; below 1 while zoomed, see UAegisWeaponRules::AimLookScaleStrength). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetAimLookScale() const;
 
@@ -435,6 +437,7 @@ private:
 	float AimFov = 0.f;
 	float DashFovKick = 0.f;
 	float CameraShake = 0.f;
+	bool bSceneHidesRig = false;
 	float DashRollKick = 0.f;
 	float SpeedLines = 0.f;
 	float DashStreak = 0.f;

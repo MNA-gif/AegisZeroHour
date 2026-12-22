@@ -554,6 +554,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	FName HeadBone = TEXT("head");
 
+	/** Detailed head (e.g. a MetaHuman face with hair) carried by HeadBone; CharacterMesh is then a version without a head.
+	 *  The first skeletal mesh in it is the face that talks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
+	TSubclassOf<AActor> HeadActorClass;
+
+	/** Place of the detailed head relative to HeadBone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character", meta = (EditCondition = "HeadActorClass != nullptr"))
+	FTransform HeadActorTransform;
+
 	/** Mesh placement in the capsule (feet at the capsule bottom, facing +X). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	FVector MeshOffset = FVector(0.f, 0.f, -90.f);

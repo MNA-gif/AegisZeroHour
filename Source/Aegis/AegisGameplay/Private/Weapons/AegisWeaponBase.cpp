@@ -303,7 +303,7 @@ void AAegisWeaponBase::UpdatePowerStrips()
 	const bool bAlongY = Ext.Y >= Ext.X;
 	const float Len = (bAlongY ? Ext.Y : Ext.X) * 2.f;
 	const float Seg = Len * Feel->UpgradeStripSize.X;
-	const FVector Anchor = B.Min + Feel->UpgradeStripAnchor * (B.Max - B.Min);
+	const FVector Anchor = Data && !Data->UpgradeStripPoint.IsNearlyZero() ? Data->UpgradeStripPoint : B.Min + Feel->UpgradeStripAnchor * (B.Max - B.Min);
 	for (int32 i = 0; i < Level; ++i)
 	{
 		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
@@ -733,6 +733,14 @@ float AAegisWeaponBase::DamageFalloff(float Distance) const
 	}
 	const float Alpha = (Distance - Data->FalloffStartRange) / (Data->FalloffEndRange - Data->FalloffStartRange);
 	return FMath::Lerp(1.f, Data->FalloffMinMultiplier, Alpha);
+}
+
+bool AAegisWeaponBase::FireSceneShot()
+{
+	if (!Data) { return false; }
+	CancelReload();
+	AmmoInMagazine = FMath::Max(AmmoInMagazine, FMath::Max(1, Data->AmmoPerShot));
+	return FireShot();
 }
 
 bool AAegisWeaponBase::FireShot()

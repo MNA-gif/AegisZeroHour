@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Data/AegisHeliCabin.h"
 #include "AegisRotorWashData.generated.h"
 
 class UMaterialInterface;
@@ -23,6 +24,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Helicopter") TObjectPtr<UStaticMesh> MainRotorMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Helicopter") TObjectPtr<UStaticMesh> TailFanMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Helicopter", meta = (Units = "cm")) FVector TailFanPivot = FVector(-662.f, 0.f, 214.f);
+
+	/** Seats and camera shots of the ride in it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Helicopter") FAegisHeliCabin Cabin;
 
 	// ---------- Wind ----------
 	/** Quads blown outwards over the ground by the material: spray, and scraps of paper and leaves. */

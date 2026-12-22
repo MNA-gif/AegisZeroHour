@@ -470,8 +470,9 @@
  {
   "asset": "VO_Malik_01",
   "speaker": "Malik",
+  "processed": "Tools/Content/make_dying_vo.py (in the game: Audio/VO/Dying/*.wav)",
   "text": "Siktir git! Hiçbir şey bilmiyorum!",
-  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "source": "DA_Boss_Malik:DeathLines",
   "voice_id": "oafr6pIDZj0XlLA4eHub",
   "voice": "Arif Yaşaroğlu",
   "prompt": "[angry] [breathless] Siktir git! Hiçbir şey bilmiyorum!"
@@ -479,8 +480,9 @@
  {
   "asset": "VO_Malik_02",
   "speaker": "Malik",
+  "processed": "Tools/Content/make_dying_vo.py (in the game: Audio/VO/Dying/*.wav)",
   "text": "Ben sadece paketi taşıdım! Paket... paket kendi yürüdü be!",
-  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "source": "DA_Boss_Malik:DeathLines",
   "voice_id": "oafr6pIDZj0XlLA4eHub",
   "voice": "Arif Yaşaroğlu",
   "prompt": "[panicked] [trembling voice] Ben sadece paketi taşıdım! Paket... paket kendi yürüdü be!"
@@ -488,8 +490,9 @@
  {
   "asset": "VO_Malik_03",
   "speaker": "Malik",
+  "processed": "Tools/Content/make_dying_vo.py (in the game: Audio/VO/Dying/*.wav)",
   "text": "Tamam! TAMAM! Helios! Bir saat önce aldılar! Sibirya... yeraltında bir kriyo tesisi... Yemin ederim bu kadar!",
-  "source": "L_Ch1_RustyRain:Ch1_Story_AfterMalik",
+  "source": "DA_Boss_Malik:DeathLines",
   "voice_id": "oafr6pIDZj0XlLA4eHub",
   "voice": "Arif Yaşaroğlu",
   "prompt": "[panicked] [trembling voice] Tamam! TAMAM! Helios! Bir saat önce aldılar! Sibirya... yeraltında bir kriyo tesisi... Yemin ederim bu kadar!"
@@ -673,5 +676,1270 @@
   "voice_id": "mF7tIc9VLrznhGooGjaT",
   "voice": "Seyfullah Kartal",
   "prompt": "[raspy] [surprised] Gobi mi? [pause] [tired] Peki. Gidin."
+ },
+ {
+  "asset": "VO_Emre_47",
+  "speaker": "Emre",
+  "text": "(Gülüyor) Abi şuna bak! Yer çekimi yok bunda resmen!",
+  "source": "Ch3 boat",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[laughs] [excited] Abi şuna bak! Yer çekimi yok bunda resmen!"
+ },
+ {
+  "asset": "VO_Emre_48",
+  "speaker": "Emre",
+  "text": "Bir şey mi var abi?",
+  "source": "Ch3 boat",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] [softly] Bir şey mi var abi?"
+ },
+ {
+  "asset": "VO_Kaelen_05",
+  "speaker": "Kaelen",
+  "text": "Yok. Dinlen.",
+  "source": "Ch3 boat",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Yok. Dinlen."
+ },
+ {
+  "asset": "VO_Emre_49",
+  "speaker": "Emre",
+  "text": "Buz bitti, kum başladı abi. Botlarımın içi şimdiden çöl.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[exhausted] [complaining] Buz bitti, kum başladı abi. Botlarımın içi şimdiden çöl."
+ },
+ {
+  "asset": "VO_Kaelen_06",
+  "speaker": "Kaelen",
+  "text": "Tezgâh şurada. Hazırlan.",
+  "source": "Ch3 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Tezgâh şurada. Hazırlan."
+ },
+ {
+  "asset": "VO_Emre_50",
+  "speaker": "Emre",
+  "text": "Komutanım, bir şey sorabilir miyim? Sibirya'daki uçak neden hazırdı? Kim haber verdi onlara?",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[hesitant] [curious] Komutanım, bir şey sorabilir miyim? Sibirya'daki uçak neden hazırdı? Kim haber verdi onlara?"
+ },
+ {
+  "asset": "VO_Vural_09",
+  "speaker": "Vural",
+  "text": "Sorgulamayı kesin de işinize bakın! Gobi'deki bu antik bok çukurunun altında nöral veri madenciliği yapıyorlar.",
+  "source": "Ch3 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [angry] [shouting] Sorgulamayı kesin de işinize bakın! Gobi'deki bu antik bok çukurunun altında nöral veri madenciliği yapıyorlar."
+ },
+ {
+  "asset": "VO_Vural_10",
+  "speaker": "Vural",
+  "text": "Kerem'in beynindeki şifreleri oradaki ana sunucuya aktarıyorlar. İçeri girin ve o sunucuları havaya uçurun!",
+  "source": "Ch3 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [angry] Kerem'in beynindeki şifreleri oradaki ana sunucuya aktarıyorlar. İçeri girin ve o sunucuları havaya uçurun!"
+ },
+ {
+  "asset": "VO_Emre_51",
+  "speaker": "Emre",
+  "text": "...Bana bağırdı mı az önce?",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[hurt] [softly] ...Bana bağırdı mı az önce?"
+ },
+ {
+  "asset": "VO_Kaelen_07",
+  "speaker": "Kaelen",
+  "text": "Hareket et.",
+  "source": "Ch3 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Hareket et."
+ },
+ {
+  "asset": "VO_Valkyrie_11",
+  "speaker": "Valkyrie",
+  "text": "Uzun menzil bölgesi. İskelelerde plazma havanları tespit edildi.",
+  "source": "Ch3 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Uzun menzil bölgesi. İskelelerde plazma havanları tespit edildi."
+ },
+ {
+  "asset": "VO_Emre_52",
+  "speaker": "Emre",
+  "text": "Kodiak tam buranın silahı abi. Yaklaşmadan indir şunları!",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Kodiak tam buranın silahı abi. Yaklaşmadan indir şunları!"
+ },
+ {
+  "asset": "VO_Emre_53",
+  "speaker": "Emre",
+  "text": "Vay anasını... Adamlar tapınağın içine sunucu gömmüş.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] Vay anasını... Adamlar tapınağın içine sunucu gömmüş."
+ },
+ {
+  "asset": "VO_Emre_54",
+  "speaker": "Emre",
+  "text": "Yol ikiye ayrılıyor abi. Kuzeyde mezarlar, sessiz. Güneyden matkap sesi geliyor.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] [quietly] Yol ikiye ayrılıyor abi. Kuzeyde mezarlar, sessiz. Güneyden matkap sesi geliyor."
+ },
+ {
+  "asset": "VO_Emre_55",
+  "speaker": "Emre",
+  "text": "Kum matkaba akıyor! Kapılırsan zıpla abi, yürüyerek çıkamazsın!",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Kum matkaba akıyor! Kapılırsan zıpla abi, yürüyerek çıkamazsın!"
+ },
+ {
+  "asset": "VO_Valkyrie_12",
+  "speaker": "Valkyrie",
+  "text": "Rezonans kalkanı dışarıdan delinmiyor. İçine girin.",
+  "source": "Ch3 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Rezonans kalkanı dışarıdan delinmiyor. İçine girin."
+ },
+ {
+  "asset": "VO_Archaeologist_01",
+  "speaker": "Arkeolog",
+  "text": "[Not] Aynalar bozulmamış. Dört bin yıl önce güneşi bu kapıya taşımışlar. Kapı ışığı tanıyor.",
+  "source": "Ch3 story",
+  "voice_id": "V6jwrhELTameIoMZ1qOx",
+  "voice": "Dede Hasan",
+  "prompt": "[wistful] [softly] Aynalar bozulmamış. Dört bin yıl önce güneşi bu kapıya taşımışlar. Kapı ışığı tanıyor."
+ },
+ {
+  "asset": "VO_Archaeologist_02",
+  "speaker": "Arkeolog",
+  "text": "[Not] Helios bugün işime son verdi. \"Kazı bitti\" dediler. Oysa daha kapıyı bile açmadık.",
+  "source": "Ch3 story",
+  "voice_id": "V6jwrhELTameIoMZ1qOx",
+  "voice": "Dede Hasan",
+  "prompt": "[sad] [tired] Helios bugün işime son verdi. \"Kazı bitti\" dediler. Oysa daha kapıyı bile açmadık."
+ },
+ {
+  "asset": "VO_Emre_56",
+  "speaker": "Emre",
+  "text": "Kapı kapalı. Kol yok, tuş yok... Şu aynalar ne iş abi?",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] Kapı kapalı. Kol yok, tuş yok... Şu aynalar ne iş abi?"
+ },
+ {
+  "asset": "VO_Emre_57",
+  "speaker": "Emre",
+  "text": "İşte ana sunucu. Verileri çekmem üç dakika sürer abi. Üç giriş var, hepsinden gelecekler.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[serious] İşte ana sunucu. Verileri çekmem üç dakika sürer abi. Üç giriş var, hepsinden gelecekler."
+ },
+ {
+  "asset": "VO_Emre_58",
+  "speaker": "Emre",
+  "text": "Kuleyi vururlarsa çekim durur. Uzak tut şunları!",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] Kuleyi vururlarsa çekim durur. Uzak tut şunları!"
+ },
+ {
+  "asset": "VO_Emre_59",
+  "speaker": "Emre",
+  "text": "Abi... zihnini kopyalamışlar. Tamamını. Şifreleri değil, onu.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shocked] [quietly] Abi... zihnini kopyalamışlar. Tamamını. Şifreleri değil, onu."
+ },
+ {
+  "asset": "VO_Emre_60",
+  "speaker": "Emre",
+  "text": "Son aşama 'nöral montaj' diye bir şey... Okyanusun ortasında yüzen bir laboratuvara götürüyorlar.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[worried] Son aşama 'nöral montaj' diye bir şey... Okyanusun ortasında yüzen bir laboratuvara götürüyorlar."
+ },
+ {
+  "asset": "VO_Terminal_03",
+  "speaker": "Terminal",
+  "text": "ÇIKARIM YÖNTEMİ: —  //  OTURUM: KULLANICI TARAFINDAN AÇILDI",
+  "source": "Ch3 story",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Çıkarım yöntemi... boş. Oturum, kullanıcı tarafından açıldı."
+ },
+ {
+  "asset": "VO_Terminal_04",
+  "speaker": "Terminal",
+  "text": "TELEMETRİ AKIŞI: VALKYRIE-MK9  //  AKTİF",
+  "source": "Ch3 story",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Telemetri akışı. Valkyrie, em ka dokuz. Aktif."
+ },
+ {
+  "asset": "VO_Emre_61",
+  "speaker": "Emre",
+  "text": "Dur abi, kilit bende. Helios prototipi bu... Üstünde etiketi bile duruyor.",
+  "source": "Ch3 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] Dur abi, kilit bende. Helios prototipi bu... Üstünde etiketi bile duruyor."
+ },
+ {
+  "asset": "VO_Emre_62",
+  "speaker": "Emre",
+  "text": "Soğutucu patladı! Biri daha var, sırtına bak!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] Soğutucu patladı! Biri daha var, sırtına bak!"
+ },
+ {
+  "asset": "VO_Emre_63",
+  "speaker": "Emre",
+  "text": "Kumun altına daldı! İskeleye çık abi, çabuk!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Kumun altına daldı! İskeleye çık abi, çabuk!"
+ },
+ {
+  "asset": "VO_Haddad_01",
+  "speaker": "Haddad",
+  "text": "Çok geç kaldın Aegis köpeği. O zaten gitti.",
+  "source": "Ch3 code",
+  "voice_id": "rsM9YxJcvXqZnv64OvWb",
+  "voice": "Aydıns",
+  "prompt": "[breathless] [mocking] Çok geç kaldın Aegis köpeği. O zaten gitti."
+ },
+ {
+  "asset": "VO_Emre_64",
+  "speaker": "Emre",
+  "text": "Kokpit camı gitti! Adamın kendisine sık abi! Ortadan uzak dur, kum yutuyor!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Kokpit camı gitti! Adamın kendisine sık abi! Ortadan uzak dur, kum yutuyor!"
+ },
+ {
+  "asset": "VO_Emre_65",
+  "speaker": "Emre",
+  "text": "Veri akıyor! Üç dakika lazım, üç girişten de gelecekler. Kuleye ateş ettirme abi!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Veri akıyor! Üç dakika lazım, üç girişten de gelecekler. Kuleye ateş ettirme abi!"
+ },
+ {
+  "asset": "VO_Emre_66",
+  "speaker": "Emre",
+  "text": "Zeminin altından bir şey geliyor! Büyük bir şey!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[scared] [shouting] Zeminin altından bir şey geliyor! Büyük bir şey!"
+ },
+ {
+  "asset": "VO_Emre_67",
+  "speaker": "Emre",
+  "text": "Yüzde yüz! Sunucu aşırı yüklendi, hepsini kavurdu! Veriler bende abi.",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] Yüzde yüz! Sunucu aşırı yüklendi, hepsini kavurdu! Veriler bende abi."
+ },
+ {
+  "asset": "VO_Emre_68",
+  "speaker": "Emre",
+  "text": "Kuleyi vuruyorlar, akış durdu! Üzerlerine git abi!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Kuleyi vuruyorlar, akış durdu! Üzerlerine git abi!"
+ },
+ {
+  "asset": "VO_Emre_69",
+  "speaker": "Emre",
+  "text": "Yüzde yirmi beş! Böyle devam!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] Yüzde yirmi beş! Böyle devam!"
+ },
+ {
+  "asset": "VO_Emre_70",
+  "speaker": "Emre",
+  "text": "Yarısı bitti! Canın azsa yakına gir abi, onlardan geri al!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] Yarısı bitti! Canın azsa yakına gir abi, onlardan geri al!"
+ },
+ {
+  "asset": "VO_Emre_71",
+  "speaker": "Emre",
+  "text": "Yüzde doksan! Az kaldı, dayan!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [urgent] Yüzde doksan! Az kaldı, dayan!"
+ },
+ {
+  "asset": "VO_Valkyrie_13",
+  "speaker": "Valkyrie",
+  "text": "Kum fırtınası yaklaşıyor. Görüş on metreye düşecek.",
+  "source": "Ch3 code",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Kum fırtınası yaklaşıyor. Görüş on metreye düşecek."
+ },
+ {
+  "asset": "VO_Emre_72",
+  "speaker": "Emre",
+  "text": "Abi, kumun altında bir şey kıpırdadı! Topçular kör, ama yalnız değiliz!",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[scared] [shouting] Abi, kumun altında bir şey kıpırdadı! Topçular kör, ama yalnız değiliz!"
+ },
+ {
+  "asset": "VO_Emre_73",
+  "speaker": "Emre",
+  "text": "Abi, ışığı aynadan aynaya taşı. Sonuncusu kapıdaki göze baksın.",
+  "source": "Ch3 code",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] Abi, ışığı aynadan aynaya taşı. Sonuncusu kapıdaki göze baksın."
+ },
+ {
+  "asset": "VO_Vural_11",
+  "speaker": "Vural",
+  "text": "Son durak burası. Kerem alt kattaki ameliyathanede. Girin, alın ve çıkın. Fazla etrafa bakınmayın.",
+  "source": "Ch4 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [stern] Son durak burası. Kerem alt kattaki ameliyathanede. Girin, alın ve çıkın. Fazla etrafa bakınmayın."
+ },
+ {
+  "asset": "VO_Emre_74",
+  "speaker": "Emre",
+  "text": "'Fazla etrafa bakınmayın' ne demek? Abi, bu adamla ilgili bir şeyler…",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[suspicious] [quietly] 'Fazla etrafa bakınmayın' ne demek? Abi, bu adamla ilgili bir şeyler…"
+ },
+ {
+  "asset": "VO_Kaelen_08",
+  "speaker": "Kaelen",
+  "text": "Biliyorum.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [cold] Biliyorum."
+ },
+ {
+  "asset": "VO_Emre_75",
+  "speaker": "Emre",
+  "text": "…Biliyor musun?",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[surprised] [quietly] …Biliyor musun?"
+ },
+ {
+  "asset": "VO_Kaelen_09",
+  "speaker": "Kaelen",
+  "text": "Önce Kerem.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [serious] Önce Kerem."
+ },
+ {
+  "asset": "VO_Emre_76",
+  "speaker": "Emre",
+  "text": "Tabelaya bak abi. 'İnsanlık İçin Gelecek.' Bu gelecekte ben yokum, teşekkürler.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[sarcastic] Tabelaya bak abi. 'İnsanlık İçin Gelecek.' Bu gelecekte ben yokum, teşekkürler."
+ },
+ {
+  "asset": "VO_Valkyrie_14",
+  "speaker": "Valkyrie",
+  "text": "Vektor çekirdeği yüklü. Yerçekimi dalgası hedefleri iter. Korkuluklar zayıf.",
+  "source": "Ch4 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Vektor çekirdeği yüklü. Yerçekimi dalgası hedefleri iter. Korkuluklar zayıf."
+ },
+ {
+  "asset": "VO_Emre_77",
+  "speaker": "Emre",
+  "text": "Yani… denize mi atacağız adamları? Olur. Güzel plan.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amused] Yani… denize mi atacağız adamları? Olur. Güzel plan."
+ },
+ {
+  "asset": "VO_Emre_78",
+  "speaker": "Emre",
+  "text": "Bağış kutusu koymuşlar. Kapıya. Bağış kutusu.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[sarcastic] [disbelief] Bağış kutusu koymuşlar. Kapıya. Bağış kutusu."
+ },
+ {
+  "asset": "VO_Kaelen_10",
+  "speaker": "Kaelen",
+  "text": "Yürü.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[tired] [deep voice] Yürü."
+ },
+ {
+  "asset": "VO_Emre_79",
+  "speaker": "Emre",
+  "text": "Tüplerin içinde… insan mı bunlar abi?",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[horrified] [quietly] Tüplerin içinde… insan mı bunlar abi?"
+ },
+ {
+  "asset": "VO_Emre_80",
+  "speaker": "Emre",
+  "text": "Altımız deniz. Cama basıyorum ve altımız deniz.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Altımız deniz. Cama basıyorum ve altımız deniz."
+ },
+ {
+  "asset": "VO_Emre_81",
+  "speaker": "Emre",
+  "text": "Burası fabrika. İnsan fabrikası.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[horrified] Burası fabrika. İnsan fabrikası."
+ },
+ {
+  "asset": "VO_Valkyrie_15",
+  "speaker": "Valkyrie",
+  "text": "Nöral montaj hattı. Kapılar kilitleniyor.",
+  "source": "Ch4 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Nöral montaj hattı. Kapılar kilitleniyor."
+ },
+ {
+  "asset": "VO_Valkyrie_16",
+  "speaker": "Valkyrie",
+  "text": "YÜZEY SICAKLIĞI: 36,1°C",
+  "source": "Ch4 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Yüzey sıcaklığı, otuz altı virgül bir derece."
+ },
+ {
+  "asset": "VO_Emre_82",
+  "speaker": "Emre",
+  "text": "Daha yeni kalkmış abi. Dakikalar önce.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[serious] [quietly] Daha yeni kalkmış abi. Dakikalar önce."
+ },
+ {
+  "asset": "VO_Valkyrie_17",
+  "speaker": "Valkyrie",
+  "text": "KAYIŞLAR: AÇIK  //  BİLİNÇ: TAM",
+  "source": "Ch4 story",
+  "voice_id": "3TVN4XRI2DCgooGeRXCC",
+  "voice": "Ayse",
+  "prompt": "[calm] Kayışlar, açık. Bilinç, tam."
+ },
+ {
+  "asset": "VO_Emre_83",
+  "speaker": "Emre",
+  "text": "Asansör çalışıyor. Yukarı çıkarmışlar. Dur… burada bir kayıt cihazı var.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] [urgent] Asansör çalışıyor. Yukarı çıkarmışlar. Dur… burada bir kayıt cihazı var."
+ },
+ {
+  "asset": "VO_Vural_12",
+  "speaker": "Vural",
+  "text": "[Kayıt] Kaelen'i okyanus platformuna çektim. İşini orada bitirin.",
+  "source": "Ch4 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [cold] [quietly] Kaelen'i okyanus platformuna çektim. İşini orada bitirin."
+ },
+ {
+  "asset": "VO_Emre_84",
+  "speaker": "Emre",
+  "text": "Bu… bu komutanın sesi.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shocked] [trembling voice] Bu… bu komutanın sesi."
+ },
+ {
+  "asset": "VO_Terminal_05",
+  "speaker": "Terminal",
+  "text": "Prosedür tamamlandı. Tahliye onaylandı. Teşekkürler, Aurelia.",
+  "source": "Ch4 story",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Prosedür tamamlandı. Tahliye onaylandı. Teşekkürler, Aurelia."
+ },
+ {
+  "asset": "VO_Terminal_06",
+  "speaker": "Terminal",
+  "text": "GÖNDEREN: —",
+  "source": "Ch4 story",
+  "voice_id": "FZJ4zgeZglyoYfEXB25q",
+  "voice": "Busra",
+  "prompt": "[calm] Gönderen... boş."
+ },
+ {
+  "asset": "VO_Emre_85",
+  "speaker": "Emre",
+  "text": "Kendi adamlarını bile öldürüyorlar… Bunlar insan değil abi.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[disgusted] [quietly] Kendi adamlarını bile öldürüyorlar… Bunlar insan değil abi."
+ },
+ {
+  "asset": "VO_Emre_86",
+  "speaker": "Emre",
+  "text": "Bize ihanet etti! Bunca zaman dostumuzu kurtarmamızı engelledi, bizi ölüme yolladı!",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[furious] [shouting] Bize ihanet etti! Bunca zaman dostumuzu kurtarmamızı engelledi, bizi ölüme yolladı!"
+ },
+ {
+  "asset": "VO_Emre_87",
+  "speaker": "Emre",
+  "text": "Abi, o adam benim… ben ona inanmıştım!",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[angry] [voice breaking] Abi, o adam benim… ben ona inanmıştım!"
+ },
+ {
+  "asset": "VO_Kaelen_11",
+  "speaker": "Kaelen",
+  "text": "Sakin ol evlat. Duygularına yenilirsen ölürsün.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [calm] Sakin ol evlat. Duygularına yenilirsen ölürsün."
+ },
+ {
+  "asset": "VO_Emre_88",
+  "speaker": "Emre",
+  "text": "Sen nasıl bu kadar sakin olabiliyorsun?",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[angry] [upset] Sen nasıl bu kadar sakin olabiliyorsun?"
+ },
+ {
+  "asset": "VO_Kaelen_12",
+  "speaker": "Kaelen",
+  "text": "Olmuyorum.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [quietly] Olmuyorum."
+ },
+ {
+  "asset": "VO_Kaelen_13",
+  "speaker": "Kaelen",
+  "text": "Yukarı çıkıp ikisinin de hesabını keseceğiz.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [cold] [determined] Yukarı çıkıp ikisinin de hesabını keseceğiz."
+ },
+ {
+  "asset": "VO_Emre_89",
+  "speaker": "Emre",
+  "text": "Güneş… Fırtınanın üstüne bahçe yapmışlar. Aşağıda insan kesip burada gül yetiştirmişler.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [bitter] Güneş… Fırtınanın üstüne bahçe yapmışlar. Aşağıda insan kesip burada gül yetiştirmişler."
+ },
+ {
+  "asset": "VO_Emre_90",
+  "speaker": "Emre",
+  "text": "Abi, annem bu işe girdiğimde çok ağladı. 'Kahraman olma, sağ dön yeter' dedi.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nostalgic] [softly] Abi, annem bu işe girdiğimde çok ağladı. 'Kahraman olma, sağ dön yeter' dedi."
+ },
+ {
+  "asset": "VO_Emre_91",
+  "speaker": "Emre",
+  "text": "Kerem Bey'i kurtarınca onu yemeğe götüreceğim. Sen de gel.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[warm] [softly] Kerem Bey'i kurtarınca onu yemeğe götüreceğim. Sen de gel."
+ },
+ {
+  "asset": "VO_Emre_92",
+  "speaker": "Emre",
+  "text": "Ama kaskı çıkarman lazım, annem kasklı adamla yemek yemez.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amused] [warm] Ama kaskı çıkarman lazım, annem kasklı adamla yemek yemez."
+ },
+ {
+  "asset": "VO_Kaelen_14",
+  "speaker": "Kaelen",
+  "text": "Gelirim.",
+  "source": "Ch4 story",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [softly] Gelirim."
+ },
+ {
+  "asset": "VO_Vural_13",
+  "speaker": "Vural",
+  "text": "Buraya kadar gelebildin demek Kaelen. Aferin. Ama kaçış helikopterini iptal ettim.",
+  "source": "Ch4 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [mocking] Buraya kadar gelebildin demek Kaelen. Aferin. Ama kaçış helikopterini iptal ettim."
+ },
+ {
+  "asset": "VO_Emre_93",
+  "speaker": "Emre",
+  "text": "Seni bulacağım.",
+  "source": "Ch4 story",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[cold] [angry] Seni bulacağım."
+ },
+ {
+  "asset": "VO_Vural_14",
+  "speaker": "Vural",
+  "text": "Çaylak. Sen hâlâ burada mısın?",
+  "source": "Ch4 story",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [mocking] Çaylak. Sen hâlâ burada mısın?"
+ },
+ {
+  "asset": "VO_Vural_15",
+  "speaker": "Vural",
+  "text": "Yıllarca sizin gibi idealist aptalların kıçını topladım!",
+  "source": "Ch4 scene",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [contemptuous] [shouting] Yıllarca sizin gibi idealist aptalların kıçını topladım!",
+  "radio": false
+ },
+ {
+  "asset": "VO_Vural_16",
+  "speaker": "Vural",
+  "text": "Helios bana tek seferde, Aegis'in ömrüm boyunca vereceği maaşın on katını verdi.",
+  "source": "Ch4 scene",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [smug] Helios bana tek seferde, Aegis'in ömrüm boyunca vereceği maaşın on katını verdi.",
+  "radio": false
+ },
+ {
+  "asset": "VO_Vural_17",
+  "speaker": "Vural",
+  "text": "Kerem'in koordinatlarını ben sattım. Sizi her seferinde boş tesislere ben yolladım.",
+  "source": "Ch4 scene",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [cold] Kerem'in koordinatlarını ben sattım. Sizi her seferinde boş tesislere ben yolladım.",
+  "radio": false
+ },
+ {
+  "asset": "VO_Vural_18",
+  "speaker": "Vural",
+  "text": "Artık ayak bağı olmanızdan bıktım!",
+  "source": "Ch4 scene",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [angry] [shouting] Artık ayak bağı olmanızdan bıktım!",
+  "radio": false
+ },
+ {
+  "asset": "VO_Kaelen_15",
+  "speaker": "Kaelen",
+  "text": "Emre, bekle! Kalkanı var!",
+  "source": "Ch4 scene",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [shouting] [urgent] Emre, bekle! Kalkanı var!"
+ },
+ {
+  "asset": "VO_Emre_94",
+  "speaker": "Emre",
+  "text": "Kalkanını… indirdim abi…",
+  "source": "Ch4 scene",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[dying] [weak] [breathless] Kalkanını… indirdim abi…"
+ },
+ {
+  "asset": "VO_Emre_95",
+  "speaker": "Emre",
+  "text": "Kerem'i kurtar…",
+  "source": "Ch4 scene",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[dying] [whispers] [weak] Kerem'i kurtar…"
+ },
+ {
+  "asset": "VO_Vural_19",
+  "speaker": "Vural",
+  "text": "Hâlâ… anlamadın, değil mi…",
+  "source": "Ch4 scene",
+  "voice_id": "mF7tIc9VLrznhGooGjaT",
+  "voice": "Seyfullah Kartal",
+  "prompt": "[raspy] [dying] [breathless] Hâlâ… anlamadın, değil mi…",
+  "radio": false
+ },
+ {
+  "asset": "VO_Sterling_01",
+  "speaker": "Sterling",
+  "text": "Kaelen Yılmaz. MK-IX. Ne kadar zarif bir makine. Ne kadar… veri dolu.",
+  "source": "Ch4 scene",
+  "voice_id": "f7NJfjq4I3MBZa5w9SIe",
+  "voice": "Volkan",
+  "prompt": "[smooth] [arrogant] [calm] Kaelen Yılmaz. Em ka dokuz. Ne kadar zarif bir makine. Ne kadar… veri dolu."
+ },
+ {
+  "asset": "VO_Sterling_02",
+  "speaker": "Sterling",
+  "text": "Bu tahtı ben inşa etmedim, Kaelen. Ben yalnızca oturmayı bekledim.",
+  "source": "Ch4 scene",
+  "voice_id": "f7NJfjq4I3MBZa5w9SIe",
+  "voice": "Volkan",
+  "prompt": "[smooth] [arrogant] Bu tahtı ben inşa etmedim, Kaelen. Ben yalnızca oturmayı bekledim."
+ },
+ {
+  "asset": "VO_Sterling_03",
+  "speaker": "Sterling",
+  "text": "İnsanlık zayıf. Biz onlara kusursuz bir itaat ve evrim sunuyoruz. Arkadaşının zihni yeni dünyanın temel taşı olacak!",
+  "source": "Ch4 scene",
+  "voice_id": "f7NJfjq4I3MBZa5w9SIe",
+  "voice": "Volkan",
+  "prompt": "[grandiose] [intense] İnsanlık zayıf. Biz onlara kusursuz bir itaat ve evrim sunuyoruz. Arkadaşının zihni yeni dünyanın temel taşı olacak!"
+ },
+ {
+  "asset": "VO_Lantern_01",
+  "speaker": "Kerem",
+  "text": "Emre… o nerede?",
+  "source": "Ch4 scene",
+  "voice_id": "Os5s4UKK6gp713qIj6Q6",
+  "voice": "Barkın",
+  "prompt": "[weak] [hoarse] [quietly] Emre… o nerede?"
+ },
+ {
+  "asset": "VO_Kaelen_16",
+  "speaker": "Kaelen",
+  "text": "O görevini yaptı kardeşim. Hadi eve dönelim.",
+  "source": "Ch4 scene",
+  "voice_id": "RVA2BqRR4pXnnydAyOpv",
+  "voice": "Yavuz Türkmen",
+  "prompt": "[deep voice] [sad] [softly] O görevini yaptı kardeşim. Hadi eve dönelim."
+ },
+ {
+  "asset": "VO_Lantern_02",
+  "speaker": "Kerem",
+  "text": "[alçak sesle güler]",
+  "source": "Ch4 scene",
+  "voice_id": "Os5s4UKK6gp713qIj6Q6",
+  "voice": "Barkın",
+  "prompt": "[low quiet chuckle] Hı hı hı hı..."
+ },
+ {
+  "asset": "VO_Emre_96",
+  "speaker": "Emre",
+  "text": "Abi! Dayan, geliyorum!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[panicked] [shouting] Abi! Dayan, geliyorum!"
+ },
+ {
+  "asset": "VO_Emre_97",
+  "speaker": "Emre",
+  "text": "Hayır hayır hayır! Abi, geliyorum!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[panicked] [shouting] Hayır hayır hayır! Abi, geliyorum!"
+ },
+ {
+  "asset": "VO_Emre_98",
+  "speaker": "Emre",
+  "text": "Abi! Sakın gözünü kapatma!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[panicked] [shouting] Abi! Sakın gözünü kapatma!"
+ },
+ {
+  "asset": "VO_Emre_99",
+  "speaker": "Emre",
+  "text": "Dayan abi, iki saniye!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[panicked] [shouting] Dayan abi, iki saniye!"
+ },
+ {
+  "asset": "VO_Emre_100",
+  "speaker": "Emre",
+  "text": "Eğil abi! EMP!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] Eğil abi! E-Me-Pe!"
+ },
+ {
+  "asset": "VO_Emre_101",
+  "speaker": "Emre",
+  "text": "Uzak durun ondan! EMP geliyor!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] Uzak durun ondan! E-Me-Pe geliyor!"
+ },
+ {
+  "asset": "VO_Emre_102",
+  "speaker": "Emre",
+  "text": "Al size elektrik faturası!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] Al size elektrik faturası!"
+ },
+ {
+  "asset": "VO_Emre_103",
+  "speaker": "Emre",
+  "text": "EMP atıyorum, kapat gözünü!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[shouting] [excited] E-Me-Pe atıyorum, kapat gözünü!"
+ },
+ {
+  "asset": "VO_Emre_104",
+  "speaker": "Emre",
+  "text": "Abi, senin!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] [shouting] Abi, senin!"
+ },
+ {
+  "asset": "VO_Emre_105",
+  "speaker": "Emre",
+  "text": "O sersemledi, bitir onu abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] [shouting] O sersemledi, bitir onu abi!"
+ },
+ {
+  "asset": "VO_Emre_106",
+  "speaker": "Emre",
+  "text": "Sana bıraktım abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] [shouting] Sana bıraktım abi!"
+ },
+ {
+  "asset": "VO_Emre_107",
+  "speaker": "Emre",
+  "text": "Hadi abi, bitir işini!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[excited] [shouting] Hadi abi, bitir işini!"
+ },
+ {
+  "asset": "VO_Emre_108",
+  "speaker": "Emre",
+  "text": "Abi, tut! Can paketi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Abi, tut! Can paketi!"
+ },
+ {
+  "asset": "VO_Emre_109",
+  "speaker": "Emre",
+  "text": "Al şunu abi, sarıl yaralarına!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Al şunu abi, sarıl yaralarına!"
+ },
+ {
+  "asset": "VO_Emre_110",
+  "speaker": "Emre",
+  "text": "Kanıyorsun abi, yakala!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Kanıyorsun abi, yakala!"
+ },
+ {
+  "asset": "VO_Emre_111",
+  "speaker": "Emre",
+  "text": "Medkit geliyor, tut!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Medkit geliyor, tut!"
+ },
+ {
+  "asset": "VO_Emre_112",
+  "speaker": "Emre",
+  "text": "İndirdim!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] İndirdim!"
+ },
+ {
+  "asset": "VO_Emre_113",
+  "speaker": "Emre",
+  "text": "Bir tane daha gitti abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] Bir tane daha gitti abi!"
+ },
+ {
+  "asset": "VO_Emre_114",
+  "speaker": "Emre",
+  "text": "Vurdum! Vurdum!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] Vurdum! Vurdum!"
+ },
+ {
+  "asset": "VO_Emre_115",
+  "speaker": "Emre",
+  "text": "Hah! Gördün mü abi?",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] Hah! Gördün mü abi?"
+ },
+ {
+  "asset": "VO_Emre_116",
+  "speaker": "Emre",
+  "text": "Bu da benden!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[triumphant] [excited] Bu da benden!"
+ },
+ {
+  "asset": "VO_Emre_117",
+  "speaker": "Emre",
+  "text": "Abi, iyi misin?!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[worried] [shouting] Abi, iyi misin?!"
+ },
+ {
+  "asset": "VO_Emre_118",
+  "speaker": "Emre",
+  "text": "Abi, kendine dikkat et!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[worried] [shouting] Abi, kendine dikkat et!"
+ },
+ {
+  "asset": "VO_Emre_119",
+  "speaker": "Emre",
+  "text": "Kan kaybediyorsun abi, siper al!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[worried] [shouting] Kan kaybediyorsun abi, siper al!"
+ },
+ {
+  "asset": "VO_Emre_120",
+  "speaker": "Emre",
+  "text": "Abi, biraz geri çekil!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[worried] [shouting] Abi, biraz geri çekil!"
+ },
+ {
+  "asset": "VO_Emre_121",
+  "speaker": "Emre",
+  "text": "Helal abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Helal abi!"
+ },
+ {
+  "asset": "VO_Emre_122",
+  "speaker": "Emre",
+  "text": "Bu neydi öyle abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Bu neydi öyle abi!"
+ },
+ {
+  "asset": "VO_Emre_123",
+  "speaker": "Emre",
+  "text": "Sen insan değilsin abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Sen insan değilsin abi!"
+ },
+ {
+  "asset": "VO_Emre_124",
+  "speaker": "Emre",
+  "text": "Annem bunu görse inanmaz!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Annem bunu görse inanmaz!"
+ },
+ {
+  "asset": "VO_Emre_125",
+  "speaker": "Emre",
+  "text": "Şarjör!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Şarjör!"
+ },
+ {
+  "asset": "VO_Emre_126",
+  "speaker": "Emre",
+  "text": "Dolduruyorum, beni kolla!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Dolduruyorum, beni kolla!"
+ },
+ {
+  "asset": "VO_Emre_127",
+  "speaker": "Emre",
+  "text": "Mermi bitti, değiştiriyorum!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Mermi bitti, değiştiriyorum!"
+ },
+ {
+  "asset": "VO_Emre_128",
+  "speaker": "Emre",
+  "text": "Bir saniye abi, şarjör!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[urgent] [shouting] Bir saniye abi, şarjör!"
+ },
+ {
+  "asset": "VO_Emre_129",
+  "speaker": "Emre",
+  "text": "Kalk abi, kalk! Daha işimiz var.",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[relieved] [urgent] Kalk abi, kalk! Daha işimiz var."
+ },
+ {
+  "asset": "VO_Emre_130",
+  "speaker": "Emre",
+  "text": "Tamam, tamam, buradasın. Kalk!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[relieved] [urgent] Tamam, tamam, buradasın. Kalk!"
+ },
+ {
+  "asset": "VO_Emre_131",
+  "speaker": "Emre",
+  "text": "Bir daha böyle korkutma beni abi!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[relieved] [urgent] Bir daha böyle korkutma beni abi!"
+ },
+ {
+  "asset": "VO_Emre_132",
+  "speaker": "Emre",
+  "text": "Hadi abi, annem seni sorar sonra!",
+  "source": "Emre bark",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[relieved] [urgent] Hadi abi, annem seni sorar sonra!"
+ },
+ {
+  "asset": "VO_Emre_133",
+  "speaker": "Emre",
+  "text": "Botlarımın içinde küçük bir çöl var abi.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[complaining] [amused] Botlarımın içinde küçük bir çöl var abi."
+ },
+ {
+  "asset": "VO_Emre_134",
+  "speaker": "Emre",
+  "text": "Dün donuyordum, bugün pişiyorum. Bir orta yol yok mu?",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[complaining] Dün donuyordum, bugün pişiyorum. Bir orta yol yok mu?"
+ },
+ {
+  "asset": "VO_Emre_135",
+  "speaker": "Emre",
+  "text": "Dört bin yıllık tapınağa sunucu kurmuşlar. Kablolamasını merak ettim.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[curious] Dört bin yıllık tapınağa sunucu kurmuşlar. Kablolamasını merak ettim."
+ },
+ {
+  "asset": "VO_Emre_136",
+  "speaker": "Emre",
+  "text": "Duvardaki adam bana mı bakıyor, yoksa bana mı öyle geliyor?",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] [quietly] Duvardaki adam bana mı bakıyor, yoksa bana mı öyle geliyor?"
+ },
+ {
+  "asset": "VO_Emre_137",
+  "speaker": "Emre",
+  "text": "Bu tüfek mi, bilim kurgu mu abi?! Dikkat et, çekiyor bu şey!",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Bu tüfek mi, bilim kurgu mu abi?! Dikkat et, çekiyor bu şey!"
+ },
+ {
+  "asset": "VO_Emre_138",
+  "speaker": "Emre",
+  "text": "Midem hâlâ teknede abi.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[queasy] [complaining] Midem hâlâ teknede abi."
+ },
+ {
+  "asset": "VO_Emre_139",
+  "speaker": "Emre",
+  "text": "Bu dalgalar normal mi? Normal değil mi? Tamam, sormadım say.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] Bu dalgalar normal mi? Normal değil mi? Tamam, sormadım say."
+ },
+ {
+  "asset": "VO_Emre_140",
+  "speaker": "Emre",
+  "text": "Tüpün içindeki bana baktı. Yemin ederim baktı.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[scared] [quietly] Tüpün içindeki bana baktı. Yemin ederim baktı."
+ },
+ {
+  "asset": "VO_Emre_141",
+  "speaker": "Emre",
+  "text": "Annem 'denize açılma' derdi. Haklıymış.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amused] Annem 'denize açılma' derdi. Haklıymış."
+ },
+ {
+  "asset": "VO_Emre_142",
+  "speaker": "Emre",
+  "text": "Vektor'u bana doğrultma abi, lütfen.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[nervous] [amused] Vektör'ü bana doğrultma abi, lütfen."
+ },
+ {
+  "asset": "VO_Emre_143",
+  "speaker": "Emre",
+  "text": "Kerem Bey'i bulunca ilk işim ona bir çay ısmarlamak.",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[warm] [softly] Kerem Bey'i bulunca ilk işim ona bir çay ısmarlamak."
+ },
+ {
+  "asset": "VO_Emre_144",
+  "speaker": "Emre",
+  "text": "ARC-9! Bunu gazetede bile okumamıştım abi. Islak zeminde dikkat et, zincirleme çarpıyor!",
+  "source": "Emre chatter",
+  "voice_id": "nhdKQlPtAiGaPMemdVVb",
+  "voice": "Efe",
+  "prompt": "[amazed] [excited] Ark dokuz! Bunu gazetede bile okumamıştım abi. Islak zeminde dikkat et, zincirleme çarpıyor!"
  }
 ]

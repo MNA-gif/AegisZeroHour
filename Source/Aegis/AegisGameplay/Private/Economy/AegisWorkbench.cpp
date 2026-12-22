@@ -69,6 +69,18 @@ FText AAegisWorkbench::GetTabName(int32 Index) const
 	return N ? *N : FText::FromName(Tabs[Index]);
 }
 
+int32 AAegisWorkbench::GetTabSlot(int32 Index) const
+{
+	const AAegisPlayerCharacter* P = User.Get();
+	const UAegisWeaponInventoryComponent* Inv = P ? P->GetWeaponInventory() : nullptr;
+	for (int32 i = 0; Inv && i < Inv->GetWeaponCount(); ++i)
+	{
+		const AAegisWeaponBase* W = Inv->GetWeaponInSlot(i);
+		if (W && W->GetWeaponData() && W->GetWeaponData()->WeaponId == GetTabId(Index)) { return i + 1; }
+	}
+	return 0;
+}
+
 TArray<FAegisWorkbenchRow> AAegisWorkbench::GetRows() const
 {
 	TArray<FAegisWorkbenchRow> Rows;

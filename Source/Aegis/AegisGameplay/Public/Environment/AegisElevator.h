@@ -28,6 +28,10 @@ public:
 	/** Wait after the player steps on (so he can look around before the drop). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Elevator", meta = (Units = "s")) float StartDelay = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Elevator") TObjectPtr<UMaterialInterface> PlatformMaterial;
+	/** Own cabin model, its floor at z = 0 (then Size only sets the step-on area). Negative Travel = it rides up. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Elevator") TObjectPtr<UStaticMesh> CabinMesh;
+	/** It does not start while this is on (boss gate). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Elevator") bool bLocked = false;
 
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Elevator") void StartRide();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Elevator") bool IsMoving() const { return bMoving; }

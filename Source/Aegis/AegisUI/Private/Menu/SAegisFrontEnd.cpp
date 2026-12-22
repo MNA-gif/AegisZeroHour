@@ -51,7 +51,7 @@ void SAegisFrontEnd::Construct(const FArguments& InArgs)
 	LastFocus.Init(-1, EScreen::Count);
 	ConstructTime = Now();
 	ScreenTime = ConstructTime;
-	Screen = InArgs._SkipTitle ? EScreen::Main : EScreen::Title;
+	Screen = InArgs._Credits ? EScreen::Credits : InArgs._SkipTitle ? EScreen::Main : EScreen::Title;
 	bTitleShown = !InArgs._SkipTitle;
 
 	TSharedRef<SWidgetSwitcher> SwitcherRef = SNew(SWidgetSwitcher).WidgetIndex_Lambda([this]() { return Screen; });

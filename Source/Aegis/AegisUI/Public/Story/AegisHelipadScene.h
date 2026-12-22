@@ -1,9 +1,10 @@
 // GDD §7.1 Chapter 1 · "Bölüm geçiş ara sahnesi (17:30-18:00)" · AAegisHelipadScene: the Aegis evac helicopter flies in
-// over the sea and lands on the helipad, Emre jumps out, slips on the wet pad, gets up, walks to the player and reports,
-// Vural speaks on the radio; then the screen goes black for the cut to Vural's office ("Yemi yuttular. Sibirya'yı
-// hazırlayın.", receiver never shown) and the chapter report opens. Playable: the camera stays with the player (GDD §7.0).
+// over the sea and lands on the helipad; Emre sits in the cabin. When the player walks up to it the cutscene takes over
+// (Nebil 22.12.2026): take-off, then Emre reports and Vural speaks on the radio while they fly along the coast, the rotor
+// only in the background; then the screen goes black for the cut to Vural's office ("Yemi yuttular. Sibirya'yı
+// hazırlayın.", receiver never shown) and the chapter report opens. The jump key skips a line.
 // Starts when the player walks into Trigger after WaitForDead (Malik) is dead. Locks ChapterExit until it is over.
-// Numbers and assets: UAegisHelipadSceneData (DA_HelipadScene_Ch1).
+// Numbers and assets: UAegisHelipadSceneData (DA_HelipadScene_Ch1); seats and shots: FAegisHeliCabin.
 
 #pragma once
 
@@ -17,7 +18,11 @@ class UAudioComponent;
 class UAegisHelipadSceneData;
 class AAegisChapterExit;
 class AAegisEnemyBase;
-class AAegisCompanion;
+class USkeletalMeshComponent;
+class UCameraComponent;
+class UPointLightComponent;
+struct FAegisHeliCabin;
+struct FAegisRideShot;
 class AAegisStoryTrigger;
 
 UENUM(BlueprintType)
@@ -26,8 +31,9 @@ enum class EAegisHelipadPhase : uint8
 	Waiting,     // nothing yet (helicopter hidden)
 	Approach,    // flying in to the hover point
 	Settle,      // hover -> skids on the pad
-	EmreOut,     // Emre jumps, slips, walks to the player
-	Lines,       // Emre's report, Vural on the radio
+	Boarding,    // on the pad, Emre in the cabin: waits for the player to come close
+	Takeoff,     // cutscene: fade, then away from the pad
+	Lines,       // the ride: Emre's report, Vural on the radio
 	Cut,         // black card: Vural types his message
 	Done         // report opened
 };
@@ -56,6 +62,13 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class USpotLightComponent> SearchLight;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class UPointLightComponent> Strobe;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class UPointLightComponent> CabinLight;
+	/** On board: Emre from the start, Kaelen once the player is in. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<USkeletalMeshComponent> Emre;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<USkeletalMeshComponent> Kaelen;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<USkeletalMeshComponent> Pilot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UPointLightComponent> RideLight;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<class USpotLightComponent> HullLight;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UCameraComponent> Camera;
 	/** Rotor wind on the ground now, 0..1 (1.6 for a moment at touch-down). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") float GetWash() const { return Wash; }
 
@@ -74,17 +87,23 @@ public:
 	/** Starts now (tests). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void Play();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") EAegisHelipadPhase GetPhase() const { return Phase; }
-	UFUNCTION(BlueprintPure, Category = "Aegis|Story") AAegisCompanion* GetEmre() const { return Emre; }
+	/** The cutscene has the camera (from the first cut to the report). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Story") bool IsRiding() const { return bOnBoard; }
+	/** Camera shot on screen (-1 = none yet). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Story") int32 GetShot() const { return Shot; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") int32 GetLinesSaid() const { return NextLine; }
 	/** Height of the skids above the pad (0 = landed). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") float GetHeightAbovePad() const;
 
+	/** For the HUD: 0..1 cinema bars, and the black of the boarding fade. */
+	float GetLetterbox() const;
+	float GetBoardBlack() const;
 	/** For the HUD: alpha of the black card (0 = not shown). */
 	float GetCutAlpha() const;
 	/** For the HUD: the part of the message typed so far, and whether "sent" shows. */
 	FString GetCutTyped(bool& bOutSent) const;
 	FText GetCutSentText() const;
-	/** The running scene in this world, if any (the HUD draws its card). */
+	/** The scene that has the screen in this world, if any (the HUD draws its bars and card). */
 	static const AAegisHelipadScene* FindActive(const UObject* WorldContext);
 
 protected:
@@ -92,10 +111,16 @@ protected:
 	void ApplyLook();
 	void SetPhase(EAegisHelipadPhase NewPhase);
 	void TickFlight(float Dt, double T);
-	void TickEmre(double T);
+	void TickBoarding();
+	void TickTakeoff(double T);
 	void TickLines(double T);
 	void TickCut(double T);
-	void SpawnEmre();
+	/** Player out of the way and safe, camera to this actor (and back). */
+	void HoldWorld(bool bHold);
+	void StartRide();
+	void UpdateCamera(float Dt);
+	bool WantsSkip() const;
+	const FAegisHeliCabin& Cabin() const;
 	FVector PlayerLocation() const;
 	bool StoryClear() const;
 	void StartLines();
@@ -104,7 +129,6 @@ private:
 	EAegisHelipadPhase Phase = EAegisHelipadPhase::Waiting;
 	double PhaseStart = 0.0;
 	bool bPlayerInside = false;
-	UPROPERTY() TObjectPtr<AAegisCompanion> Emre;
 	void TickWind(float Dt);
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WashMeshes;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> WashMIDs;
@@ -114,15 +138,16 @@ private:
 	float WashJolt = 0.f;
 	float WashClock = 0.f;
 	bool bTouchedDown = false;
-	bool bEmreLanded = false;
-	bool bEmreAirborne = false;               // seen in the air after the jump (landing counts only after that)
-	double EmreLandedAt = 0.0;
-	bool bEmreWalking = false;
-	FVector MeetFrom = FVector::ZeroVector;   // player location the last walk order was aimed at
-	double MeetOrderAt = 0.0;
+	bool bOnBoard = false;
+	double BoardStart = -1.0;
+	double RideClock = -1.0;                  // seconds into the cruise, -1 = still at the pad
+	int32 Shot = -1;
+	float ShotTime = 0.f;
+	double LineStart = 0.0;                   // when the last line began
+	bool bEmreTalking = false;
+	bool bKaelenRadio = false;
 	int32 NextLine = 0;
 	double NextLineAt = 0.0;
-	double LinesDoneAt = -1.0;
 	int32 TypedChars = 0;
 	double CutStart = -1.0;
 	bool bReportOpened = false;

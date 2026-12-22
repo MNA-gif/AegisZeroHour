@@ -418,6 +418,91 @@ def build_floor(s):
     return out
 
 
+# ---------- Heavy finish (Nebil 22.12.2026) ----------
+# The moves above are keyed at their old speed; heavy() slows the end of each one down: the body resists (slow, trembling),
+# then gives way at the old speed, then the view stays on the result. Times are the old times of the move.
+#   strain (from, to, slower): the pull or the wind-up;  after (from, to, slower): what is left;  tremble 0..1
+#   sounds: (old time, key of sounds()), played on top of the sounds of the move
+#   kill: new old-time of the Kill key (the body stays on the blade until then)
+HEAVY = {
+    "GK_Front_HeadRip": dict(strain=(0.50, 0.62, 3.0), after=(0.67, 0.80, 2.0), tremble=1.0, sounds=[(0.50, "strain"), (0.66, "tear")]),
+    "GK_Front_ArmRip": dict(strain=(0.34, 0.43, 3.4), after=(0.71, 0.84, 2.0), tremble=1.0, sounds=[(0.34, "strain"), (0.47, "tear"), (0.70, "crush")]),
+    "GK_Front_HydraulicFist": dict(strain=(0.24, 0.42, 1.9), after=(0.50, 0.62, 2.4), tremble=0.4, sounds=[(0.485, "crush")]),
+    "GK_Back_Blade": dict(strain=(0.28, 0.36, 2.2), after=(0.475, 0.56, 3.2), tremble=0.5, sounds=[(0.47, "bone"), (0.50, "bladerip")], kill=0.555),
+    "GK_Back_NeckTear": dict(strain=(0.48, 0.56, 3.6), after=(0.61, 0.76, 1.9), tremble=1.0, sounds=[(0.48, "strain"), (0.59, "tear")]),
+    "GK_Back_Stock": dict(strain=(0.27, 0.38, 1.8), after=(0.475, 0.60, 2.2), tremble=0.0, sounds=[(0.47, "bone")]),
+    "GK_Air_Blade": dict(strain=(0.24, 0.37, 2.4), after=(0.44, 0.56, 2.0), tremble=0.8, sounds=[(0.24, "strain"), (0.42, "bladerip")]),
+    "GK_Air_Fist": dict(strain=(0.25, 0.36, 1.8), after=(0.455, 0.60, 2.3), tremble=0.0, sounds=[(0.45, "crush")]),
+    "GK_Air_Stock": dict(strain=(0.24, 0.35, 1.8), after=(0.445, 0.60, 2.1), tremble=0.0, sounds=[(0.44, "bone")]),
+    "GK_Front_Stomp": dict(strain=(1.12, 1.28, 1.8), after=(1.375, 1.55, 2.0), tremble=0.0, sounds=[(1.0, "bone"), (1.37, "crush")]),
+    "GK_Front_LegRip": dict(strain=(1.08, 1.22, 2.8), after=(1.55, 1.68, 1.9), tremble=1.0, sounds=[(1.08, "strain"), (1.27, "tear"), (1.54, "crush")]),
+    "GK_Front_BothArms": dict(strain=(0.54, 0.68, 2.9), after=(0.755, 0.90, 1.8), tremble=1.0, sounds=[(0.54, "strain"), (0.735, "tear"), (1.05, "bone")]),
+    "GK_Back_KneeStomp": dict(strain=(0.92, 1.05, 1.8), after=(1.135, 1.32, 2.0), tremble=0.0, sounds=[(0.26, "bone"), (1.13, "crush")]),
+    "GK_Back_ArmRip": dict(strain=(0.46, 0.57, 3.2), after=(0.96, 1.10, 1.9), tremble=1.0, sounds=[(0.46, "strain"), (0.61, "tear"), (0.95, "crush")]),
+    "GK_Air_Stomp": dict(strain=(0.62, 0.76, 1.8), after=(0.845, 1.05, 1.9), tremble=0.0, sounds=[(0.32, "bone"), (0.84, "crush")]),
+}
+TREMBLE_STEP = 0.034                 # s between two jerks
+TREMBLE_CAMERA, TREMBLE_BODY = (0.5, 0.9), (0.9, 2.6)      # (cm, degrees) at tremble 1, at the end of the strain
+
+
+def heavy_time(h, t):
+    """Old time -> new time."""
+    out = t
+    for a, b, k in (h["strain"], h["after"]):
+        out += (min(max(t, a), b) - a) * (k - 1.0)
+    return out
+
+
+def _trembling(keys, t0, t1, amount):
+    """Extra keys between t0 and t1 (new time): the pose of the move plus small jerks that grow until it gives way."""
+    if amount[0] <= 0.0 or len(keys) < 2:
+        return keys
+    n = int((t1 - t0) / TREMBLE_STEP)
+    extra = []
+    for i in range(1, n):
+        t = t0 + i * (t1 - t0) / n
+        j = max(k for k in range(len(keys)) if keys[k].get_editor_property("time") <= t)
+        a, b = keys[j], keys[min(j + 1, len(keys) - 1)]
+        ta, tb = a.get_editor_property("time"), b.get_editor_property("time")
+        u = 0.0 if tb <= ta else (t - ta) / (tb - ta)
+        g = (0.35 + 0.65 * i / n) * (1 if i % 2 else -1)
+        la, lb, ra, rb = (x.get_editor_property(p) for p in ("location", "rotation") for x in (a, b))
+        mix = lambda x, y: x + (y - x) * u
+        extra.append(pk(t, (mix(la.x, lb.x) - abs(g) * amount[0], mix(la.y, lb.y) + g * amount[0], mix(la.z, lb.z)),
+                        (mix(ra.pitch, rb.pitch) + g * amount[1] * 0.4, mix(ra.yaw, rb.yaw) - g * amount[1] * 0.5, mix(ra.roll, rb.roll) + g * amount[1]),
+                        mix(a.get_editor_property("hide"), b.get_editor_property("hide"))))
+    return sorted(keys + extra, key=lambda k: k.get_editor_property("time"))
+
+
+def heavy(moves, s):
+    for m in moves:
+        h = HEAVY.get(str(m.get_editor_property("name")))
+        if not h:
+            continue
+        ev = [e.copy() for e in m.get_editor_property("events")]
+        for e in ev:
+            if "kill" in h and e.get_editor_property("event") == unreal.AegisFPEvent.KILL:
+                e.set_editor_property("time", h["kill"])
+        ev += [ek(t, "Sound", "None", 1.0, s[key]) for t, key in h["sounds"] if s.get(key)]
+        m.set_editor_property("events", ev)
+        for prop in ("weapon", "camera", "body", "right_hand", "left_hand", "events", "blade", "foot", "follow"):
+            keys = [k.copy() for k in m.get_editor_property(prop)]
+            for k in keys:
+                k.set_editor_property("time", heavy_time(h, k.get_editor_property("time")))
+            if prop in ("camera", "body"):
+                cm, deg = TREMBLE_CAMERA if prop == "camera" else TREMBLE_BODY
+                a, b = heavy_time(h, h["strain"][0]), heavy_time(h, h["strain"][1])
+                keys = _trembling(keys, a, b, (cm * h["tremble"], deg * h["tremble"]))
+            m.set_editor_property(prop, keys)
+        m.set_editor_property("duration", heavy_time(h, m.get_editor_property("duration")))
+    return moves
+
+
+def build_all(s):
+    """The 15 glory kills as the game plays them."""
+    return heavy(build(s) + build_floor(s), s)
+
+
 def build_takedowns(s):
     """GDD §4.9 / §18.7: silent takedowns from behind, 1.2 s. The body is held, then sinks down limp in the player's hands."""
     T = 1.2
@@ -486,12 +571,16 @@ def sounds():
                                 ("rip", "SFX_Gore_LimbTear", "rip"), ("pop", "SFX_Gore_HeadPop", "pop"), ("charge", "SFX_Slam_Hydraulic", None)):
         path = "/Game/Aegis/Audio/SFX/" + name
         out[key] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else out.get(fallback)
+    # Nebil 22.12.2026: ElevenLabs layers on top (setup_glory_heavy.py); None until they are imported.
+    for key, name in (("strain", "Strain"), ("tear", "Tear"), ("crush", "Crush"), ("bladerip", "BladeRip"), ("bone", "BoneSnap")):
+        path = "/Game/Aegis/Audio/SFX/SFX_GloryHeavy_" + name
+        out[key] = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
     return out
 
 
 import builtins
 if getattr(builtins, "glory_live", False):
     rig = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
-    rig.set_editor_property("glory_kills", build(sounds()) + build_floor(sounds()))
+    rig.set_editor_property("glory_kills", build_all(sounds()))
     rig.set_editor_property("takedowns", build_takedowns(sounds()))
     print("glory moves set live:", len(rig.get_editor_property("glory_kills")), "takedowns", len(rig.get_editor_property("takedowns")))

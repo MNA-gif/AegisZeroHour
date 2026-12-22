@@ -43,6 +43,14 @@ UAegisAudioSettings::UAegisAudioSettings()
 	Ch3.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Ch3_Desert.AMB_Ch3_Desert")));
 	Ch3.AmbienceVolume = 0.45f;
 	Chapters.Add(Ch3);
+	// Chapter 4: deep synth and heartbeat under the storm; in combat fast industrial (Tools/Content/make_ch4_audio.py).
+	FAegisChapterAudio Ch4;
+	Ch4.Chapter = 4;
+	Ch4.Explore = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch4_Explore.MUS_Ch4_Explore")));
+	Ch4.Combat = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Music/MUS_Ch4_Combat.MUS_Ch4_Combat")));
+	Ch4.Ambience = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/Ambience/AMB_Ch4_Platform.AMB_Ch4_Platform")));
+	Ch4.AmbienceVolume = 0.45f;
+	Chapters.Add(Ch4);
 }
 
 const FAegisChapterAudio* UAegisAudioSettings::FindChapter(int32 Chapter) const

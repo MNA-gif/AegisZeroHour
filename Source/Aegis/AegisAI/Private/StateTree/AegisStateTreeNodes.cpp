@@ -263,7 +263,14 @@ EStateTreeRunStatus FAegisSTTask_RangedCombat::Tick(FStateTreeExecutionContext& 
 	}
 
 	// GDD §5.1: flees when the player comes close; fleeing beats shooting.
-	if (EnemyData->FleeDistance > 0.f && Dist < EnemyData->FleeDistance)
+	// Not from a player on another floor (Ch4 plant 23.12.2026: a bomber on the mezzanine kept "fleeing" from the player under it).
+	FVector FleePoint;
+	const bool bSameFloor = FMath::Abs(Target->GetActorLocation().Z - Enemy->GetActorLocation().Z) < 250.f || C->LineOfSightTo(Target);
+	// Already fleeing, or a place to flee to; in a corner it stands and shoots.
+	const bool bFlee = EnemyData->FleeDistance > 0.f && Dist < EnemyData->FleeDistance && bSameFloor
+		&& ((Data.bFleeing && C->GetMoveStatus() == EPathFollowingStatus::Moving)
+			|| AegisST::FindFleePoint(C->GetWorld(), Enemy->GetActorLocation(), Target->GetActorLocation(), EnemyData->FleeStep, FleePoint));
+	if (bFlee)
 	{
 		AegisST::ReleasePerch(Data, Enemy);
 		if (Enemy->IsAttacking())
@@ -274,12 +281,8 @@ EStateTreeRunStatus FAegisSTTask_RangedCombat::Tick(FStateTreeExecutionContext& 
 		}
 		if (!Data.bFleeing || C->GetMoveStatus() != EPathFollowingStatus::Moving)
 		{
-			FVector FleePoint;
-			if (AegisST::FindFleePoint(C->GetWorld(), Enemy->GetActorLocation(), Target->GetActorLocation(), EnemyData->FleeStep, FleePoint))
-			{
-				C->MoveToLocation(FleePoint, 50.f, /*bStopOnOverlap*/ true, /*bUsePathfinding*/ true, /*bProjectDestinationToNavigation*/ false, /*bCanStrafe*/ true);
-				Data.bFleeing = true;
-			}
+			C->MoveToLocation(FleePoint, 50.f, /*bStopOnOverlap*/ true, /*bUsePathfinding*/ true, /*bProjectDestinationToNavigation*/ false, /*bCanStrafe*/ true);
+			Data.bFleeing = true;
 		}
 		return EStateTreeRunStatus::Running;
 	}

@@ -157,6 +157,8 @@ INSTANCES = {
     # White Silence: clear polar night, dense stars, aurora.
     "MI_Sky_Ch2": ({"MoonDir": (-0.785, -0.453, 0.423), "AuroraDir": (1.0, 0.2, 0.0), "Zenith": (0.0012, 0.0030, 0.0070), "Horizon": (0.012, 0.022, 0.034), "Glow": (0.010, 0.020, 0.022), "CloudColor": (0.010, 0.016, 0.022)},
                    {"CloudCover": 0.30, "Stars": 3.4, "Milky": 0.30, "Aurora": 0.9, "MoonSize": 0.050}),
+    # Neon Abattoir: closed storm over the ocean, no moon, lightning in the clouds.
+    "MI_Sky_Ch4": ({"Glow": (0.030, 0.018, 0.060), "GlowDir": (1.0, 0.0, 0.0), "Horizon": (0.010, 0.014, 0.022), "Zenith": (0.004, 0.006, 0.010), "CloudColor": (0.022, 0.028, 0.040)}, {"CloudCover": 0.92, "Stars": 0.4, "Milky": 0.0, "MoonSize": 0.0, "Storm": 1.0, "CloudScale": 1.3}),
     "MI_Sky_Menu": ({}, {"CloudCover": 0.45, "Stars": 3.0, "Milky": 0.24, "MoonSize": 0.070}),
 }
 LEVELS = {"/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain": "MI_Sky_Ch1", "/Game/Aegis/Levels/L_Ch2_WhiteSilence/L_Ch2_WhiteSilence": "MI_Sky_Ch2",

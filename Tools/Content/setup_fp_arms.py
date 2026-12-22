@@ -1,3 +1,4 @@
+# Run Tools/Content/setup_weapon_models.py (WEAPON_STEPS "data") after this script: it sets the hands, sights and muzzles of the own weapon models.
 import unreal, math
 # GDD §4.8 Glory Kill animations · first-person arms (Karahan 13.12.2026: the main character's arms must be visible,
 # the weapon must move, melee = stock bash). Builds /Game/Aegis/Data/DA_FPRig (UAegisFPRigData): arms, wrist blade,
@@ -205,7 +206,7 @@ def build_glory_kills(rig):
     src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Content", "fp_glory_moves.py")
     ns = {}
     exec(open(src, encoding="utf-8").read(), ns)
-    moves = ns["build"](ns["sounds"]()) + ns["build_floor"](ns["sounds"]())
+    moves = ns["build_all"](ns["sounds"]())
     rig.set_editor_property("glory_kills", moves)
     rig.set_editor_property("takedowns", ns["build_takedowns"](ns["sounds"]()))
     print("glory kills:", len(moves), [str(m.get_editor_property("name")) for m in moves])

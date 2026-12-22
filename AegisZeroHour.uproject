@@ -79,6 +79,19 @@
 			]
 		},
 		{
+			"Name": "MetaHumanCharacter",
+			"Enabled": true,
+			"Optional": true
+		},
+		{
+			"Name": "HairStrands",
+			"Enabled": true
+		},
+		{
+			"Name": "RigLogic",
+			"Enabled": true
+		},
+		{
 			"Name": "AndroidFileServer",
 			"Enabled": false
 		}

@@ -92,6 +92,31 @@ struct AEGISGAMEPLAY_API FAegisBossIntroBeat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bImpact = false;
 };
 
+/** One line of the last words, with its own camera shot. Angles are around the head: 0 = from his feet, 90 = his side. */
+USTRUCT(BlueprintType)
+struct AEGISGAMEPLAY_API FAegisBossDeathLine
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FText Text;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "s")) float Delay = 0.4f;
+	/** At least this long; a longer recording holds the line. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "s")) float Duration = 3.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "deg")) float CamAngle = 70.f;
+	/** The camera goes this far around him during the line. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "deg")) float CamOrbit = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "cm")) float CamDistance = 190.f;
+	/** Above the floor. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "cm")) float CamHeight = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CamFov = 45.f;
+	/** The shot looks at a point this far from the head toward the feet. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "cm")) float LookToFeet = 20.f;
+	/** Blood out of the mouth when the line starts (0 = none). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CoughBlood = 0.25f;
+	/** Face animation made from the recording (Tools/Content/setup_malik_head.py); needs a HeadActorClass on the enemy. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<class UAnimSequenceBase> FaceAnim;
+};
+
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisBossData : public UPrimaryDataAsset
 {
@@ -145,6 +170,36 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinReviveWindow = 10.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinReviveHealth = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinEnrageSpeed = 1.4f;
+
+	// ----- Death Scene (GDD §7.1, AAegisBossDeath) -----
+	/** His last words. Empty = no scene, he just dies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") TArray<FAegisBossDeathLine> DeathLines;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") FName DeathSpeaker;
+	/** Lying, breathing, moving a little: loops while he talks (without it he lies still). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") TObjectPtr<UAnimMontage> DeathLoopMontage;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "s")) float DeathFallSeconds = 0.9f;
+	/** Blood on his clothes while he lies there, and the burst from the wound as he goes down. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathBodyBlood = 0.55f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathWoundBlood = 1.f;
+	/** From the feet to the head when he lies: he only falls where there is floor for this. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "cm")) float DeathBodyLength = 200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "deg")) float DeathFallCamAngle = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "cm")) float DeathFallCamDistance = 480.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "cm")) float DeathFallCamHeight = 70.f;
+	/** Share of the camera distance left at the end of a line. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathPushIn = 0.85f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathFstop = 4.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathExposureGain = 0.45f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathKeyLight = 60.f;
+	/** Where the player stands for the last shot: around the head (0 = at his feet) and how far. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "deg")) float DeathStandAngle = 65.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "cm")) float DeathStandDistance = 130.f;
+	/** The weapon goes off by itself after this long without the trigger. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "s")) float DeathAimWait = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "s")) float DeathAfterShot = 1.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene") float DeathShotShake = 1.5f;
+	/** The scene waits this long for the player to be free (in the air, in an execution), then the boss simply dies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Death Scene", meta = (Units = "s")) float DeathStartTimeout = 8.f;
 
 	// ----- Ending -----
 	/** Vural: the Overdrive ends when he falls (GDD §7.5.4). */

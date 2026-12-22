@@ -9,7 +9,7 @@ import glob, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 TARGET = -13.0          # LUFS; with the 0.35 music duck a line is ~10 dB above the music
-RADIO = ("Vural",)
+RADIO = ("Vural",)       # Malik is skipped: his lines in the game are the dying versions (make_dying_vo.py)
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Audio", "VO")
 COMP = "highpass=f=80,acompressor=threshold=-26dB:ratio=3.5:attack=6:release=120:makeup=1"
 BAND = ",highpass=f=260,highpass=f=260,lowpass=f=4800,lowpass=f=4800"
@@ -35,7 +35,7 @@ def master(path):
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     with ThreadPoolExecutor(4) as ex:
-        res = list(ex.map(master, sorted(glob.glob(os.path.join(SRC, "*.mp3")))))
+        res = list(ex.map(master, sorted(f for f in glob.glob(os.path.join(SRC, "*.mp3")) if "VO_Malik_" not in f)))
     now = sorted(r[2] for r in res)
     print("lines", len(res), "| now min %.1f median %.1f max %.1f LUFS" % (now[0], now[len(now) // 2], now[-1]))
     print("off target:", [(n, round(b, 1)) for n, a, b in res if abs(b - TARGET) > 2.0])

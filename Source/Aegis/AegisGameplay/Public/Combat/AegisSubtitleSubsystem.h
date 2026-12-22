@@ -40,6 +40,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") float GetVoiceDuration(const FText& Text) const;
 	/** A recorded line is audible right now (music and ambience go down under it, GDD §18.10). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") bool IsVoicePlaying() const;
+	/** Cuts the line Speaker is saying (skipped, or killed in the middle of it). */
+	void StopVoice(FName Speaker);
 	/** How many voice recordings were started (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Subtitles") int32 GetVoicePlayCount() const { return VoicePlays; }
 	/** How many times a key was said (tests). */

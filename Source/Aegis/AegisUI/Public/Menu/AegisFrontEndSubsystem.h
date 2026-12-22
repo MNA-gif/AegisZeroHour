@@ -52,6 +52,10 @@ public:
 	/** The title screen ("press any key") is shown once per run; after that the menu opens on the main list. */
 	bool HasSeenTitle() const { return bTitleSeen; }
 	void MarkTitleSeen() { bTitleSeen = true; }
+	/** The story is over: the game counts as finished and the menu level opens on the credits. */
+	void FinishGame();
+	/** True once after FinishGame. */
+	bool TakeCredits() { const bool b = bCreditsPending; bCreditsPending = false; return b; }
 
 	/** Slot waiting to be applied after the next map load (-1 = none; tests). */
 	int32 GetPendingLoadSlot() const { return PendingLoadSlot; }
@@ -65,6 +69,7 @@ private:
 	int32 PendingLoadSlot = -1;
 	int32 PendingTries = 0;
 	bool bTitleSeen = false;
+	bool bCreditsPending = false;
 	FString LoadingTarget;
 	FTimerHandle PendingTimer;
 	TWeakObjectPtr<UWorld> PendingWorld;

@@ -2,6 +2,7 @@
 
 #include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisBossIntro.h"
+#include "Enemies/AegisBossDeath.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Enemies/AegisMortarShell.h"
@@ -25,6 +26,9 @@ static TArray<TWeakObjectPtr<UAegisBossComponent>> GActiveBosses;
 
 static TAutoConsoleVariable<int32> CVarAegisBossIntro(
 	TEXT("aegis.Boss.Intro"), 1, TEXT("Boss intro scene when a boss fight starts (GDD 18.2). 0 = off (tests)."), ECVF_Cheat);
+
+static TAutoConsoleVariable<int32> CVarAegisBossDeath(
+	TEXT("aegis.Boss.DeathScene"), 1, TEXT("Boss death scene with the last words (GDD 7.1). 0 = the boss just dies (tests)."), ECVF_Cheat);
 
 // Plays a boss attack montage on the model; Duration > 0 stretches it to that time (the telegraph).
 static void PlayBossMontage(AAegisEnemyBase* O, UAnimMontage* Montage, float Duration)
@@ -87,7 +91,7 @@ float UAegisBossComponent::GetPhaseThreshold(int32 Index) const
 
 float UAegisBossComponent::GetDamageGate() const
 {
-	if (IsInTransition()) { return 0.f; }
+	if (bDying || IsInTransition()) { return 0.f; }
 	if (IsWeakWindowOpen() && Data) { return Data->WeakMultiplier; }
 	return 1.f;
 }
@@ -440,9 +444,9 @@ void UAegisBossComponent::UpdateTwin()
 		{
 			TwinDeadSince = Time;
 			bEnraged = true;                         // the survivor is furious: speed +40 %
-			T->SetRevivePending(true, Data->TwinReviveWindow + 2.f);
+			if (Data->TwinReviveWindow > 0.f) { T->SetRevivePending(true, Data->TwinReviveWindow + 2.f); }
 		}
-		if (!T->WasRevived() && Time - TwinDeadSince >= Data->TwinReviveWindow)
+		if (Data->TwinReviveWindow > 0.f && !T->WasRevived() && Time - TwinDeadSince >= Data->TwinReviveWindow)
 		{
 			T->Revive(Data->TwinReviveHealth);
 			TwinDeadSince = -1.0;
@@ -479,6 +483,34 @@ void UAegisBossComponent::UpdateEnd()
 	}
 	OnDefeated.Broadcast();
 	UE_LOG(LogAegisGameplay, Log, TEXT("Boss %s defeated"), *GetNameSafe(GetOwner()));
+}
+
+bool UAegisBossComponent::BeginDying(AActor* Killer)
+{
+	AAegisEnemyBase* O = Owner();
+	if (bDying) { return true; }
+	if (!O || O->IsDead() || !Data || Data->bTwin || Data->DeathLines.Num() == 0 || CVarAegisBossDeath.GetValueOnGameThread() == 0 || !O->CanFallInExecution(false)) { return false; }
+	bDying = true;
+	DyingSince = Time;
+	DyingKiller = Killer;
+	bAttacking = false;
+	bChargeActive = false;
+	O->SetCinematicHold(true);
+	return true;
+}
+
+void UAegisBossComponent::UpdateDying()
+{
+	AAegisEnemyBase* O = Owner();
+	if (DeathScene.IsValid()) { return; }
+	const double Waited = Time - DyingSince;
+	// On his feet first: a charge can end in the air or in the sea.
+	if (!O->GetCharacterMovement()->IsMovingOnGround() && Waited > 1.5 && Waited < 1.5 + 0.1) { ReturnToSafeGround(); }
+	if (O->GetCharacterMovement()->IsMovingOnGround() && AAegisBossIntro::CanBegin(this)) { DeathScene = AAegisBossDeath::Begin(this); }
+	if (!DeathScene.IsValid() && Waited > Data->DeathStartTimeout)
+	{
+		O->FinishDying(DyingKiller.Get(), FVector::ZeroVector);
+	}
 }
 
 void UAegisBossComponent::FinishIntro()
@@ -537,6 +569,7 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Time += DeltaTime;
 	AAegisEnemyBase* O = Owner();
 	if (!O || !Data) { return; }
+	if (bDying && !O->IsDead()) { UpdateDying(); return; }
 	if (!bEngaged && !O->IsDead() && Data->EngageRadius > 0.f)
 	{
 		if (const AActor* P = GetPlayer())

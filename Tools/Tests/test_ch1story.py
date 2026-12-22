@@ -4,7 +4,7 @@
 # Chapter 1 checkpoint does not).
 # How to run: suite "ch1story" in Tools/Tests/run_suites.py. Results: Saved/Tests/ch1story_results.txt
 
-import unreal, builtins, os
+import unreal, builtins, os, re
 
 V = unreal.Vector
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -14,6 +14,18 @@ RESULTS = []
 
 def check(name, ok, detail):
     RESULTS.append(("PASS" if ok else "FAIL", name, detail))
+
+
+def heard(c, sound):
+    """Volume of a sound that plays now, from the audio engine (the component does not know its fade). Coroutine."""
+    log = os.path.join(PROJECT, "Saved", "Logs", "AegisZeroHour.log")
+    start = os.path.getsize(log)
+    c.console("au.DumpActiveSounds")
+    yield from wait(c, 1.0)
+    with open(log, encoding="utf-8", errors="ignore") as f:
+        f.seek(start)
+        found = re.findall(sound + r" \(.*\) - ([\d.]+)\s", f.read())
+    return float(found[-1]) if found else -1.0
 
 
 class Ctx:
@@ -105,14 +117,14 @@ def scenario(c):
     yield from until(c, lambda: after.has_started(), 3.0)
     check("GDD §7.1 loot: the Breacher appears on the jetty only after Malik is down and is taken by walking in",
           hidden and shown and "Breacher" in c.weapons(), "hidden before %s, shown %s, weapons %s" % (hidden, shown, c.weapons()))
-    check("After Malik: his last words and the suppressor failure play", after.has_started(), "started %s" % after.has_started())
+    check("After Malik: the suppressor failure plays (his last words: suite bossdeath)", after.has_started(), "started %s" % after.has_started())
     # Carry-over into Chapter 2: an extra weapon must survive the map change.
     c.pawn.get_weapon_inventory().add_weapon_by_id("Vektor")
     cp1 = str(save(c).get_checkpoint_id())
     ui = unreal.AegisInGameUISubsystem.get(c.world)
     ex = c.of(unreal.AegisChapterExit)[0]
-    # GDD §7.1 "Bölüm geçiş ara sahnesi" (Nebil 20.12.2026): the helicopter lands, Emre jumps out and reports, cut to
-    # Vural's message, then the scene itself opens the report. The Breacher spot is inside the scene's trigger.
+    # GDD §7.1 "Bölüm geçiş ara sahnesi" (Nebil 22.12.2026): the helicopter lands with Emre in it; walking up to it starts the
+    # ride, the lines are said on board, cut to Vural's message, then the scene itself opens the report.
     scene = c.labels["Ch1_Story_HelipadScene"]
     P = unreal.AegisHelipadPhase
     yield from until(c, lambda: scene.get_phase() != P.WAITING, 3.0)
@@ -124,28 +136,33 @@ def scenario(c):
     pl = pick.get_actor_location()
     c.place(pl.x, pl.y, 0)                    # back on the jetty, looking at the pad
     top = [0.0]
-    yield from until(c, lambda: top.__setitem__(0, max(top[0], scene.get_height_above_pad())) or scene.get_phase() == P.EMRE_OUT, 15.0)
-    landed = scene.get_phase() == P.EMRE_OUT and scene.get_height_above_pad() < 1.0
+    yield from until(c, lambda: top.__setitem__(0, max(top[0], scene.get_height_above_pad())) or scene.get_phase() == P.BOARDING, 15.0)
+    landed = scene.get_phase() == P.BOARDING and scene.get_height_above_pad() < 1.0
     check("Helipad scene: after Malik the evac helicopter flies in from high over the sea and lands on the pad",
           started and landed and top[0] > 1500, "started %s, highest %.0f cm, landed %s (%.0f cm)" % (started, top[0], landed, scene.get_height_above_pad()))
-    yield from until(c, lambda: scene.get_phase() == P.LINES, 10.0)
-    yield from wait(c, 1.0)                   # he stops and turns to the player
-    emre = scene.get_emre()
-    ok_emre = emre is not None and scene.get_phase() == P.LINES
-    d = (emre.get_actor_location() - c.pawn.get_actor_location()).length() if emre else -1
-    in_aim = emre.is_in_aim_line(emre.get_actor_location() + V(0, 0, 80)) if emre else True
-    check("Emre jumps out, comes to the player (not in the aim line, GDD §4.13) and reports; the chapter exit stays locked",
-          ok_emre and 120 < d < 500 and not in_aim and locked,
-          "Emre %s, distance %.0f cm, in aim line %s, exit locked %s; phase %s, Emre at %s, mode %s, on ground %s, speed %.0f, move %s, montage %s, time dilation %.2f"
-          % (emre.get_name() if emre else None, d, in_aim, locked, scene.get_phase(), emre.get_actor_location() if emre else None,
-             emre.character_movement.movement_mode if emre else None, emre.character_movement.is_moving_on_ground() if emre else None,
-             emre.get_velocity().length() if emre else 0, emre.get_controller().get_move_status() if emre and emre.get_controller() else None,
-             emre.get_current_montage() if emre else None, unreal.GameplayStatics.get_global_time_dilation(c.world)))
+    emre, heli = scene.emre, scene.get_actor_location()
+    yield from wait(c, 2.0)                   # far away: nothing happens
+    d = (emre.get_world_location() - heli).length()
+    check("Emre stays seated in the helicopter; no cutscene while the player is far; the chapter exit stays locked",
+          emre.is_visible() and d < 300 and scene.get_phase() == P.BOARDING and not scene.is_riding() and locked,
+          "visible %s, %.0f cm from the helicopter, phase %s, riding %s, exit locked %s" % (emre.is_visible(), d, scene.get_phase(), scene.is_riding(), locked))
+    pad_vol = yield from heard(c, "SFX_Helicopter_Rotor_Loop")
+    c.place(25330, -1000, 0)
+    yield from until(c, lambda: scene.is_riding(), 3.0)
+    view = unreal.GameplayStatics.get_player_controller(c.world, 0).get_view_target()
+    riding, before = scene.is_riding(), scene.get_lines_said()
+    yield from until(c, lambda: scene.get_lines_said() >= 1, 12.0)
+    yield from wait(c, 0.5)
+    flight = (emre.get_world_location() - heli).length()
+    ride_vol = yield from heard(c, "SFX_Helicopter_Rotor_Loop")
+    check("Walking up to the helicopter starts the cutscene; Emre talks in flight, over a softer rotor",
+          riding and view == scene and before == 0 and scene.get_phase() == P.LINES and flight > 3000 and 0.0 < ride_vol < 0.5 * pad_vol,
+          "riding %s, view %s, lines at boarding %d, phase %s, %.0f m from the pad, rotor volume %.2f -> %.2f" % (riding, view.get_name() if view else None, before, scene.get_phase(), flight / 100, pad_vol, ride_vol))
     yield from until(c, lambda: scene.get_phase() == P.CUT, 40.0)   # the lines wait for their voice recordings
     cut = scene.get_phase() == P.CUT and scene.get_lines_said() == 2 and not ui.is_report_open()
     yield from until(c, lambda: scene.get_phase() == P.DONE, 9.0)
     yield from (None for _ in range(10))      # frames: the report pauses game time
-    check("After Emre and Vural: cut to Vural's message, then the scene opens the chapter report",
+    check("After Emre and Vural in flight: cut to Vural's message, then the scene opens the chapter report",
           cut and scene.get_phase() == P.DONE and ui.is_report_open(), "cut %s (lines %d), phase %s, report %s"
           % (cut, scene.get_lines_said(), scene.get_phase(), ui.is_report_open()))
     nxt = "L_Ch2_WhiteSilence"

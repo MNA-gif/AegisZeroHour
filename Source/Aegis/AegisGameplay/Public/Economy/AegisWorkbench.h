@@ -62,6 +62,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") int32 GetSelection() const { return Selection; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") FText GetTabName(int32 Index) const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") int32 GetTabCount() const { return Tabs.Num(); }
+	/** "Armor" or a WeaponId. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") FName GetTabId(int32 Index) const { return Tabs.IsValidIndex(Index) ? Tabs[Index] : NAME_None; }
+	/** Weapon slot (1 = first) of the tab's weapon on the user, 0 = not found yet or the armor tab. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") int32 GetTabSlot(int32 Index) const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") TArray<FAegisWorkbenchRow> GetRows() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Workbench") FText GetMessage() const { return Message; }
 	/** Stats of the open tab now and with the selected (not yet owned) mod: damage, DPS, accuracy, recoil, magazine, reload... */

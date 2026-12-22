@@ -4,6 +4,7 @@
 #include "Story/AegisHelipadScene.h"
 #include "Story/AegisBoatScene.h"
 #include "Data/AegisBoatSceneData.h"
+#include "Story/AegisStoryScene.h"
 #include "Abilities/GA_GloryKill.h"
 #include "AegisHUDData.h"
 #include "AegisGameplayTags.h"
@@ -27,6 +28,7 @@
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisBossIntro.h"
+#include "Enemies/AegisBossDeath.h"
 #include "CanvasItem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -404,7 +406,7 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
-	if (DrawBoatScene()) { return; }
+	if (DrawBoatScene() || DrawStoryScene()) { return; }
 	if (DrawCutCard())
 	{
 		return;
@@ -415,7 +417,7 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 	DeathShownAt = -1.0;
-	if (DrawBossIntro())
+	if (DrawBossIntro() || DrawBossDeath())
 	{
 		DrawSubtitles();
 		return;
@@ -642,7 +644,7 @@ bool AAegisHUD::DrawBoatScene()
 			}
 		};
 		Trace(D->TraceA, H * 0.45f, TEXT("VURAL // UYDU YUKARI BA\u011ELANTISI"), 3.f);
-		Trace(D->TraceB, H * 0.645f, TEXT("HELIOS // MERKEZ KULE R\u00D6LES\u0130"), 41.f);
+		Trace(D->TraceB, H * 0.645f, TEXT("HELIOS // OKYANUS MERKEZ R\u00D6LES\u0130"), 41.f);
 		const float M = FMath::Clamp((T - D->Match) / 0.45f, 0.f, 1.f);
 		if (M > 0.f)
 		{
@@ -669,15 +671,52 @@ bool AAegisHUD::DrawBoatScene()
 	return true;
 }
 
+bool AAegisHUD::DrawStoryScene()
+{
+	const AAegisStoryScene* Scene = AAegisStoryScene::FindActive(this);
+	if (!Scene || !Scene->Data) { return false; }
+	const float T = Scene->GetSceneTime(), W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f, Black = Scene->GetBlack();
+	if (T >= 0.f)
+	{
+		DrawRect(FLinearColor::Black, 0.f, 0.f, W, 96.f * S);
+		DrawRect(FLinearColor::Black, 0.f, H - 96.f * S, W, 96.f * S);
+	}
+	if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	for (const FAegisSceneCard& C : Scene->Data->Cards)
+	{
+		const float A = FMath::Clamp((T - C.At) / 0.25f, 0.f, 1.f) * FMath::Clamp((C.At + C.Duration - T) / 0.35f, 0.f, 1.f);
+		if (A <= 0.f || (C.bBlink && FMath::Fmod(T - C.At, 0.6f) > 0.42f)) { continue; }
+		const FString Text = C.Text.ToString();
+		float Tw = 0.f, Th = 0.f;
+		GetTextSize(Text, Tw, Th, Font, C.Size * S);
+		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.7f * A), W * 0.5f - Tw * 0.5f + 2.f * S, H * C.Y + 2.f * S, Font, C.Size * S);
+		DrawText(Text, C.Color.CopyWithNewOpacity(A), W * 0.5f - Tw * 0.5f, H * C.Y, Font, C.Size * S);
+	}
+	DrawSubtitles();
+	return true;
+}
+
 bool AAegisHUD::DrawCutCard()
 {
 	const AAegisHelipadScene* Scene = AAegisHelipadScene::FindActive(this);
-	const float A = Scene ? Scene->GetCutAlpha() : 0.f;
-	if (A <= 0.f) { return false; }
+	if (!Scene) { return false; }
+	const float A = Scene->GetCutAlpha();
 	const double T = GetWorld()->GetRealTimeSeconds();
 	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
+	if (A < 1.f)
+	{
+		// The ride: cinema bars, the boarding fade, subtitles.
+		const float BarH = H * 0.115f * Scene->GetLetterbox();
+		const float Black = Scene->GetBoardBlack();
+		if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
+		DrawRect(FLinearColor::Black, 0.f, 0.f, W, BarH);
+		DrawRect(FLinearColor::Black, 0.f, H - BarH, W, BarH + 1.f);
+		LastPromptText.Reset();
+		DrawSubtitles();
+	}
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, A), 0.f, 0.f, W, H);
-	if (A < 1.f) { return A > 0.5f; }   // the HUD fades out under the black first
+	if (A < 1.f) { return true; }
 	// A dark office: only the cold light of a screen and the ember of a cigarette.
 	for (int32 i = 0; i < 6; ++i)
 	{
@@ -1296,122 +1335,6 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	}
 }
 
-void AAegisHUD::DrawWorkbench()
-{
-	AAegisWorkbench* Bench = AAegisWorkbench::GetOpenBench(this);
-	if (!Bench || !Canvas) { return; }
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float S = FMath::Max(0.5f, Canvas->ClipY / 1080.f);
-	const float W = Canvas->ClipX, H = Canvas->ClipY;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.82f), 0.f, 0.f, W, H);
-	const float Left = W * 0.07f;
-	const float Right = W * 0.93f;
-	const float RowsRight = W * 0.56f;
-	float Y = H * 0.1f;
-	auto Text = [&](const FString& T, const FLinearColor& C, float X, float Yy, float Scale)
-	{
-		DrawText(T, C, X, Yy, Font, Scale * S);
-	};
-	Text(TEXT("WORKBENCH"), FLinearColor(1.f, 0.8f, 0.2f), Left, Y, 1.6f);
-	const UAegisEconomySubsystem* Economy = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAegisEconomySubsystem>() : nullptr;
-	const FString Wallet = FString::Printf(TEXT("Nano-Alloy %d    Bio-Polymer %d"), Economy ? Economy->GetUnits(EAegisResourceType::NanoAlloy) : 0, Economy ? Economy->GetUnits(EAegisResourceType::BioPolymer) : 0);
-	float TW, TH;
-	GetTextSize(Wallet, TW, TH, Font, 1.1f * S);
-	Text(Wallet, FLinearColor(0.7f, 0.9f, 1.f), Right - TW, Y + 6.f * S, 1.1f);
-	Y += 60.f * S;
-	// Tabs
-	float X = Left;
-	for (int32 i = 0; i < Bench->GetTabCount(); ++i)
-	{
-		const FString Name = Bench->GetTabName(i).ToString();
-		GetTextSize(Name, TW, TH, Font, 1.1f * S);
-		const bool bSel = i == Bench->GetTab();
-		if (bSel) { DrawRect(FLinearColor(1.f, 0.8f, 0.2f, 0.25f), X - 8.f * S, Y - 4.f * S, TW + 16.f * S, TH + 8.f * S); }
-		Text(Name, bSel ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.6f, 0.6f, 0.6f), X, Y, 1.1f);
-		X += TW + 40.f * S;
-	}
-	Y += 70.f * S;
-	// Rows
-	const TArray<FAegisWorkbenchRow> Rows = Bench->GetRows();
-	for (int32 i = 0; i < Rows.Num(); ++i)
-	{
-		const FAegisWorkbenchRow& R = Rows[i];
-		const bool bSel = i == Bench->GetSelection();
-		if (bSel) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.1f), Left - 12.f * S, Y - 6.f * S, RowsRight - Left + 24.f * S, 92.f * S); }
-		FLinearColor C = R.bOwned ? (R.bActive ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.5f, 0.5f, 0.5f)) : (R.bAffordable ? FLinearColor::White : FLinearColor(0.6f, 0.4f, 0.4f));
-		Text(R.Name.ToString(), C, Left, Y, 1.3f);
-		const FString Cost = R.bOwned ? (R.bActive ? TEXT("ACTIVE") : TEXT("OFF")) : (R.bLocked ? TEXT("LOCKED") : FString::Printf(TEXT("%d %s"), R.Cost, R.bArmor ? TEXT("Bio-Polymer") : TEXT("Nano-Alloy")));
-		GetTextSize(Cost, TW, TH, Font, 1.1f * S);
-		Text(Cost, C, RowsRight - TW, Y + 4.f * S, 1.1f);
-		Text(R.Description.ToString(), FLinearColor(0.75f, 0.75f, 0.75f), Left, Y + 40.f * S, 0.95f);
-		Y += 104.f * S;
-	}
-	if (!Bench->GetMessage().IsEmpty())
-	{
-		Text(Bench->GetMessage().ToString(), FLinearColor(1.f, 0.8f, 0.2f), Left, H * 0.82f, 1.2f);
-	}
-	Text(TEXT("A/D tab   W/S select   Enter/E buy or switch   Esc close"), FLinearColor(0.6f, 0.6f, 0.6f), Left, H * 0.9f, 0.95f);
-	DrawStatPreview(Bench, W * 0.61f, Right, H * 0.1f + 130.f * S, S);
-	// Install flash: a short warm wash over the screen.
-	const float Flash = Bench->GetInstallFlash();
-	if (Flash >= 0.f && Flash < 0.45f)
-	{
-		DrawRect(FLinearColor(1.f, 0.6f, 0.15f, 0.22f * (1.f - Flash / 0.45f)), 0.f, 0.f, W, H);
-	}
-}
-
-void AAegisHUD::DrawStatPreview(const AAegisWorkbench* Bench, float X0, float X1, float Y0, float S)
-{
-	const TArray<FAegisStatLine> Lines = Bench->GetStatPreview();
-	LastStatLineCount = Lines.Num();
-	if (Lines.IsEmpty()) { return; }
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	float Y = Y0;
-	// Power level pips of the weapon.
-	const int32 Power = Bench->GetTabPowerLevel();
-	if (Power >= 0)
-	{
-		DrawText(TEXT("POWER"), FLinearColor(1.f, 0.8f, 0.2f), X0, Y, Font, 1.1f * S);
-		for (int32 i = 0; i < 3; ++i)
-		{
-			const float PX = X0 + 110.f * S + i * 34.f * S;
-			DrawRect(FLinearColor(0.25f, 0.25f, 0.25f, 0.9f), PX, Y + 4.f * S, 26.f * S, 18.f * S);
-			if (i < Power) { DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 1.f), PX + 2.f * S, Y + 6.f * S, 22.f * S, 14.f * S); }
-		}
-		Y += 44.f * S;
-	}
-	const float BarX = X0 + (X1 - X0) * 0.36f;
-	const float BarW = (X1 - X0) * 0.42f;
-	const float BarH = 14.f * S;
-	for (const FAegisStatLine& L : Lines)
-	{
-		DrawText(L.Label.ToString(), FLinearColor(0.8f, 0.8f, 0.8f), X0, Y, Font, 0.95f * S);
-		const float A = FMath::Clamp(L.Current / FMath::Max(L.Max, 0.001f), 0.f, 1.f);
-		const float B = FMath::Clamp(L.Preview / FMath::Max(L.Max, 0.001f), 0.f, 1.f);
-		const bool bChanged = !FMath::IsNearlyEqual(L.Current, L.Preview, 0.001f);
-		const bool bBetter = bChanged && ((L.Preview > L.Current) == L.bHigherIsBetter);
-		const float BY = Y + 6.f * S;
-		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.08f), BarX, BY, BarW, BarH);
-		DrawRect(FLinearColor(0.85f, 0.85f, 0.85f, 0.9f), BarX, BY, BarW * FMath::Min(A, B), BarH);
-		if (bChanged)
-		{
-			const FLinearColor Delta = bBetter ? FLinearColor(0.3f, 1.f, 0.4f, 0.95f) : FLinearColor(1.f, 0.3f, 0.25f, 0.95f);
-			DrawRect(Delta, BarX + BarW * FMath::Min(A, B), BY, BarW * FMath::Abs(B - A), BarH);
-		}
-		auto Fmt = [&L](float V)
-		{
-			const bool bOne = L.Format.Contains(TEXT("%.1f"));
-			const FString Num = bOne ? FString::Printf(TEXT("%.1f"), V) : FString::Printf(TEXT("%.0f"), V);
-			return L.Format.Replace(bOne ? TEXT("%.1f") : TEXT("%.0f"), *Num).Replace(TEXT("%%"), TEXT("%"));
-		};
-		FString Value = Fmt(L.Current);
-		if (bChanged) { Value += FString(TEXT(" > ")) + Fmt(L.Preview); }
-		DrawText(Value, bChanged ? (bBetter ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(1.f, 0.45f, 0.4f)) : FLinearColor(0.8f, 0.8f, 0.8f),
-			BarX + BarW + 14.f * S, Y, Font, 0.95f * S);
-		Y += 36.f * S;
-	}
-}
-
 void AAegisHUD::DrawUpgradeBanner(const AAegisPlayerCharacter* Player)
 {
 	const float A = Player->GetUpgradeBannerAlpha();
@@ -1426,6 +1349,32 @@ void AAegisHUD::DrawUpgradeBanner(const AAegisPlayerCharacter* Player)
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f * A), X - 24.f * S, Y - 10.f * S, W + 48.f * S, H + 20.f * S);
 	DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - 24.f * S, Y + H + 10.f * S, W + 48.f * S, 3.f * S);
 	DrawText(LastBannerText, FLinearColor(1.f, 0.75f, 0.25f, A), X, Y, Big, 1.8f * S);
+}
+
+bool AAegisHUD::DrawBossDeath()
+{
+	const AAegisBossDeath* Scene = AAegisBossDeath::GetActive(this);
+	if (!Scene || !Scene->GetData()) { return false; }
+	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
+	const float BarH = H * 0.115f * Scene->GetLetterbox();
+	DrawRect(FLinearColor::Black, 0.f, 0.f, W, BarH);
+	DrawRect(FLinearColor::Black, 0.f, H - BarH, W, BarH + 1.f);
+	LastPromptText.Reset();
+	const AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(GetOwningPawn());
+	if (Scene->IsWaitingForShot() && Player)
+	{
+		const TArray<FKey> Keys = Player->GetControlKeys(EAegisControl::Fire);
+		const FText Key = FText::FromString(Keys.Num() > 0 ? AAegisPlayerCharacter::GetKeyLabel(Keys[0]) : TEXT("LMB"));
+		const FText Prompt = FText::Format(HUDData->BossDeathPromptFormat, Key);
+		LastPromptText = Prompt.ToString();
+		const FSlateFontInfo Font = FSlateFontInfo(HUDData->CardFont, FMath::Max(10, FMath::RoundToInt(26.f * S)), TEXT("Bold"));
+		FCanvasTextItem Item(FVector2D(W * 0.5f, H * 0.79f), Prompt, Font, FLinearColor(1.f, 0.97f, 0.93f));
+		Item.BlendMode = SE_BLEND_Translucent;
+		Item.bCentreX = true;
+		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f), FVector2D(2.f * S, 2.f * S));
+		Canvas->DrawItem(Item);
+	}
+	return true;
 }
 
 bool AAegisHUD::DrawBossIntro()

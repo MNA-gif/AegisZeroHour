@@ -50,6 +50,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputActionValue.h"
+#include "Enemies/AegisBossDeath.h"
 #include "Companion/AegisPlayerAssistComponent.h"
 
 AAegisPlayerCharacter::AAegisPlayerCharacter(const FObjectInitializer& ObjectInitializer)
@@ -597,7 +598,7 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 	if (FPRig && Assist)
 	{
 		FPRig->SetExternalHide(Assist->GetWeaponHide());
-		FPRig->SetRigHidden(Assist->GetDownedAlpha() > 0.35f);   // GDD §18.1.3: on the ground, no gun in view
+		FPRig->SetRigHidden(bSceneHidesRig || Assist->GetDownedAlpha() > 0.35f);   // GDD §18.1.3: on the ground, no gun in view
 	}
 }
 
@@ -1175,7 +1176,11 @@ void AAegisPlayerCharacter::Input_DashPressed()
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement()) { Move->DashPressed(); }
 }
 
-void AAegisPlayerCharacter::Input_FirePressed()      { if (WeaponInventory && !IsActionLocked()) { WeaponInventory->StartFire(); } }
+void AAegisPlayerCharacter::Input_FirePressed()
+{
+	if (AAegisBossDeath* Scene = AAegisBossDeath::GetActive(this)) { Scene->FirePressed(); return; }   // the last shot of a boss death scene
+	if (WeaponInventory && !IsActionLocked()) { WeaponInventory->StartFire(); }
+}
 void AAegisPlayerCharacter::Input_FireReleased()     { if (WeaponInventory) { WeaponInventory->StopFire(); } }
 void AAegisPlayerCharacter::Input_FireHeld()
 {

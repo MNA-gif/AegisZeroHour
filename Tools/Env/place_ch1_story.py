@@ -1,7 +1,7 @@
 # GDD §7.1 Chapter 1 · story lines, the Breacher reward and the world KillZ on L_Ch1_RustyRain (Emrecan 17.12.2026).
 #  - AAegisStoryTrigger: opening briefing (on start), the empty cell ("Geç kaldık"), after Malik: his last words,
 #    the suppressor failure (GDD §7.1 tempo table, played as subtitles).
-#  - AAegisHelipadScene (Nebil 20.12.2026): the evac helicopter lands, Emre jumps out and reports, Vural on the radio,
+#  - AAegisHelipadScene (Nebil 22.12.2026): the evac helicopter lands with Emre in it, the player boards, the talk in flight,
 #    cut to Vural's message, chapter report (DA_HelipadScene_Ch1; the chapter exit waits for it).
 #  - AAegisWeaponPickup: M1014-X Breacher on the jetty once Malik is dead (GDD §7.1 Ganimet).
 #  - KillZ -2500 (the dry dock floor is -600, the sea bed -320): walking off the sea bed now respawns (review 14.12 #2).
@@ -58,9 +58,6 @@ story(14700, -1000, 150, (280, 580, 250), [
 
 # Emre's arrival and Vural's radio line moved to the helipad scene below (Nebil 20.12.2026).
 after_malik = story(23300, -1100, 150, (500, 1400, 400), [
-    ("Malik", "Siktir git! Hiçbir şey bilmiyorum!", 0.6, 2.5),
-    ("Malik", "Ben sadece paketi taşıdım! Paket... paket kendi yürüdü be!", 0.4, 3.5),
-    ("Malik", "Tamam! TAMAM! Helios! Bir saat önce aldılar! Sibirya... yeraltında bir kriyo tesisi... Yemin ederim bu kadar!", 0.4, 5.0),
     ("Valkyrie", "Susturucu modülü arızalı.", 1.5, 3.0)],
     "AfterMalik", wait_for=malik)
 
@@ -70,8 +67,10 @@ w.set_editor_property("mode", unreal.AegisWeaponPickupMode.AFTER_BOSS)
 w.set_editor_property("reward_boss", malik)
 tag(w, "Ch1_Weapon_Breacher_FromMalik")
 
-# GDD §7.1 "Bölüm geçiş ara sahnesi": the evac helicopter (MH-6, Fab, Hephaestus Studio) lands on the helipad, Emre jumps
-# out and reports, Vural on the radio, cut to Vural's message, then the chapter report (AAegisHelipadScene, Nebil 20.12.2026).
+# GDD §7.1 "Bölüm geçiş ara sahnesi": the evac helicopter (MH-6, Fab, Hephaestus Studio) lands on the helipad with Emre
+# seated in it. When the player walks up to it the cutscene starts: take-off, Emre and Vural talk during the flight, cut to
+# Vural's message, then the chapter report (AAegisHelipadScene, Nebil 22.12.2026). Run Tools/Content/setup_heli_ride.py after
+# this script: people, seats, camera shots and the rotor sound of the ride.
 DA_PATH = "/Game/Aegis/Data/Story/DA_HelipadScene_Ch1"
 if unreal.EditorAssetLibrary.does_asset_exist(DA_PATH):
     da = unreal.load_asset(DA_PATH)
@@ -85,11 +84,7 @@ da.set_editor_property("body_mesh", unreal.load_asset(MH6 + "SM_MH6_Body"))
 da.set_editor_property("main_rotor_mesh", unreal.load_asset(MH6 + "SM_MH6_MainRotor"))
 da.set_editor_property("rotor_hub_mesh", unreal.load_asset(MH6 + "SM_MH6_RotorHub"))
 da.set_editor_property("tail_rotor_mesh", unreal.load_asset(MH6 + "SM_MH6_TailRotor"))
-da.set_editor_property("emre_class", unreal.load_asset("/Game/Aegis/Characters/Companions/Emre/BP_Emre").generated_class())
-da.set_editor_property("slip_montage", unreal.load_asset("/Game/Aegis/Characters/Enemies/Support/Tripo/AM_Support_GloryHit_Back_Tripo"))
 # The scene actor faces +Y (nose north): the open right-hand cabin faces the jetty the player comes from (-X).
-da.set_editor_property("door_offset", unreal.Vector(30, 110, 120))
-da.set_editor_property("jump_velocity", unreal.Vector(0, 420, 250))
 da.set_editor_property("approach_offset", unreal.Vector(2500, -5000, 2600))   # over the sea, ahead-left of the jetty
 lines = []
 for (sp, text, delay, dur) in [

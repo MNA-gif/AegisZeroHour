@@ -105,6 +105,13 @@ def scenario(c):
     bench.open_menu(c.pawn)
     yield
     check("Workbench: menu open pauses the game", bench.is_menu_open() and unreal.GameplayStatics.is_game_paused(c.world), "open %s paused %s" % (bench.is_menu_open(), unreal.GameplayStatics.is_game_paused(c.world)))
+    cards = unreal.load_asset("/Game/Aegis/UI/DA_HUD").get_editor_property("workbench_cards")
+    ids = [str(bench.get_tab_id(i)) for i in range(bench.get_tab_count())]
+    no_art = [i for i in ids if i not in [str(k) for k in cards.keys()] or not cards[i].get_editor_property("art")]
+    models = {i: unreal.load_asset("/Game/Aegis/Data/Weapons/DA_Weapon_" + i).get_editor_property("view_mesh").get_name() for i in ids if i != "Armor"}
+    check("Workbench: every tab has its picture, every weapon its own model", not no_art and len(set(models.values())) == len(models), "no art %s, models %s" % (no_art, models))
+    check("Workbench: only found weapons have a slot number", [bench.get_tab_slot(i) > 0 for i in range(6)].count(True) == c.inv.get_weapon_count() and bench.get_tab_slot(ids.index("Wraith")) == 1,
+          "slots %s, weapons %d" % ([bench.get_tab_slot(i) for i in range(6)], c.inv.get_weapon_count()))
     bench.move_tab(1)
     check("Workbench: next tab is Breacher", str(bench.get_tab_name(bench.get_tab())) == "BREACHER", "%s" % bench.get_tab_name(bench.get_tab()))
     m.reset_mods()

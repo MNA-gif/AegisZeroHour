@@ -65,12 +65,14 @@ void AAegisMenuPlayerController::BeginPlay()
 
 	UAegisFrontEndSubsystem* FE = UAegisFrontEndSubsystem::Get(this);
 	const bool bSkipTitle = FE && FE->HasSeenTitle();
+	const bool bCredits = FE && FE->TakeCredits();
 
 	if (GEngine && GEngine->GameViewport)
 	{
 		SAssignNew(Menu, SAegisFrontEnd)
 			.Owner(this)
 			.SkipTitle(bSkipTitle)
+			.Credits(bCredits)
 			.OnScreenChanged(FOnAegisMenuScreen::CreateUObject(this, &AAegisMenuPlayerController::HandleScreenChanged));
 		GEngine->GameViewport->AddViewportWidgetContent(Menu.ToSharedRef(), 10);
 

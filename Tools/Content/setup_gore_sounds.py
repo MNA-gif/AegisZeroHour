@@ -94,7 +94,7 @@ def run():
     ns = {}
     exec(open(os.path.join(SRC, "..", "..", "fp_glory_moves.py"), encoding="utf-8").read(), ns)
     rig = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
-    rig.set_editor_property("glory_kills", ns["build"](ns["sounds"]()))
+    rig.set_editor_property("glory_kills", ns["build_all"](ns["sounds"]()))
     rig.set_editor_property("takedowns", ns["build_takedowns"](ns["sounds"]()))
     EAL.save_loaded_asset(rig)
     print("MODIFIED:", da.get_name(), rig.get_name())

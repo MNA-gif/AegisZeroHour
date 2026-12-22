@@ -188,6 +188,7 @@ void AAegisEnemyBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Source->BondTargets.Remove(this);
 	}
 	BondSource.Reset();
+	if (HeadActor) { HeadActor->Destroy(); HeadActor = nullptr; }
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -230,6 +231,31 @@ void AAegisEnemyBase::InitCharacterMesh()
 	{
 		OverlayMaterial = UMaterialInstanceDynamic::Create(EnemyData->StateOverlayMaterial, this);
 	}
+	SpawnHeadActor();
+}
+
+void AAegisEnemyBase::SpawnHeadActor()
+{
+	if (HeadActor || !EnemyData->HeadActorClass || !GetMesh()->DoesSocketExist(EnemyData->HeadBone)) { return; }
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	HeadActor = GetWorld()->SpawnActor<AActor>(EnemyData->HeadActorClass, GetActorTransform(), Params);
+	if (!HeadActor) { return; }
+	HeadActor->SetActorEnableCollision(false);   // the Head volume takes the hits
+	HeadActor->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, EnemyData->HeadBone);
+	HeadActor->SetActorRelativeTransform(EnemyData->HeadActorTransform);
+	TInlineComponentArray<UPrimitiveComponent*> Parts(HeadActor);
+	for (UPrimitiveComponent* P : Parts) { P->SetReceivesDecals(false); P->SetCanEverAffectNavigation(false); }
+}
+
+void AAegisEnemyBase::PlayFaceAnim(UAnimSequenceBase* Anim)
+{
+	USkeletalMeshComponent* Face = HeadActor ? HeadActor->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	if (!Face) { return; }
+	if (Anim) { Face->PlayAnimation(Anim, false); }
+	else { Face->Stop(); Face->SetAnimation(nullptr); }
 }
 
 void AAegisEnemyBase::UpdateActionMontage()
@@ -370,6 +396,11 @@ float AAegisEnemyBase::GetArmor() const
 	return AbilitySystem->GetNumericAttribute(UAegisAttributeSet_Vitals::GetArmorAttribute());
 }
 
+bool AAegisEnemyBase::TryPreventDeath(const FAegisDamageResult& Result)
+{
+	return !bDead && BossComp && BossComp->BeginDying(Result.Instigator);
+}
+
 void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 {
 	if (bDead)
@@ -403,7 +434,7 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 		SpawnArmorChips(Where, Dir, EnemyData->ArmorChipsPerHit);
 		if (EnemyData->bPlatesFollowArmor) { SyncPlatesToArmor(); }
 	}
-	if (!Result.bKilled)
+	if (!Result.bKilled && !(BossComp && BossComp->IsDying()))
 	{
 		ApplyHitReaction(Result);
 	}
@@ -415,7 +446,7 @@ void AAegisEnemyBase::HandleDamageResult(const FAegisDamageResult& Result)
 	}
 
 	// GDD §4.8: below 20 % health (35 % while the player is in Overdrive) -> glory stagger.
-	if (!bGloryStaggered && CombatTuning && EnemyData && EnemyData->bCanBeGloryKilled)
+	if (!bGloryStaggered && CombatTuning && EnemyData && EnemyData->bCanBeGloryKilled && !(BossComp && BossComp->IsDying()))
 	{
 		const UAbilitySystemComponent* InstigatorASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Result.Instigator);
 		const bool bOverdrive = InstigatorASC && InstigatorASC->HasMatchingGameplayTag(AegisTags::State_Overdrive_Active);
@@ -1093,6 +1124,7 @@ bool AAegisEnemyBase::SeverLimb(FName Bone, FVector Dir, float SpeedScale)
 	const FTransform BoneTransform = SkelMesh->GetSocketTransform(Limb, RTS_World);
 	SkelMesh->HideBoneByName(Limb, PBO_Term);
 	if (BloodShell) { BloodShell->HideBoneByName(Limb, PBO_Term); }
+	if (HeadActor && Limb == EnemyData->HeadBone) { HeadActor->SetActorHiddenInGame(true); }
 	DetachedLimbs.Add(Limb);
 	Dir = Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal();
 	FActorSpawnParameters Params;
@@ -1280,6 +1312,39 @@ bool AAegisEnemyBase::FallInExecution(bool bOnFace, float TimeToFloor)
 	ReactEndTime = LocalTime + 30.0;   // it stays down until it is dead
 	bDownInExecution = true;
 	return true;
+}
+
+void AAegisEnemyBase::FallDying(float TimeToFloor, float BodyBloodAmount, float WoundBlood)
+{
+	if (!FallInExecution(false, TimeToFloor)) { return; }
+	ReactEndTime = LocalTime + 3600.0;   // the scene decides when it ends
+	if (VoiceAudio) { VoiceAudio->Stop(); }
+	StopHitReact();
+	// The player comes to stand right over him: nothing of him may push the player away.
+	for (UPrimitiveComponent* C : TInlineComponentArray<UPrimitiveComponent*>(this)) { C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); }
+	if (const UAegisGoreSettings* GS = EnemyData->Gore.Get())
+	{
+		AddBodyBlood(BodyBloodAmount);
+		SpawnWoundFX(GetMesh()->GetBoneLocation(TEXT("spine_03")), GetActorForwardVector(), WoundBlood);
+		if (GS->PoolDelay > 0.f && IsGoreAllowed()) { BleedOut(EnemyData->BloodScale * 0.65f, 0); }
+	}
+}
+
+void AAegisEnemyBase::PlayDyingLoop(UAnimMontage* Montage)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!bDead && Montage && Anim) { Anim->Montage_Play(Montage); }
+}
+
+void AAegisEnemyBase::FinishDying(AActor* Killer, const FVector& Dir)
+{
+	if (bDead) { return; }
+	if (!Dir.IsNearlyZero())
+	{
+		SetRagdollDirection(Dir);
+		BurstHead(Dir);
+	}
+	Die(Killer, EAegisKillType::Normal, !Dir.IsNearlyZero());
 }
 
 void AAegisEnemyBase::AbortGloryKill()
@@ -1975,6 +2040,7 @@ bool AAegisEnemyBase::Revive(float HealthFraction)
 			if (BloodShell) { BloodShell->UnHideBoneByName(Bone); }
 		}
 		DetachedLimbs.Reset();
+		if (HeadActor) { HeadActor->SetActorHiddenInGame(false); }
 	}
 	else
 	{
@@ -2279,6 +2345,7 @@ void AAegisEnemyBase::BurstHead(FVector Dir)
 	const FTransform T = SkelMesh->GetSocketTransform(Limb, RTS_World);
 	SkelMesh->HideBoneByName(Limb, PBO_Term);
 	if (BloodShell) { BloodShell->HideBoneByName(Limb, PBO_Term); }
+	if (HeadActor) { HeadActor->SetActorHiddenInGame(true); }
 	DetachedLimbs.Add(Limb);
 	LastGib = nullptr;
 	DressCut(Limb, T, Dir, nullptr);
@@ -2822,6 +2889,18 @@ void AAegisEnemyBase::ApplyHitReaction(const FAegisDamageResult& /*Result*/)
 }
 
 // ---------------------------------------------------------------- Tick / look
+
+void AAegisEnemyBase::SetStandby(bool bStandby)
+{
+	SetActorHiddenInGame(bStandby);
+	SetActorEnableCollision(!bStandby);
+	SetActorTickEnabled(!bStandby);
+	SetCinematicHold(bStandby);
+	GetCharacterMovement()->GravityScale = bStandby ? 0.f : 1.f;
+	TInlineComponentArray<UActorComponent*> All(this);
+	for (UActorComponent* C : All) { C->SetComponentTickEnabled(!bStandby && C->PrimaryComponentTick.bStartWithTickEnabled); }
+	if (!bStandby) { GetMesh()->SetComponentTickEnabled(true); GetCharacterMovement()->SetComponentTickEnabled(true); }
+}
 
 void AAegisEnemyBase::SetCinematicHold(bool bHold)
 {

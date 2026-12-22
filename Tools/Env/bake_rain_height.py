@@ -6,7 +6,8 @@ import unreal
 w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 # level: (x0, y0, pixels x, pixels y, cm per pixel, lowest z, height range); setup_air*.py needs the same numbers (MapMin, MapSize)
 AREAS = {"L_Ch1_RustyRain": ("Ch1", (-19500, -10000, 940, 350, 50, -1600, 6800)), "L_Ch2_WhiteSilence": ("Ch2", (-11000, -9000, 930, 360, 50, -3200, 7000)),
-         "L_Ch3_CrimsonTemple": ("Ch3", (-12000, -12000, 1180, 480, 50, -3200, 7000))}
+         "L_Ch3_CrimsonTemple": ("Ch3", (-12000, -12000, 1180, 480, 50, -3200, 7000)),
+         "L_Ch4_NeonAbattoir": ("Ch4", (-12000, -6000, 1120, 240, 50, -3200, 20000))}
 KEY, (X0, Y0, NX, NY, C, Z0, ZS) = AREAS[w.get_name()]
 DIR, NAME = "/Game/Aegis/Materials/Air", "T_RainHeight_" + KEY
 V, trace, CH, NO = unreal.Vector, unreal.SystemLibrary.line_trace_single, unreal.TraceTypeQuery.ECC_VISIBILITY, unreal.DrawDebugTrace.NONE
@@ -18,6 +19,7 @@ for j in range(NY):
     y = Y0 + (j + 0.5) * C
     for i in range(NX):
         x = X0 + (i + 0.5) * C
+        if KEY == "Ch4" and x > 18900: row += b"\xff\xff"; continue          # the palace stands above the clouds: no rain at all
         h = trace(w, V(x, y, 5000), V(x, y, Z0), CH, False, OPEN, NO, True)
         z = h.to_tuple()[5].z if h else Z0
         row += struct.pack(">H", int(max(0, min(65535, (z - Z0) / ZS * 65535))))

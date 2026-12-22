@@ -1,0 +1,331 @@
+// AAegisStoryScene (see header).
+
+#include "Story/AegisStoryScene.h"
+
+#include "AegisPlayerCharacter.h"
+#include "AegisUI.h"
+#include "Animation/AnimSequence.h"
+#include "BrainComponent.h"
+#include "AIController.h"
+#include "Camera/CameraComponent.h"
+#include "Combat/AegisSubtitleSubsystem.h"
+#include "Companion/AegisCompanion.h"
+#include "Companion/AegisPlayerAssistComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Enemies/AegisEnemyBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Menu/AegisFrontEndSubsystem.h"
+#include "Sound/SoundBase.h"
+#include "Weapons/AegisWeaponInventoryComponent.h"
+
+namespace { float Soft(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); } }
+
+AAegisStoryScene::AAegisStoryScene()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
+	Trigger->SetupAttachment(RootComponent);
+	Trigger->SetBoxExtent(FVector(200.f));
+	Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Trigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Trigger->SetCanEverAffectNavigation(false);
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(RootComponent);
+	Camera->bConstrainAspectRatio = false;
+	auto Light = [this](const TCHAR* Name, USceneComponent* Parent)
+	{
+		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(Name);
+		L->SetupAttachment(Parent);
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(0.f);
+		L->SetCastShadows(false);
+		L->SetAttenuationRadius(1400.f);
+		return L;
+	};
+	Key = Light(TEXT("Key"), Camera);
+	Key->SetRelativeLocation(FVector(20.f, -90.f, 70.f));
+	Key->SetSourceRadius(40.f);
+	FlashLight = Light(TEXT("Flash"), RootComponent);
+	FlashLight->SetAttenuationRadius(2600.f);
+	Tags.Add(TEXT("StoryTrigger"));
+}
+
+void AAegisStoryScene::BeginPlay()
+{
+	Super::BeginPlay();
+	if (Sleeper) { Sleep(true); }
+}
+
+void AAegisStoryScene::Sleep(bool bAsleep)
+{
+	if (Sleeper) { Sleeper->SetStandby(bAsleep); }
+}
+
+void AAegisStoryScene::HoldWorld(bool bHold)
+{
+	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It) { if (*It != Sleeper) { It->SetCinematicHold(bHold); } }
+	if (AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		if (bHold)
+		{
+			P->GetCharacterMovement()->StopMovementImmediately();
+			if (UAegisWeaponInventoryComponent* Inv = P->GetWeaponInventory()) { Inv->StopFire(); }
+		}
+		if (UAegisPlayerAssistComponent* A = P->GetAssist()) { A->SetCinematicLock(bHold); if (!bHold) { A->AddInvulnerability(1.2f); } }
+	}
+	for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It)
+	{
+		if (It->IsScriptedDead()) { continue; }
+		It->SetActorHiddenInGame(bHold);
+		It->bHelpInCombat = !bHold;
+	}
+}
+
+void AAegisStoryScene::Play()
+{
+	if (bRunning || bDone || !Data || !UGameplayStatics::GetPlayerPawn(this, 0)) { return; }
+	bRunning = true;
+	Clock = -FMath::Max(Data->FadeOut, 0.01f);
+	HoldWorld(true);
+	UE_LOG(LogAegisUI, Log, TEXT("%s: story scene starts"), *GetName());
+}
+
+USceneComponent* AAegisStoryScene::Find(FName Id) const
+{
+	const TObjectPtr<USceneComponent>* C = People.Find(Id);
+	return C ? C->Get() : nullptr;
+}
+
+void AAegisStoryScene::BuildCast()
+{
+	bOnStage = true;
+	for (AActor* A : HideDuring) { if (A) { A->SetActorHiddenInGame(true); } }
+	for (const FAegisSceneActor& C : Data->Cast)
+	{
+		USceneComponent* New = nullptr;
+		if (C.Mesh)
+		{
+			USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(this);
+			M->SetSkeletalMesh(C.Mesh);
+			M->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			M->bCastDynamicShadow = true;
+			New = M;
+		}
+		else if (C.Prop)
+		{
+			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+			M->SetMobility(EComponentMobility::Movable);
+			M->SetStaticMesh(C.Prop);
+			New = M;
+		}
+		if (!New) { continue; }
+		UPrimitiveComponent* Prim = CastChecked<UPrimitiveComponent>(New);
+		Prim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Prim->SetCanEverAffectNavigation(false);
+		USceneComponent* Holder = C.HeldBy.IsNone() ? nullptr : Find(C.HeldBy);
+		New->SetupAttachment(Holder ? Holder : RootComponent.Get(), Holder ? C.Bone : NAME_None);
+		New->RegisterComponent();
+		New->SetRelativeTransform(FTransform(C.Turn, C.At, FVector(C.Scale)));
+		if (C.Mesh && !Holder)
+		{
+			// A pivot under the mesh: it moves and turns, the mesh only makes up for how its animation was recorded.
+			USceneComponent* Pivot = NewObject<USceneComponent>(this);
+			Pivot->SetupAttachment(RootComponent);
+			Pivot->RegisterComponent();
+			Pivot->SetRelativeTransform(FTransform(C.Turn, C.At));
+			New->AttachToComponent(Pivot, FAttachmentTransformRules::KeepRelativeTransform);
+			New->SetRelativeTransform(FTransform(FRotator(0.f, C.AnimYaw, 0.f), FVector::ZeroVector, FVector(C.Scale)));
+			Pivots.Add(C.Id, Pivot);
+		}
+		if (C.Material) { for (int32 i = 0; i < Prim->GetNumMaterials(); ++i) { Prim->SetMaterial(i, C.Material); } }
+		if (USkeletalMeshComponent* M = Cast<USkeletalMeshComponent>(New)) { if (C.Anim) { M->PlayAnimation(C.Anim, true); } }
+		New->SetVisibility(!C.bHidden, true);
+		People.Add(C.Id, New);
+	}
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->SetViewTarget(this); }
+	Key->SetLightColor(Data->KeyColor);
+	Key->SetIntensity(Data->KeyLight);
+}
+
+void AAegisStoryScene::DoBeat(const FAegisSceneBeat& B)
+{
+	USceneComponent* Who = Find(B.Who);
+	switch (B.Type)
+	{
+	case EAegisSceneEvent::Anim:
+		if (USkeletalMeshComponent* M = Cast<USkeletalMeshComponent>(Who)) { if (B.Anim) { M->PlayAnimation(B.Anim, B.bLoop); M->SetRelativeRotation(FRotator(0.f, B.AnimYaw, 0.f)); } }
+		break;
+	case EAegisSceneEvent::Move:
+		if (const TObjectPtr<USceneComponent>* Pivot = Pivots.Find(B.Who)) { Who = Pivot->Get(); }
+		if (Who)
+		{
+			Moves.RemoveAll([Who](const FMove& X) { return X.Who == Who; });
+			FMove& X = Moves.AddDefaulted_GetRef();
+			X.Who = Who; X.From = Who->GetRelativeLocation(); X.To = B.To; X.FromQ = Who->GetRelativeRotation().Quaternion(); X.ToQ = B.Turn.Quaternion(); X.Start = B.At; X.Seconds = B.Seconds; X.bSoft = B.bLoop;
+		}
+		break;
+	case EAegisSceneEvent::Show: if (Who) { Who->SetVisibility(true, true); } break;
+	case EAegisSceneEvent::Hide: if (Who) { Who->SetVisibility(false, true); } break;
+	case EAegisSceneEvent::Sound: if (B.Sound) { UGameplayStatics::PlaySound2D(this, B.Sound, B.Value, B.Seconds > 0.f ? B.Seconds : 1.f); } break;
+	case EAegisSceneEvent::Music:
+		if (Music) { Music->FadeOut(1.5f, 0.f); Music = nullptr; }
+		if (B.Sound) { Music = UGameplayStatics::SpawnSound2D(this, B.Sound, 1.f, 1.f, 0.f, nullptr, true); if (Music) { Music->FadeIn(FMath::Max(B.Seconds, 0.1f), B.Value); } }
+		break;
+	case EAegisSceneEvent::Flash:
+		FlashLight->SetWorldLocation(Who ? Who->Bounds.Origin + GetActorRotation().RotateVector(B.To) : GetActorTransform().TransformPosition(B.To));
+		FlashLight->SetLightColor(B.Color);
+		FlashLeft = FlashFor = FMath::Max(B.Seconds, 0.05f);
+		FlashPower = B.Value;
+		break;
+	case EAegisSceneEvent::Shake: Shake = FMath::Max(Shake, B.Value); break;
+	}
+}
+
+void AAegisStoryScene::PlaceCamera(float Dt)
+{
+	if (Data->Shots.Num() == 0) { return; }
+	int32 i = 0;
+	while (Data->Shots.IsValidIndex(i + 1) && Clock >= Data->Shots[i + 1].At) { ++i; }
+	const FAegisSceneShot& S = Data->Shots[i];
+	const float Until = Data->Shots.IsValidIndex(i + 1) ? Data->Shots[i + 1].At : Data->End;
+	const float K = Soft((Clock - S.At) / FMath::Max(Until - S.At, 0.1f));
+	Shake = FMath::FInterpTo(Shake, 0.f, Dt, 4.f);
+	const float U = S.Unrest;
+	const FVector Hand(U * FMath::Sin(Clock * 1.7f), U * FMath::Sin(Clock * 1.31f + 2.f), U * FMath::Sin(Clock * 2.3f + 1.f));
+	const FVector Jolt(Shake * FMath::Sin(Clock * 47.f), Shake * FMath::Sin(Clock * 39.f + 1.f), Shake * FMath::Sin(Clock * 53.f + 2.f));
+	const FVector At = FMath::Lerp(S.From, S.To, K) + Hand + Jolt, Look = FMath::Lerp(S.LookFrom, S.LookTo, K) + Hand * 0.6f;
+	Camera->SetRelativeLocationAndRotation(At, (Look - At).Rotation());
+	Camera->SetFieldOfView(S.Fov);
+	FPostProcessSettings& P = Camera->PostProcessSettings;
+	P.bOverride_DepthOfFieldFstop = P.bOverride_DepthOfFieldFocalDistance = P.bOverride_DepthOfFieldSensorWidth = true;
+	P.DepthOfFieldSensorWidth = 24.f;
+	P.DepthOfFieldFstop = S.Fstop > 0.f ? S.Fstop : 32.f;
+	// The exposure is manual and counts the aperture (level: f/4, ISO 100): the film speed takes it back, every shot is as bright as the level.
+	P.bOverride_CameraISO = true;
+	P.CameraISO = 100.f * FMath::Square(P.DepthOfFieldFstop / 4.f);
+	P.DepthOfFieldFocalDistance = S.Fstop > 0.f ? FVector::Dist(At, Look) : 0.f;
+	P.bOverride_MotionBlurAmount = true;
+	P.MotionBlurAmount = 0.15f;
+}
+
+void AAegisStoryScene::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Data || bDone) { return; }
+	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!P) { return; }
+	if (!bRunning)
+	{
+		const FVector Local = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+		if (SeenBeyond > 0.f && SeenCheck > 0.f)
+		{
+			SeenCheck -= DeltaSeconds;
+			if (SeenCheck <= 0.f && Local.X > SeenBeyond)
+			{
+				// Loaded behind it: what it changed stays changed.
+				bDone = true;
+				if (Sleeper) { Sleeper->Destroy(); }
+				for (AActor* A : HideAfter) { if (A) { A->SetActorHiddenInGame(true); } }
+				if (bEmreDies) { for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { It->ScriptedDeath(); } P->EndOverdrive(); }
+				return;
+			}
+		}
+		const FVector D = (Trigger->GetComponentTransform().InverseTransformPosition(P->GetActorLocation())).GetAbs(), E = Trigger->GetUnscaledBoxExtent();
+		bInside = D.X <= E.X && D.Y <= E.Y && D.Z <= E.Z;
+		if (WaitForDead || Waited > 0.f)
+		{
+			// The body may be gone from the level by now.
+			if (IsValid(WaitForDead) && !WaitForDead->IsDead()) { return; }
+			Waited += DeltaSeconds;
+			if (Waited < WaitAfter) { return; }
+		}
+		if (bInside && !P->IsDead() && P->GetCharacterMovement()->IsMovingOnGround()) { Play(); }
+		return;
+	}
+	Clock += DeltaSeconds;
+	if (Clock < 0.f) { return; }
+	if (!bOnStage) { BuildCast(); }
+	while (Data->Beats.IsValidIndex(NextBeat) && Clock >= Data->Beats[NextBeat].At) { DoBeat(Data->Beats[NextBeat++]); }
+	for (const FMove& M : Moves)
+	{
+		if (USceneComponent* C = M.Who.Get())
+		{
+			const float K = M.Seconds <= 0.f ? 1.f : M.bSoft ? Soft((Clock - M.Start) / M.Seconds) : FMath::Clamp((Clock - M.Start) / M.Seconds, 0.f, 1.f);
+			C->SetRelativeLocationAndRotation(FMath::Lerp(M.From, M.To, K), FQuat::Slerp(M.FromQ, M.ToQ, K));
+		}
+	}
+	while (Data->Lines.IsValidIndex(NextLine) && Clock >= Data->Lines[NextLine].At)
+	{
+		const FAegisSceneLine& L = Data->Lines[NextLine++];
+		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->Push(L.Speaker, L.Text, L.Duration); }
+	}
+	FlashLeft = FMath::Max(0.f, FlashLeft - DeltaSeconds);
+	FlashLight->SetIntensity(FlashPower * FMath::Square(FlashLeft / FlashFor));
+	PlaceCamera(DeltaSeconds);
+	if (Clock >= Data->End) { Finish(); }
+}
+
+void AAegisStoryScene::Finish()
+{
+	bDone = true;
+	bRunning = false;
+	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	UE_LOG(LogAegisUI, Log, TEXT("%s: story scene done"), *GetName());
+	if (bCredits)
+	{
+		// The picture stays black; the credits run in the menu level.
+		bRunning = true;
+		if (Music) { Music->FadeOut(0.5f, 0.f); }
+		if (UAegisFrontEndSubsystem* FE = UAegisFrontEndSubsystem::Get(this)) { FE->FinishGame(); }
+		return;
+	}
+	for (const TPair<FName, TObjectPtr<USceneComponent>>& C : People) { if (C.Value) { C.Value->DestroyComponent(); } }
+	People.Empty();
+	for (const TPair<FName, TObjectPtr<USceneComponent>>& C : Pivots) { if (C.Value) { C.Value->DestroyComponent(); } }
+	Pivots.Empty();
+	Key->SetIntensity(0.f);
+	FlashLight->SetIntensity(0.f);
+	if (Music) { Music->FadeOut(3.f, 0.f); Music = nullptr; }
+	for (AActor* A : HideDuring) { if (A) { A->SetActorHiddenInGame(false); } }
+	for (AActor* A : HideAfter) { if (A) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); } }
+	if (P && bMovePlayer)
+	{
+		P->TeleportTo(GetActorTransform().TransformPosition(PlayerAfter), FRotator(0.f, GetActorRotation().Yaw + PlayerYaw, 0.f), false, true);
+		if (AController* C = P->GetController()) { C->SetControlRotation(FRotator(0.f, GetActorRotation().Yaw + PlayerYaw, 0.f)); }
+	}
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->SetViewTarget(P); }
+	HoldWorld(false);
+	if (bEmreDies) { for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { It->ScriptedDeath(); } }
+	if (Sleeper)
+	{
+		Sleep(false);
+		Sleeper->Alert(P);
+	}
+}
+
+float AAegisStoryScene::GetBlack() const
+{
+	if (!Data || !bRunning) { return 0.f; }
+	if (bDone) { return 1.f; }
+	if (Clock < 0.f) { return 1.f - FMath::Clamp(-Clock / FMath::Max(Data->FadeOut, 0.01f), 0.f, 1.f); }
+	const float In = Data->FadeIn > 0.f ? 1.f - FMath::Clamp(Clock / Data->FadeIn, 0.f, 1.f) : 0.f;
+	return FMath::Max(In, Data->EndFade > 0.f ? 1.f - FMath::Clamp((Data->End - Clock) / Data->EndFade, 0.f, 1.f) : 0.f);
+}
+
+const AAegisStoryScene* AAegisStoryScene::FindActive(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) { return nullptr; }
+	for (TActorIterator<AAegisStoryScene> It(World); It; ++It) { if (It->bRunning) { return *It; } }
+	return nullptr;
+}

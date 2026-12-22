@@ -1,21 +1,23 @@
-// GDD §7.1 Chapter 1 · "Bölüm geçiş ara sahnesi (17:30-18:00)": the Aegis evac helicopter lands on the helipad, Emre jumps
-// out, slips, gets up and reports; Vural on the radio; cut to Vural's dark office ("Yemi yuttular.") and the chapter report.
-// All numbers and assets of the scene (AAegisHelipadScene) live here. Values: DA_HelipadScene_Ch1.
-// Not in GDD (Nebil 20.12.2026): helicopter model MH-6 (Fab, Hephaestus Studio, Standard License); the scene is playable
-// (GDD §7.0: the camera is never taken away, the player keeps walking).
+// GDD §7.1 Chapter 1 · "Bölüm geçiş ara sahnesi (17:30-18:00)": the Aegis evac helicopter lands on the helipad with Emre in the
+// cabin. The player walks up to it and the cutscene starts: take-off, then Emre's report and Vural on the radio during the ride
+// (Nebil 22.12.2026; before, Emre jumped out and walked to the player); cut to Vural's dark office ("Yemi yuttular.") and the
+// chapter report. All numbers and assets of the scene (AAegisHelipadScene) live here. Values: DA_HelipadScene_Ch1.
+// Helicopter model MH-6 (Fab, Hephaestus Studio, Standard License).
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Data/AegisHeliCabin.h"
 #include "Interaction/AegisStoryTrigger.h"
 #include "AegisHelipadSceneData.generated.h"
 
 class UStaticMesh;
 class USoundBase;
 class USoundAttenuation;
-class UAnimMontage;
-class AAegisCompanion;
+class USkeletalMesh;
+class UAnimSequence;
+class UMaterialInterface;
 
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisHelipadSceneData : public UDataAsset
@@ -53,23 +55,56 @@ public:
 	/** Small bob while hovering and sitting on the pad with the rotors on. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight", meta = (Units = "cm")) float HoverBob = 12.f;
 
-	// ---------- Emre ----------
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre") TSubclassOf<AAegisCompanion> EmreClass;
-	/** Where he stands in the open cabin before the jump (scene actor space, from the landing spot). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (Units = "cm")) FVector DoorOffset = FVector(40.f, -170.f, 140.f);
-	/** Seconds on the pad before he jumps. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (ClampMin = "0", Units = "s")) float JumpDelay = 0.8f;
-	/** Jump speed out of the door (scene actor space). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (Units = "cm/s")) FVector JumpVelocity = FVector(0.f, -380.f, 260.f);
-	/** The slip on the wet pad (GDD: "yağmurda kayar, toparlanır"). Empty = a short stop instead. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre") TObjectPtr<UAnimMontage> SlipMontage;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (ClampMin = "0", Units = "s")) float SlipTime = 1.2f;
-	/** He walks up to this distance in front of the player and faces him. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (ClampMin = "50", Units = "cm")) float MeetDistance = 230.f;
-	/** He stops this far off the player's line of sight, never in front of the gun (GDD §4.13 [YASAK]). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (ClampMin = "0", ClampMax = "90", Units = "deg")) float MeetSideAngle = 40.f;
-	/** The lines start when he is there, or after this long at the latest. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Emre", meta = (ClampMin = "0", Units = "s")) float MeetMaxWait = 4.f;
+	// ---------- On board ----------
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<USkeletalMesh> EmreMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UAnimSequence> EmreIdle;
+	/** Played once with each of his lines, then back to the idle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UAnimSequence> EmreTalk;
+	/** The player character, seen from outside during the ride. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<USkeletalMesh> KaelenMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UAnimSequence> KaelenIdle;
+	/** Played once with each line on the radio (Vural): hand to the helmet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UAnimSequence> KaelenRadio;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<USkeletalMesh> PilotMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UAnimSequence> PilotIdle;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") TObjectPtr<UMaterialInterface> PilotMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board", meta = (ClampMin = "0.1")) float PeopleScale = 1.72f;
+	/** Seats and shots in the MH-6 (the Kestrel's are in DA_RotorWash). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "On board") FAegisHeliCabin Cabin;
+
+	// ---------- Ride ----------
+	/** The cutscene starts when the player is this close to the landed helicopter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "100", Units = "cm")) float BoardDistance = 480.f;
+	/** Fade to black before, and out of black after the first cut. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0.05", Units = "s")) float BoardFade = 0.5f;
+	/** Seen from the pad: straight up, then away over the sea. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0.5", Units = "s")) float TakeoffTime = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "cm")) float TakeoffHeight = 900.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "cm")) float TakeoffForward = 2600.f;
+	/** Way it leaves (world). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "deg")) float TakeoffYaw = 0.f;
+	/** Cruise: a straight line along the coast (world space), under the cut after the take-off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "cm")) FVector RideStart = FVector(30000.f, 13000.f, 3200.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "deg")) float RideYaw = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "cm/s")) float RideSpeed = 2600.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "deg")) float RidePitch = -4.f;
+	/** Slow swaying of the helicopter, and the small shake of the camera in it (degrees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "deg")) float RideSway = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "deg")) float RideCameraShake = 0.25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride") float RideFstop = 5.6f;
+	/** Light on the faces (cd). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0")) float RideLight = 60.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride") FLinearColor RideLightColor = FLinearColor(0.75f, 0.87f, 1.f);
+	/** City lights sweeping through the open door (cd), one every CityLightEvery seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0")) float CityLight = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride") FLinearColor CityLightColor = FLinearColor(1.f, 0.62f, 0.3f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0.2", Units = "s")) float CityLightEvery = 2.8f;
+	/** Light on the helicopter in the shots from outside (cd), and where it stands (from the helicopter, its heading; always on the camera's side). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0")) float HullLight = 9000.f;
+	/** Share of it in the shots from the pad, and in the cabin. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0")) float HullLightOnPad = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (ClampMin = "0")) float HullLightInCabin = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ride", meta = (Units = "cm")) FVector HullLightAt = FVector(700.f, -900.f, 900.f);
 
 	// ---------- Lines ----------
 	/** Emre's report and Vural on the radio (GDD §7.1). */
@@ -100,6 +135,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound") TObjectPtr<USoundAttenuation> RotorAttenuation;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0")) float RotorVolume = 0.8f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0", Units = "s")) float RotorFadeIn = 2.f;
+	/** During the ride the rotor goes to the background: level, muffling (low pass) and how long the change takes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0", ClampMax = "1")) float RotorVolumeInRide = 0.28f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "100", Units = "Hz")) float RotorLowPassInRide = 1100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0", Units = "s")) float RotorRideFade = 1.2f;
 	/** Rotor sound level once the black card is up (the office is quiet). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0", ClampMax = "1")) float RotorVolumeInCut = 0.f;
 };

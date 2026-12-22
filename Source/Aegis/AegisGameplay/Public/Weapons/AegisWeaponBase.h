@@ -113,6 +113,8 @@ public:
 
 	/** True if the magazine or the pool still has ammo for this weapon. */
 	bool HasAnyAmmo() const;
+	/** One shot of a scene (GDD §7.1): works in the middle of a reload and with an empty magazine. */
+	bool FireSceneShot();
 
 	/** One shot (all pellets). Hits are summed per target into one damage event. */
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Weapon") FAegisShotFiredSignature OnShotFired;

@@ -10,6 +10,7 @@
 
 class UStaticMesh;
 class UMaterialInterface;
+class USoundBase;
 
 /** GDD §4.12 workbench resources. */
 UENUM(BlueprintType)
@@ -80,6 +81,18 @@ public:
 	/** Overlay material on the crate (params Color, Glow). Removed when the stash is open. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look") TObjectPtr<UMaterialInterface> StashGlowMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0")) float StashGlow = 3.f;
+	/** Not in GDD (Nebil 22.12.2026): material slot of the LED strips on the crate (params Color, Glow). They show the
+	    resource colour and go out when the stash is taken. No such slot on the mesh = no LEDs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look") FName StashLedSlot = TEXT("LED");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0")) float StashLedGlow = 12.f;
+	/** The LEDs flicker out in this time after the stash is taken. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0", Units = "s")) float StashLedOffTime = 0.7f;
+	/** Brightness of the LEDs in equal steps over StashLedOffTime. StashOpenSound is built on the same steps
+	    (FLICKER in Tools/Content/make_stash_sfx.py): the crackle stops when the light does. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look") TArray<float> StashLedFlicker = { 1.f, 0.1f, 0.85f, 0.8f, 0.08f, 0.7f, 0.1f, 0.55f, 0.6f, 0.05f, 0.4f, 0.1f, 0.25f, 0.05f };
+	/** Plays at the case when it is taken: the lock, then the LEDs shorting out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Sound") TObjectPtr<USoundBase> StashOpenSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Sound", meta = (ClampMin = "0")) float StashOpenVolume = 0.8f;
 	/** Small light above a closed stash (no shadows). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0")) float StashLightIntensity = 700.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stash|Look", meta = (ClampMin = "0", Units = "cm")) float StashLightRadius = 250.f;

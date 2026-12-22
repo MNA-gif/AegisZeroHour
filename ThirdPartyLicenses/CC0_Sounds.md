@@ -56,3 +56,13 @@ Built by `Tools/Content/make_heli_loop.py` (the MP3/OGG were decoded by importin
 |---|---|---|---|---|
 | SFX_Helicopter_Rotor_Loop (used: `DA_HelipadScene_Ch1.RotorSound`) | helicopter.mp3, clip 0.2-3.6 s, end crossfaded into the start | Helicopter Sounds | aquinn | https://opengameart.org/content/helicopter-sounds |
 | SFX_Helicopter_FlyBy (not used yet) | heli.ogg, faded at both ends | Helicopter SFX | WuxiaScrub | https://opengameart.org/content/helicopter-sfx |
+
+## Stash opening sound (CC0 1.0, OpenGameArt), 22.12.2026
+
+Built by `Tools/Content/make_stash_sfx.py` from packs that were already downloaded (no new download).
+
+| Asset | Source file | Pack | Author | Page |
+|---|---|---|---|---|
+| SFX_Stash_Open (used: `DA_EconomyTuning.StashOpenSound`) | sfx100v2_lock_open_01.ogg | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
+| | fw_02.ogg | 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/25-cc0-bang-firework-sfx |
+| | noise_02.ogg | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |

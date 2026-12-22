@@ -69,3 +69,13 @@ __pycache__/
 
 # NVIDIA DLSS plugin: its licence does not allow a source repository; install with Tools/Setup/install_dlss.ps1
 Plugins/NVIDIA/
+
+# Malik's MetaHuman: the editable source and the parts the game does not use (body, clothes, control rigs). Kept on Nebil's PC.
+Content/Aegis/Characters/Bosses/Malik/MetaHuman/MHC_Malik.uasset
+Content/Aegis/Characters/Bosses/Malik/MetaHuman/Face/MHP_*.uasset
+Content/Aegis/Characters/Bosses/Malik/MetaHuman/Built/MHC_Malik/BP_MHC_Malik.uasset
+Content/Aegis/Characters/Bosses/Malik/MetaHuman/Built/MHC_Malik/Body/
+Content/Aegis/Characters/Bosses/Malik/MetaHuman/Built/MHC_Malik/Clothing/
+Content/Aegis/Characters/MetaHumanCommon/Optional/Clothing/
+Content/Aegis/Characters/MetaHumanCommon/Common/
+Content/Aegis/Characters/MetaHumanCommon/Female/

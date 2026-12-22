@@ -24,6 +24,104 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
+## 23.12.2026 · Nebil · Chapter 4 "Neon Abattoir" playable to the credits, voices of Chapters 3 and 4
+
+**Done:**
+- **Chapter 4** (`L_Ch4_NeonAbattoir`, plan in `docs/levels/Ch4_NeonAbattoir.md`): platform, lab, theatre with the twins and the ARC-9, lift, garden, gallery, Vural, throne room, Sterling in two phases, ending, credits, end menu. Chapter 5 of the plan is folded into it. Built by `Tools/Env/build_ch4_*.py`, data by `Tools/Content/setup_ch4_data.py`.
+- **Voices:** 140 new ElevenLabs recordings, all spoken lines of Chapters 3 and 4 and Emre's fight chatter (`DA_VoiceTable` 215 lines). Vural has the radio effect only on radio lines (`"radio": false` in `vo_lines.json` = face to face). Sterling's last "Sen..." has no voice on purpose. Steps without ffmpeg: `decode_mp3.ps1`, `master_vo_py.py`, `import_new_vo.py`, `make_radio_fx.py`, `make_voice_table.py`.
+- Vural's and Sterling's cutscene lines moved so that the recordings do not overlap (`build_ch4_scenes.py`).
+- The Chapter 4 test bot walks round cover to an enemy it cannot see.
+
+**Tested:** play bot on Chapter 4: deck 22 s, bridges 39 s, plant 60 s, twins 45 s, lift, garden, gallery 36 s, Vural's scene and Vural 36 s; Sterling to the end menu in the earlier `ch4end` run. Every line of the Vural, Sterling, ending and boat scenes has its recording in the table; recording lengths checked against the scene times.
+**Not tested:** the last full bot run was closed from outside during Sterling's scene, so no complete run from start to end in one go; suites `edges4` and `glory` did not run after it; the new voices have not been heard in the game or by ear; a packaged build.
+**Next:** merge with Emrecan's work of 22.12, run those suites, Nebil listens to the voices.
+**Problems:** the play bots overwrite the autosave.
+
+## 22.12.2026 (5) · Nebil · Glory kills: heavy finish + louder tearing
+
+**Done:** the end of all 15 glory kills is heavier: the pull slows down and the body trembles, then it gives way at full speed, then the view stays on the result. Only data: table `HEAVY` in `Tools/Content/fp_glory_moves.py`, `build_all()` writes it to `DA_FPRig` (0.8-1.95 s became 1.04-2.32 s, player invulnerable all the time). `DA_FeelTuning`: hit stop 0.12 -> 0.17 s, shake 1.4 -> 1.9, FOV punch 7 -> 9. New sound layer on top of the old one: `SFX_GloryHeavy_Strain / Tear / Crush / BladeRip / BoneSnap` (17 waves, `setup_glory_heavy.py`). Fixed: `setup_gore_sounds.py` would have written only 9 of the 15 moves.
+**Tested:** PIE pictures of 6 moves; `au.DumpActiveSounds` shows the new sounds in 8 moves; suites glory 106 (new check: every move has its heavy sound), gore 25, feel 11, takedown 10, fparms 27, all passed.
+**Not tested:** listening by ear (Nebil), packaged build.
+**Next:** the sounds are INTERIM (our CC0 gore mixes, pitched down, `make_glory_heavy.py`). ElevenLabs refused every run on 22.12 (server error, nothing charged); the 5 prompts wait in flow `rGHmmjS6cuh7jAgfNLe2`. When it works: save the takes under the same names in `Tools/Content/Audio/GloryHeavy`, run `setup_glory_heavy.py`.
+**Problems:** the editor is silent while its window is not in front (sound count 0): keep it in front for sound checks.
+
+## 22.12.2026 (4) · Nebil · Stash: opening sound
+
+**Done:** taking a stash plays `SFX_Stash_Open` at the case: the lock clicks, then the LEDs short out with an electric crackle. The flicker is no longer random: `StashLedFlicker` (14 steps over `StashLedOffTime`) drives the light, and the sound is built on the same steps, so the crackle drops when the light drops. Made from CC0 recordings already on disk (`Tools/Content/make_stash_sfx.py`, `setup_stash_sound.py`), full volume within 3 m, gone at 18 m (`ATT_Stash`). `DA_EconomyTuning`: `StashOpenSound`, `StashOpenVolume` 0.8.
+**Tested:** PIE on L_Ch1: `au.DumpActiveSounds` lists the sound at volume 0.8 right after opening each of the 3 stashes. Suites: economy 9 (new check: the sound is set and as long as the flicker), ch1 41, ch2 42, all passed.
+**Not tested:** listening by ear (Nebil), packaged build.
+**Next:** Nebil listens; louder / quieter = `StashOpenVolume`.
+**Problems:** changing `StashLedOffTime` or `StashLedFlicker` needs the same change in `make_stash_sfx.py`, or light and sound drift apart.
+
+## 22.12.2026 (3) · Nebil · Stash: sci-fi case with LED strips
+
+**Done:** every stash (all chapters) is `SM_StashCase` instead of the wooden military crate: own model, made with Geometry Script by `Tools/Content/setup_stash_case.py` (no download, about the size of the old crate, so nothing was moved). LED strips round the lid, on the lid edges, the ends and the lock ring, in the resource colour (blue Nano-Alloy, green Bio-Polymer), with a slow band of light running along them. Taking the stash makes them flicker and go out in 0.7 s; the small light above goes with them. A stash emptied before (loaded save) is dark from the start. Old behaviour removed: the glow over the whole crate (`StashGlowMaterial` is empty now).
+Numbers in `DA_EconomyTuning`: `StashLedGlow` 5, `StashLedOffTime` 0.7, `StashLedSlot`.
+**Tested:** PIE on L_Ch1, 3 stashes (1 Nano, 2 Bio): screenshots full, flickering out and empty; LED level goes 1 -> 0. Suites: economy 8 (new LED check), ch1 41, ch2 42, all passed; upgrade 17 on the second run (first run: 'Upgraded shot is deeper' failed once, 1.47 -> 1.39, the shot pitch is partly random).
+**Not tested:** Chapter 2 and 3 by eye; a packaged build.
+**Next:** a power-down / opening sound for the case (there is none yet).
+**Problems:** none known.
+
+## 22.12.2026 (2) · Nebil · End of Chapter 1: the helicopter ride as a cutscene
+
+**Done:** the MH-6 lands as before, but Emre stays seated in it. Walking up to it (5.6 m, `BoardDistance`) starts a cutscene: take-off, Emre's and Vural's lines in flight over the city with four camera shots, then Vural's message and the report as before. Old behaviour removed: Emre jumping out, slipping and walking to the player. Space / Enter / gamepad A skips a line. The rotor goes from 0.80 to 0.22 volume with a low pass once in the cabin. No rain inside the cabin (`UAegisAirComponent::SetIndoors`). The MH-6 windows are clear glass now (they were opaque black).
+Everything is in `DA_HelipadScene_Ch1` (seats and shots per helicopter: `FAegisHeliCabin`; for the Kestrel in `DA_RotorWash`). Seated animations, seats, shots and glass: `Tools/Content/setup_heli_ride.py`, run it after `place_ch1_story.py`. The MH-6 meshes are not in git: whoever has them runs the script once with `HELI_STEPS=("data",)` for the glass.
+**Tested:** PIE on L_Ch1, walked to the helicopter with the move input, 20 screenshots of the scene with the MH-6 and 20 with the Kestrel; Space skips Emre's line and then Vural's; rotor volume read from the audio engine. Suites: ch1story 11, voice 13, bossdeath 10, air 9, hud 20, emre 29, all passed.
+**Not tested:** listening to the mix; a packaged build; the gamepad and Enter for skipping.
+**Next:** Nebil watches the scene.
+**Problems:** Emre and Kaelen have no face bones, so their lips do not move.
+
+## 22.12.2026 · Nebil · New workbench screen, every weapon its own model in hand
+
+**Done:** the Wraith and the Kodiak were the same rifle in hand, the Breacher and the ARC-9 the same shotgun. Wraith, Breacher, Kodiak and Vektor now use Emrecan's Tripo models (`SM_<Name>_View`, turned and scaled copies of `SM_Wpn_<Name>`), with hands, muzzle and sights set for each. The glass of the Wraith's holo sight is cut open. Script: `Tools/Content/setup_weapon_models.py`; run its "data" step after `tune_weapon_feel.py` or `setup_fp_arms.py`.
+The workbench screen is new (`AegisHUDWorkbench.cpp`, colours and fonts of the main menu): weapon cards with side illustrations, the open weapon large with its type, mods as cards, stats with the selected mod. Weapons not found yet are grey shapes. Same keys. Pictures: `Tools/Content/make_weapon_art.ps1` (from the models), `setup_workbench_ui.py` (import, `DA_HUD` > Workbench Cards).
+**Tested:** mods 24, upgrade 17, fparms 27, weapons 24, breacher 38, arsenal 17, feel 11, hud 20, glory 105, all passed; hip view of the 4 weapons and 5 bench pages looked at in PIE (Ch1).
+**Not tested:** the packaged game, screens that are not 16:9, frame time with the new models (59k triangles each).
+**Next:** a model of its own for the ARC-9.
+**Problems:** the ARC-9 has no model yet: it keeps the shotgun, its picture is tinted blue. The Kodiak's scope is solid, so aiming looks over it, not through it.
+
+## 22.12.2026 · Nebil · Malik has a real face: MetaHuman head, moving mouth
+
+**Done:** Malik's Tripo head (814 triangles, no face bones) is replaced by a MetaHuman head, in the fight and in the death scene. `SK_Boss_Malik_Headless` is his old body without the head; `BP_Malik_Head` (face, grey beard, mustache, brows, stubble) hangs on the head bone. New on every enemy: `DA_Enemy_*` > Head Actor Class / Head Actor Transform. The mouth and the expression follow the 3 recordings (`A_Malik_Face_01..03`, made from the sound by the MetaHuman plugin; one per line in `DA_Boss_Malik`). The head shot removes the new head too.
+Script: `Tools/Content/setup_malik_head.py` (faces, Blueprint, data). By hand in the asset: `ABP_Malik_Face_PostProcess` is Epic's face post process without the pose copy from the body, plus 2 Transform Bone nodes that fold away the MetaHuman's chest.
+New recording for a line = run the script with `MALIK_HEAD_STEPS = ("face", "data")`.
+**Tested:** on engine 5.8.4: bossdeath 10, bosses 24 (2 of 3 runs, see Problems), bossintro 10, gore 25, ragdoll 12, gpu 5 (DLSS), voice 13, ch1story 10, ch1 41; every shot of the scene looked at in PIE.
+**Not tested:** lip sync by eye and ear at normal speed; the packaged game; a teammate's PC without the MetaHuman plugin; frame time next to the old head.
+**Next:** play the scene once and judge the lip sync.
+**Problems:** in 1 of 3 runs `bosses` failed "Weak window opens after the hook": the hook never started. The face has no blood on it, only the body.
+
+## 22.12.2026 · Nebil · Malik's death is a scene: he speaks dying on the ground, then the shot to the head
+
+**Done:** a lethal hit no longer kills Malik. He falls on his back, wounded and moving (`A_Malik_Dying`, his own loop), and says his 3 lines with one camera shot each. After the last line the view goes back to Kaelen next to him: the player pulls the trigger (or it fires by itself after 6 s) and his head bursts. Space skips a line. Code `AAegisBossDeath`; every number in `DA_Boss_Malik` > Death Scene (`Tools/Content/setup_boss_death.py`; run it after `setup_glory_falls.py`). `aegis.Boss.DeathScene 0` turns it off. His 3 lines left the `Ch1_Story_AfterMalik` trigger.
+His voice is the old recording processed on the PC (`make_dying_vo.py`): slower, half whisper, trembling, breaths in the pauses, fading out.
+**Tested:** `bossdeath` 10/10 (also with the new voice), ch1story 10, bosses 24, bossintro 10, ch1 41, voice 13, gore 25, ragdoll 12, all passed; every shot looked at in PIE.
+**Not tested:** the voice by ear; gamepad; the packaged game.
+**Next:** listen to the voice. If the 3 ElevenLabs takes arrive (flow `hgxqEpX46J3v00HM8Pyt`, started once, still "pending"), they can replace it.
+**Problems:** the Tripo model has no face bones, so his mouth does not move (solved by the entry above).
+
+## 22.12.2026 · Nebil · DLSS runs for the first time (plugin 8.9.0 installed on Nebil's PC)
+
+**Done:** the DLSS plugin is installed and built on Nebil's PC (RTX 5070 Ti Laptop). `Tools/Setup/install_dlss.ps1` goes on from where a dropped download stopped (it started from zero before) and tries again by itself.
+**Tested:** build; `gpu` 5/5 with the real plugin; the log shows DLSS drawing (1375x850 -> 2061x1273 in Quality). GPU time per frame, Ch1 start, editor PIE, 2 runs in each of 2 passes: TSR 100 % 8.4 ms, DLAA 7.7, TSR 67 % 5.5, DLSS Quality 5.4, Balanced 4.9, Performance 4.9.
+**Not tested:** the settings page by hand, how the picture looks in motion, a packaged game, Ch2 and Ch3.
+**Next:** none.
+**Problems:** PIE on this PC stays at exactly 60 FPS with no limit set in the game (t.MaxFPS 0, V-Sync off); the cause is not found (perhaps the NVIDIA driver's frame limit). At the Ch1 start the game thread needs about 9 ms, more than the GPU, so DLSS alone does not raise the FPS there.
+
+---
+
+## 22.12.2026 · Nebil · Ch2 ice rocks have their mesh again, Emre's pistol restored on Nebil's PC
+
+**Done:**
+- 32 rocks in the tunnels and the turbine pit (`Ch2Art/Rocks`) had no mesh: the level was saved on a PC without Frostscape, which writes empty references into the umap. `Tools/Env/relink_ch2_rocks.py` (re-runnable) sets the mesh from the actor label. Their collision was on, although they are decoration; it is now off.
+- `SK_Pistol` (+ skeleton, physics asset) copied from the local Lyra project to `Content/Weapons/Pistol/Mesh/`. Without it Emre's weapon is invisible. `Content/Weapons/` is git-ignored: a member who does not have the file copies it from Lyra too.
+
+**Tested:** `emre` 29/29, `ch2` 42/42; in PIE the weapon component holds `SK_Pistol` on `hand_r`, visible, with its `Muzzle` socket; editor pictures of Emre and the pit rocks.
+**Not tested:** `ch2play`; the rocks seen in play.
+**Next:** none.
+**Problems:** saving L_Ch2 on a PC without Frostscape empties the 32 rocks again. Install the pack there, or run the script afterwards on a PC that has it.
+
+---
+
 ## 22.12.2026 · Karahan · Chapter 3 start was under the ground
 
 **Done:**

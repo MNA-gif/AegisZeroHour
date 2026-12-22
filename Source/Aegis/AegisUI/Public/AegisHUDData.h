@@ -8,6 +8,21 @@
 #include "Data/AegisLootTuning.h"
 #include "AegisHUDData.generated.h"
 
+/** One card of the workbench screen (GDD §4.11). */
+USTRUCT(BlueprintType)
+struct FAegisWorkbenchCard
+{
+	GENERATED_BODY()
+	/** Side view drawn as an illustration, 2:1, barrel to the right. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workbench") TObjectPtr<class UTexture2D> Art;
+	/** White shape of the same picture: weapons the player has not found yet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workbench") TObjectPtr<class UTexture2D> Shape;
+	/** What it is, e.g. "SUBMACHINE GUN". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workbench") FText TypeName;
+	/** Short name on the card, e.g. "WRAITH". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workbench") FText ShortName;
+};
+
 UCLASS(BlueprintType)
 class AEGISUI_API UAegisHUDData : public UPrimaryDataAsset
 {
@@ -34,6 +49,8 @@ public:
 	// ---------- Prompts under the crosshair (GDD §4.1 F takedown, E hold interact; GDD §4.9) ----------
 	/** {0} = the interactable's action ("Lights off"). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText InteractPromptFormat = NSLOCTEXT("Aegis", "HUDInteractPrompt", "[E] {0}");
+	/** GDD §7.1: over a dying boss; {0} = the fire key. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText BossDeathPromptFormat = NSLOCTEXT("Aegis", "HUDBossDeathPrompt", "[{0}] Bitir");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText TakedownPromptText = NSLOCTEXT("Aegis", "HUDTakedownPrompt", "[F] Takedown");
 	/** GDD §4.8: shown when a glory-staggered enemy is in reach. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prompts") FText GloryKillPromptText = NSLOCTEXT("Aegis", "HUDGloryPrompt", "[F] Glory Kill");
@@ -165,4 +182,8 @@ public:
 	/** Visor interference when the last plate breaks. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt", meta = (ClampMin = "0", Units = "s")) float VisorGlitchTime = 0.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hurt") FLinearColor VisorGlitchColor = FLinearColor(0.4f, 0.8f, 1.f, 0.3f);
+
+	// ---------- Workbench screen (GDD §4.11; Tools/Content/setup_workbench_ui.py) ----------
+	/** By tab: WeaponId or "Armor". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workbench") TMap<FName, FAegisWorkbenchCard> WorkbenchCards;
 };

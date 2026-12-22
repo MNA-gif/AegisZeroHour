@@ -159,7 +159,7 @@ Fuel fire on the water along the quay, sparks, a short straight run east with ba
 - Stand-in until Malik exists: Elite + 4 waves (as v1).
 
 ### F2 · Helipad (end) · 16:30-18:00
-At the **far end** of the pier past the boat (v1 had it behind the player). Interrogation spot against a container wall next to it; helicopter lands; level end.
+At the **far end** of the pier past the boat (v1 had it behind the player). Interrogation spot against a container wall next to it; helicopter lands with Emre in it; walking up to it starts the ride cutscene (`AAegisHelipadScene`, 22.12.2026); level end.
 
 ---
 

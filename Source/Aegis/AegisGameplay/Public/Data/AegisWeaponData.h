@@ -291,6 +291,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View")
 	FVector MuzzleOffset = FVector::ZeroVector;
 
+	/** First upgrade strip on the left side of the model (model space, cm). Zero = the share of the bounds in DA_FeelTuning. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View")
+	FVector UpgradeStripPoint = FVector::ZeroVector;
+
 	/** Not in GDD: model kick back per shot, cm, and how fast it returns (per second). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0", Units = "cm"))
 	float ViewKickBack = 2.f;

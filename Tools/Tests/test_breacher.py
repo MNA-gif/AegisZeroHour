@@ -171,8 +171,11 @@ def scenario(c):
         p = w.get_sight_in_camera()
         d = w.get_weapon_data()
         off = math.hypot(p.y, p.z)
+        # The eye (model space) must be behind the model or well above it, never inside the receiver.
+        so, box = d.get_editor_property("sight_offset"), d.get_editor_property("view_mesh").get_bounding_box()
+        clear = so.y - d.get_editor_property("aim_eye_distance") < box.min.y - 2.0 or so.z > box.max.z + 1.0
         check("%s: aiming puts the sight on the eye line, %.0f cm in front" % (name, d.get_editor_property("aim_eye_distance")),
-              w.get_aim_alpha() > 0.98 and off < 0.6 and p.x > 20.0 and d.get_editor_property("sight_offset").y < -10.0, "aim %.2f, sight %.1f cm ahead, %.2f cm off" % (w.get_aim_alpha(), p.x, off))
+              w.get_aim_alpha() > 0.98 and off < 0.6 and p.x > 20.0 and clear, "aim %.2f, sight %.1f cm ahead, %.2f cm off, eye clear of the model %s" % (w.get_aim_alpha(), p.x, off, clear))
         IS.inject_action(I + "IA_AltFire", 0.0)
         yield from wait(c, 0.4)
 

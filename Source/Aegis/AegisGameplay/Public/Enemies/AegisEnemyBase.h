@@ -76,6 +76,7 @@ public:
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
 	virtual const UAegisVitalsTuning* GetVitalsTuning() const override;
 	virtual void HandleDamageResult(const FAegisDamageResult& Result) override;
+	virtual bool TryPreventDeath(const FAegisDamageResult& Result) override;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") const UAegisEnemyData* GetEnemyData() const { return EnemyData; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") const UAegisCombatTuning* GetCombatTuning() const { return CombatTuning; }
@@ -181,6 +182,15 @@ public:
 	/** GDD §19.9: thrown to the floor by the executor, lies after TimeToFloor seconds. False without a fall animation. */
 	bool FallInExecution(bool bOnFace, float TimeToFloor);
 	bool CanFallInExecution(bool bOnFace) const;
+	/** Boss death scene (GDD §7.1): falls on the back and stays down, bleeding, until FinishDying. */
+	void FallDying(float TimeToFloor, float BodyBloodAmount, float WoundBlood);
+	void PlayDyingLoop(class UAnimMontage* Montage);
+	/** Moves the face of the detailed head (mouth of a voice line). Null = back to the resting face. */
+	void PlayFaceAnim(class UAnimSequenceBase* Anim);
+	/** The detailed head (EnemyData->HeadActorClass), null for enemies without one. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") AActor* GetHeadActor() const { return HeadActor; }
+	/** The last shot: through the head along Dir (zero = he just dies). */
+	void FinishDying(AActor* Killer, const FVector& Dir);
 	/** The head bursts into chunks and blood (point-blank Breacher, a stomp); no piece is left. */
 	void BurstHead(FVector Dir);
 	/** Where that bone is once the body stands upright in the executioner's grip (from the reference pose). */
@@ -267,6 +277,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") UAegisBossComponent* GetBoss() const { return BossComp; }
 	/** Boss intro (GDD §18.2): no AI decisions, no walking, no attacks; the animation keeps breathing. */
 	void SetCinematicHold(bool bHold);
+	/** Not there yet: invisible, no collision, does nothing until it is switched off (ambush, story scene). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void SetStandby(bool bStandby);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsCinematicHold() const { return bCinematicHold; }
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisEnemyEventSignature OnRevived;
 
@@ -462,6 +474,8 @@ private:
 	/** The blood layer is drawn by a copy of the model that follows its pose (the overlay slot stays free for the state
 	 *  glow, so a staggered enemy shows both). */
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> BloodShell;
+	UPROPERTY(Transient) TObjectPtr<AActor> HeadActor;
+	void SpawnHeadActor();
 	float BodyBlood = 0.f;
 	float BodyBloodShown = 0.f;
 	void AddBodyBlood(float Amount);
