@@ -207,14 +207,14 @@ def scenario(c):
           and str(c.inv.get_weapon_in_slot(1).get_weapon_data().get_editor_property("weapon_id")) == "Breacher",
           "count %d pool %d" % (c.inv.get_weapon_count(), c.inv.get_reserve(KIN)))
 
-    IS.inject_action(I + "IA_WeaponSlot", 2.0)
+    IS.inject_action(I + "IA_WeaponSlot", 4.0)   # 2 and 3 are the pistol and the knife (22.12.2026)
     yield
     t0 = c.now()
     switching = c.inv.is_switching()
     while c.inv.is_switching() and c.now() - t0 < 1.0:
         yield
     dt = c.now() - t0
-    check("Key 2 switches to Breacher in 0.25 s", switching and near(dt, 0.25, 0.05) and c.inv.get_current_slot() == 1 and c.wid() == "Breacher",
+    check("Key 4 switches to Breacher in 0.25 s", switching and near(dt, 0.25, 0.05) and c.inv.get_current_slot() == 1 and c.wid() == "Breacher",
           "switching=%s %.3f s slot %d %s" % (switching, dt, c.inv.get_current_slot(), c.wid()))
     yield from wait(c, 0.1)
 

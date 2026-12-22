@@ -93,7 +93,11 @@ public:
 	bool TryGloryKill();
 	/** Stock bash (F with nothing to execute). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryMelee();
+	/** Not in GDD (Emrecan 22.12.2026): a swing (or the heavy stab) of the knife in hand. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool SwingWeapon(bool bHeavy);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetMeleeHits() const { return MeleeHits; }
+	/** Swings of the knife so far (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetSwingCount() const { return SwingCount; }
 
 	/** GDD §4.9: F behind an unalerted enemy runs UGA_StealthTakedown. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryStealthTakedown();
@@ -375,7 +379,10 @@ protected:
 
 	UFUNCTION() void HandleDashStarted();
 	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* Target);
-	void DoMeleeHit();
+	void DoMeleeHit(const struct FAegisMeleeStrike& Strike, class AAegisWeaponBase* BladeWeapon);
+	bool bHeavySwing = false;
+	int32 SwingCount = 0;
+	double LastSwingTime = -100.0;
 	double MeleeReadyTime = 0.0;
 	int32 MeleeHits = 0;
 	UFUNCTION() void HandleSlideStarted();

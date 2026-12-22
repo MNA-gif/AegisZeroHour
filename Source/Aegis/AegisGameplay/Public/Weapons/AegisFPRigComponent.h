@@ -32,6 +32,11 @@ public:
 	/** ReachExtra (cm): the move's hands and weapon reach this much further forward (the player stands further back than
 	 *  the move was keyed for, e.g. behind a crouched, leaning body). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") bool PlayMove(const FAegisFPMove& Move, AActor* Target, float ReachExtra = 0.f);
+	/** A move of the weapon in hand (knife swing): it ends when the weapon is changed. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") bool PlayWeaponMove(const FAegisFPMove& Move);
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsPlayingWeaponMove() const { return bMoveActive && bWeaponMove; }
+	/** The draw animation of the weapon in hand runs. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsPlayingEquipMove() const { return EquipClock >= 0.f; }
 	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") void StopMove();
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsPlayingMove() const { return bMoveActive; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") FName GetMoveName() const { return bMoveActive ? Move.Name : NAME_None; }
@@ -112,6 +117,7 @@ private:
 	bool bFollowing = false;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Thigh;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shin;
+	float ElbowFromGrip = 0.85f;
 	void SolveArm(const FArm& Arm, const FTransform& TargetMesh, const FVector& PoleMesh, TArray<FTransform>& Local, const TArray<FTransform>& CS, float& OutError) const;
 	void ApplyCurl(const FArm& Arm, float Curl, TArray<FTransform>& Local) const;
 
@@ -168,6 +174,12 @@ private:
 	float GlideClock = 0.f;
 	float CrouchAlpha = 0.f;
 	float EquipAlpha = 1.f;
+	float SwitchAlpha = 0.f;        // 0..1 the old weapon goes down
+	// Weapon with an own draw move (pistol: racks the slide, knife: a spin).
+	float EquipClock = -1.f;
+	float EquipWeight = 1.f;
+	int32 EquipShots = 0;
+	int32 NextEquipEvent = 0;
 	FVector SpringPos = FVector::ZeroVector;
 	FVector SpringVel = FVector::ZeroVector;
 	float CamSpringPos = 0.f;
@@ -178,6 +190,12 @@ private:
 	// move state
 	FAegisFPMove Move;
 	bool bMoveActive = false;
+	bool bWeaponMove = false;
+	FVector BlendLoc = FVector::ZeroVector;
+	FRotator BlendRot = FRotator::ZeroRotator;
+	float PartSlide = 0.f;
+	int32 MagazineState = 0;
+	float MagazineFall = 0.f;
 	float MoveTime = 0.f;
 	int32 NextEvent = 0;
 	int32 EventsFired = 0;

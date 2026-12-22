@@ -1279,11 +1279,11 @@ void AAegisPlayerCharacter::Input_Reload()           { if (WeaponInventory && !I
 
 void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)
 {
-	// Key 1 = value 1 = slot index 0.
-	const int32 Slot = FMath::RoundToInt32(Value.Get<float>()) - 1;
-	if (WeaponInventory && Slot >= 0 && !IsActionLocked())
+	// Key 1 = value 1 = the first weapon, 2 = pistol, 3 = knife, 4.. = the other weapons.
+	const int32 Key = FMath::RoundToInt32(Value.Get<float>());
+	if (WeaponInventory && Key >= 1 && !IsActionLocked())
 	{
-		WeaponInventory->EquipSlot(Slot);
+		WeaponInventory->EquipKey(Key);
 	}
 }
 
@@ -1300,6 +1300,10 @@ void AAegisPlayerCharacter::Input_Execute()
 bool AAegisPlayerCharacter::TryMelee()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (const AAegisWeaponBase* Held = WeaponInventory ? WeaponInventory->GetCurrentWeapon() : nullptr; Held && Held->IsMelee())
+	{
+		return SwingWeapon(true);   // a knife has no stock
+	}
 	if (!FPRig || !FPRigData || !CombatTuning || IsActionLocked() || FPRig->IsPlayingMove() || Now < MeleeReadyTime)
 	{
 		return false;
@@ -1312,24 +1316,56 @@ bool AAegisPlayerCharacter::TryMelee()
 	return FPRig->PlayMove(FPRigData->MeleeMove, nullptr);
 }
 
+bool AAegisPlayerCharacter::SwingWeapon(bool bHeavy)
+{
+	const AAegisWeaponBase* Weapon = WeaponInventory && !WeaponInventory->IsSwitching() ? WeaponInventory->GetCurrentWeapon() : nullptr;
+	const UAegisWeaponData* W = Weapon ? Weapon->GetWeaponData() : nullptr;
+	if (!W || !Weapon->IsMelee() || !FPRig || IsActionLocked()) { return false; }
+	// A running swing may be cut short by the next one once its blow is through.
+	const float Gap = 60.f / FMath::Max(1.f, W->RPM);
+	if (FPRig->IsPlayingMove() && (!FPRig->IsPlayingWeaponMove() || FPRig->GetMoveTime() < (bHeavySwing ? W->HeavyMove.Duration * 0.8f : Gap))) { return false; }
+	const double Now = GetWorld()->GetTimeSeconds();
+	SwingCount = Now - LastSwingTime > W->ComboResetTime ? 0 : SwingCount;
+	const FAegisFPMove* Move = bHeavy ? &W->HeavyMove : (W->LightMoves.Num() > 0 ? &W->LightMoves[SwingCount % W->LightMoves.Num()] : nullptr);
+	if (!Move || !FPRig->PlayWeaponMove(*Move)) { return false; }
+	bHeavySwing = bHeavy;
+	SwingCount = bHeavy ? 0 : SwingCount + 1;
+	LastSwingTime = Now;
+	return true;
+}
+
 void AAegisPlayerCharacter::HandleRigEvent(EAegisFPEvent Event, FName /*Bone*/, float /*Strength*/, AActor* /*Target*/)
 {
-	if (Event == EAegisFPEvent::Strike && FPRigData && FPRig && FPRig->GetMoveName() == FPRigData->MeleeMove.Name)
+	if (Event != EAegisFPEvent::Strike || !FPRigData || !FPRig) { return; }
+	if (FPRig->IsPlayingWeaponMove())
 	{
-		DoMeleeHit();
+		AAegisWeaponBase* Weapon = WeaponInventory ? WeaponInventory->GetCurrentWeapon() : nullptr;
+		if (const UAegisWeaponData* W = Weapon ? Weapon->GetWeaponData() : nullptr) { DoMeleeHit(bHeavySwing ? W->HeavyStrike : W->LightStrike, Weapon); }
+	}
+	else if (const UAegisCombatTuning* T = CombatTuning; T && FPRig->GetMoveName() == FPRigData->MeleeMove.Name)
+	{
+		FAegisMeleeStrike Bash;
+		Bash.Damage = T->MeleeDamage; Bash.Range = T->MeleeRange; Bash.ConeAngle = T->MeleeConeAngle; Bash.MaxTargets = T->MeleeMaxTargets;
+		Bash.StaggerTime = T->MeleeStaggerTime; Bash.Knockback = T->MeleeKnockback; Bash.KnockUp = T->MeleeKnockUp;
+		Bash.HitStop = T->MeleeHitStop; Bash.Shake = T->MeleeShake; Bash.FovPunch = T->MeleeFovPunch;
+		Bash.HitSounds.Add(T->MeleeHitSound); Bash.WorldHitSounds.Add(T->MeleeWorldHitSound);
+		DoMeleeHit(Bash, nullptr);
 	}
 }
 
-void AAegisPlayerCharacter::DoMeleeHit()
+void AAegisPlayerCharacter::DoMeleeHit(const FAegisMeleeStrike& S, AAegisWeaponBase* BladeWeapon)
 {
-	const UAegisCombatTuning* T = CombatTuning;
-	if (!T)
+	const FAegisMeleeStrike* T = &S;
+	auto PlayOne = [this](const TArray<TObjectPtr<USoundBase>>& List, const FVector& At)
 	{
-		return;
-	}
+		if (USoundBase* Sound = List.IsEmpty() ? nullptr : List[FMath::RandHelper(List.Num())].Get())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, FRotator::ZeroRotator, 1.f, FMath::FRandRange(0.95f, 1.05f));
+		}
+	};
 	const FVector Eye = FirstPersonCamera->GetComponentLocation();
 	const FVector Fwd = GetControlRotation().Vector();
-	const float CosCone = FMath::Cos(FMath::DegreesToRadians(T->MeleeConeAngle));
+	const float CosCone = FMath::Cos(FMath::DegreesToRadians(T->ConeAngle));
 
 	// Enemies in the cone, nearest first, line of sight from the eye.
 	TArray<TPair<float, AAegisEnemyBase*>> Found;
@@ -1343,7 +1379,7 @@ void AAegisPlayerCharacter::DoMeleeHit()
 		const FVector Closest = E->GetActorLocation() + FVector(0.f, 0.f, FMath::Clamp(Eye.Z - E->GetActorLocation().Z, -60.f, 60.f));
 		const FVector To = Closest - Eye;
 		const float Dist = To.Size() - E->GetSimpleCollisionRadius();
-		if (Dist > T->MeleeRange || FVector::DotProduct(To.GetSafeNormal(), Fwd) < CosCone)
+		if (Dist > T->Range || FVector::DotProduct(To.GetSafeNormal(), Fwd) < CosCone)
 		{
 			continue;
 		}
@@ -1361,46 +1397,60 @@ void AAegisPlayerCharacter::DoMeleeHit()
 	int32 Hit = 0;
 	for (const TPair<float, AAegisEnemyBase*>& P : Found)
 	{
-		if (Hit >= T->MeleeMaxTargets)
+		if (Hit >= T->MaxTargets)
 		{
 			break;
 		}
 		AAegisEnemyBase* E = P.Value;
-		UAegisDamageLibrary::ApplyDamage(this, E, T->MeleeDamage, AegisTags::Damage_Type_Kinetic);
+		// A blade cuts where it is aimed: the limb it meets, the wound and the sound are there.
+		FVector At = E->GetActorLocation() - Fwd * E->GetSimpleCollisionRadius() * 0.7f + FVector(0.f, 0.f, FMath::Clamp(Eye.Z - 25.f - E->GetActorLocation().Z, -40.f, 45.f));
+		if (BladeWeapon)
+		{
+			FHitResult Cut;
+			FCollisionQueryParams CutParams(SCENE_QUERY_STAT(AegisMeleeCut), false, this);
+			if (GetWorld()->LineTraceSingleByChannel(Cut, Eye, Eye + Fwd * (T->Range + 60.f), ECC_Visibility, CutParams) && Cut.GetActor() == E)
+			{
+				At = Cut.ImpactPoint;
+				E->NoteBulletHit(Cut, Fwd);
+			}
+		}
+		const bool bBehind = FVector::DotProduct(E->GetActorForwardVector(), (E->GetActorLocation() - GetActorLocation()).GetSafeNormal2D()) > 0.35f;
+		UAegisDamageLibrary::ApplyDamage(this, E, T->Damage * (bBehind ? T->BackMultiplier : 1.f), AegisTags::Damage_Type_Kinetic);
+		if (T->Blood > 0.f)
+		{
+			E->SpawnWoundFX(At, (GetActorRightVector() * (SwingCount % 2 == 0 ? -0.8f : 0.8f) - Fwd * 0.5f).GetSafeNormal(), T->Blood);
+		}
 		if (!E->IsDead())
 		{
-			E->ApplyStagger(T->MeleeStaggerTime);
-			const FVector Push = FVector(Fwd.X, Fwd.Y, 0.f).GetSafeNormal() * T->MeleeKnockback + FVector::UpVector * T->MeleeKnockUp;
-			E->LaunchCharacter(Push, true, true);
+			if (T->StaggerTime > 0.f) { E->ApplyStagger(T->StaggerTime); }
+			if (T->Knockback + T->KnockUp > 0.f)
+			{
+				E->LaunchCharacter(FVector(Fwd.X, Fwd.Y, 0.f).GetSafeNormal() * T->Knockback + FVector::UpVector * T->KnockUp, true, true);
+			}
 		}
-		if (T->MeleeHitSound)
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, T->MeleeHitSound, E->GetActorLocation());
-		}
+		PlayOne(T->HitSounds, At);
 		++Hit;
 	}
 	if (Hit > 0)
 	{
 		++MeleeHits;
-		StartHitStop(T->MeleeHitStop);
-		AddCameraShake(T->MeleeShake);
-		AddFovPunch(T->MeleeFovPunch);
+		StartHitStop(T->HitStop);
+		AddCameraShake(T->Shake);
+		AddFovPunch(T->FovPunch);
 		return;
 	}
 	// Nothing alive in reach: a wall / prop gets the stock (sound + small shake).
 	FHitResult WorldHit;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AegisMeleeWorld), false, this);
-	if (GetWorld()->LineTraceSingleByChannel(WorldHit, Eye, Eye + Fwd * T->MeleeRange * 0.7f, ECC_Visibility, Q))
+	if (GetWorld()->LineTraceSingleByChannel(WorldHit, Eye, Eye + Fwd * T->Range * 0.7f, ECC_Visibility, Q))
 	{
-		if (T->MeleeWorldHitSound)
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, T->MeleeWorldHitSound, WorldHit.ImpactPoint);
-		}
-		AddCameraShake(T->MeleeShake * 0.5f);
-		AAegisBreakableProp::HitByTrace(WorldHit, 40.f, Fwd);
+		PlayOne(T->WorldHitSounds, WorldHit.ImpactPoint);
+		if (BladeWeapon) { BladeWeapon->PlayStrikeImpact(WorldHit); }
+		AddCameraShake(T->Shake * 0.5f);
+		AAegisBreakableProp::HitByTrace(WorldHit, T->PropDamage, Fwd);
 		if (UPrimitiveComponent* C = WorldHit.GetComponent(); C && C->IsSimulatingPhysics())
 		{
-			C->AddImpulseAtLocation(Fwd * T->MeleeKnockback * 20.f, WorldHit.ImpactPoint);
+			C->AddImpulseAtLocation(Fwd * FMath::Max(T->Knockback, 150.f) * 20.f, WorldHit.ImpactPoint);
 		}
 	}
 }

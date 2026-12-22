@@ -129,6 +129,12 @@ struct FAegisFPMove
 	/** 0 = wrist blade in, 1 = out. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPScalarKey> Blade;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPEventKey> Events;
+	/** Not in GDD (Emrecan 22.12.2026): moving parts of the weapon. Slide: 0 = forward, 1 = pulled back. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") TArray<FAegisFPScalarKey> Slide;
+	/** The magazine falls out at X, the left hand brings a fresh one from Y, it is seated at Z (0 = it stays in). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") FVector MagazineTimes = FVector::ZeroVector;
+	/** The weapon eases from where the move before it left it over this time (knife combos), instead of from the rest pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (ClampMin = "0", Units = "s")) float BlendIn = 0.f;
 
 	// ---- GDD §19.9: executions on the floor
 	/** 0 front, 1 back, 2 air; -1 = from the place in the list (index / 3). */
@@ -200,6 +206,9 @@ public:
 	/** Not in GDD (Karahan 21.12.2026): soft IK. Past this share of the arm's reach the hand eases toward full reach
 	 *  instead of snapping the arm straight (a nearly straight two-bone arm makes the elbow jump with every bob). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0.5", ClampMax = "1")) float SoftReachStart = 0.88f;
+	/** Not in GDD (Emrecan 22.12.2026): with a one-handed weapon the shoulders follow a thrust the arm is too short for, up to this far
+	 *  (otherwise the knife leaves the fist). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", Units = "cm")) float ShoulderFollow = 14.f;
 	/** Share of the hand's roll given to the forearm twist bones (smooth wrists). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1")) float ForearmTwistShare = 0.5f;
 	/** The support hand closes its fingers like the grip hand (mirrored), with the index finger wrapped like the middle

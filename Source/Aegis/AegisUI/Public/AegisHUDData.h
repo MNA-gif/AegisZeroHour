@@ -77,6 +77,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0.1")) float AmmoTextScale = 1.6f;
 	/** Weapon name size relative to the count. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0.1")) float AmmoNameScale = 0.6f;
+	/** Not in GDD (Emrecan 22.12.2026): the carried weapons with their keys, shown this long after a weapon change. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0", Units = "s")) float SlotListTime = 2.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0", Units = "s")) float SlotListFade = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0.1")) float SlotListScale = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo") FText ReloadingText = NSLOCTEXT("AegisHUD", "Reloading", "RELOADING");
 
 	// ---------- Health + armor plates (bottom left) ----------

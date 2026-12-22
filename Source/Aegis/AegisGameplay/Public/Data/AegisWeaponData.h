@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
+#include "Data/AegisFPRigData.h"
 #include "AegisWeaponData.generated.h"
 
 /** GDD §4.10: two shared ammo pools. */
@@ -38,7 +39,9 @@ enum class EAegisAltFire : uint8
 	/** Tap = gravity wave cone, hold = grab a physics object / enemy (Vektor, GDD §6.2). */
 	GravityWave,
 	/** Throws a singularity sphere (ARC-9, GDD §6.2). */
-	Singularity
+	Singularity,
+	/** Knife: the slow, strong stab. */
+	HeavyMelee
 };
 
 /** How the primary fire finds its targets. */
@@ -48,7 +51,36 @@ enum class EAegisWeaponKind : uint8
 	/** One trace per bullet / pellet. */
 	Hitscan,
 	/** Chain arc: the first target takes full damage, the arc jumps on (ARC-9, GDD §6.2). */
-	Arc
+	Arc,
+	/** Not in GDD (Emrecan 22.12.2026): a blade; the fire button swings it (LightMoves), no ammo. */
+	Melee
+};
+
+/** One blow in front of the player: the stock bash (from DA_CombatTuning) or a knife swing. */
+USTRUCT(BlueprintType)
+struct FAegisMeleeStrike
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float Damage = 40.f;
+	/** Multiplier for a blow from behind. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "1")) float BackMultiplier = 1.f;
+	/** From the eye to the body (cm) and the half angle of the cone. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "cm")) float Range = 190.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "1", ClampMax = "90", Units = "deg")) float ConeAngle = 35.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "1")) int32 MaxTargets = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float StaggerTime = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "cm/s")) float Knockback = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "cm/s")) float KnockUp = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float HitStop = 0.03f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float Shake = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee") float FovPunch = 0.f;
+	/** Wound size; 0 = no blood (blunt). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float Blood = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee", meta = (ClampMin = "0")) float PropDamage = 40.f;
+	/** One is picked at random. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee") TArray<TObjectPtr<USoundBase>> HitSounds;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Melee") TArray<TObjectPtr<USoundBase>> WorldHitSounds;
 };
 
 UCLASS(BlueprintType)
@@ -237,6 +269,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0"))
 	int32 ReserveMax = 180;
 
+	/** Not in GDD (Emrecan 22.12.2026): the pistol never runs out of spare magazines (it still has to be reloaded). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo")
+	bool bInfiniteReserve = false;
+
 	/** Reload time. Wraith 2.0 s comes from GDD §6.2 (Double Magazine mod text); others are "Not in GDD". */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0", Units = "s"))
 	float ReloadTime = 2.f;
@@ -328,6 +364,35 @@ public:
 	/** Pistol-size weapon: uses the rig's pistol reload. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands")
 	bool bPistolGrip = false;
+
+	// ---------- Moving parts, own moves, knife (Not in GDD, Emrecan 22.12.2026: the pistol and the knife) ----------
+
+	/** Slide of a pistol (same origin as ViewMesh): jumps back by SlideTravel with every shot, stays back on an empty magazine. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") TObjectPtr<class UStaticMesh> SlideMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") FVector SlideTravel = FVector(0.f, -3.f, 0.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0.01", Units = "s")) float SlideReturnTime = 0.07f;
+	/** Magazine (same origin): falls out and comes back in the left hand during the reload move. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") TObjectPtr<class UStaticMesh> MagazineMesh;
+
+	/** Played when the weapon comes into the hands (only its Sound events fire). No keys = the plain raise. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") FAegisFPMove EquipMove;
+	/** Own reload move instead of the rig's (normalised 0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") FAegisFPMove ReloadMove;
+
+	/** One-handed weapon: the left hand does not hold it but stays here (camera space, cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands") bool bOneHanded = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded")) FTransform LeftHandRest;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded")) float LeftHandCurl = 1.5f;
+	/** One-handed: how far the elbows follow the turn of the hand (0 = always down and out, 1 = as in the rifle grip). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands", meta = (EditCondition = "bOneHanded", ClampMin = "0", ClampMax = "1")) float ElbowFromGrip = 0.1f;
+
+	/** Kind = Melee: swings of the fire button, one after another; the next one may start RPM apart. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") TArray<FAegisFPMove> LightMoves;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisFPMove HeavyMove;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike LightStrike;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee") FAegisMeleeStrike HeavyStrike;
+	/** After this pause the combo starts again with the first swing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee", meta = (ClampMin = "0", Units = "s")) float ComboResetTime = 0.9f;
 
 	/** Niagara (Lyra): User.Trigger, User.Direction. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View")

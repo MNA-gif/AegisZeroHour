@@ -990,6 +990,14 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
 	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
 	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
+	if (Weapon->IsMelee())
+	{
+		// A blade: only the point.
+		const float R = FMath::Max(1.5f, HUDData->CrosshairThickness * S);
+		LastCrosshairGap = Gap;
+		DrawRect(HUDData->CrosshairColor, Centre.X - R, Centre.Y - R, 2.f * R, 2.f * R);
+		return;
+	}
 	const float Len = HUDData->CrosshairLength * S;
 	const float Thick = FMath::Max(1.f, HUDData->CrosshairThickness * S);
 	LastCrosshairGap = Gap;
@@ -1271,10 +1279,12 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const UAegisWeaponData* Data = Weapon->GetWeaponData();
 	const int32 Mag = Weapon->GetAmmoInMagazine();
 	const int32 Pool = Inventory->GetReserve(Data->AmmoPool);
-	const bool bLow = Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
+	const bool bBlade = Weapon->IsMelee();
+	const bool bLow = !bBlade && Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
 	// Player-facing weapon names will come from ST_UI (GDD §16.1.8); the dev id stands in until then.
 	const FString Name = Data->WeaponId.ToString().ToUpper() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
-	const FString Count = FString::Printf(TEXT("%d / %d"), Mag, Pool);
+	// A knife has no count; the pistol has spare magazines without end (infinity sign).
+	const FString Count = bBlade ? FString() : (Data->bInfiniteReserve ? FString::Printf(TEXT("%d / %c"), Mag, static_cast<TCHAR>(0x221E)) : FString::Printf(TEXT("%d / %d"), Mag, Pool));
 	LastAmmoText = Name + TEXT(" | ") + Count;
 
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
@@ -1287,6 +1297,36 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const float Y = Canvas->ClipY - D.Margin * S;
 	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
 	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
+	// The carried weapons and their keys for a moment after a change.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (ShownSlot != Inventory->GetCurrentSlot()) { SlotShownAt = ShownSlot == INDEX_NONE ? -100.0 : Now; ShownSlot = Inventory->GetCurrentSlot(); }
+	const float Age = static_cast<float>(Now - SlotShownAt);
+	if (Age < D.SlotListTime)
+	{
+		const float A = FMath::Clamp((D.SlotListTime - Age) / FMath::Max(0.01f, D.SlotListFade), 0.f, 1.f);
+		const float ListScale = Scale * D.SlotListScale;
+		float RowY = Y - H - NH - 14.f * S;
+		for (int32 Key = Inventory->GetWeaponCount() + Inventory->GetSidearmCount(); Key >= 1; --Key)
+		{
+			const int32 Slot = Inventory->KeyToSlot(Key);
+			const AAegisWeaponBase* W2 = Inventory->GetWeaponInSlot(Slot);
+			if (!W2 || !W2->GetWeaponData()) { continue; }
+			const bool bHeld = Slot == Inventory->GetCurrentSlot();
+			const FString Row = W2->GetWeaponData()->WeaponId.ToString().ToUpper();
+			const FString Cap = FString::FromInt(Key);
+			float RW = 0.f, RH = 0.f, CW = 0.f, CH = 0.f;
+			GetTextSize(Row, RW, RH, Font, ListScale);
+			GetTextSize(Cap, CW, CH, Font, ListScale);
+			RowY -= RH + 9.f * S;
+			const float Box = RH + 4.f * S;
+			FLinearColor C = bHeld ? D.TextColor : D.TextColor * 0.6f;
+			C.A = A * (bHeld ? 1.f : 0.75f);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), X - Box, RowY - 2.f * S, Box, Box);
+			if (bHeld) { DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - Box, RowY - 2.f * S + Box, Box, 2.f * S); }
+			DrawText(Cap, C, X - Box * 0.5f - CW * 0.5f, RowY, Font, ListScale);
+			DrawText(Row, C, X - Box - RW - 9.f * S, RowY, Font, ListScale);
+		}
+	}
 	// Upgrade power pips (one per active mod) left of the weapon name.
 	const int32 Power = Weapon->GetPowerLevel();
 	for (int32 i = 0; i < Power; ++i)

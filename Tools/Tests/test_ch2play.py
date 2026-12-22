@@ -309,7 +309,7 @@ def boss_fight(c, label, st):
             side[0], side[1] = -side[0], c.now()
         mag, res = ammo(c)
         if mag + res == 0:
-            for slot in range(1, 6):
+            for slot in (1, 4, 5, 6, 7, 2):   # number keys; 2 = the pistol, never out of ammo
                 IS.inject_action(I + "IA_WeaponSlot", float(slot))
                 if sum(ammo(c)) > 0:
                     break

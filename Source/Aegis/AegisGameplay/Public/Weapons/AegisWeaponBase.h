@@ -28,7 +28,7 @@ public:
 	void InitWeapon(const UAegisWeaponData* InData, UAegisWeaponInventoryComponent* InInventory);
 
 	/** Equipped weapons tick (fire rate, reload); holstered ones do not. */
-	void SetEquipped(bool bInEquipped);
+	void SetEquipped(bool bInEquipped, bool bKeepVisible = false);
 
 	void StartFire();
 	void StopFire();
@@ -58,6 +58,13 @@ public:
 	void SetProceduralOffset(const FVector& Location, const FRotator& Rotation) { ProcLocation = Location; ProcRotation = Rotation; }
 	/** Puts the view model where it belongs this frame (kick + procedural offset); the rig calls it before reading grips. */
 	void ApplyViewTransform();
+	/** Moving parts, driven by the rig after the hands are placed: slide 0..1 pulled back by a move; magazine 0 = in the weapon,
+	 *  1 = falling (Fall seconds), 2 = in the left hand (HandWorld), 3 = gone. */
+	void UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetSlideBack() const { return SlideBack; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsMelee() const;
+	/** Sparks and dust where a blade meets a wall. */
+	void PlayStrikeImpact(const FHitResult& Hit);
 	/** 0..1 progress of the running reload (0 when not reloading). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetReloadProgress() const;
 	/** Effects spawned so far (muzzle flash, tracer, impacts): for tests. */
@@ -127,12 +134,18 @@ protected:
 	void FinishReload();
 	float CurrentRPM() const;
 	float DamageFalloff(float Distance) const;
+	/** Spare rounds for this weapon (a very large number with bInfiniteReserve). */
+	int32 GetSpareAmmo() const;
 	void InitView();
 	void UpdateView(float DeltaSeconds);
 	void PlayShotEffects(const FVector& Aim, const TArray<FHitResult>& Hits, const TArray<FVector>& TraceEnds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<UStaticMeshComponent> ViewMesh;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Weapon") TObjectPtr<class UPointLightComponent> MuzzleLight;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SlidePart;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> MagazinePart;
+	UStaticMeshComponent* MakePart(UStaticMesh* Mesh);
+	float SlideBack = 0.f;
 	float Kick = 0.f;
 	// Not in GDD (Karahan 21.12.2026): recoil / bloom / sights state.
 	FRotator KickRot = FRotator::ZeroRotator;       // random model roll / yaw of the last shot

@@ -75,6 +75,8 @@ void AAegisWeaponBase::InitView()
 	}
 	ViewMesh->SetStaticMesh(Data->ViewMesh);
 	ViewMesh->SetRelativeTransform(FTransform(Data->ViewRotation, Data->ViewOffset, Data->ViewScale));
+	if (Data->SlideMesh && !SlidePart) { SlidePart = MakePart(Data->SlideMesh); }
+	if (Data->MagazineMesh && !MagazinePart) { MagazinePart = MakePart(Data->MagazineMesh); }
 	MuzzleLight->SetRelativeLocation(Data->MuzzleOffset);
 	MuzzleLight->SetLightColor(Data->MuzzleLightColor);
 	MuzzleLight->SetIntensity(Data->MuzzleLightIntensity);
@@ -89,6 +91,73 @@ void AAegisWeaponBase::InitView()
 			Camera->SetEnableFirstPersonScale(true);
 			Camera->SetFirstPersonScale(Rules->ViewModelDepthScale);
 		}
+	}
+}
+
+UStaticMeshComponent* AAegisWeaponBase::MakePart(UStaticMesh* Mesh)
+{
+	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
+	Part->SetStaticMesh(Mesh);
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Part->SetCastShadow(false);
+	Part->SetReceivesDecals(false);
+	Part->SetCanEverAffectNavigation(false);
+	Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+	Part->SetupAttachment(ViewMesh);
+	Part->RegisterComponent();
+	return Part;
+}
+
+bool AAegisWeaponBase::IsMelee() const
+{
+	return Data && Data->Kind == EAegisWeaponKind::Melee;
+}
+
+int32 AAegisWeaponBase::GetSpareAmmo() const
+{
+	if (!Data || !Inventory) { return 0; }
+	return Data->bInfiniteReserve ? MAX_int32 : Inventory->GetReserve(Data->AmmoPool);
+}
+
+void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld)
+{
+	if (!Data) { return; }
+	if (SlidePart)
+	{
+		// A shot throws it back at once, the spring brings it home; an empty magazine holds it back until a fresh one is in.
+		const bool bHeldBack = AmmoInMagazine <= 0 && (!bReloading || MagazineState != 0 || GetReloadProgress() < 0.5f);
+		SlideBack = bHeldBack ? 1.f : FMath::Max(0.f, SlideBack - DeltaSeconds / Data->SlideReturnTime);
+		SlidePart->SetRelativeLocation(Data->SlideTravel * FMath::Max(SlideBack, MoveSlide));
+	}
+	if (MagazinePart)
+	{
+		MagazinePart->SetHiddenInGame(MagazineState == 3 || ViewMesh->bHiddenInGame);
+		if (MagazineState == 2)
+		{
+			// Where the magazine sits when this hand holds it in the well, moved along with the hand.
+			MagazinePart->SetWorldTransform(Data->LeftHandMagazine.Inverse() * HandWorld);
+		}
+		else
+		{
+			const FVector Down = ViewMesh->GetComponentQuat().UnrotateVector(FVector::DownVector);
+			const FVector Out = FVector(0.f, -0.12f, -1.f).GetSafeNormal() * FMath::Min(Fall * 160.f, 14.f);   // slides out of the grip, then falls
+			MagazinePart->SetRelativeLocationAndRotation(MagazineState == 1 ? Out + Down * 490.f * FMath::Square(FMath::Max(0.f, Fall - 0.06f)) : FVector::ZeroVector,
+				MagazineState == 1 ? FRotator(0.f, 0.f, FMath::Max(0.f, Fall - 0.06f) * 160.f) : FRotator::ZeroRotator);
+		}
+	}
+}
+
+void AAegisWeaponBase::PlayStrikeImpact(const FHitResult& Hit)
+{
+	if (!Data || !Data->ImpactFX) { return; }
+	if (UNiagaraComponent* Impact = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->ImpactFX, Hit.ImpactPoint, Hit.ImpactNormal.Rotation(), FVector(1.f), true, false))
+	{
+		UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(Impact, TEXT("User.ImpactPositions"), { FVector(Hit.ImpactPoint) });
+		UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector(Impact, TEXT("User.ImpactNormals"), { FVector(Hit.ImpactNormal) });
+		Impact->SetVariableInt(TEXT("User.NumberOfHits"), 1);
+		Impact->SetVariablePosition(TEXT("User.MuzzlePosition"), GetMuzzleLocation());
+		Impact->Activate(true);
+		++EffectsSpawned;
 	}
 }
 
@@ -167,6 +236,7 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	const UAegisFeelTuning* PowerFeel = PowerOwner ? PowerOwner->GetFeelTuning() : nullptr;
 	const float KickStep = 1.f + (PowerFeel ? PowerFeel->UpgradeViewKickPerLevel * Power : 0.f);
 	Kick = FMath::Min(Kick + KickStep, 2.f * KickStep);
+	SlideBack = 1.f;
 	PlayFireSound(Power);
 	if (Data->MuzzleLightIntensity > 0.f)
 	{
@@ -420,11 +490,12 @@ void AAegisWeaponBase::SetHasSuppressor(bool bHas, bool bAttached)
 	OnSuppressorChanged.Broadcast(bSuppressorAttached);
 }
 
-void AAegisWeaponBase::SetEquipped(bool bInEquipped)
+void AAegisWeaponBase::SetEquipped(bool bInEquipped, bool bKeepVisible)
 {
 	bEquipped = bInEquipped;
 	SetActorTickEnabled(bEquipped);
-	SetActorHiddenInGame(!bEquipped);
+	SetActorHiddenInGame(!bEquipped && !bKeepVisible);
+	if (!bEquipped) { MuzzleLight->SetVisibility(false); }
 	if (!bEquipped)
 	{
 		bTriggerHeld = false;
@@ -464,7 +535,7 @@ float AAegisWeaponBase::CurrentRPM() const
 
 bool AAegisWeaponBase::HasAnyAmmo() const
 {
-	return AmmoInMagazine > 0 || (Data && Inventory && Inventory->GetReserve(Data->AmmoPool) > 0);
+	return !IsMelee() && (AmmoInMagazine > 0 || GetSpareAmmo() > 0);
 }
 
 void AAegisWeaponBase::ResyncFireClock()
@@ -525,6 +596,9 @@ void AAegisWeaponBase::AltFirePressed()
 	case EAegisAltFire::Singularity:
 		LaunchSingularity();
 		break;
+	case EAegisAltFire::HeavyMelee:
+		if (AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(GetOwner())) { Shooter->SwingWeapon(true); }
+		break;
 	default:
 		break;
 	}
@@ -553,7 +627,7 @@ void AAegisWeaponBase::AltFireReleased()
 
 void AAegisWeaponBase::StartReload()
 {
-	if (!Data || !Inventory || bReloading || AmmoInMagazine >= GetMagazineSize() || Inventory->GetReserve(Data->AmmoPool) <= 0)
+	if (!Data || !Inventory || bReloading || IsMelee() || AmmoInMagazine >= GetMagazineSize() || GetSpareAmmo() <= 0)
 	{
 		return;
 	}
@@ -593,7 +667,8 @@ void AAegisWeaponBase::FinishReload()
 
 	++ReloadsDone;
 	if (Data->ReloadInSound) { UGameplayStatics::PlaySound2D(this, Data->ReloadInSound); }
-	AmmoInMagazine += Inventory->ConsumeReserve(Data->AmmoPool, GetMagazineSize() - AmmoInMagazine);
+	const int32 Missing = GetMagazineSize() - AmmoInMagazine;
+	AmmoInMagazine += Data->bInfiniteReserve ? Missing : Inventory->ConsumeReserve(Data->AmmoPool, Missing);
 	ResyncFireClock();
 }
 
@@ -737,11 +812,16 @@ float AAegisWeaponBase::DamageFalloff(float Distance) const
 
 bool AAegisWeaponBase::FireShot()
 {
+	if (IsMelee())
+	{
+		AAegisPlayerCharacter* Fighter = Cast<AAegisPlayerCharacter>(GetOwner());
+		return Fighter && Fighter->SwingWeapon(false);
+	}
 	if (AmmoInMagazine <= 0)
 	{
 		bTriggerHeld = false;
 		bSemiShotPending = false;
-		if (Data && Inventory && Inventory->GetReserve(Data->AmmoPool) > 0)
+		if (GetSpareAmmo() > 0)
 		{
 			StartReload();
 		}

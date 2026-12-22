@@ -433,7 +433,10 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, 
 	{
 		return false;
 	}
+	BlendLoc = MoveWeaponLoc;
+	BlendRot = MoveWeaponRot;
 	Move = InMove;
+	bWeaponMove = false;
 	bTrackLook = Target != nullptr;
 	bMoveActive = true;
 	MoveTime = 0.f;
@@ -447,6 +450,13 @@ bool UAegisFPRigComponent::PlayMove(const FAegisFPMove& InMove, AActor* Target, 
 		FollowYaw = (Target->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D().Rotation().Yaw;
 	}
 	Move.Events.Sort([](const FAegisFPEventKey& A, const FAegisFPEventKey& B) { return A.Time < B.Time; });
+	return true;
+}
+
+bool UAegisFPRigComponent::PlayWeaponMove(const FAegisFPMove& InMove)
+{
+	if (InMove.Weapon.Num() == 0 || !PlayMove(InMove, nullptr)) { return false; }
+	bWeaponMove = true;
 	return true;
 }
 
@@ -468,6 +478,12 @@ void UAegisFPRigComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	UpdateMove(DeltaTime);
 	UpdateMotion(DeltaTime);
 	UpdateArms();
+	if (AAegisWeaponBase* Weapon = GetWeapon())
+	{
+		FTransform Cam = Camera->GetComponentTransform();
+		Cam.SetScale3D(FVector::OneVector);
+		Weapon->UpdateParts(DeltaTime, PartSlide, MagazineState, MagazineFall, HandCamL * Cam);
+	}
 	UpdateLeg();
 	UpdateHeldPiece(DeltaTime);
 }
@@ -672,6 +688,25 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	bReloadPlaying = !bMoveActive && Weapon && Weapon->IsReloading();
 	const FAegisFPMove* Playing = nullptr;
 	float T = 0.f;
+	float Weight = 1.f;
+	PartSlide = 0.f;
+	MagazineState = 0;
+	if (EquipClock >= 0.f)
+	{
+		// The draw move: shooting, aiming, reloading or another move cuts it short (it fades instead of snapping).
+		if (!WData || bMoveActive || bReloadPlaying) { EquipClock = -1.f; }
+		else
+		{
+			EquipClock += DeltaTime;
+			if (Weapon->GetShotsFired() != EquipShots || Weapon->IsAiming()) { EquipWeight = FMath::Max(0.f, EquipWeight - DeltaTime / 0.08f); }
+			const TArray<FAegisFPEventKey>& Keys = WData->EquipMove.Events;
+			while (NextEquipEvent < Keys.Num() && Keys[NextEquipEvent].Time <= EquipClock)
+			{
+				if (USoundBase* Sound = Keys[NextEquipEvent++].Sound; Sound && EquipWeight >= 1.f) { UGameplayStatics::PlaySound2D(this, Sound); }
+			}
+			if (EquipClock >= WData->EquipMove.Duration || EquipWeight <= 0.f) { EquipClock = -1.f; }
+		}
+	}
 	if (bMoveActive)
 	{
 		MoveTime += DeltaTime;
@@ -690,8 +725,21 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 	}
 	else if (bReloadPlaying && RigData)
 	{
-		Playing = (WData && WData->bPistolGrip) ? &RigData->PistolReloadMove : &RigData->ReloadMove;
+		Playing = (WData && WData->ReloadMove.Weapon.Num() > 0) ? &WData->ReloadMove : (WData && WData->bPistolGrip) ? &RigData->PistolReloadMove : &RigData->ReloadMove;
 		T = Weapon->GetReloadProgress() * Playing->Duration;
+		const FVector& Mag = Playing->MagazineTimes;
+		if (Mag.Z > 0.f)
+		{
+			MagazineState = T < Mag.X || T >= Mag.Z ? 0 : (T >= Mag.Y ? 2 : 1);
+			MagazineFall = (T - Mag.X) / Playing->Duration * WData->ReloadTime;
+			if (MagazineState == 1 && MagazineFall > 0.4f) { MagazineState = 3; }
+		}
+	}
+	else if (EquipClock >= 0.f)
+	{
+		Playing = &WData->EquipMove;
+		T = EquipClock;
+		Weight = EquipWeight;
 	}
 
 	if (Playing)
@@ -703,6 +751,19 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 		MoveHide = Hide;
 		float Unused;
 		CamMove = PoseAt(Playing->Camera, T, Unused);
+		PartSlide = ScalarAt(Playing->Slide, T) * Weight;
+		if (Weight < 1.f)
+		{
+			MoveWeaponLoc *= Weight;
+			MoveWeaponRot = FQuat::Slerp(FQuat::Identity, MoveWeaponRot.Quaternion(), Weight).Rotator();
+			CamMove = FTransform(FQuat::Slerp(FQuat::Identity, CamMove.GetRotation(), Weight), CamMove.GetLocation() * Weight);
+		}
+		if (bMoveActive && Playing->BlendIn > 0.f && MoveTime < Playing->BlendIn)
+		{
+			const float B = FMath::SmoothStep(0.f, 1.f, MoveTime / Playing->BlendIn);
+			MoveWeaponLoc = FMath::Lerp(BlendLoc, MoveWeaponLoc, B);
+			MoveWeaponRot = FQuat::Slerp(BlendRot.Quaternion(), MoveWeaponRot.Quaternion(), B).Rotator();
+		}
 		if (bMoveActive && Move.Body.Num() > 0)
 		{
 			// Before the hands: their target keys follow the body that is being pulled around.
@@ -726,10 +787,21 @@ void UAegisFPRigComponent::UpdateMove(float DeltaTime)
 
 	// Hands (camera space) - from the move keys, else the weapon grips (set after the weapon is placed, in UpdateArms).
 	CurlR = CurlL = 1.f;
+	if (WData && WData->bOneHanded) { CurlL = WData->LeftHandCurl; }
 	HandCamR = Playing && Playing->RightHand.Num() > 0 ? EvalHand(Playing->RightHand, T, true, CurlR) : FTransform::Identity;
 	HandCamL = Playing && Playing->LeftHand.Num() > 0 ? EvalHand(Playing->LeftHand, T, false, CurlL) : FTransform::Identity;
 	bHandFromMoveR = Playing && Playing->RightHand.Num() > 0;
 	bHandFromMoveL = Playing && Playing->LeftHand.Num() > 0;
+	if (Weight < 1.f)
+	{
+		auto Ease = [this, Weight](FTransform& Hand, bool bRight)
+		{
+			const FTransform Grip = GripInCamera(bRight, false);
+			Hand = FTransform(FQuat::Slerp(Grip.GetRotation(), Hand.GetRotation(), Weight), FMath::Lerp(Grip.GetLocation(), Hand.GetLocation(), Weight));
+		};
+		if (bHandFromMoveR) { Ease(HandCamR, true); }
+		if (bHandFromMoveL) { Ease(HandCamL, false); }
+	}
 	// A body that needs more room than the move was keyed for: the hands and weapon reach further forward (eased in/out).
 	if (bMoveActive && Playing == &Move && MoveReach != 0.f)
 	{
@@ -792,6 +864,13 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 		if (LastWeapon.IsValid() || Weapon)
 		{
 			EquipAlpha = 0.f;
+			SwitchAlpha = 0.f;
+			if (IsPlayingWeaponMove()) { StopMove(); }
+			const UAegisWeaponData* New = Weapon ? Weapon->GetWeaponData() : nullptr;
+			EquipClock = New && New->EquipMove.Weapon.Num() > 0 && !bMoveActive ? 0.f : -1.f;
+			EquipWeight = 1.f;
+			NextEquipEvent = 0;
+			EquipShots = Weapon ? Weapon->GetShotsFired() : 0;
 			if (D.EquipSound && LastWeapon.IsValid())
 			{
 				UGameplayStatics::PlaySound2D(this, D.EquipSound);
@@ -800,7 +879,9 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 		LastWeapon = Weapon;
 	}
 	EquipAlpha = FMath::Min(1.f, EquipAlpha + DeltaTime / D.EquipTime);
-	const float Equip = 1.f - FMath::SmoothStep(0.f, 1.f, EquipAlpha);
+	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
+	SwitchAlpha = Inventory && Inventory->IsSwitching() ? FMath::Min(1.f, SwitchAlpha + DeltaTime / D.EquipTime) : 0.f;
+	const float Equip = FMath::Max(1.f - FMath::SmoothStep(0.f, 1.f, EquipAlpha), FMath::SmoothStep(0.f, 1.f, SwitchAlpha));
 
 	// --- walk bob (two steps per cycle; figure-8: side at half frequency)
 	const float BobTarget = (bGround && !bSliding) ? FMath::Clamp(Speed2D / RunSpeed, 0.f, 1.2f) : 0.f;
@@ -911,6 +992,11 @@ FTransform UAegisFPRigComponent::GripInCamera(bool bRight, bool bMagazine) const
 		// No weapon: hands relaxed low in front.
 		return FTransform(FRotator(0.f, bRight ? -20.f : 20.f, bRight ? 90.f : -90.f), FVector(28.f, bRight ? 14.f : -14.f, -32.f));
 	}
+	if (!bRight && WData->bOneHanded)
+	{
+		// The free hand keeps its guard and moves a little with the body, not with the swing.
+		return FTransform(WData->LeftHandRest.GetRotation(), WData->LeftHandRest.GetLocation() + (WeaponLoc - MoveWeaponLoc) * 0.7f);
+	}
 	const FTransform Grip = bRight ? WData->RightHandGrip : (bMagazine ? WData->LeftHandMagazine : WData->LeftHandGrip);
 	// Hand bone transform in the weapon model's space -> world -> camera space (scale ignored).
 	FTransform World = Grip * View->GetComponentTransform();
@@ -995,7 +1081,7 @@ void UAegisFPRigComponent::SolveArm(const FArm& Arm, const FTransform& TargetMes
 	FVector Pole = PoleMesh.GetSafeNormal();
 	if (RigData && !Arm.PoleInHand.IsNearlyZero())
 	{
-		Pole = FMath::Lerp(Pole, TargetMesh.GetRotation().RotateVector(Arm.PoleInHand), RigData->ElbowFromGripPose);
+		Pole = FMath::Lerp(Pole, TargetMesh.GetRotation().RotateVector(Arm.PoleInHand), ElbowFromGrip);
 	}
 	FVector PoleDir = (Pole - Dir * FVector::DotProduct(Pole, Dir)).GetSafeNormal();
 	if (PoleDir.IsNearlyZero())
@@ -1068,7 +1154,16 @@ void UAegisFPRigComponent::UpdateArms()
 	// Place the body so the shoulders sit at ShoulderCenter (camera space).
 	const FVector MidCS = (CS[Right.Upper].GetLocation() + CS[Left.Upper].GetLocation()) * 0.5f;
 	const FQuat MeshRot = FRotator(0.f, D.BodyYaw, 0.f).Quaternion() * D.MeshRotation.Quaternion();
-	const FVector RelLoc = D.ShoulderCenter - MeshRot.RotateVector(MidCS * D.MeshScale);
+	const AAegisWeaponBase* HeldWeapon = GetWeapon();
+	const UAegisWeaponData* HeldData = HeldWeapon ? HeldWeapon->GetWeaponData() : nullptr;
+	const bool bOneHand = HeldData && HeldData->bOneHanded;
+	FVector RelLoc = D.ShoulderCenter - MeshRot.RotateVector(MidCS * D.MeshScale);
+	if (bOneHand)
+	{
+		const FVector ToHand = HandCamR.GetLocation() - (RelLoc + MeshRot.RotateVector(CS[Right.Upper].GetLocation() * D.MeshScale));
+		const float Missing = ToHand.Size() - (Right.L1 + Right.L2) * D.MeshScale * D.SoftReachStart;
+		RelLoc += ToHand.GetSafeNormal() * FMath::Clamp(Missing, 0.f, D.ShoulderFollow);
+	}
 	Arms->SetRelativeLocationAndRotation(RelLoc, MeshRot);
 	const FTransform MeshToCam(MeshRot, RelLoc, FVector(D.MeshScale));
 
@@ -1079,6 +1174,7 @@ void UAegisFPRigComponent::UpdateArms()
 		M.SetRotation(MeshRot.Inverse() * CamT.GetRotation());
 		return M;
 	};
+	ElbowFromGrip = bOneHand ? HeldData->ElbowFromGrip : D.ElbowFromGripPose;
 	SolveArm(Right, ToMesh(HandCamR), MeshRot.Inverse().RotateVector(D.RightElbowPole), Local, CS, HandErrorR);
 	SolveArm(Left, ToMesh(HandCamL), MeshRot.Inverse().RotateVector(D.LeftElbowPole), Local, CS, HandErrorL);
 	ApplyCurl(Right, CurlR, Local);

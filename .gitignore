@@ -51,6 +51,8 @@ Content/MSPresets/
 Content/Localization/
 Content/Weapons/
 Content/Effects/
+# Pistol parts are cut from the Lyra pistol: Content/Python/init_unreal.py makes them on every computer
+Content/Aegis/Weapons/Pistol/
 
 # Per-user content (Content/Audio is the Lyra audio folder, see README)
 Content/Developers/
