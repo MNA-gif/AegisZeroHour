@@ -24,6 +24,32 @@ Finished before: the 21.12.2026 list (GDD §18), all 11 points.
 
 ---
 
+## 22.12.2026 · Emrecan · Glide, footsteps, pistol + plasma greatsword, more ammo, opening, death screen (GDD §20)
+
+**Done:**
+- **Glide:** hold Space while falling from a height. **Footsteps:** new recordings for everyone on eight surfaces.
+- **Pistol (2) and plasma greatsword (3)**, always carried, not in the save list; collected weapons are on 1 and 4-7. `Tools/Content/setup_sidearms.py`, `knife_moves.py`; values in `DA_Weapon_Pistol` / `DA_Weapon_Knife`.
+- **Pistol reload:** magazine out, new one in, slide racked, each step with its own sound (events on the reload move; `make_sidearm_sfx.py`).
+- **Plasma greatsword** (replaces the knife and the first blade; the weapon id is still `Knife`): about 1.5 m, held with both hands. Model `build_knife.py`, materials `M_BladeBeam/Halo/Trail/Spine/Wave`, sounds `make_sidearm_sfx.py`, poses `knife_moves.py`, all applied by `setup_sidearms.py`.
+  - Three wide slashes, a heavy cleave that sends a plasma wave (`AAegisBladeWave`), kills cut the limbs along the line of the cut (`NoteBladeCut`).
+  - 8 executions and 2 takedowns of its own (`GloryKills` / `Takedowns` in the weapon data), used by `GA_GloryKill` / `GA_StealthTakedown` while the sword is in the hands.
+  - Rig: `bTwoHandedHilt`, `ElbowDrop`, moves with `bFlow` run on one curve through their keys, `Bury` hides the part of the blade inside a body.
+- **Death screen:** the weapon drops, the view falls, then the world is paused until the respawn (`UAegisSaveSubsystem::TickDeath`, real time). Everything held is released, so nothing is stuck afterwards.
+- **Loot of a close kill** no longer hangs in the air on the player's or the enemy's head.
+- **Pistol meshes are not in git** (cut from the Lyra pistol, the repository is public): `Content/Python/init_unreal.py` makes them at the first editor start.
+- **Ammo:** more drops, bigger pickups, open ammo crates in all three chapters (24 / 23 / 20), `Tools/Env/place_ammo.py`.
+- **Opening:** team names, three shots in the rain, countdown, logo, then the title. Any key skips. `SAegisIntro`, `Tools/Env/setup_intro.py`, Project Settings > Game > Aegis Opening.
+
+**Tested:** PIE suites with the greatsword: sidearms 23/23, weapons 24, fparms 27, arsenal 17, hud 20, loot 22, takedown 10, glory 105, gore 25, death 13/13, emre 29, phaseb 24, all passed. All swings, 8 executions, 2 takedowns and the wave were looked at frame by frame. The opening ran in the real game window (`-game`) without an error.
+
+**Not tested yet:** the chapter suites and play bots (ch1story, ch1, ch2, ch3, ch1play, ch2play, ch3play) after these changes: the play session was ended by hand while ch1story ran. No real package was made.
+
+**Next:** run the chapter suites and play bots listed above; play the three chapters once from the menu and judge the ammo amount (`DT_LootRules`, `DA_LootTuning`); package a Shipping build on a PC with 40 GB free.
+
+**Problems:** the editor crashed once in D3D12 / Slate during `shot showui` at the start of PIE; the real game window ran the same opening without a crash. The repository is public and already holds gibs cut from Paragon meshes: decide in the team whether to make it private.
+
+---
+
 ## 22.12.2026 · Emrecan · Release check: crash on the way to Chapter 2, Shipping build, packaging lists, cleanup
 
 **Done:**

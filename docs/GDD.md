@@ -216,7 +216,7 @@ Tüm girdiler `IMC_Default` (yürüyüş/savaş), `IMC_Cinematic` (yalnızca atl
 | İnfaz / Gizli öldürme / Etkileşim | F | Sağ çubuk tıklama | `IA_Execute` |
 | Etkileşim (basılı tut) | E | Y / Üçgen | `IA_Interact` |
 | Chrono-Reflex | Q | RB / R1 | `IA_Chrono` |
-| Silah 1–5 | 1–5 | D-pad + silah çarkı | `IA_WeaponSlot` |
+| Silahlar | 1 = ilk silah, 2 = tabanca, 3 = plazma kılıcı, 4–7 = toplanan diğer silahlar (§20.3) | D-pad + silah çarkı | `IA_WeaponSlot` |
 | Silah çarkı | Tab (basılı) | Y (basılı) | `IA_WeaponWheel` |
 | Susturucu tak/çıkar | V | D-pad aşağı (basılı) | `IA_ToggleSuppressor` |
 
@@ -324,7 +324,7 @@ function OnEnemyKilled(enemy, killType):
     # 2) İhtiyaç bazlı düşüş (orijinal tasarım kuralı)
     if player.HealthPct < 0.35:
         drops += BioGel(count = ceil(2 * multiplier))   # yüksek olasılık (%85)
-    if player.CurrentWeaponAmmoPct < 0.30:
+    if player.CurrentWeaponAmmoPct < 0.45:           # 22.12.2026: 0.30 idi (§20.4)
         drops += UniversalMag(count = ceil(2 * multiplier)) # yüksek olasılık (%85)
 
     # 3) Glory kill özel düşüşleri
@@ -338,7 +338,7 @@ function OnEnemyKilled(enemy, killType):
     if player.HealthPct < 0.20 and TimeSinceLastBioGel > 6s:
         drops += BioGel(count = 1, guaranteed = true)
 
-    # 5) Kıtlık koruması: aynı anda yerde en fazla 12 toplanabilir
+    # 5) Kıtlık koruması: aynı anda yerde en fazla 18 toplanabilir (22.12.2026: 12 idi)
     SpawnWithMagnet(drops, magnetRadius = 350cm)
 ```
 
@@ -393,7 +393,7 @@ function OnEnemyKilled(enemy, killType):
 - Bir bölgenin iki rotası arasında **her an** geçiş yapılabilir. Alarm çaldıktan sonra Gölge Rotası'na kaçmak mümkündür ama zor olmalıdır.
 
 ### 4.10 Silah sistemi (genel)
-- Oyuncu topladığı **tüm** silahları taşır (en fazla 5). Silahlar 1–5 numaralı yuvalara elde edildiği sırayla yerleşir.
+- Oyuncu topladığı **tüm** silahları taşır (en fazla 5). Silahlar yuvalara elde edildiği sırayla yerleşir (tuşlar: §4.1). Tabanca ve kılıç bu sayıya girmez, her zaman taşınır (§20.3).
 - Silah değiştirme süresi: 0,25 sn **[AYAR]**. Hızlı değiştirme (son silah): fare tekerleği tıklama.
 - **İki mühimmat havuzu:**
   - **Kinetik:** Wraith, Breacher, Kodiak
@@ -1531,4 +1531,34 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**.
 
 ---
 
-*Doküman sonu. Sürüm 2.2 (22.12.2026: §19 oyun testi revizyonu 2 eklendi; 21.12.2026: §18). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*
+## 20. OYUN TESTİ REVİZYONU 3 (Emrecan, 22.12.2026)
+
+### 20.1 Jet ile süzülme [ZORUNLU]
+- Yüksekten düşerken **Space basılı tutulursa** zırhın jetleri düşüşü yavaşlatır; bırakınca normal düşüş devam eder. Ctrl ile yere çakılma hâlâ çalışır. Değerler `DA_MovementTuning` içindedir **[AYAR]**.
+
+### 20.2 Ayak sesleri [ZORUNLU]
+- Oyuncu, Emre, düşmanlar ve bosslar sekiz yüzeyde gerçek kayıtlı ayak sesi çıkarır. Oyuncunun adımı gerçek hıza ve yöne, düşmanlarınki animasyondaki ayağın yere değdiği ana bağlıdır. Zıplama ve inişin kendi sesi vardır; Tank ve bosslar ağırdır.
+
+### 20.3 Tabanca ve plazma kılıcı [ZORUNLU]
+- Oyuncu elindeki silahtan bağımsız olarak **her zaman** bir tabanca (2) ve iki elle tutulan bir plazma kılıcı (3) taşır; toplanan 5 silah sınırına girmezler, kayda yazılmazlar.
+- **Tabanca:** 12'lik şarjör, sınırsız yedek mermi, tek tek ateş, 34 hasar. Zayıf ama hep hazır: mermi bitince oyuncu asla silahsız kalmaz. Kızak ve şarjör hareketlidir. Şarjör değişimi 1,5 saniyedir: eski şarjör düşer, yenisi takılır, kızak çekilir; her adımın kendi sesi vardır.
+- **Plazma kılıcı:** yaklaşık 1,5 metrelik, iki elle tutulan bir kılıç: boynuzlu siyah kabza, ortasında yanan bir göz, dikenli çeneler arasında alev gibi akan bir namlu. Ele alınınca ateşlenir, uğuldar, çevreyi turuncuya boyar, savrulunca ışık izi bırakır.
+  - **Sol tık:** üçlü geniş savurma (90 hasar, arkadan 2 kat, 2,8 m, en çok 4 düşman). Öldüren kesik, uzuvları kesik çizgisi boyunca ayırır.
+  - **Sağ tık:** ağır yarma (200 hasar, 3 m) ve ileri fırlayan bir **plazma dalgası** (70 hasar, 11 m).
+  - **Kendi infazları:** kılıç eldeyken F, rig infazları yerine kılıcınkileri oynatır: önden 4, arkadan 2, havadan 2 infaz ve 2 sessiz alt etme (§4.8, §4.9 kuralları aynen geçerli).
+- Değerler `DA_Weapon_Pistol` / `DA_Weapon_Knife` **[AYAR]** (kılıcın silah kimliği kod ve kayıtlarda `Knife` olarak kaldı).
+
+### 20.4 Daha çok mermi [ZORUNLU]
+- Düşmanlar daha sık mermi düşürür (`DT_LootRules`: Rusher %55, Support %50, Glass Cannon %70, Elit %100); küçük kutu 20, evrensel şarjör 50 mermi; ihtiyaç düşüşü %45'in altında başlar.
+- Üç bölümde açık **mermi sandıkları** vardır: arenalardakiler 50 saniyede bir yeniden dolar, yol üzerindekiler bir kez verir. Işığı yanan sandık doludur (`Tools/Env/place_ammo.py`).
+
+### 20.5 Açılış [ZORUNLU]
+- Oyun açılınca yaklaşık 18 saniyelik bir açılış oynar: ekip adları, yağmurda üç plan ve "ZERO HOUR" geri sayımı; sıfırda logo çizilir ve başlık ekranına geçilir. Herhangi bir tuş atlar; ana menüye dönünce tekrar oynamaz. Süreler ve metinler: Project Settings > Game > Aegis Opening **[AYAR]**.
+
+### 20.6 Ölüm ekranı [ZORUNLU]
+- Oyuncu ölünce silah elden düşer, görüş yere yıkılır ve **oyun durur**: düşmanlar, mermiler ve sesler ekranın arkasında devam etmez. Ateş, şarjör, savurma ve Chrono o anda biter. Yaklaşık 3 saniye sonra oyuncu son kontrol noktasında (yoksa bölüm başında) tam canla ve çalışan silahıyla döner. Ölüyken duraklatma menüsü açılmaz.
+
+
+---
+
+*Doküman sonu. Sürüm 2.3 (22.12.2026: §20 oyun testi revizyonu 3 eklendi, §19 oyun testi revizyonu 2 eklendi; 21.12.2026: §18). Bu dokümandaki değişiklikler sürüm numarası artırılarak ve değişiklik özetiyle kaydedilir.*
