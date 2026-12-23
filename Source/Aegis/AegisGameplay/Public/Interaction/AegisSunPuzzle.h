@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Interaction/AegisInteractable.h"
+#include "Data/AegisProgress.h"
 #include "AegisSunPuzzle.generated.h"
 
 class UAegisTempleData;
@@ -60,11 +61,14 @@ private:
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisSealSignature);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisSunPuzzle : public AActor
+class AEGISGAMEPLAY_API AAegisSunPuzzle : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return IsSolved() ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override;
+
 	/** The actor stands where the light has to go (the eye of the seal). */
 	AAegisSunPuzzle();
 	virtual void Tick(float DeltaSeconds) override;

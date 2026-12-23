@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisBreakableProp.generated.h"
 
 class UAegisBreakableData;
@@ -14,11 +15,14 @@ class AAegisBreakableProp;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisBrokenSignature, AAegisBreakableProp*, Prop);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisBreakableProp : public AActor
+class AEGISGAMEPLAY_API AAegisBreakableProp : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bBroken ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override;
+
 	AAegisBreakableProp();
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Breakable") TObjectPtr<UAegisBreakableData> Data;

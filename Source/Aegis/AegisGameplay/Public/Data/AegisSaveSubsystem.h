@@ -53,6 +53,14 @@ public:
 
 	/** Death: back to the last checkpoint with full health, the state saved there. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool RespawnAtCheckpoint(AAegisPlayerCharacter* Player);
+	/** GDD §21.1: loads the chapter again and puts it into the state it had at the last checkpoint (or at its start). False when there is nothing to go back to. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") bool ReloadLastCheckpoint();
+	/** True from the call above until the player stands in the loaded level again (the screen stays black). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") bool IsReloading() const { return PendingRestore != nullptr; }
+	/** Placed enemies killed in this level, for the next checkpoint. */
+	void NoteEnemyDead(const AActor* Enemy);
+	/** Number of actors the last restore put into a remembered state (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Save") int32 GetRestoredActors() const { return RestoredActors; }
 	/** Wipes mods / economy for a new game. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Save") void NewGame();
 
@@ -64,6 +72,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float AutoRespawnDelay = 3.f;
 	/** Real time after death until the world stands still behind the death screen (the player is on the ground by then). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float DeathFreezeDelay = 0.6f;
+	/** Speed of the world between the last hit and that moment (the player's own fall keeps its speed). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Save") float DeathSlowdown = 0.05f;
 	/** 0..1 of the way back to the checkpoint (the bar of the death screen). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Save") float GetRespawnProgress() const;
 
@@ -81,6 +91,13 @@ public:
 private:
 	UAegisSaveGame* Capture(AAegisPlayerCharacter* Player) const;
 	void Apply(const UAegisSaveGame* Data, AAegisPlayerCharacter* Player);
+	void CaptureWorld(UAegisSaveGame* Data) const;
+	void RestoreWorld(const UAegisSaveGame* Data);
+	void FinishRestore(TWeakObjectPtr<AAegisPlayerCharacter> Player);
+	UPROPERTY() TObjectPtr<UAegisSaveGame> PendingRestore;   // applied by the next level
+	UPROPERTY() TObjectPtr<UAegisSaveGame> LevelStartState;  // before the first checkpoint: the chapter's start
+	TSet<FName> DeadEnemies;
+	int32 RestoredActors = 0;
 	void BindPlayer(AAegisPlayerCharacter* Player);
 	FName CurrentMap() const;
 
@@ -97,6 +114,7 @@ private:
 	FTSTicker::FDelegateHandle DeathTicker;
 	float DeathClock = 0.f;
 	bool bDeathPaused = false;
+	bool bDeathSlow = false;
 	UPROPERTY() TObjectPtr<UAegisSaveGame> CheckpointState;   // the state at the checkpoint (respawn restores it)
 	int32 Deaths = 0;
 	TSet<FName> SeenBossIntros;

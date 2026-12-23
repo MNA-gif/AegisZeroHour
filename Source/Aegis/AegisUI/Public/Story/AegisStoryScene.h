@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisStoryScene.generated.h"
 
 class AAegisEnemyBase;
@@ -129,11 +130,14 @@ public:
 };
 
 UCLASS()
-class AEGISUI_API AAegisStoryScene : public AActor
+class AEGISUI_API AAegisStoryScene : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bDone ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override;
+
 	AAegisStoryScene();
 	virtual void Tick(float DeltaSeconds) override;
 

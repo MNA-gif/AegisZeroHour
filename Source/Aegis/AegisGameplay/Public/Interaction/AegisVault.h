@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisVault.generated.h"
 
 class AAegisDrillPit;
@@ -14,11 +15,14 @@ class USoundBase;
 class UStaticMeshComponent;
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisVault : public AActor
+class AEGISGAMEPLAY_API AAegisVault : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return Opened >= 1.f ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bStarted = bWorking = true; Working = LockSeconds; Opened = 1.f; Lid->SetRelativeRotation(FRotator(0.f, 0.f, -OpenAngle)); SetActorTickEnabled(false); }
+
 	AAegisVault();
 	virtual void Tick(float DeltaSeconds) override;
 

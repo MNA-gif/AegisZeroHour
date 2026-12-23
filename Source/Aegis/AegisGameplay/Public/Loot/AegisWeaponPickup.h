@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisWeaponPickup.generated.h"
 
 class UAegisWeaponData;
@@ -27,11 +28,14 @@ enum class EAegisWeaponPickupMode : uint8
 };
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisWeaponPickup : public AActor
+class AEGISGAMEPLAY_API AAegisWeaponPickup : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bTaken ? 1 : (bAvailable && Mode != EAegisWeaponPickupMode::Placed) ? 2 : 0; }
+	virtual void RestoreProgressState(int32 State) override { if (State == 2) { Unlock(); } else { bTaken = true; SetAvailable(false); } }
+
 	AAegisWeaponPickup();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& Transform) override;

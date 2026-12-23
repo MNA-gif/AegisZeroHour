@@ -329,3 +329,11 @@ const AAegisStoryScene* AAegisStoryScene::FindActive(const UObject* WorldContext
 	for (TActorIterator<AAegisStoryScene> It(World); It; ++It) { if (It->bRunning) { return *It; } }
 	return nullptr;
 }
+
+void AAegisStoryScene::RestoreProgressState(int32 State)
+{
+	bDone = true;
+	if (Sleeper) { Sleep(false); }
+	for (AActor* A : HideAfter) { if (A) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); } }
+	if (bEmreDies) { for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { It->ScriptedDeath(); } }
+}

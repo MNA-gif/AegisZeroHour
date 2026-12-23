@@ -384,3 +384,21 @@ void AAegisHackBarrier::Tick(float DeltaSeconds)
 		}
 	}
 }
+
+int32 AAegisHackBarrier::GetOpenMask() const
+{
+	int32 Mask = 0;
+	for (int32 i = 0; i < bOpen.Num() && i < 31; ++i) { if (bOpen[i]) { Mask |= 1 << i; } }
+	return Mask;
+}
+
+void AAegisHackBarrier::RestoreProgressState(int32 State)
+{
+	for (int32 i = 0; i < bOpen.Num(); ++i)
+	{
+		if (!(State & (1 << i)) || bOpen[i]) { continue; }
+		bOpen[i] = true;
+		if (Blockers.IsValidIndex(i) && Blockers[i]) { Blockers[i]->SetCollisionEnabled(ECollisionEnabled::NoCollision); Blockers[i]->SetCanEverAffectNavigation(false); }
+		if (Lights.IsValidIndex(i) && Lights[i]) { Lights[i]->SetLightColor(FLinearColor(0.1f, 1.f, 0.25f)); if (Style == EAegisBarrierStyle::Laser) { Lights[i]->SetIntensity(0.f); } }
+	}
+}

@@ -98,3 +98,11 @@ void AAegisElevator::Tick(float DeltaSeconds)
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s arrived"), *GetName());
 	}
 }
+
+void AAegisElevator::RestoreProgressState(int32 State)
+{
+	bArrived = true;
+	bLocked = false;
+	Progress = 1.f;
+	SetActorLocation(TopLocation - FVector(0.f, 0.f, Travel));
+}

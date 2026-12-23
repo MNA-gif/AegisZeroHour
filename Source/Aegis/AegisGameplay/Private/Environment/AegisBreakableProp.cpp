@@ -146,3 +146,12 @@ void AAegisBreakableProp::Restore()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Mesh->SetCanEverAffectNavigation(true);
 }
+
+void AAegisBreakableProp::RestoreProgressState(int32 State)
+{
+	bBroken = true;
+	Health = 0.f;
+	Mesh->SetVisibility(false, true);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCanEverAffectNavigation(false);
+}

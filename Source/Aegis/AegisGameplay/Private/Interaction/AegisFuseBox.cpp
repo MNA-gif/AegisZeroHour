@@ -115,7 +115,7 @@ TArray<AAegisEnemyBase*> AAegisFuseBox::SetLightsOn(bool bOn)
 	}
 
 	LastCheckers.Reset();
-	if (!bOn)
+	if (!bOn && !bRestoring)
 	{
 		// GDD §4.9: 1-2 enemies that turn Suspicious come to check the box.
 		TArray<AAegisEnemyBase*> Candidates;

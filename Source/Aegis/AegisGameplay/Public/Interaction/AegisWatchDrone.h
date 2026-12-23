@@ -45,6 +45,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Drone") float GetMeter() const { return Meter; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Drone") int32 GetCalls() const { return Calls; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Drone") bool IsDown() const { return bDown; }
+	virtual int32 GetProgressState() const override { return bDown ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bDown = true; SetActorHiddenInGame(true); SetActorEnableCollision(false); SetActorTickEnabled(false); }
 
 protected:
 	virtual void BeginPlay() override;

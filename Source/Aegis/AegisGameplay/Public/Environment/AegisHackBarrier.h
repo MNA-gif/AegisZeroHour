@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisHackBarrier.generated.h"
 
 class AAegisHackTerminal;
@@ -38,11 +39,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisBarrierSegmentSignature, int32
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisBarrierOpenSignature);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisHackBarrier : public AActor
+class AEGISGAMEPLAY_API AAegisHackBarrier : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return GetOpenMask(); }
+	virtual void RestoreProgressState(int32 State) override;
+
 	AAegisHackBarrier();
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -75,6 +79,7 @@ public:
 	/** Back to closed (tests). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Barrier") void ResetBarrier();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Barrier") bool IsSegmentOpen(int32 Index) const;
+	int32 GetOpenMask() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Barrier") int32 GetOpenCount() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Barrier") bool IsFullyOpen() const { return GetOpenCount() == Segments.Num(); }
 

@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "Environment/AegisBreakableProp.h"
+#include "Data/AegisProgress.h"
 #include "AegisServerDefense.generated.h"
 
 class AAegisArenaDirector;
@@ -30,11 +31,14 @@ public:
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisDefenseSignature);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisServerDefense : public AActor
+class AEGISGAMEPLAY_API AAegisServerDefense : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bDone ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bDone = bElite = true; bRunning = false; Seconds = 1.e6f; }
+
 	AAegisServerDefense();
 	virtual void Tick(float DeltaSeconds) override;
 

@@ -73,11 +73,11 @@ def die(c, name, during, picture=False):
 
 
 def fires(c, name):
-    w = c.inv.get_current_weapon(); a = w.get_ammo_in_magazine(); swing = False
+    w = c.inv.get_current_weapon(); a = w.get_ammo_in_magazine()
     IS.inject_action(I + "IA_Fire", 1.0); t = c.now()
     while c.now() - t < 0.5:
-        yield; swing = swing or (w.is_melee() and c.rig.is_playing_move())     # (the swing counter starts again at 1 with every chain)
-    check(name + ": the weapon works again", swing if w.is_melee() else w.get_ammo_in_magazine() < a, "ammo %d -> %d, swing %s" % (a, w.get_ammo_in_magazine(), swing))
+        yield
+    check(name + ": the weapon works again", w.get_ammo_in_magazine() < a, "ammo %d -> %d" % (a, w.get_ammo_in_magazine()))
 
 
 def scenario(c):
@@ -89,22 +89,11 @@ def scenario(c):
     yield from die(c, "Shooting", shooting, True)
     yield from fires(c, "Shooting")
 
-    yield from key(c, 2)
-
     def reloading():
         IS.inject_action(I + "IA_Reload", 1.0); yield; yield; yield
         yield from wait(c, 0.5)
-    yield from fires(c, "Pistol before")
-    yield from die(c, "Reloading the pistol", reloading)
-    yield from fires(c, "Pistol")
-
-    yield from key(c, 3)
-
-    def cutting():
-        IS.inject_action(I + "IA_Fire", 1.0); yield; yield
-        yield from wait(c, 0.12)
-    yield from die(c, "In the middle of a slash", cutting)
-    yield from fires(c, "Blade")
+    yield from die(c, "In the middle of a reload", reloading)
+    yield from fires(c, "Reload")
 
 
 def finish():

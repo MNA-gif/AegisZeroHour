@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Interaction/AegisInteractable.h"
+#include "Data/AegisProgress.h"
 #include "AegisFuseBox.generated.h"
 
 class UStaticMeshComponent;
@@ -16,11 +17,14 @@ class AAegisEnemyBase;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisFuseBoxSignature, bool, bLightsOn);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisFuseBox : public AActor, public IAegisInteractable
+class AEGISGAMEPLAY_API AAegisFuseBox : public AActor, public IAegisInteractable, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bLightsOn ? 0 : 1; }
+	virtual void RestoreProgressState(int32 State) override { bRestoring = true; SetLightsOn(false); bRestoring = false; }
+
 	AAegisFuseBox();
 
 	/** Volumes this box darkens (their LightLevel goes to DA_DetectionTuning.FuseOffLightLevel). */
@@ -49,6 +53,7 @@ protected:
 
 private:
 	bool bLightsOn = true;
+	bool bRestoring = false;   // a reloaded level: nobody comes to look
 	TMap<TWeakObjectPtr<AAegisLightVolume>, float> SavedLevels;
 	TArray<TWeakObjectPtr<AAegisEnemyBase>> LastCheckers;
 	FRandomStream Stream;

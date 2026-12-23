@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisStoryTrigger.generated.h"
 
 class UBoxComponent;
@@ -27,11 +28,14 @@ struct FAegisStoryLine
 };
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisStoryTrigger : public AActor
+class AEGISGAMEPLAY_API AAegisStoryTrigger : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bStarted ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bStarted = true; Next = Lines.Num(); SetActorTickEnabled(false); }
+
 	AAegisStoryTrigger();
 	virtual void Tick(float DeltaSeconds) override;
 

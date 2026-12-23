@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisElevator.generated.h"
 
 class UBoxComponent;
@@ -12,11 +13,14 @@ class UStaticMeshComponent;
 class UAudioComponent;
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisElevator : public AActor
+class AEGISGAMEPLAY_API AAegisElevator : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bArrived ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override;
+
 	AAegisElevator();
 	virtual void Tick(float DeltaSeconds) override;
 

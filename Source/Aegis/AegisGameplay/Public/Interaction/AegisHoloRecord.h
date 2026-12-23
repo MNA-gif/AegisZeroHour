@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisHoloRecord.generated.h"
 
 class AAegisServerDefense;
@@ -22,11 +23,14 @@ class UStaticMeshComponent;
 class UTextRenderComponent;
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisHoloRecord : public AActor
+class AEGISGAMEPLAY_API AAegisHoloRecord : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bPlayed ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bPlayed = bSaid = true; Age = Seconds + 1.f; }
+
 	AAegisHoloRecord();
 	virtual void Tick(float DeltaSeconds) override;
 

@@ -22,6 +22,8 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Save") FTransform CheckpointTransform;
 	UPROPERTY(BlueprintReadWrite, Category = "Save") int32 Difficulty = 1;
 	UPROPERTY(BlueprintReadWrite, Category = "Save") bool bGameFinished = false;
+	/** GDD §21.1: what the chapter's placed actors had been through at this moment (actor name -> IAegisProgress state). */
+	UPROPERTY() TMap<FName, int32> World;
 
 	// ---- Player ----
 	UPROPERTY(BlueprintReadWrite, Category = "Save") float Health = 100.f;

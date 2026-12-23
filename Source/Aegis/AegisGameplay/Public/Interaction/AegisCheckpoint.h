@@ -5,17 +5,21 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisCheckpoint.generated.h"
 
 class UBoxComponent;
 class AAegisPlayerCharacter;
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisCheckpoint : public AActor
+class AEGISGAMEPLAY_API AAegisCheckpoint : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bActivated ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bActivated = true; }
+
 	AAegisCheckpoint();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Checkpoint") FName CheckpointId;

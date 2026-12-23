@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisArenaDoor.generated.h"
 
 class UStaticMeshComponent;
@@ -13,11 +14,14 @@ class UMaterialInstanceDynamic;
 class UAegisArenaData;
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisArenaDoor : public AActor
+class AEGISGAMEPLAY_API AAegisArenaDoor : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return !bStateSet ? 0 : bTargetOpen ? 1 : 2; }
+	virtual void RestoreProgressState(int32 State) override { SetOpen(State == 1, true); }
+
 	AAegisArenaDoor();
 
 	virtual void Tick(float DeltaSeconds) override;

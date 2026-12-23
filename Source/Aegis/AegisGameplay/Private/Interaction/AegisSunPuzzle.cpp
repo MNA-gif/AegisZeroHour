@@ -210,4 +210,12 @@ void AAegisSunPuzzle::Tick(float DeltaSeconds)
 	if (Opening >= 1.f) { bOpen = true; OnOpened.Broadcast(); }
 }
 
+void AAegisSunPuzzle::RestoreProgressState(int32 State)
+{
+	SolvedFor = 1000.f;
+	Opening = 1.f;
+	bOpen = bRumble = bHinted = true;
+	for (int32 i = 0; i < Doors.Num(); ++i) { if (Doors[i] && DoorMoves.IsValidIndex(i) && DoorStarts.IsValidIndex(i)) { Doors[i]->SetActorLocation(DoorStarts[i] + DoorMoves[i]); } }
+}
+
 #undef LOCTEXT_NAMESPACE

@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Data/AegisProgress.h"
 #include "AegisHackTerminal.generated.h"
 
 class UBoxComponent;
@@ -13,11 +14,14 @@ class AAegisCompanion;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisHackDoneSignature);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisHackTerminal : public AActor
+class AEGISGAMEPLAY_API AAegisHackTerminal : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return bDone ? 1 : 0; }
+	virtual void RestoreProgressState(int32 State) override { bDone = bAnnounced = true; bHacking = false; Progress = HackSeconds; }
+
 	AAegisHackTerminal();
 	virtual void Tick(float DeltaSeconds) override;
 

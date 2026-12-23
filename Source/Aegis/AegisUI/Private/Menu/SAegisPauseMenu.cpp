@@ -183,8 +183,8 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 		{
 			UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx());
 			AAegisPlayerCharacter* P = Player();
-			if (Save && P) { Save->RespawnAtCheckpoint(P); }
 			RequestClose();
+			if (Save && P && !Save->ReloadLastCheckpoint()) { Save->RespawnAtCheckpoint(P); }
 		},
 		[this]() { const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx()); return Save && Save->HasCheckpoint() && Player() != nullptr; });
 	AddEntry(EScreen::Main, List, LOCTEXT("SaveE", "SAVE GAME"), LOCTEXT("SaveD", "Save the current checkpoint to one of three slots."),
