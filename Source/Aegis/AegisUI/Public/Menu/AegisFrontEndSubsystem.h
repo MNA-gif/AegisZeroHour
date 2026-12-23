@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "AegisFrontEndSubsystem.generated.h"
 
@@ -24,6 +25,7 @@ class AEGISUI_API UAegisFrontEndSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd", meta = (WorldContext = "WorldContext"))
 	static UAegisFrontEndSubsystem* Get(const UObject* WorldContext);
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -57,11 +59,22 @@ public:
 	/** True once after FinishGame. */
 	bool TakeCredits() { const bool b = bCreditsPending; bCreditsPending = false; return b; }
 
+	/** Tests: is the loading screen up, and how far is it. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd") bool IsLoadingMap() const { return Load != ELoad::None; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|FrontEnd") static float GetLoadProgress();
+	/** Tests: loads a map the way the menu does. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FrontEnd") void TravelTo(const FString& MapPackage) { OpenMap(MapPackage); }
+
 	/** Slot waiting to be applied after the next map load (-1 = none; tests). */
 	int32 GetPendingLoadSlot() const { return PendingLoadSlot; }
 
 private:
+	/** GDD §21.12: the loading screen comes up, everything the map needs is streamed in (real progress), then the map opens. */
 	void OpenMap(const FString& MapPackage);
+	bool TickLoad(float DeltaSeconds);
+	void ShowLoadingScreen(const FString& MapPackage);
+	void HideLoadingScreen();
+	class UTexture2D* LoadingPicture(const FString& MapPackage);
 	void HandlePreLoadMap(const FString& MapName);
 	void HandlePostLoadMap(UWorld* World);
 	void TryApplyPendingLoad();
@@ -70,6 +83,18 @@ private:
 	int32 PendingTries = 0;
 	bool bTitleSeen = false;
 	bool bCreditsPending = false;
+	enum class ELoad : uint8 { None, Assets, Opening, Settling };
+	ELoad Load = ELoad::None;
+	float LoadTime = 0.f;
+	int32 GoodFrames = 0;
+	bool bSettlePause = false;
+	FTSTicker::FDelegateHandle LoadTicker;
+	TArray<TSharedPtr<struct FStreamableHandle>> LoadHandles;
+	TArray<FSoftObjectPath> LoadQueue;
+	int32 LoadNext = 0;
+	TSharedPtr<class SAegisLoadingScreen> LoadWidget;
+	TWeakObjectPtr<class UGameViewportClient> LoadViewport;
+	UPROPERTY(Transient) TObjectPtr<class UTexture2D> LoadPicture;
 	FString LoadingTarget;
 	FTimerHandle PendingTimer;
 	TWeakObjectPtr<UWorld> PendingWorld;

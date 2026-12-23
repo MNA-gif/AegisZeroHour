@@ -1,6 +1,7 @@
 // GDD §12 Menus / §4.15 Save · UAegisFrontEndSubsystem (see header).
 
 #include "Menu/AegisFrontEndSubsystem.h"
+#include "Algo/Reverse.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 
 #include "AegisPlayerCharacter.h"
@@ -13,6 +14,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Menu/SAegisLoadingScreen.h"
+#include "Misc/PackageName.h"
+#include "Engine/AssetManager.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
 #include "TimerManager.h"
@@ -44,6 +52,8 @@ void UAegisFrontEndSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UAegisFrontEndSubsystem::Deinitialize()
 {
+	if (LoadTicker.IsValid()) { FTSTicker::GetCoreTicker().RemoveTicker(LoadTicker); LoadTicker.Reset(); }
+	HideLoadingScreen();
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadHandle);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadHandle);
 	Super::Deinitialize();
@@ -178,27 +188,208 @@ FAegisChapterInfo UAegisFrontEndSubsystem::GetChapterInfo(const FString& MapPack
 	return Info;
 }
 
+// =====================================================================================================================
+// Loading (GDD §21.12)
+// =====================================================================================================================
+
+namespace AegisLoad
+{
+	/** Shares of the bar: streaming, opening the map, its first frames. */
+	constexpr float AssetsShare = 0.86f, WorldShare = 0.95f;
+	/** Nobody can read the name of a chapter in half a second. */
+	constexpr float MinSeconds = 3.2f, MaxStreamSeconds = 90.f, MaxSettleSeconds = 6.f, FadeSeconds = 0.6f;
+	constexpr int32 GroupSize = 24, GroupsAtOnce = 6;
+
+	/** Everything the map needs, also through other assets: with many small steps the bar moves instead of standing still for seconds. */
+	TArray<FSoftObjectPath> AssetsOf(const FString& MapPackage)
+	{
+		TArray<FSoftObjectPath> Out;
+		IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+		TArray<FName> Packages = { FName(*MapPackage) };
+		TSet<FName> Seen(Packages);
+		for (int32 i = 0; i < Packages.Num() && i < 8000; ++i)
+		{
+			const FName P = Packages[i];
+			TArray<FName> Next;
+			AR.GetDependencies(P, Next, UE::AssetRegistry::EDependencyCategory::Package, UE::AssetRegistry::EDependencyQuery::Hard);
+			for (const FName& N : Next)
+			{
+				const FString Name = N.ToString();
+				if (Name.StartsWith(TEXT("/Script/")) || Name.StartsWith(TEXT("/Engine/")) || Seen.Contains(N)) { continue; }
+				Seen.Add(N);
+				Packages.Add(N);
+			}
+			if (i == 0) { continue; }
+			TArray<FAssetData> Assets;
+			AR.GetAssetsByPackageName(P, Assets, true);
+			for (const FAssetData& A : Assets)
+			{
+				if (A.IsUAsset() && !A.IsInstanceOf(UWorld::StaticClass())) { Out.Add(A.GetSoftObjectPath()); }
+			}
+		}
+		return Out;
+	}
+}
+
+float UAegisFrontEndSubsystem::GetLoadProgress() { return SAegisLoadingScreen::State().Progress.load(); }
+
+UTexture2D* UAegisFrontEndSubsystem::LoadingPicture(const FString& MapPackage)
+{
+	const int32 Chapter = GetChapterInfo(MapPackage).Number;
+	const FString Name = Chapter > 0 ? FString::Printf(TEXT("T_Loading_Ch%d"), Chapter) : FString(TEXT("T_Loading_Menu"));
+	const FString Path = TEXT("/Game/Aegis/UI/Loading/") + Name;
+	LoadPicture = FPackageName::DoesPackageExist(Path) ? LoadObject<UTexture2D>(nullptr, *(Path + TEXT(".") + Name)) : nullptr;
+	if (LoadPicture)
+	{
+		LoadPicture->SetForceMipLevelsToBeResident(30.f);
+		LoadPicture->WaitForStreaming();
+	}
+	return LoadPicture;
+}
+
+void UAegisFrontEndSubsystem::ShowLoadingScreen(const FString& MapPackage)
+{
+	HideLoadingScreen();
+	FAegisLoadState& S = SAegisLoadingScreen::State();
+	S.Progress = 0.f; S.Loaded = 0; S.Total = 0; S.Stage = 0; S.Opacity = 1.f;
+	S.StartTime = FPlatformTime::Seconds();
+	S.FirstTip = FMath::RandHelper(SAegisLoadingScreen::Tips().Num());
+	UTexture2D* Picture = LoadingPicture(MapPackage);
+	if (UGameViewportClient* VC = GetGameInstance()->GetGameViewportClient())
+	{
+		LoadWidget = SNew(SAegisLoadingScreen).Chapter(GetChapterInfo(MapPackage)).IsMenu(MapPackage.Contains(TEXT("L_MainMenu"))).Picture(Picture);
+		VC->AddViewportWidgetContent(LoadWidget.ToSharedRef(), 10000);
+		LoadViewport = VC;
+	}
+}
+
+void UAegisFrontEndSubsystem::HideLoadingScreen()
+{
+	if (LoadWidget.IsValid() && LoadViewport.IsValid()) { LoadViewport->RemoveViewportWidgetContent(LoadWidget.ToSharedRef()); }
+	LoadWidget.Reset();
+}
+
 void UAegisFrontEndSubsystem::OpenMap(const FString& MapPackage)
 {
-	LoadingTarget = MapPackage;
 	UWorld* World = GetGameInstance()->GetWorld();
-	if (!World) { return; }
-	UGameplayStatics::SetGamePaused(World, false);
-	UGameplayStatics::OpenLevel(World, FName(*MapPackage));
+	if (!World || Load == ELoad::Assets) { return; }
+	LoadingTarget = MapPackage;
+	ShowLoadingScreen(MapPackage);
+	// The old level stands still behind the picture: nobody is shot while the next one loads.
+	UGameplayStatics::SetGamePaused(World, true);
+	Load = ELoad::Assets;
+	LoadTime = 0.f;
+	LoadQueue = AegisLoad::AssetsOf(MapPackage);
+	Algo::Reverse(LoadQueue);   // what others are built from comes first
+	LoadNext = 0;
+	LoadHandles.Reset();
+	SAegisLoadingScreen::State().Total = LoadQueue.Num();
+	UE_LOG(LogAegisFrontEnd, Log, TEXT("[FrontEnd] Loading %s: %d assets to stream"), *MapPackage, LoadQueue.Num());
+	if (!LoadTicker.IsValid()) { LoadTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UAegisFrontEndSubsystem::TickLoad)); }
+}
+
+bool UAegisFrontEndSubsystem::TickLoad(float Dt)
+{
+	FAegisLoadState& S = SAegisLoadingScreen::State();
+	LoadTime += Dt;
+	const float Up = float(FPlatformTime::Seconds() - S.StartTime);
+	UWorld* World = GetGameInstance()->GetWorld();
+	if (Load == ELoad::Assets)
+	{
+		// In small groups, a few at a time: one large request reports nothing for many seconds and then everything at once.
+		int32 Done = 0, Active = 0;
+		const int32 Total = LoadQueue.Num();
+		for (const TSharedPtr<FStreamableHandle>& H : LoadHandles)
+		{
+			if (!H.IsValid()) { continue; }
+			int32 Loaded = 0, Wanted = 0;
+			H->GetLoadedCount(Loaded, Wanted);
+			const bool bOver = H->HasLoadCompleted() || H->WasCanceled();
+			Done += bOver ? Wanted : Loaded;
+			Active += bOver ? 0 : 1;
+		}
+		while (Active < AegisLoad::GroupsAtOnce && LoadNext < Total)
+		{
+			TArray<FSoftObjectPath> Group;
+			for (; LoadNext < Total && Group.Num() < AegisLoad::GroupSize; ++LoadNext) { Group.Add(LoadQueue[LoadNext]); }
+			LoadHandles.Add(UAssetManager::GetStreamableManager().RequestAsyncLoad(Group, FStreamableDelegate(), FStreamableManager::AsyncLoadHighPriority, true, false, TEXT("AegisChapter")));
+			++Active;
+		}
+		S.Loaded = Done;
+		const bool bDone = (Active == 0 && LoadNext >= Total) || LoadTime > AegisLoad::MaxStreamSeconds;
+		// With warm files the streaming is over at once: the picture still gets its moment, and the bar runs with it.
+		const float Real = bDone ? 1.f : float(Done) / FMath::Max(1, Total);
+		S.Progress = AegisLoad::AssetsShare * FMath::Min(Real, Up / (AegisLoad::MinSeconds * 0.7f));
+		if (bDone && Up >= AegisLoad::MinSeconds * 0.7f && World)
+		{
+			UE_LOG(LogAegisFrontEnd, Log, TEXT("[FrontEnd] %d of %d assets after %.1f s, opening the map"), Done, Total, Up);
+			S.Loaded = Total;
+			S.Progress = AegisLoad::AssetsShare;
+			S.Stage = 1;
+			Load = ELoad::Opening;
+			LoadTime = 0.f;
+			GoodFrames = 0;
+		}
+		return true;
+	}
+	if (Load == ELoad::Opening)
+	{
+		// One frame with the new stage on the screen, then the map opens (HandlePostLoadMap goes on).
+		if (++GoodFrames == 3 && World)
+		{
+			UGameplayStatics::SetGamePaused(World, false);
+			UGameplayStatics::OpenLevel(World, FName(*LoadingTarget));
+		}
+		else if (LoadTime > 60.f) { Load = ELoad::Settling; LoadTime = 0.f; }   // the map could not be opened: never leave the picture up
+		return true;
+	}
+	if (Load == ELoad::Settling)
+	{
+		// Shaders, textures and the first spawns make long frames: the picture stays until the game runs smoothly.
+		S.Stage = 2;
+		GoodFrames = Dt < 0.05f ? GoodFrames + 1 : 0;
+		const bool bReady = (GoodFrames >= 20 && PendingLoadSlot < 0 && Up >= AegisLoad::MinSeconds) || LoadTime > AegisLoad::MaxSettleSeconds;
+		if (!bReady && S.Opacity.load() >= 1.f)
+		{
+			// Nothing happens behind the picture: the first enemies, lines and title cards wait. (A save is applied by a world timer, so not then.)
+			if (World && PendingLoadSlot < 0 && LoadTime > 0.3f) { UGameplayStatics::SetGamePaused(World, true); bSettlePause = true; }
+			S.Progress = FMath::Max(S.Progress.load(), FMath::Lerp(AegisLoad::WorldShare, 0.99f, FMath::Clamp(FMath::Max(GoodFrames / 20.f, LoadTime / AegisLoad::MaxSettleSeconds), 0.f, 1.f)));
+			return true;
+		}
+		if (bSettlePause && World) { UGameplayStatics::SetGamePaused(World, false); }
+		bSettlePause = false;
+		S.Progress = 1.f;
+		S.Opacity = FMath::Max(0.f, S.Opacity.load() - Dt / AegisLoad::FadeSeconds);
+		if (S.Opacity.load() > 0.f) { return true; }
+	}
+	Load = ELoad::None;
+	HideLoadingScreen();
+	LoadHandles.Reset();
+	LoadQueue.Reset();
+	LoadPicture = nullptr;
+	LoadTicker.Reset();
+	return false;
 }
 
 void UAegisFrontEndSubsystem::HandlePreLoadMap(const FString& MapName)
 {
-	// The movie player loading screen only exists outside the editor (PIE loads maps without it).
+	// The game thread stands still while a map opens. The movie player goes on drawing the same picture from another thread; it only
+	// exists outside the editor (in PIE the viewport widget keeps its last frame).
 	if (GIsEditor || IsRunningDedicatedServer() || !IsMoviePlayerEnabled()) { return; }
 	const FString Target = LoadingTarget.IsEmpty() ? MapName : LoadingTarget;
-	LoadingTarget.Reset();
-
+	if (Load == ELoad::None)
+	{
+		// Opened without the front end (first map of the game, console): no streaming before it.
+		FAegisLoadState& S = SAegisLoadingScreen::State();
+		S.StartTime = FPlatformTime::Seconds();
+		S.Progress = AegisLoad::AssetsShare; S.Stage = 1; S.Opacity = 1.f;
+		LoadingPicture(Target);
+	}
 	FLoadingScreenAttributes Attr;
 	Attr.bAutoCompleteWhenLoadingCompletes = true;
 	Attr.bWaitForManualStop = false;
-	Attr.MinimumLoadingScreenDisplayTime = 1.5f;
-	Attr.WidgetLoadingScreen = SNew(SAegisLoadingScreen).Chapter(GetChapterInfo(Target)).IsMenu(Target.Contains(TEXT("L_MainMenu")));
+	Attr.MinimumLoadingScreenDisplayTime = Load == ELoad::None ? 1.5f : 0.f;
+	Attr.WidgetLoadingScreen = SNew(SAegisLoadingScreen).Chapter(GetChapterInfo(Target)).IsMenu(Target.Contains(TEXT("L_MainMenu"))).Picture(LoadPicture);
 	GetMoviePlayer()->SetupLoadingScreen(Attr);
 }
 
@@ -206,6 +397,14 @@ void UAegisFrontEndSubsystem::HandlePostLoadMap(UWorld* World)
 {
 	static bool bGpuApplied = false;
 	if (!bGpuApplied) { bGpuApplied = true; UAegisGpuFeatures::Apply(); }
+	LoadingTarget.Reset();
+	if (Load == ELoad::Opening)
+	{
+		Load = ELoad::Settling;
+		LoadTime = 0.f;
+		GoodFrames = 0;
+		SAegisLoadingScreen::State().Progress = AegisLoad::WorldShare;
+	}
 	if (!World || PendingLoadSlot < 0) { return; }
 	PendingWorld = World;
 	PendingTries = 0;

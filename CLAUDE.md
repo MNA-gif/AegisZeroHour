@@ -808,3 +808,7 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **Free helper names in anonymous namespaces must differ between .cpp files of a module** (`Ease` twice): the unity build groups files anew when one of them changes, and then it breaks.
 - **Before a push with C++:** build after the commit too (files that git sees as changed are compiled alone; a clean tree joins them, and two helpers with one name in anonymous namespaces clash), and build the game target (`Build.bat AegisZeroHour Win64 Shipping`): editor-only calls such as `ADirectionalLight::GetComponent` stop a package but not the editor.
 - **`FCanvasTextItem`**: with a stand-alone composite font (Slate style) nothing is drawn; it needs a `UFont` object (`AegisUI::HudFont()`). Its blend mode must be translucent: `SE_BLEND_Additive` stops the engine with an assertion.
+- **Pictures larger than the off-screen editor window** (it is always 1274 x 682): a `SceneCapture2D` spawned in PIE with `SCS_FINAL_COLOR_LDR`, `always_persist_rendering_state` and about 1.5 s of `capture_every_frame`, then `RenderingLibrary.export_render_target`.
+- **`RequestAsyncLoad` with one large list reports no progress** for many seconds and then everything at once: ask for small groups, leaves first (`UAegisFrontEndSubsystem::TickLoad`).
+- `UTexture2D::GetSizeX` is the size of a stand-in while the editor compiles the texture: use `GetImportedSize` for brushes.
+- A gib is cut from the reference pose (straight limb): find its joints in the reference skeleton, not on the posed victim.

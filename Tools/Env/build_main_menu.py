@@ -1,6 +1,6 @@
 """GDD §12 Menus - builds /Game/Aegis/Levels/L_MainMenu (re-runnable).
 
-The main menu backdrop: the Valkyrie MK-IX suit (AAegisMenuShowcase, posed from its T-pose) standing on wet asphalt
+The main menu backdrop: the Valkyrie MK-IX suit (AAegisMenuShowcase, plays DA_MenuShow) standing on wet asphalt
 in the Chapter 1 port at night, container stacks behind, rain, fog, ice-blue key light and red/orange neon rim light
 (ART_DIRECTION §2 Aegis palette, §4 Ch1 palette). Three cameras: MenuCam_Title, MenuCam_Main, MenuCam_Deploy.
 
@@ -106,9 +106,10 @@ for i, (x, y) in enumerate([(-260, -420), (-300, -480), (-210, 520)]):
 # The suit
 # ---------------------------------------------------------------------------------------------------------------------
 suit = spawn(unreal.AegisMenuShowcase, (0, 0, 0), R(yaw=0), "Menu_Valkyrie", 1.9)
-suit.mesh.set_skinned_asset_and_update(unreal.load_asset("/Game/Aegis/Characters/Player/Valkyrie/SK_Kaelen_Valkyrie"))
+suit.mesh.set_skeletal_mesh_asset(unreal.load_asset("/Game/Aegis/Characters/Player/Valkyrie/SK_Kaelen_Valkyrie"))
+suit.set_editor_property("data", unreal.load_asset("/Game/Aegis/Data/DA_MenuShow"))   # Tools/Content/setup_menu_show.py
 suit.mesh.set_editor_property("cast_shadow", True)
-suit.apply_pose()
+suit.show_execution(-1)
 log("CREATED: Menu_Valkyrie")
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -161,7 +162,8 @@ NEON = unreal.Color(r=255, g=70, b=35, a=255)        # Ch1 crane neon red/orange
 SODIUM = unreal.Color(r=255, g=150, b=60, a=255)
 
 # Key: cold ice-blue from the front left, high.
-spot("Menu_Key", (520, -380, 520), R(pitch=-38, yaw=145), ICE, 75.0, outer=32, inner=14)
+spot("Menu_Key", (520, -380, 520), R(pitch=-38, yaw=145), unreal.Color(r=205, g=225, b=255, a=255), 95.0, outer=32, inner=14)   # nearly white: under ice blue the blood is black
+spot("Menu_KeyLow", (420, 330, 130), R(pitch=-6, yaw=-142), unreal.Color(r=255, g=214, b=190, a=255), 55.0, outer=30, inner=10, volumetric=0.0)
 # Rims: hard red neon from behind right, orange sodium from behind left (separate the suit from the dark).
 spot("Menu_RimRed", (-420, 360, 330), R(pitch=-24, yaw=-40), NEON, 2600.0, outer=30, inner=10)
 spot("Menu_RimSodium", (-380, -420, 460), R(pitch=-40, yaw=48), SODIUM, 1600.0, outer=34, inner=12)
@@ -227,7 +229,7 @@ def camera(tag, loc, rot, fov, focus):
 # Title: centred, low and heroic.
 camera("MenuCam_Title", (600, 110, 50), R(pitch=12, yaw=-176), 44.0, 610.0)
 # Main: suit on the right third (menu on the left).
-camera("MenuCam_Main", (470, 190, 150), R(pitch=0, yaw=-168), 50.0, 480.0)
+camera("MenuCam_Main", (425, 170, 116), R(pitch=-1.6, yaw=-167.5), 50.0, 450.0)
 # Deploy (difficulty select): close on the helmet.
 camera("MenuCam_Deploy", (300, 170, 160), R(pitch=-2, yaw=-166), 45.0, 345.0)
 log("CREATED: cameras")

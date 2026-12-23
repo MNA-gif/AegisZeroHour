@@ -5,7 +5,6 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
-#include "Components/PoseableMeshComponent.h"
 #include "Data/AegisUserOptions.h"
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
@@ -52,6 +51,12 @@ AActor* AAegisMenuPlayerController::FindCamera(FName Tag) const
 	return nullptr;
 }
 
+AAegisMenuShowcase* AAegisMenuPlayerController::FindShowcase() const
+{
+	TActorIterator<AAegisMenuShowcase> It(GetWorld());
+	return It ? *It : nullptr;
+}
+
 void AAegisMenuPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -92,6 +97,7 @@ void AAegisMenuPlayerController::BeginPlay()
 	// With the opening sequence the music waits for its end (TickIntro).
 	const UAegisAudioSettings* Audio = UAegisAudioSettings::Get();
 	if (!bIntro) { StartMusic(2.5f); }
+	if (AAegisMenuShowcase* Show = FindShowcase()) { Show->SetExecutions(!bIntro); }
 	if (USoundBase* Rain = Audio->MainMenuAmbience.LoadSynchronous())
 	{
 		if (UAudioComponent* Amb = UGameplayStatics::CreateSound2D(this, Rain, Audio->MainMenuAmbienceVolume, 1.f, 0.f, nullptr, false, false))
@@ -116,6 +122,11 @@ void AAegisMenuPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	if (bIntro) { TickIntro(); }
+	// The jolt of an execution: only the picture moves, not the camera actor.
+	if (AAegisMenuShowcase* Show = FindShowcase())
+	{
+		if (const ACameraActor* Cam = Cast<ACameraActor>(FindCamera(CurrentShot))) { Cam->GetCameraComponent()->SetRelativeLocation(Show->GetShake()); }
+	}
 }
 
 void AAegisMenuPlayerController::TickIntro()
@@ -160,6 +171,10 @@ void AAegisMenuPlayerController::TickIntro()
 	}
 	IntroShot = Shot;
 
+	if (bOver || Intro->IsPastZero())
+	{
+		if (AAegisMenuShowcase* Show = FindShowcase()) { Show->SetExecutions(true); }
+	}
 	if (bOver || Intro->IsPastZero()) { StartMusic(bOver ? 1.5f : 3.f); }
 	if (bOver)
 	{
@@ -214,73 +229,3 @@ bool AAegisMenuPlayerController::MenuActivate(const FString& Label) { return Men
 TArray<FString> AAegisMenuPlayerController::GetMenuEntries() const { return Menu.IsValid() ? Menu->GetEntryLabels() : TArray<FString>(); }
 void AAegisMenuPlayerController::MenuBack() { if (Menu.IsValid()) { Menu->Back(); } }
 
-// =====================================================================================================================
-// AAegisMenuShowcase
-// =====================================================================================================================
-
-AAegisMenuShowcase::AAegisMenuShowcase()
-{
-	PrimaryActorTick.bCanEverTick = true;
-	Mesh = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
-
-	// Bind pose is a T-pose facing +X, arms along -Y (left) / +Y (right).
-	auto Add = [this](const TCHAR* Bone, FVector Axis, float Deg) { Pose.Add({ FName(Bone), Axis, Deg }); };
-	Add(TEXT("upperarm_l"), FVector::XAxisVector, 74.f);
-	Add(TEXT("upperarm_r"), FVector::XAxisVector, -74.f);
-	Add(TEXT("upperarm_l"), FVector::ZAxisVector, -8.f);
-	Add(TEXT("upperarm_r"), FVector::ZAxisVector, 8.f);
-	Add(TEXT("lowerarm_l"), FVector::YAxisVector, -18.f);
-	Add(TEXT("lowerarm_r"), FVector::YAxisVector, -18.f);
-	Add(TEXT("thigh_l"), FVector::XAxisVector, -3.f);
-	Add(TEXT("thigh_r"), FVector::XAxisVector, 3.f);
-	Add(TEXT("spine_03"), FVector::YAxisVector, 3.f);
-	Add(TEXT("head"), FVector::YAxisVector, 6.f);
-}
-
-void AAegisMenuShowcase::OnConstruction(const FTransform& Transform)
-{
-	Super::OnConstruction(Transform);
-	bPosed = false;
-	ApplyPose();
-}
-
-void AAegisMenuShowcase::ApplyPose()
-{
-	if (!Mesh || !Mesh->GetSkinnedAsset()) { return; }
-	// Back to the bind pose, then each rotation on top of the current component-space rotation (parents first, so children follow).
-	for (int32 i = 0; i < Mesh->GetNumBones(); ++i) { Mesh->ResetBoneTransformByName(Mesh->GetBoneName(i)); }
-	for (const FAegisShowcaseBone& B : Pose)
-	{
-		if (Mesh->GetBoneIndex(B.Bone) == INDEX_NONE) { continue; }
-		const FTransform Cur = Mesh->GetBoneTransformByName(B.Bone, EBoneSpaces::ComponentSpace);
-		const FQuat Delta(B.Axis.GetSafeNormal(), FMath::DegreesToRadians(B.Degrees));
-		Mesh->SetBoneRotationByName(B.Bone, (Delta * Cur.GetRotation()).Rotator(), EBoneSpaces::ComponentSpace);
-	}
-	SpineRest = Mesh->GetBoneTransformByName(TEXT("spine_03"), EBoneSpaces::ComponentSpace).GetRotation();
-	HeadRest = Mesh->GetBoneTransformByName(TEXT("head"), EBoneSpaces::ComponentSpace).GetRotation();
-	bPosed = true;
-}
-
-void AAegisMenuShowcase::BeginPlay()
-{
-	Super::BeginPlay();
-	ApplyPose();
-}
-
-void AAegisMenuShowcase::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	if (!bPosed || !Mesh) { return; }
-	Clock += DeltaSeconds;
-	const float Breath = FMath::Sin(Clock * 2.f * PI / FMath::Max(0.5f, BreathPeriod)) * BreathDegrees;
-	const float Scan = FMath::Sin(Clock * 2.f * PI / FMath::Max(1.f, HeadScanPeriod)) * HeadScanDegrees;
-	if (Mesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE)
-	{
-		Mesh->SetBoneRotationByName(TEXT("spine_03"), (FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Breath)) * SpineRest).Rotator(), EBoneSpaces::ComponentSpace);
-	}
-	if (Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
-	{
-		Mesh->SetBoneRotationByName(TEXT("head"), (FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Scan)) * HeadRest).Rotator(), EBoneSpaces::ComponentSpace);
-	}
-}

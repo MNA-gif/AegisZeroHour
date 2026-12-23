@@ -19,12 +19,19 @@ Format per entry: date · name · Done / Next / Problems.
 11. [done] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [done] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
-14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
+14. [open] §21.12: loot message, main menu executions, loading screen [done]; intro sounds, last plain-text UI, effects [open]
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (15) · Karahan · Main menu executions, loading screen (GDD §21.12)
+
+- **Main menu:** Kaelen no longer stands there with empty hands. Four executions follow each other: helmet crushed, arm torn off and held up, lifted by the throat with the wrist blade, head as a trophy. Between them the lamps stutter and fail, lightning shows the next one. Data: `DA_MenuShow` (`UAegisMenuShowData`), clips and data from `Tools/Content/setup_menu_show.py`, actor `AAegisMenuShowcase`. With the violence filter on he stands alone.
+- **Loading screen:** picture of the chapter (taken in the game, `Tools/Content/setup_loading_screens.py`), name, place, field notes that change, and a bar with the real progress. `UAegisFrontEndSubsystem::OpenMap` streams every asset the map needs in small groups (1300-1750 per chapter), opens the map, and holds the picture and the game until the frames run smoothly. Works in PIE too; the movie player draws the same widget while a packaged game opens the map.
+- **Tested:** all four executions and the change between them filmed; loads of chapters 1-4 from the menu filmed and logged (bar moves all the time, 7-10 s in the editor).
+- **Not tested yet:** loading screen in a packaged build.
 
 ## 23.12.2026 (14) · Karahan · Chapter 4: garden above the clouds, ride into the light (GDD §21.11)
 

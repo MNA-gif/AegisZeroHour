@@ -7,10 +7,13 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
+#include "Menu/AegisMenuShowData.h"
 #include "AegisMenuGameMode.generated.h"
 
 class SAegisFrontEnd;
-class UPoseableMeshComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+class ULightComponent;
 class UAudioComponent;
 class ACameraActor;
 class USoundBase;
@@ -59,6 +62,7 @@ private:
 	/** Opening sequence: moves its camera along the shot that is up, starts its sound, starts the music at zero. */
 	void TickIntro();
 	AActor* FindCamera(FName Tag) const;
+	class AAegisMenuShowcase* FindShowcase() const;
 
 	TSharedPtr<SAegisFrontEnd> Menu;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
@@ -70,16 +74,7 @@ private:
 	bool bMusicStarted = false;
 };
 
-/** One bone of the showcase pose: a rotation about a component-space axis, applied on top of the bind pose (parents first). */
-USTRUCT(BlueprintType)
-struct FAegisShowcaseBone
-{
-	GENERATED_BODY()
-	UPROPERTY(EditAnywhere, Category = "Pose") FName Bone;
-	UPROPERTY(EditAnywhere, Category = "Pose") FVector Axis = FVector::XAxisVector;
-	UPROPERTY(EditAnywhere, Category = "Pose") float Degrees = 0.f;
-};
-
+/** GDD §21.12: the suit behind the menu. It never just stands there: one execution after the other (UAegisMenuShowData). */
 UCLASS()
 class AEGISUI_API AAegisMenuShowcase : public AActor
 {
@@ -91,23 +86,49 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Menu") TObjectPtr<UPoseableMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Menu") TObjectPtr<USceneComponent> Floor;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Menu") TObjectPtr<USkeletalMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Menu") TObjectPtr<USkeletalMeshComponent> Victim;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Menu") TObjectPtr<UStaticMeshComponent> Prop;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Menu") TObjectPtr<UAegisMenuShowData> Data;
 
-	/** Standing pose built from the T-pose (default: arms down, slight elbow bend, wider stance, chin down). */
-	UPROPERTY(EditAnywhere, Category = "Aegis|Menu") TArray<FAegisShowcaseBone> Pose;
-
-	/** Idle: chest breathing (degrees) and a slow head scan (degrees). */
-	UPROPERTY(EditAnywhere, Category = "Aegis|Menu") float BreathDegrees = 1.2f;
-	UPROPERTY(EditAnywhere, Category = "Aegis|Menu") float BreathPeriod = 4.2f;
-	UPROPERTY(EditAnywhere, Category = "Aegis|Menu") float HeadScanDegrees = 6.f;
-	UPROPERTY(EditAnywhere, Category = "Aegis|Menu") float HeadScanPeriod = 11.f;
-
-	/** Applies Pose (editor preview and play). */
-	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Aegis|Menu") void ApplyPose();
+	/** false: the suit alone (opening sequence); true: the executions begin. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") void SetExecutions(bool bOn);
+	/** Shows execution Index (-1 = alone) from its start. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Menu") void ShowExecution(int32 Index);
+	/** Tests: stays on the current one. */
+	UPROPERTY(BlueprintReadWrite, Category = "Aegis|Menu") bool bHold = false;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Menu") int32 GetExecution() const { return Index; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Menu") float GetExecutionTime() const { return Clock; }
+	/** Camera jolt of this frame (cm, camera space); the menu controller adds it. */
+	FVector GetShake() const { return Shake; }
 
 private:
-	FQuat SpineRest = FQuat::Identity;
-	FQuat HeadRest = FQuat::Identity;
+	struct FLamp { TWeakObjectPtr<ULightComponent> Light; float Intensity; };
+	const FAegisMenuExecution* Current() const;
+	void Pose();
+	void ClearPieces();
+	void Fire(const FAegisMenuCueData& Cue);
+	void Lamps(float DeltaSeconds);
+	void PlayCue(USoundBase* Sound, const FVector& At) const;
+
+	TArray<FLamp> Stage;
+	FLamp Moon;
+	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Pieces;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Held;
+	FTransform HeldFrom;
+	FTransform HeldTo;
+	float HeldTime = 1.f;
+	TArray<FName> Hidden;
+	TArray<bool> Done;
+	FVector Shake = FVector::ZeroVector;
+	float ShakeLeft = 0.f;
 	float Clock = 0.f;
-	bool bPosed = false;
+	/** Seconds since the lamps failed (< 0: they burn). */
+	float Dark = -1.f;
+	float Flash = 0.f;
+	int32 Index = -1;
+	int32 Next = -1;
+	bool bExecutions = false;
+	bool bSwapped = false;
 };
