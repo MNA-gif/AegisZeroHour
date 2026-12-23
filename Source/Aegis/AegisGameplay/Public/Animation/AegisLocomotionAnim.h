@@ -24,12 +24,16 @@ struct FAegisLocoInput
 	FVector Lean = FVector::ZeroVector;          // body axes, cm/s2 (smoothed)
 	FTransform MeshRel;                          // component -> body (floor origin)
 	bool bAir = false;
+	float Flight = 0.f;                          // 0 .. 1 held up by wings: the legs hang, one bent
+	FQuat Tilt = FQuat::Identity;                // whole body about the hips, body axes
 	float Crouch = 0.f, Kneel = 0.f, AimAlpha = 0.f, RunAlpha = 0.f, Kick = 0.f;
 	float AimYaw = 0.f, AimPitch = 0.f, LookYaw = 0.f, LookPitch = 0.f, LookAlpha = 0.f;
 	float FeetYaw = 0.f, TurnStep = 0.f;         // where the feet still stand (deg from the body), stepping 0..1
 	float GroundL = 0.f, GroundR = 0.f;          // floor under each foot from the floor under the body
 	FAegisBodyMove Move;
 	float MoveTime = 0.f, MoveAlpha = 0.f;
+	FAegisBodyMove Prev;                         // the move before this one runs out under it
+	float PrevTime = 0.f, PrevAlpha = 0.f;
 	FVector HandTarget = FVector::ZeroVector;    // body axes, floor origin
 	bool bWeapon = false;
 	FTransform GripR, GripL;                     // hand bones on the weapon (weapon model space, cm)
@@ -103,6 +107,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Anim") void StopMove(FName Name = NAME_None);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Anim") FName GetMove() const { return bMovePlaying ? MoveName : NAME_None; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Anim") float GetMoveTime() const { return In.MoveTime; }
+	/** Flying (GDD 21.10): the legs hang free; Tilt turns the whole body about its hips (body axes). */
+	void SetFlight(float Alpha, const FQuat& Tilt) { FlightWant = Alpha; In.Tilt = Tilt; }
 	/** The world point of EAegisBodySpace::Target. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Anim") void SetHandTarget(FVector Point) { HandPoint = Point; }
 
@@ -116,6 +122,7 @@ private:
 	bool bCrouch = false, bKneel = false, bWantAim = false, bWantLook = false, bMovePlaying = false, bTurning = false, bFirst = true;
 	FVector AimPoint = FVector::ZeroVector, LookPoint = FVector::ZeroVector, HandPoint = FVector::ZeroVector, LastVelocity = FVector::ZeroVector;
 	FName MoveName;
+	float FlightWant = 0.f;
 	float MoveRate = 1.f, LastYaw = 0.f, TurnClock = 0.f, TurnFrom = 0.f;
 	void UpdateGround(float Dt);
 };

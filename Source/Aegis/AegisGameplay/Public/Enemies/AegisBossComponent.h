@@ -52,6 +52,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class AAegisBossMove* GetMove() const;
 	/** The last signature attack, also after the boss is done with it (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class AAegisBossMove* GetLastMove() const;
+	/** Wings, sword and flight of SERAPHIM (GDD 21.10); null for the others. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class AAegisBossRig* GetRig() const;
+	/** He plays a part in a scene before the fight: nobody can hurt him, he notices nobody. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void SetOnStage(bool bOn);
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsOnStage() const { return bOnStage; }
+	/** A word from the scene to his rig. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void StageCue(FName Name, float Seconds);
 	/** Open for WeakMultiplier for this long. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void OpenWeakWindow(float Seconds) { WeakEnd = FMath::Max(WeakEnd, Time + Seconds); }
 	/** The survivor of the twins took over the attacks of the fallen one (GDD 21.8). */
@@ -153,6 +160,11 @@ private:
 	bool bEndHandled = false;
 	FAegisBossAttack Current;
 	TWeakObjectPtr<class AAegisBossMove> Move;
+	TWeakObjectPtr<class AAegisBossRig> Rig;
+	void EnsureRig();
+	bool bOnStage = false;
+	/** A cue that came before his rig was there (the scene begins play before he does). */
+	FName CueWaits;
 	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> HandWeapon;
 	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> SecondWeapon;
 	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> GunMesh;

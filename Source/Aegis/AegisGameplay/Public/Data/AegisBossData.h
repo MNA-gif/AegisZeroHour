@@ -34,6 +34,13 @@ enum class EAegisBossAttackType : uint8
 	WolfSmoke,      // Vural: smoke and false images
 	WolfDive,       // Vural: out of sight, then down on the mark
 	Backstab,       // Vural: behind the player's back
+	// GDD 21.10 SERAPHIM
+	SeraphDive,     // up, then head first down on the mark
+	SeraphWave,     // the charged sword throws a crescent of light
+	SeraphOrbs,     // small orbs out of the open palm
+	SeraphCombo,    // three cuts
+	SeraphBlink,    // through the light, behind the player
+	SeraphRain,     // swords fall from the sky
 };
 
 USTRUCT(BlueprintType)
@@ -180,6 +187,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") FLinearColor IntroKeyColor = FLinearColor(0.75f, 0.87f, 1.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") TObjectPtr<UAegisSlamFXSettings> IntroImpactFX;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroImpactRadius = 450.f;
+
+	/** What moves by itself on him: wings, halo, sword, flight (GDD 21.10). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TSubclassOf<class AAegisBossRig> RigClass;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<UDataAsset> RigData;
 
 	// ----- Twins (Kastor and Polluks, GDD §6 Ch4) -----
 	/** The gun he holds with both hands (grips of the first-person data) and shoots with; needs Locomotion in the enemy data. */

@@ -44,7 +44,7 @@ struct FAegisSceneActor
 };
 
 UENUM(BlueprintType)
-enum class EAegisSceneEvent : uint8 { Anim, Move, Show, Hide, Sound, Flash, Shake, Music };
+enum class EAegisSceneEvent : uint8 { Anim, Move, Show, Hide, Sound, Flash, Shake, Music, Cue };
 
 USTRUCT(BlueprintType)
 struct FAegisSceneBeat
@@ -62,6 +62,8 @@ struct FAegisSceneBeat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FRotator Turn = FRotator::ZeroRotator;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Seconds = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<USoundBase> Sound;
+	/** Cue: a word to the Sleeper on the stage (AAegisBossRig::Cue), over Seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName Cue;
 	/** Sound volume, flash (cd), shake (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Value = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FLinearColor Color = FLinearColor::White;
@@ -149,6 +151,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story", meta = (Units = "s")) float WaitAfter = 2.5f;
 	/** Not there until the scene is over: hidden, holds still. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TObjectPtr<AAegisEnemyBase> Sleeper;
+	/** The Sleeper is there from the start and plays himself (SERAPHIM on his throne): he gets the Cue beats. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") bool bSleeperActs = false;
+	/** Where he waits (actor space); the floor would pull him out of a seat before the stage is set. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") FTransform SleeperSeat;
 	/** Level actors that are out of the picture while it runs (the real one of somebody in the cast), and for good after it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TArray<TObjectPtr<AActor>> HideDuring;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TArray<TObjectPtr<AActor>> HideAfter;
@@ -168,6 +174,10 @@ public:
 	/** Tests and pictures: jump ahead (every beat on the way happens). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void SetSceneTime(float Seconds) { Clock = FMath::Max(Clock, Seconds); }
 	float GetBlack() const;
+	/** Hold jump to skip: 0..1, and how clearly the hint shows (any key brings it up). */
+	float GetSkip() const { return SkipHeld / 0.9f; }
+	float GetSkipHint() const { return FMath::Clamp(SkipHint, 0.f, 1.f); }
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void Skip();
 	static const AAegisStoryScene* FindActive(const UObject* WorldContext);
 
 protected:
@@ -189,7 +199,8 @@ private:
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<USceneComponent>> Pivots;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
 	TArray<FMove> Moves;
-	float Clock = -100.f, Waited = 0.f, Shake = 0.f, FlashLeft = 0.f, FlashFor = 1.f, FlashPower = 0.f, SeenCheck = 1.f;
+	void Seat();
+	float Clock = -100.f, Waited = 0.f, Shake = 0.f, FlashLeft = 0.f, FlashFor = 1.f, FlashPower = 0.f, SeenCheck = 1.f, SkipHeld = 0.f, SkipHint = 0.f;
 	int32 NextBeat = 0, NextLine = 0;
 	bool bRunning = false, bDone = false, bInside = false, bOnStage = false;
 };

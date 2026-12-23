@@ -66,7 +66,7 @@ def scenario(c):
     yield from wait(c, 0.5)
 
     # ---- the GDD §8 table: health per boss ----
-    want = {"Malik": 5200, "Frost": 6800, "Haddad": 5500, "Kastor": 3600, "Polluks": 3400, "Vural": 9000, "Sterling": 7600}
+    want = {"Malik": 5200, "Frost": 6800, "Haddad": 5500, "Kastor": 3600, "Polluks": 3400, "Vural": 9000, "Sterling": 11000}
     phases = {"Malik": 2, "Frost": 3, "Haddad": 3, "Kastor": 3, "Polluks": 3, "Vural": 3, "Sterling": 2}
     bad = []
     for k, hp in want.items():
@@ -284,7 +284,7 @@ def scenario(c):
     check("Vural falls: Overdrive ends", was and v.is_dead() and not c.pawn.is_in_overdrive(), "was %s now %s" % (was, c.pawn.is_in_overdrive()))
     c.park(v)
 
-    # ---- Sterling: three phases, no overdrive ----
+    # ---- Sterling (SERAPHIM): two phases ----
     s = c.spawn("Sterling", -1300, 2500, 180)
     s.alert(c.pawn)
     yield from wait(c, 0.8)

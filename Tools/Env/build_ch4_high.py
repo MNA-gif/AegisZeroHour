@@ -31,5 +31,12 @@ for x in range(34900, 38900, 1100):
 light(38200, 0, T + 1750, (1.0, 0.82, 0.55), 4200, 2600, "Throne", 1.8, True, 36, source=80); light(38750, 0, T + 420, WARM, 60, 1300, "ThroneBack", 1.2)
 for x in (35300, 36500, 37500):
     for y in (-900, 900): put("Marble_Cover", x, y, T, 90 if x != 36500 else 60, 1.1, "Throne")
+# The hall of the final boss: his throne on its ring (sinks when he rises), curtains at every tall window.
+SER = "/Game/Aegis/Characters/Bosses/Sterling/Seraphim/SM_Seraphim_"
+for n in ("Ring", "Throne"): a = put(SER + n, 37340, 0, T, 180, 1.0, "Throne", False, label="Seraphim" + n); a.tags = list(a.tags) + ["SeraphimThrone"]; a.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+for x in range(34340, 39000, 960):
+    for y, s in ((-2400, 1), (2400, -1)):
+        put(SER + "Rod", x + 310, y + s * 62, T + 1500, 90 * s, (1.6, 1.95, 1.6), "Curtains", False, label="CurtainRod")
+        for k in (0, 1): put(SER + "Curtain", x + 310 + (-1, 1)[k] * 285, y + s * 62, T + 1496, 90 * s, (2.2, 2.3, 14.6), "Curtains", False, label="Curtain")
 put("CloudSea", 29000, 0, SKY - 1300, sub="Sky", solid=False, shadow=False); put("SkyDome", 29000, 0, SKY, sub="Sky", solid=False, shadow=False)
 done()

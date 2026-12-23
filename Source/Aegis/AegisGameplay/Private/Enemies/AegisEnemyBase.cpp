@@ -2862,7 +2862,7 @@ void AAegisEnemyBase::AddBodyBlood(float Amount)
 		BloodShell->RegisterComponent();
 		for (const FName Bone : DetachedLimbs) { BloodShell->HideBoneByName(Bone, PBO_Term); }
 	}
-	BodyBlood = FMath::Min(GS->BodyBloodMax, BodyBlood + Amount);
+	BodyBlood = FMath::Min(FMath::Min(GS->BodyBloodMax, EnemyData->BodyBloodLimit), BodyBlood + Amount);
 	RefreshOverlay();
 }
 
@@ -2890,7 +2890,7 @@ void AAegisEnemyBase::AddBodyWound(const FHitResult& Hit, float Scale)
 	const FVector OnBone = SkelMesh->GetBoneTransform(BoneIndex).InverseTransformPosition(Hit.ImpactPoint);
 	const FTransform RefCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(SkelMesh->GetSkinnedAsset()->GetRefSkeleton(), BoneIndex);
 	const FVector Ref = RefCS.TransformPosition(OnBone);
-	const float Radius = GS->BodyWoundRadius * Scale * FMath::FRandRange(0.8f, 1.25f);
+	const float Radius = GS->BodyWoundRadius * EnemyData->BodyWoundScale * Scale * FMath::FRandRange(0.8f, 1.25f);
 	BloodOverlay->SetVectorParameterValue(*FString::Printf(TEXT("Wound%d"), NextWound), FLinearColor(Ref.X, Ref.Y, Ref.Z, Radius));
 	NextWound = (NextWound + 1) % 8;
 }

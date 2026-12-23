@@ -36,9 +36,10 @@ return saturate(col * (.62 + .55 * h)) * (Glow > .01 ? .25 : 1);
 
 def spark():
     m = Mat(PF, "M_PuffSpark", blend=B.BLEND_ADDITIVE, shading=S.MSM_UNLIT, two_sided=True, used_with_instanced_static_meshes=True)
-    ins = floats(m, [("CR", 7), ("CG", 2), ("CB", .4), ("K", 1)]); ins["UV"] = m.node(unreal.MaterialExpressionTextureCoordinate)
-    c = m.code("""float2 u = UV * 2 - 1; float a = saturate(1 - u.y * u.y); a = a * a * a; float head = smoothstep(-1, .85, u.x) * smoothstep(1, .86, u.x);
-return float3(CR, CG, CB) * a * head * smoothstep(0, .35, K) * 1.6;""", F3, ins)
+    ins = floats(m, [("CR", 7), ("CG", 2), ("CB", .4), ("K", 1)]); ins["UV"] = m.node(unreal.MaterialExpressionTextureCoordinate); ins["Depth"] = m.node(unreal.MaterialExpressionPixelDepth)
+    c = m.code("""float2 u = UV * 2 - 1; float w = lerp(.10, .95, smoothstep(-1, .7, u.x)); float y = saturate(1 - abs(u.y) / w); float a = y * y; float core = pow(y, 5); float head = smoothstep(-1, .85, u.x) * smoothstep(1, .86, u.x);
+float3 c = float3(CR, CG, CB); float top = max(c.r, max(c.g, c.b)); // coloured glow, a thin hot line inside; gone before it touches the eye
+return (c * a * .7 + lerp(c, top.xxx, .55) * core * 1.3) * head * smoothstep(0, .35, K) * smoothstep(50, 240, Depth);""", F3, ins)
     m.out(c, P.MP_EMISSIVE_COLOR); return m.done()
 
 

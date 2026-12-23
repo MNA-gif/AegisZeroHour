@@ -16,6 +16,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -68,7 +69,20 @@ void AAegisStoryScene::BeginPlay()
 
 void AAegisStoryScene::Sleep(bool bAsleep)
 {
-	if (Sleeper) { Sleeper->SetStandby(bAsleep); }
+	if (!Sleeper) { return; }
+	if (!bSleeperActs) { Sleeper->SetStandby(bAsleep); return; }
+	if (UAegisBossComponent* C = Sleeper->FindComponentByClass<UAegisBossComponent>())
+	{
+		if (bAsleep) { Seat(); }
+		C->SetOnStage(bAsleep);
+		C->StageCue(bAsleep ? TEXT("Seat") : TEXT("Fight"), 0.f);
+	}
+}
+
+void AAegisStoryScene::Seat()
+{
+	const FTransform T = SleeperSeat * GetActorTransform();
+	if (!Sleeper->GetActorLocation().Equals(T.GetLocation(), 0.5f)) { Sleeper->SetActorLocationAndRotation(T.GetLocation(), T.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics); }
 }
 
 void AAegisStoryScene::HoldWorld(bool bHold)
@@ -187,6 +201,7 @@ void AAegisStoryScene::DoBeat(const FAegisSceneBeat& B)
 		FlashLeft = FlashFor = FMath::Max(B.Seconds, 0.05f);
 		FlashPower = B.Value;
 		break;
+	case EAegisSceneEvent::Cue: if (UAegisBossComponent* C = Sleeper ? Sleeper->FindComponentByClass<UAegisBossComponent>() : nullptr) { C->StageCue(B.Cue, B.Seconds); } break;
 	case EAegisSceneEvent::Shake: Shake = FMath::Max(Shake, B.Value); break;
 	}
 }
@@ -226,6 +241,14 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 	if (!P) { return; }
 	if (!bRunning)
 	{
+		if (Sleeper && bSleeperActs)
+		{
+			// His boss component comes with his own BeginPlay, after ours.
+			const UAegisBossComponent* C = Sleeper->FindComponentByClass<UAegisBossComponent>();
+			if (C && !C->IsOnStage()) { Sleep(true); }
+			// He drops until his legs know that he sits.
+			else { Seat(); }
+		}
 		const FVector Local = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 		if (SeenBeyond > 0.f && SeenCheck > 0.f)
 		{
@@ -254,6 +277,13 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 	}
 	Clock += DeltaSeconds;
 	if (Clock < 0.f) { return; }
+	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		const bool bHeld = PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+		SkipHint = bHeld || PC->IsInputKeyDown(EKeys::AnyKey) ? 2.5f : FMath::Max(0.f, SkipHint - DeltaSeconds);
+		SkipHeld = bHeld ? SkipHeld + DeltaSeconds : 0.f;
+		if (SkipHeld >= 0.9f) { Skip(); }
+	}
 	if (!bOnStage) { BuildCast(); }
 	while (Data->Beats.IsValidIndex(NextBeat) && Clock >= Data->Beats[NextBeat].At) { DoBeat(Data->Beats[NextBeat++]); }
 	for (const FMove& M : Moves)
@@ -273,6 +303,17 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 	FlashLight->SetIntensity(FlashPower * FMath::Square(FlashLeft / FlashFor));
 	PlaceCamera(DeltaSeconds);
 	if (Clock >= Data->End) { Finish(); }
+}
+
+void AAegisStoryScene::Skip()
+{
+	if (!bRunning || bDone || !Data || Clock < 0.f) { return; }
+	if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { for (const FAegisSceneLine& L : Data->Lines) { Subs->StopVoice(L.Speaker); } }
+	// Only the fade is left; Finish() puts everybody where the scene ends.
+	NextBeat = Data->Beats.Num();
+	NextLine = Data->Lines.Num();
+	Clock = FMath::Max(Clock, Data->End - FMath::Max(Data->EndFade, 0.05f));
+	SkipHeld = SkipHint = 0.f;
 }
 
 void AAegisStoryScene::Finish()

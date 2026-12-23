@@ -14,7 +14,7 @@ Format per entry: date · name · Done / Next / Problems.
 6. [done] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
 7. [done] Chapter 3 boss KOLOS (§21.9)
 8. [done] Signatures of Malik, Frost, the twins, Vural (§21.8)
-9. [open] Final boss SERAPHIM (§21.10)
+9. [done] Final boss SERAPHIM (§21.10)
 10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
@@ -23,6 +23,24 @@ Format per entry: date · name · Done / Next / Problems.
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
+
+---
+
+## 23.12.2026 (9) · Karahan · SERAPHIM on the throne (GDD §21.10)
+
+**The final boss is new.** Sterling is a faceless knight in white and gold with a halo, long skirt plates, wings of blue light and a sword of light.
+
+- **Model** (`Tools/Content/Models/Seraphim/`): skinned armour on the shared skeleton, halo, sword, eight pairs of skirt plates, feathers, throne, curtains. All made in our own scripts.
+- **Rig** (`AAegisSeraphimRig`, base `AAegisBossRig`): 2 wings of single feathers that open one after the other, beat, fold and burst; swinging plates; sword trail; petals. Wind in the hall through `MPC_Seraphim` (curtains, petals, dust).
+- **Scene on the throne** (33 s, `Scene_Sterling`): he sits with a hand on the sword, takes it, stands up, opens the wings feather by feather and rises; the wind fills the curtains, the throne sinks and the fight begins.
+- **Attacks:** marked dive from the air, charged sword wave, a string of orbs out of the palm, combo of three cuts, vanish and strike from behind; phase 2: rain of swords. He fights on the ground and in the air, both can be hit. 11000 health.
+- **The end:** the wings burst, he falls, the last look and the ending follow.
+- **Story scenes** can be skipped (hold Space / A) and send cues to a boss (`EAegisSceneEvent::Cue`); a boss can act in his own scene.
+- `BodyBloodLimit` / `BodyWoundScale` in the enemy data: white armour gets bloody but not black.
+
+**Tests:** `bosses` 34/34, `bossintro` 10/10, `ch4play` from the throne room to the last picture 8/8 (beaten in 69 s by a bot that does not miss, 60 fps). Every attack, the scene and the end looked at in play.
+**Fixed on the way:** the ending did not start when the player stood at the door of the hall.
+**Known:** the sounds were only measured, not heard. Skipping was tested through its function, not with the key.
 
 ---
 

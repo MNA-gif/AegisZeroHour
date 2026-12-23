@@ -24,6 +24,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "HAL/IConsoleManager.h"
+#include "Bosses/AegisBossRig.h"
+#include "AIController.h"
+#include "BrainComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -68,6 +71,33 @@ void UAegisBossComponent::BeginPlay()
 }
 
 AAegisBossMove* UAegisBossComponent::GetMove() const { return Move.IsValid() && Move->IsBusy() ? Move.Get() : nullptr; }
+AAegisBossRig* UAegisBossComponent::GetRig() const { return Rig.Get(); }
+
+void UAegisBossComponent::EnsureRig()
+{
+	AAegisEnemyBase* O = Owner();
+	if (Rig.IsValid() || !Data || !Data->RigClass || !O || O->IsDead() || !O->GetMesh() || !O->GetMesh()->GetSkeletalMeshAsset() || !O->GetMesh()->GetAnimInstance()) { return; }
+	FActorSpawnParameters Params;
+	Params.Owner = O;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Rig = GetWorld()->SpawnActor<AAegisBossRig>(Data->RigClass, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	if (Rig.IsValid()) { Rig->Init(this, Data->RigData); }
+}
+
+void UAegisBossComponent::SetOnStage(bool bOn)
+{
+	bOnStage = bOn;
+	if (AAegisEnemyBase* O = Owner()) { O->SetCinematicHold(bOn); }
+}
+
+void UAegisBossComponent::StageCue(FName Name, float Seconds)
+{
+	EnsureRig();
+	if (Rig.IsValid()) { Rig->Cue(Name, Seconds); }
+	else { CueWaits = Name; }
+}
+
 AAegisBossMove* UAegisBossComponent::GetLastMove() const { return Move.Get(); }
 void UAegisBossComponent::AbortMove() { if (GetMove()) { Move->Abort(); } }
 
@@ -182,7 +212,7 @@ float UAegisBossComponent::GetPhaseThreshold(int32 Index) const
 
 float UAegisBossComponent::GetDamageGate() const
 {
-	if (bDying || IsInTransition()) { return 0.f; }
+	if (bDying || bOnStage || IsInTransition()) { return 0.f; }
 	if (IsWeakWindowOpen() && Data) { return Data->WeakMultiplier; }
 	return 1.f;
 }
@@ -706,7 +736,16 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (!O || !Data) { return; }
 	UpdateBody();
 	if (!HandWeapon && Data->HandWeapon && !O->IsDead() && O->GetMesh() && O->GetMesh()->GetSkeletalMeshAsset()) { HandWeapon = Carry(Data, Data->HandBone); }
+	EnsureRig();
 	if (O->IsDead()) { AbortMove(); }
+	if (!CueWaits.IsNone() && Rig.IsValid()) { Rig->Cue(CueWaits, 0.f); CueWaits = NAME_None; }
+	if (bOnStage)
+	{
+		// His controller may start thinking after the stage was set.
+		const AAIController* AI = Cast<AAIController>(O->GetController());
+		if (UBrainComponent* Brain = AI ? AI->GetBrainComponent() : nullptr) { if (Brain->IsRunning() && !Brain->IsPaused()) { Brain->PauseLogic(TEXT("Cinematic")); } }
+		return;
+	}
 	if (bDying && !O->IsDead()) { UpdateDying(); return; }
 	if (!bEngaged && !O->IsDead() && Data->EngageRadius > 0.f)
 	{

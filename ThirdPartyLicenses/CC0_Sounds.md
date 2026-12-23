@@ -115,3 +115,5 @@ Layered, pitched down and filtered by `Tools/Content/make_kolos_sfx.py` into `To
 | Engine/mechanic working sound | jwiese (CC-BY 3.0 or CC0; used under CC0) | https://opengameart.org/content/enginemechanic-working-sound |
 | Swishes sound pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
 | Chunky explosion | Joth | https://opengameart.org/content/chunky-explosion |
+
+The bosses of Chapters 1, 2 and 4 (`make_boss_sfx.py`) and SERAPHIM (`make_seraphim_sfx.py`, `Tools/Content/Audio/Seraphim/SFX_Seraph_*`) are mixed from the same packs.

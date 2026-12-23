@@ -115,6 +115,8 @@ public:
 
 	/** Feet turn after the body when it has turned this far on the spot. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (Units = "deg")) float TurnAngle = 55.f;
+	/** The clips hold a rifle and turn the shoulders with it: 1 takes that turn out again while a move plays (bodies with a sword, GDD 21.10). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") float Square = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (Units = "s")) float TurnTime = 0.45f;
 	/** Leans into a change of speed and into a curve (degrees at 1000 cm/s2). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") float LeanPerAccel = 5.f;

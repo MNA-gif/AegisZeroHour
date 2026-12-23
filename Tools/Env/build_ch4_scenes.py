@@ -91,24 +91,26 @@ zone("Z6_Throne", "Z6"); SEAT = (1580, 0, 158)
 seat = eas.spawn_actor_from_class(unreal.SkeletalMeshActor, V(37000 + SEAT[0], 0, T + SEAT[2]), R(0, 180)); sc = seat.skeletal_mesh_component; sc.set_skinned_asset_and_update(L(LANTERN)); seat.set_actor_scale3d(V(KS, KS, KS))
 sc.set_update_animation_in_editor(True); sc.override_animation_data(an("A_Throne_Slumped"), True, True, 0.0, 1.0); sc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); tag(seat, "LANTERN_Seat", "Story", False)
 CABLE = (1590, 0, 226); cable = put("NeckCable", 37000 + CABLE[0], 0, T + CABLE[2], 0, 1.0, "Story", False, half=False, label="LANTERN_Cable")
-SP = (1150, -260, 0)
-scene("Sterling", (37000, 0, T), (260, 1900, 400), (-2100, 0, 200), [
-    who("K", KAELEN, IDLE, (-1750, 40, 0), 0, KS), who("S", STERLING, "A_Stand_Back", SP, 15, KS), who("A", ANGEL, C + "Enemies/Rusher/Tripo/Jump_Fall_Loop_Tripo", (1150, -260, 1500), 90, 3.0, hidden=True)],
-    [music(0.0, "MUS_Ch4_Tension", 0.5, 2.0), move(6.6, "S", SP, 188, 1.8), anim(13.8, "S", "A_Stand_Arms"),
-     show(21.4, "A"), move(21.4, "A", (1150, -260, 0), 90, 1.5), snd(21.4, "Ch2/SFX_Turbine_Whoosh", 1.0, 0.8), hide(22.7, "S"), flash(22.75, (1150, -300, 160), 1400, GOLDC, 0.9), snd(22.8, "Explosion/SFX_Explosion_Big", 0.9, 0.6), shake(22.8, 16),
-     anim(22.9, "A", C + "Enemies/Rusher/Tripo/Idle_Combat_NonAdditive_Tripo"), snd(23.4, "Ch2/SFX_Steam_Hiss", 1.0, 0.8)],
-    [shot(0, (-2080, -120, 200), (-1960, -100, 190), (1300, 0, 190), None, 46, 0.8, 0), shot(6.3, (700, -480, 150), (770, -450, 155), (1150, -260, 158), None, 42, 0.8), shot(11.0, (1010, 10, 175), (1180, 6, 185), (1150, -240, 160), (1560, -10, 215), 46, 0.8),
-     shot(13.7, (860, -330, 60), (890, -320, 66), (1150, -250, 185), None, 50, 0.8), shot(21.3, (430, 150, 70), (380, 170, 80), (1150, -260, 420), (1150, -260, 220), 58, 1.5, 0)],
-    [say(1.2, "Sterling", "Kaelen Yılmaz. MK-IX. Ne kadar zarif bir makine. Ne kadar… veri dolu.", 6.2), say(8.4, "Sterling", "Bu tahtı ben inşa etmedim, Kaelen. Ben yalnızca oturmayı bekledim.", 5.2),
+# Sterling speaks from inside the armour, on his throne in front of the machine; he is the real boss (sleeper_acts), his cues come from AAegisSeraphimRig.
+def cue(at, name, sec=1.0): return B(at, EV.CUE, cue=name, seconds=sec)
+
+
+HEAD = (296, 14, 212)
+scene("Sterling", (37000, 0, T), (260, 1900, 400), (-2100, 0, 200), [who("K", KAELEN, IDLE, (-1750, 40, 0), 0, KS)],
+    [music(0.0, "MUS_Ch4_Tension", 0.55, 2.0), cue(17.4, "Grab", 1.9), cue(18.9, "Ignite"), cue(20.0, "Rise", 2.4), shake(20.9, 3), shake(22.0, 4), music(22.3, "", 0.0, 0.1), cue(23.0, "Wings", 2.8), shake(23.6, 6), cue(27.2, "Ascend"), shake(27.3, 9), cue(28.6, "Throne", 3.2), shake(28.7, 4), shake(31.4, 8)],
+    [shot(0, (-2120, -150, 205), (-1560, -60, 150), (340, 0, 190), None, 36, 0.8, 0), shot(5.2, (-330, -170, 60), (-250, -130, 66), (310, 0, 205), None, 48, 0.7, 0), shot(8.2, (30, -170, 208), (70, -122, 212), HEAD, None, 32, 0.5, 3.0),
+     shot(13.6, (560, -640, 420), (980, -470, 380), (1500, 0, 170), (1580, 0, 220), 46, 0.8, 0), shot(17.2, (-10, -330, 190), (20, -300, 196), (270, -10, 160), (270, -10, 190), 52, 0.7, 0), shot(20.0, (-150, 60, 30), (-250, 80, 26), (300, 0, 190), (260, 0, 235), 60, 1.0, 0),
+     shot(22.9, (-330, -120, 60), (-560, -200, 40), (290, 0, 230), (290, 0, 270), 62, 1.2, 0), shot(27.1, (-520, 330, 30), (-760, 420, 60), (280, 0, 280), (280, 0, 640), 66, 2.2, 0), shot(30.0, (-900, -1500, 320), (-1080, -1320, 300), (330, 0, 520), (330, 0, 560), 60, 2.0, 0)],
+    [say(1.2, "Sterling", "Kaelen Yılmaz. MK-IX. Ne kadar zarif bir makine. Ne kadar… veri dolu.", 6.2), say(8.4, "Sterling", "Bu tahtı ben inşa etmedim, Kaelen. Ben yalnızca oturmayı bekledim.", 5.0),
      say(13.9, "Sterling", "İnsanlık zayıf. Biz onlara kusursuz bir itaat ve evrim sunuyoruz. Arkadaşının zihni yeni dünyanın temel taşı olacak!", 8.0)],
-    (), 24.8, dict(sleeper=sterling, seen_beyond=0.0), key_light=9.0)
+    (), 33.0, dict(sleeper=sterling, sleeper_acts=True, sleeper_seat=unreal.Transform(V(314, 0, 179), R(0, 180), V(1, 1, 1)), seen_beyond=0.0), key_light=7.0)
 
 # =============================================================================== 3 · the ending
 KP, LP = (1270, 20, 0), (1270, -16, 0); X0, V0 = 3700.0, 52.0; walk = lambda t: X0 + (t - 31.0) * V0   # the walk on the terrace, cm / s
 exit_ = spawn(unreal.AegisChapterExit, 41900, 0, T + 500, 0, "ChapterExit"); exit_.set_editor_property("locked", True); exit_.trigger.set_box_extent(V(5, 5, 5))
 KES = "/Game/Aegis/Vehicles/Kestrel/SM_Kestrel_"
 heli = [put(KES + "Body", 42150, 0, T + 8, 180, 1.0, "Terrace", True, half=True, label="Kestrel")]
-scene("Ending", (37000, 0, T), (2350, 2350, 900), (0, 0, 300), [
+scene("Ending", (37000, 0, T), (4300, 2700, 1300), (0, 0, 300), [
     who("K", KAELEN, "A_Walk_Slow", (740, 0, 0), 0, KS), who("L", LANTERN, "A_Throne_Slumped", SEAT, 180, KS), who("LB", LANTERN_B, "A_Carry_Face_L", (walk(47.5), 36, 0), 0, KS, hidden=True),
     who("Wire", prop=O + "SM_Ocean_NeckCable", at=CABLE), who("Tag", prop=O + "SM_Ocean_DogTag", at=(1241, 31, 141), turn=(-90, 150, 0), s=1.5, hidden=True)],
     [move(0, "K", (1030, 0, 0), 0, 4.2, False), music(0.0, "", 0.0, 0.1), snd(0.2, "Ch2/SFX_Wind_Blizzard", 0.35, 0.7),

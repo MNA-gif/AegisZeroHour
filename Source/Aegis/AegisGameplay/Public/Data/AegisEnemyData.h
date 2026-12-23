@@ -680,6 +680,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float MachineShare = 0.3f;
 	/** Blood amount scale for this enemy (bigger bodies bleed more). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0")) float BloodScale = 1.f;
+	/** The blood layer on the model never covers more than this (a long boss fight would paint light armour black). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0", ClampMax = "1")) float BodyBloodLimit = 1.f;
+	/** Size of the wet patch round each wound on the model. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore", meta = (ClampMin = "0")) float BodyWoundScale = 1.f;
 	/** Limb roots a shot may still take after entering the Body hit volume (it covers the legs; arms stay torso hits). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gore") TArray<FName> LimbsThroughBodyVolume = { TEXT("thigh_l"), TEXT("thigh_r") };
 	/** Glory kill: the executioner's eye stays at least this far (flat) from the body's centre, so the camera never ends

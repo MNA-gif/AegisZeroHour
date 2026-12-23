@@ -254,13 +254,12 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 	FVector KeyHand = FVector::ZeroVector, KeyRight = FVector::ZeroVector;     // component space
 	float KeyHandW = 0.f, KeyRightW = 0.f;     // 0 on the weapon .. 1 free
 	const float M = In.MoveAlpha;
-	auto EvalMove = [&]()
+	auto EvalOne = [&](const FAegisBodyMove& Mv, float MoveT, FKeyValues& V, float& HandWL, float& HandWR)
 	{
-		if (M <= 0.f || In.Move.Keys.Num() == 0) { return; }
-		const TArray<FAegisBodyKey>& Ks = In.Move.Keys;
+		const TArray<FAegisBodyKey>& Ks = Mv.Keys;
 		const FVector ChestB = In.MeshRel.TransformPosition(CS(Idx[Spine5]).GetLocation());
 		int32 A = 0;
-		while (A + 2 < Ks.Num() && Ks[A + 1].Time <= In.MoveTime) { ++A; }
+		while (A + 2 < Ks.Num() && Ks[A + 1].Time <= MoveT) { ++A; }
 		const int32 B = FMath::Min(A + 1, Ks.Num() - 1), P = FMath::Max(A - 1, 0), N = FMath::Min(B + 1, Ks.Num() - 1);
 		auto Place = [&](EAegisBodySpace Space, const FVector& H, const FVector& Rest) -> FVector
 		{
@@ -275,8 +274,7 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		auto RightOf = [&](const FAegisBodyKey& Q) { return Place(Q.RightSpace, Q.RightHand, ClipR); };
 		const FVector Shoulder = ChestB + FVector(0.f, -18.f, 8.f) * Big, ShoulderR = ChestB + FVector(0.f, 18.f, 8.f) * Big;
 		const FKeyValues VP = Flat(Ks[P], HandOf(Ks[P]), Shoulder, RightOf(Ks[P]), ShoulderR), VA = Flat(Ks[A], HandOf(Ks[A]), Shoulder, RightOf(Ks[A]), ShoulderR), VB = Flat(Ks[B], HandOf(Ks[B]), Shoulder, RightOf(Ks[B]), ShoulderR), VN = Flat(Ks[N], HandOf(Ks[N]), Shoulder, RightOf(Ks[N]), ShoulderR);
-		const float T0 = Ks[A].Time, T1 = Ks[B].Time, H = FMath::Max(1e-3f, T1 - T0), U = FMath::Clamp((In.MoveTime - T0) / H, 0.f, 1.f);
-		FKeyValues V;
+		const float T0 = Ks[A].Time, T1 = Ks[B].Time, H = FMath::Max(1e-3f, T1 - T0), U = FMath::Clamp((MoveT - T0) / H, 0.f, 1.f);
 		for (int32 i = 0; i < KeyN; ++i)
 		{
 			// Monotone tangents: no overshoot, a held pose stays held.
@@ -288,17 +286,34 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 			const float MA = P == A ? 0.f : Slope(VP[i], VA[i], VB[i], Ks[P].Time, T0, T1), MB = N == B ? 0.f : Slope(VA[i], VB[i], VN[i], T0, T1, Ks[N].Time);
 			V[i] = FMath::CubicInterp(VA[i], MA * H, VB[i], MB * H, U);
 		}
+		HandWL = FMath::Lerp(Ks[A].Space == EAegisBodySpace::Weapon ? 0.f : 1.f, Ks[B].Space == EAegisBodySpace::Weapon ? 0.f : 1.f, Smooth(U));
+		HandWR = FMath::Lerp(Ks[A].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Ks[B].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Smooth(U));
+	};
+	auto EvalMove = [&]()
+	{
+		if (M <= 0.f || In.Move.Keys.Num() == 0) { return; }
+		FKeyValues V;
+		float HandWL = 0.f, HandWR = 0.f;
+		EvalOne(In.Move, In.MoveTime, V, HandWL, HandWR);
+		if (In.PrevAlpha > 0.f && In.Prev.Keys.Num() > 1)
+		{
+			FKeyValues V0;
+			float L0 = 0.f, R0 = 0.f;
+			const float Pw = Smooth(In.PrevAlpha);
+			EvalOne(In.Prev, In.PrevTime, V0, L0, R0);
+			for (int32 i = 0; i < KeyN; ++i) { V[i] = FMath::Lerp(V[i], V0[i], Pw); }
+			HandWL = FMath::Lerp(HandWL, L0, Pw); HandWR = FMath::Lerp(HandWR, R0, Pw);
+		}
 		KeyHand = At(FVector(V[0], V[1], V[2]));
 		K.Fingers = FVector(V[3], V[4], V[5]); K.Palm = FVector(V[6], V[7], V[8]);
 		K.Curl = V[9];
 		K.Gun = FVector(V[10], V[11], V[12]) * M; K.GunTurn = FRotator(V[13] * M, V[14] * M, V[15] * M);
 		K.Kneel = V[16] * M; K.Drop = V[17] * M; K.Torso = FVector(V[18], V[19], V[20]) * M; K.Head = FVector2D(V[21], V[22]) * M;
-		const float WA = Ks[A].Space == EAegisBodySpace::Weapon ? 0.f : 1.f, WB = Ks[B].Space == EAegisBodySpace::Weapon ? 0.f : 1.f;
-		KeyHandW = FMath::Lerp(WA, WB, Smooth(U)) * M;
+		KeyHandW = HandWL * M;
 		KeyRight = At(FVector(V[23], V[24], V[25]));
 		K.RightFingers = FVector(V[26], V[27], V[28]); K.RightPalm = FVector(V[29], V[30], V[31]); K.RightCurl = V[32];
 		K.LeftFoot = FVector(V[33], V[34], V[35]) * (M * Big); K.RightFoot = FVector(V[36], V[37], V[38]) * (M * Big);
-		KeyRightW = FMath::Lerp(Ks[A].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Ks[B].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Smooth(U)) * M;
+		KeyRightW = HandWR * M;
 	};
 	EvalMove();
 
@@ -353,7 +368,18 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		PoleR = FMath::Lerp(PoleR, Ahead + FVector::UpVector * 0.1f + RightV * 0.1f, Kneel);
 	}
 	PL += Dir(K.LeftFoot) * (FullFree / Sc); PR += Dir(K.RightFoot) * (FullFree / Sc);
-	const float GroundW = 1.f - AirWeight;
+	const float Flying = Smooth(In.Flight) * FullFree;
+	if (Flying > 0.f)
+	{
+		// They hang under the hips and trail a little, the right one bent; toes down.
+		const float Leg = (KneeR - HipR).Size() + (FR0.GetLocation() - KneeR).Size(), W1 = FMath::Sin(IdleTime * 1.7f), W2 = FMath::Sin(IdleTime * 1.3f + 1.f);
+		const FVector Down(0, 0, K.Drop * Big / Sc);
+		PL = FMath::Lerp(PL, HipL - Down + Dir(FVector(-0.10f + 0.03f * W1, -0.05f, -0.955f)) * Leg + Dir(K.LeftFoot) / Sc, Flying);
+		PR = FMath::Lerp(PR, HipR - Down + Dir(FVector(-0.30f + 0.03f * W2, 0.03f, -0.74f)) * Leg + Dir(K.RightFoot) / Sc, Flying);
+		QL = FQuat::Slerp(QL, Tip(Ahead, 48.f) * RefFoot[0].GetRotation(), Flying); QR = FQuat::Slerp(QR, Tip(Ahead, 66.f) * RefFoot[1].GetRotation(), Flying);
+		PoleL = FMath::Lerp(PoleL, Ahead - RightV * 0.1f, Flying); PoleR = FMath::Lerp(PoleR, Ahead + RightV * 0.18f, Flying);
+	}
+	const float GroundW = (1.f - AirWeight) * (1.f - Flying);
 	PL.Z += In.GroundL * GroundW / Sc; PR.Z += In.GroundR * GroundW / Sc;
 
 	// ---- hips
@@ -378,7 +404,13 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 
 	// ---- torso: aim, bend, what the move wants
 	const float Aim = In.AimAlpha * Free;
-	const FQuat Bend = Conj(YawQ(In.AimYaw * Aim + K.Torso.Y)) * YawQ(-PelvisYaw)
+	float Undo = 0.f;
+	if (S->Square > 0.f && M > 0.f)
+	{
+		const FVector Across0 = (CS(Idx[UpperR]).GetLocation() - CS(Idx[UpperL]).GetLocation()).GetSafeNormal2D();
+		Undo = -S->Square * M * FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Across0, -Ahead), FVector::DotProduct(Across0, RightV))), -80.f, 80.f);
+	}
+	const FQuat Bend = Conj(YawQ(In.AimYaw * Aim + K.Torso.Y + Undo)) * YawQ(-PelvisYaw)
 		* Tip(Ahead, S->CrouchBend * In.Crouch * (1.f - Kneel) + K.Torso.X - In.AimPitch * Aim * 0.55f + Aim * 5.f) * Tip(RightV, K.Torso.Z);
 	for (int32 b : { Spine1, Spine2, Spine3, Spine4, Spine5 }) { Turn(Idx[b], FQuat::Slerp(FQuat::Identity, Bend, 0.2f)); }
 
@@ -486,6 +518,11 @@ bool FAegisLocomotionProxy::Evaluate(FPoseContext& Output)
 	if (Parent.Num() == Local.Num())
 	{
 		Body(Req);
+		if (In.Flight > 0.01f && !In.Tilt.IsIdentity(1e-3f))
+		{
+			const FQuat ToCS = In.MeshRel.GetRotation().Inverse(), T = FQuat::Slerp(FQuat::Identity, In.Tilt, Smooth(In.Flight));
+			SetCSRot(Idx[Pelvis], ToCS * T * ToCS.Inverse() * CS(Idx[Pelvis]).GetRotation());
+		}
 		for (const FCompactPoseBoneIndex i : Output.Pose.ForEachBoneIndex()) { Output.Pose[i] = Local[i.GetInt()]; }
 		Output.Pose.NormalizeRotations();
 	}
@@ -537,6 +574,8 @@ bool UAegisLocomotionAnim::PlayMove(FName Name, float Time)
 {
 	const FAegisBodyMove* M = In.Set ? In.Set->Moves.Find(Name) : nullptr;
 	if (!M || M->Keys.Num() < 2) { return false; }
+	if (In.MoveAlpha > 0.02f && In.Move.Keys.Num() > 1) { In.Prev = In.Move; In.PrevTime = In.MoveTime; In.PrevAlpha = 1.f; }
+	else { In.PrevAlpha = 0.f; }
 	In.Move = *M;
 	In.MoveTime = 0.f;
 	MoveName = Name;
@@ -566,6 +605,8 @@ void UAegisLocomotionAnim::NativeUpdateAnimation(float Dt)
 	if (bFirst) { bFirst = false; LastYaw = Owner->GetActorRotation().Yaw; return; }
 	In.Lean = FMath::Lerp(FVector(Acc.X, Acc.Y, 0.f).GetClampedToMaxSize(4000.f), In.Lean, FMath::Pow(0.5f, Dt / 0.10f));
 	In.bAir = Me && Me->GetCharacterMovement() && Me->GetCharacterMovement()->IsFalling();
+	In.Flight = Damp(In.Flight, FlightWant, Dt, 0.11f);
+	In.bAir |= FlightWant > 0.5f;
 	In.Crouch = Damp(In.Crouch, bCrouch ? 1.f : 0.f, Dt, 0.07f);
 	In.Kneel = Damp(In.Kneel, bKneel ? 1.f : 0.f, Dt, 0.085f);
 	In.Kick = Damp(In.Kick, 0.f, Dt, 0.035f);
@@ -613,6 +654,7 @@ void UAegisLocomotionAnim::NativeUpdateAnimation(float Dt)
 		else if (In.MoveTime >= In.Move.Length()) { bMovePlaying = false; }
 	}
 	In.MoveAlpha = FMath::FInterpConstantTo(In.MoveAlpha, bMovePlaying ? 1.f : 0.f, Dt, 1.f / FMath::Max(0.02f, bMovePlaying ? In.Move.BlendIn : In.Move.BlendOut));
+	In.PrevAlpha = FMath::FInterpConstantTo(In.PrevAlpha, 0.f, Dt, 1.f / FMath::Max(0.02f, In.Move.BlendIn));
 	In.HandTarget = Body.InverseTransformPositionNoScale(HandPoint);
 	UpdateGround(Dt);
 }

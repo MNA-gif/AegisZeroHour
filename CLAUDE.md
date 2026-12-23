@@ -801,3 +801,6 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **Hand bones of the Tripo bodies:** fingers point along -Y, the palm looks along -Z, the thumb is -X on hand_r and +X on hand_l. A held tool leaves the fist on the thumb's side.
 - A boss with `UAegisLocomotionAnim` must not play the old `_Tripo` telegraph / strike montages on top (the feet leave the floor): give him the body move instead (`Melee`, `Hook`, ... in `boss_body_moves.py`).
 - `Aegis.God 1` makes the player invulnerable for the chain and the ice too: a hook that "flies through" the player in a test is this.
+- **A placed boss has no `UAegisBossComponent` before his own BeginPlay**, and he drops to the floor before a scene begins: `AAegisStoryScene` repeats `Sleep`, and `SleeperSeat` puts him back every tick (Sterling's throne).
+- The origin of a story scene is the actor's location: make the start box larger with its extent, never by moving the actor. A scene that waits for a boss's death needs a box over the whole room and its doors.
+- A mesh from `kit_lib` `curtain` grids has the height in UV.x: look at the UV before a material uses "down" (the curtains moved at the rod, 23.12.2026).

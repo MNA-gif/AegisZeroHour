@@ -714,6 +714,16 @@ bool AAegisHUD::DrawStoryScene()
 		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.7f * A), W * 0.5f - Tw * 0.5f + 2.f * S, H * C.Y + 2.f * S, Font, C.Size * S);
 		DrawText(Text, C.Color.CopyWithNewOpacity(A), W * 0.5f - Tw * 0.5f, H * C.Y, Font, C.Size * S);
 	}
+	if (const float A = Scene->GetSkipHint(); A > 0.f && T > 0.f)
+	{
+		const FString Text = TEXT("HOLD SPACE TO SKIP");
+		float Tw = 0.f, Th = 0.f;
+		GetTextSize(Text, Tw, Th, Font, 1.f * S);
+		const float X = W - Tw - 48.f * S, Y = H - 60.f * S;
+		DrawText(Text, FLinearColor(0.85f, 0.92f, 1.f, 0.75f * A), X, Y, Font, 1.f * S);
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.15f * A), X, Y + Th + 6.f * S, Tw, 3.f * S);
+		DrawRect(FLinearColor(0.35f, 0.8f, 1.f, A), X, Y + Th + 6.f * S, Tw * FMath::Clamp(Scene->GetSkip(), 0.f, 1.f), 3.f * S);
+	}
 	DrawSubtitles();
 	return true;
 }
