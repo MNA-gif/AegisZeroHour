@@ -1065,14 +1065,17 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	}
 	bWasFalling = bFalling;
 
-	// spring (critically damped-ish)
-	const FVector SpringAcc = -SpringPos * D.SpringStiffness - SpringVel * D.SpringDamping;
-	SpringVel += SpringAcc * DeltaTime;
-	SpringPos += SpringVel * DeltaTime;
-	SpringPos = SpringPos.GetClampedToMaxSize(D.LandKickMax);
-	const float CamAcc = -CamSpringPos * D.SpringStiffness - CamSpringVel * D.SpringDamping;
-	CamSpringVel += CamAcc * DeltaTime;
-	CamSpringPos = FMath::Clamp(CamSpringPos + CamSpringVel * DeltaTime, -D.LandKickMax, D.LandKickMax);
+	// spring (critically damped-ish), in short steps: one long frame made it explode and left the weapon off the screen (23.12.2026)
+	const float SpringTime = FMath::Min(DeltaTime, 0.5f);
+	const int32 SpringSteps = FMath::Max(1, FMath::CeilToInt32(SpringTime * 90.f));
+	const float Step = SpringTime / SpringSteps;
+	for (int32 i = 0; i < SpringSteps; ++i)
+	{
+		SpringVel += (-SpringPos * D.SpringStiffness - SpringVel * D.SpringDamping) * Step;
+		SpringPos = (SpringPos + SpringVel * Step).GetClampedToMaxSize(D.LandKickMax);
+		CamSpringVel += (-CamSpringPos * D.SpringStiffness - CamSpringVel * D.SpringDamping) * Step;
+		CamSpringPos = FMath::Clamp(CamSpringPos + CamSpringVel * Step, -D.LandKickMax, D.LandKickMax);
+	}
 
 	SlideAlpha = FMath::FInterpTo(SlideAlpha, bSliding ? 1.f : 0.f, DeltaTime, 10.f);
 	CrouchAlpha = FMath::FInterpTo(CrouchAlpha, (MoveComp->IsCrouching() && !bSliding) ? 1.f : 0.f, DeltaTime, 10.f);

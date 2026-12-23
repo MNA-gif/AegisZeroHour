@@ -27,7 +27,7 @@ namespace
 {
 	constexpr int32 MaxLoose = 110;
 	constexpr float Figure = 190.f;              // the figure all props were made for; the mesh is 100 units high
-	float Ease(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
+	float SeraphBodyEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 	float Back(float X) { X = FMath::Clamp(X, 0.f, 1.f) - 1.f; return 1.f + X * X * (2.4f * X + 1.4f); }   // a little too far, then back
 	float Near(float A, float B, float Dt, float HalfLife) { return FMath::Lerp(B, A, FMath::Pow(0.5f, Dt / FMath::Max(0.001f, HalfLife))); }
 	FVector Near(const FVector& A, const FVector& B, float Dt, float HalfLife) { return FMath::Lerp(B, A, FMath::Pow(0.5f, Dt / FMath::Max(0.001f, HalfLife))); }
@@ -336,7 +336,7 @@ void AAegisSeraphimRig::UpdateFlight(float Dt)
 	if (RiseAge >= 0.f)
 	{
 		RiseAge += Dt;
-		const float K = Ease((RiseAge / RiseFor - 0.18f) / 0.62f);
+		const float K = SeraphBodyEase((RiseAge / RiseFor - 0.18f) / 0.62f);
 		B->SetActorLocation(RiseFrom + B->GetActorForwardVector() * D->RiseStep * K - FVector(0, 0, D->RiseDrop * K));
 		if (RiseAge > RiseFor) { RiseAge = -1.f; }
 	}
@@ -404,7 +404,7 @@ void AAegisSeraphimRig::UpdateFlight(float Dt)
 	const FQuat Yaw = FRotator(0.f, B->GetActorRotation().Yaw, 0.f).Quaternion();
 	const FVector V = Yaw.UnrotateVector(M->Velocity);
 	FVector Up = (FVector(FMath::Clamp(V.X * 0.00055f, -0.32f, 0.6f), FMath::Clamp(V.Y * 0.0005f, -0.4f, 0.4f), 1.f) * Fly + FVector::UpVector * (1.f - Fly)).GetSafeNormal();
-	if (AlongNow > 0.f) { Up = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Up, Yaw.UnrotateVector(Along)), Ease(AlongNow)).RotateVector(Up); }
+	if (AlongNow > 0.f) { Up = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Up, Yaw.UnrotateVector(Along)), SeraphBodyEase(AlongNow)).RotateVector(Up); }
 	TiltNow = Near(TiltNow, Up, Dt, 0.06f).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	if (UAegisLocomotionAnim* A = Anim())
 	{
@@ -536,7 +536,7 @@ void AAegisSeraphimRig::UpdateWings(float Dt)
 		L.V = Near(L.V, FVector(0, 0, -46.f) + FVector(FMath::Sin(L.Age * 2.7f + L.Seed * 9.f), FMath::Cos(L.Age * 2.1f + L.Seed * 5.f), 0) * 60.f, Dt, 0.28f);
 		L.P += L.V * Dt;
 		L.Q = FQuat(L.Axis, L.Spin * Dt * (1.f - 0.6f * K)) * L.Q;
-		Put(FTransform(L.Q, L.P, FVector(L.Length / 100.f, L.Length / 70.f, 1.f)), 1.3f * (1.f - K), Ease((1.f - K) * 2.2f), L.Seed, 2.f);
+		Put(FTransform(L.Q, L.P, FVector(L.Length / 100.f, L.Length / 70.f, 1.f)), 1.3f * (1.f - K), SeraphBodyEase((1.f - K) * 2.2f), L.Seed, 2.f);
 	}
 	while (Xf.Num() < Total) { Xf.Add(FTransform(FQuat::Identity, BossPawn->GetActorLocation(), FVector::ZeroVector)); Cd.Append({ 0.f, 0.f, 0.f, 0.f }); }
 	if (Feathers->GetInstanceCount() != Total) { Feathers->ClearInstances(); Feathers->AddInstances(Xf, false, true); }
@@ -766,7 +766,7 @@ void AAegisSeraphimRig::UpdateThrone(float Dt)
 		if (Disc) { Disc->SetWorldTransform(FTransform(FQuat::Identity, FVector(ThroneAt[0].X, ThroneAt[0].Y, ThroneAt[0].Z + 1.2f), FVector(4.24f, 4.24f, 1.f))); }
 	}
 	ThroneAge += Dt;
-	const float K = ThroneAge / ThroneFor, Sink = Ease((K - 0.12f) / 0.8f);
+	const float K = ThroneAge / ThroneFor, Sink = SeraphBodyEase((K - 0.12f) / 0.8f);
 	for (int32 i = 0; i < Throne.Num(); ++i)
 	{
 		if (!Throne[i]) { continue; }
@@ -775,7 +775,7 @@ void AAegisSeraphimRig::UpdateThrone(float Dt)
 		Throne[i]->SetActorLocation(ThroneAt[i] - FVector(0, 0, D->ThroneHeight * Sink));
 		if (K >= 1.f) { Throne[i]->SetActorHiddenInGame(true); }
 	}
-	if (DiscMat) { DiscMat->SetScalarParameterValue(TEXT("Power"), Ease(K * 6.f) * (1.f - Ease((ThroneAge - ThroneFor) / 1.6f))); }
+	if (DiscMat) { DiscMat->SetScalarParameterValue(TEXT("Power"), SeraphBodyEase(K * 6.f) * (1.f - SeraphBodyEase((ThroneAge - ThroneFor) / 1.6f))); }
 	if (ThroneAge > ThroneFor + 1.7f) { bThroneGone = true; if (Disc) { Disc->SetVisibility(false); } }
 }
 

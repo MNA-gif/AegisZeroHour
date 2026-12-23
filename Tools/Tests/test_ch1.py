@@ -92,8 +92,8 @@ def s_content(c):
     stashes = c.of(unreal.AegisStash)
     fuses = c.of(unreal.AegisFuseBox)
     enemies = [e for e in c.of(unreal.AegisEnemyBase) if not e.get_actor_label().startswith("F1_Pier_Boss_")]   # + Captain Malik (boss)
-    check("5 arenas, 2 alarm zones, 12 placed enemies (+ the boss)",
-          len(dirs) == 5 and len(zones) == 2 and len(enemies) == 12,
+    check("5 arenas, 2 alarm zones, 16 placed enemies (+ the boss; 4 in the freight station, 23.12.2026)",
+          len(dirs) == 5 and len(zones) == 2 and len(enemies) == 16,
           "arenas %d, zones %d (members %s), enemies %d" % (len(dirs), len(zones), [len(z.get_members()) for z in zones], len(enemies)))
     kit = [s for s in stashes if "StartKit" in s.get_actor_label()]   # chapter-start bench kit (Nebil 12.12.2026), outside the GDD stash budget
     stashes = [s for s in stashes if s not in kit]
@@ -271,7 +271,7 @@ def s_patrol(c):
         if moved[g] < 400 or stops < 1 or not calm:
             bad.append("%s moved %.0f stops %d calm %s" % (g.get_actor_label(), moved[g], stops, calm))
     check("Guards with a patrol route walk it while calm (moved > 4 m, >= 1 stop reached in 20 s)",
-          len(routed) == 5 and not bad, "routed %d, failing %s" % (len(routed), bad))
+          len(routed) == 7 and not bad, "routed %d, failing %s" % (len(routed), bad))
     walk = [g for g in routed if "Walkway" in g.get_actor_label()]
     check("The crane walkway guard stays up on the walkway (z 500)",
           walk and low_z[walk[0]] > 550, "lowest actor z %.0f" % (low_z[walk[0]] if walk else -1))

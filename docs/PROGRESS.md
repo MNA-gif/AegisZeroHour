@@ -15,7 +15,7 @@ Format per entry: date · name · Done / Next / Problems.
 7. [done] Chapter 3 boss KOLOS (§21.9)
 8. [done] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [done] Final boss SERAPHIM (§21.10)
-10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
+10. [done] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [open] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
@@ -25,6 +25,16 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (10) · Karahan · Chapter 1 stands in a working freight harbour (GDD §21.11)
+
+- **Own model kit** (`Tools/Content/Models/Port/build_port_world.py`, `Tools/Content/build_port.py`, 38 meshes `SM_PW_*`): loco, wagons, goods sheds with platforms, steel railway bridge, gantries, container stacks, quay, tugs, tanks, silos, signal box, trucks, stacker, cars, goods.
+- **The empty square under the bridge is a freight station:** two lit goods sheds, a train with a wagon one walks through, a signal box to climb, rubble of the torn bridge, four guards (two on patrol). The bridge goes on over the water.
+- **Behind the walls:** container field with gantries, tank farm, sidings, silos, quays with ships; ships and tugs round the dry dock and the pier. Level script: `Tools/Env/place_ch1_port.py` (zones yard, around, dock, helipad, night).
+- **Helipad:** the containers the helicopter flew into are gone; landing seen in play.
+- **Night:** more light from the sky (moon 1.7, sky 1.5); it was near black away from the lamps.
+- **Bug found on the way:** after a long fall at a low frame rate the landing spring of the first-person weapon exploded and left the weapon off the screen; it is solved in short steps now. A name clash (`Ease`) broke some unity builds.
+- **Tested:** `ch1play` 5/5 (bridge to helipad, no stuck spot), 83-100 fps in the station. `ch1` 40/41: the one miss was the old number of patrols (5, now 7), expectation corrected and not run again yet.
 
 ## 23.12.2026 (9) · Karahan · SERAPHIM on the throne (GDD §21.10)
 

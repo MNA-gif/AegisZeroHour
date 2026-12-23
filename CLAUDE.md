@@ -804,3 +804,5 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **A placed boss has no `UAegisBossComponent` before his own BeginPlay**, and he drops to the floor before a scene begins: `AAegisStoryScene` repeats `Sleep`, and `SleeperSeat` puts him back every tick (Sterling's throne).
 - The origin of a story scene is the actor's location: make the start box larger with its extent, never by moving the actor. A scene that waits for a boss's death needs a box over the whole room and its doors.
 - A mesh from `kit_lib` `curtain` grids has the height in UV.x: look at the UV before a material uses "down" (the curtains moved at the rod, 23.12.2026).
+- **Springs and dampers in Tick need short steps** (`AegisFPRigComponent`, landing): one frame of 0.3 s made the explicit step explode and the weapon stayed off the screen. The editor in the background runs at 3 fps: `PerformanceService.set_background_throttling(False)` before filming or measuring.
+- **Free helper names in anonymous namespaces must differ between .cpp files of a module** (`Ease` twice): the unity build groups files anew when one of them changes, and then it breaks.
