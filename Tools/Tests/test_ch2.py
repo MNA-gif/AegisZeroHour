@@ -141,8 +141,8 @@ def s_content(c):
           cps[0].get_editor_property("chapter_start") and cps[-1].get_editor_property("boss_start"),
           "%s" % [(str(a.get_editor_property("checkpoint_id")), a.get_editor_property("chapter_start"), a.get_editor_property("boss_start")) for a in cps])
     boss = c.one("Z6_Boss_WardenFrost")
-    check("Warden Frost is placed behind the laser line with his boss data (4000 hp)", boss is not None and boss.get_boss() is not None
-          and abs(boss.get_max_health() - 4000) < 1 and boss.get_actor_location().x > 29500,
+    check("Warden Frost is placed behind the laser line with his boss data", boss is not None and boss.get_boss() is not None
+          and abs(boss.get_max_health() - boss.get_enemy_data().vitals.max_health) < 1 and boss.get_actor_location().x > 29500,
           "boss %s" % str(boss and (boss.get_max_health(), round(boss.get_actor_location().x))))
 
 

@@ -298,6 +298,8 @@ def scenario(c):
     c.clear_pickups()
 
     # Normal kill at 30 % health with an empty-ish weapon: need drops (seeded).
+    # The glory kill protects the player until its last frame (GDD 21.6 made it longer): hurt him only after that.
+    yield from wait_until(c, lambda: not c.pawn.is_in_glory_kill(), 6.0)
     c.console("aegis.God 0")
     c.pawn.heal(200.0)
     # Armor A takes 70 % until empty: a hit of (loss + A) leaves exactly 30 health when 0.7 x hit >= A.
