@@ -198,7 +198,7 @@ void AAegisBoatScene::Night()
 		Emre->AttachToComponent(Hull, FAttachmentTransformRules::KeepRelativeTransform);
 		Emre->SetActorRelativeLocation(Data->EmreAt + FVector(0.f, 0.f, 96.f));
 		Emre->SetActorRelativeRotation(FRotator(0.f, Data->EmreYaw, 0.f));
-		if (USkeletalMeshComponent* W = Emre->GetWeaponMesh()) { W->SetVisibility(false, true); }
+		Emre->SetUnarmed(true);
 		TArray<USkeletalMeshComponent*> Meshes;
 		Emre->GetComponents(Meshes);
 		for (USkeletalMeshComponent* M : Meshes)

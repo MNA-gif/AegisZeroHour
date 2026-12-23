@@ -344,6 +344,8 @@ public:
 	/** GDD §4.8: 3 directions x 3 variations: index = direction * 3 + variation.
 	 *  Direction 0 front, 1 back, 2 air; variation 0 wrist blade, 1 hydraulic fist, 2 weapon stock. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> GloryKills;
+	/** GDD §21.7: the player's left hand takes the hand Emre holds out (keyed for UAegisCompanionTuning::ReviveTime). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") FAegisFPMove HelpUpMove;
 	/** GDD §4.9 / §18.7: silent takedowns from behind; one that was not just played is picked. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Moves") TArray<FAegisFPMove> Takedowns;
 };

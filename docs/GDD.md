@@ -1614,6 +1614,8 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, y
 - **Kurtarma:** oyuncu düşünce Emre koşar; çevrede düşman varsa **EMP bombası** kurar, dalga düşmanları oyuncudan geriye savurur ve sersemletir, sonra diz çöker, **elini uzatıp** oyuncuyu kaldırır. Oyuncu Emre'nin elini birinci şahıstan görür.
 - **Düşman uyarısı:** Emre "sağda", "yukarıda" dediğinde yön **oyuncunun bakışına göredir** ve söylediği düşmanın başında 4 sn bir işaret görünür (ekran dışındaysa kenarda ok).
 
+- *Uygulama (23.12.2026):* `UAegisLocomotionAnim` + `DA_Loco_Rifle`; silahı Wraith; kurtarma 2,5 sn, el 0,95. saniyede tutulur; EMP modeli Blender'da yapıldı. Yönü yanlış olacak replik söylenmez.
+
 ### 21.8 Bosslar: imza [ZORUNLU]
 | Bölüm | Boss | İmza (yalnızca onda var) |
 |---|---|---|

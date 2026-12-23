@@ -3,6 +3,7 @@
 #include "Menu/AegisInGameUISubsystem.h"
 
 #include "AegisPlayerCharacter.h"
+#include "Companion/AegisPlayerAssistComponent.h"
 #include "Combat/AegisStyleSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Economy/AegisWorkbench.h"
@@ -225,6 +226,7 @@ void UAegisInGameUISubsystem::UpdateControls(float DeltaTime)
 	bChronoWasActive = bActive;
 	// Whoever has used it twice knows the key.
 	if (bActive || !Chrono->CanStartChrono() || ChronoUses >= 2 || ChronoHints >= 5 || IsControlsShown()) { return; }
+	if (Player->GetAssist() && Player->GetAssist()->IsDowned()) { return; }
 
 	int32 Fighting = 0;
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)

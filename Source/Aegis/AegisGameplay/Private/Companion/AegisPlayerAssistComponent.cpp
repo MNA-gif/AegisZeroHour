@@ -6,6 +6,9 @@
 #include "Data/AegisWeaponData.h"
 #include "Weapons/AegisWeaponBase.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
+#include "Weapons/AegisFPRigComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Data/AegisFPRigData.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "AegisPlayerCharacter.h"
 #include "AegisGameplayTags.h"
@@ -227,6 +230,27 @@ float UAegisPlayerAssistComponent::GetBleedOutFraction() const
 	return bDowned ? GetBleedOutLeft() / FMath::Max(1.f, GetTuning()->BleedOutTime) : 0.f;
 }
 
+void UAegisPlayerAssistComponent::SetHelper(AAegisCompanion* InHelper)
+{
+	if (Helper.Get() == InHelper) { return; }
+	const bool bHad = Helper.IsValid();
+	Helper = InHelper;
+	AAegisPlayerCharacter* P = GetPlayer();
+	UAegisFPRigComponent* Rig = P ? P->FindComponentByClass<UAegisFPRigComponent>() : nullptr;
+	if (!Rig || !Rig->GetRigData()) { return; }
+	const FAegisFPMove& Move = Rig->GetRigData()->HelpUpMove;
+	if (InHelper && Move.LeftHand.Num() > 0) { P->GetCharacterMovement()->StopMovementImmediately(); Rig->PlayMove(Move, InHelper); }
+	else if (!InHelper && bHad && bDowned && Rig->GetMoveName() == Move.Name) { Rig->StopMove(); }
+}
+
+FVector UAegisPlayerAssistComponent::GetHelpPoint() const
+{
+	const AAegisPlayerCharacter* P = GetPlayer();
+	const UCameraComponent* Cam = P ? P->GetFirstPersonCamera() : nullptr;
+	if (!Cam) { return P ? P->GetActorLocation() : FVector::ZeroVector; }
+	return Cam->GetComponentTransform().TransformPosition(FVector(66.f, 0.f, -13.f));
+}
+
 bool UAegisPlayerAssistComponent::TryEnterDowned()
 {
 	AAegisPlayerCharacter* P = GetPlayer();
@@ -258,6 +282,7 @@ void UAegisPlayerAssistComponent::Revive(float HealthFraction, float InvulnTime)
 	if (!P || !bDowned) { return; }
 	const UAegisCompanionTuning* T = GetTuning();
 	bDowned = false;
+	Helper.Reset();
 	ReviveProgress = 0.f;
 	LastReviveTime = GetWorld()->GetTimeSeconds();
 	++ReviveCount;
@@ -288,7 +313,26 @@ void UAegisPlayerAssistComponent::BleedOut()
 void UAegisPlayerAssistComponent::UpdateDowned(float Dt)
 {
 	const UAegisCompanionTuning* T = GetTuning();
-	DownedAlpha = FMath::FInterpConstantTo(DownedAlpha, bDowned ? 1.f : 0.f, Dt, 1.f / (bDowned ? T->DownedFallTime : 0.6f));
+	const bool bHelp = IsHelped();
+	AAegisPlayerCharacter* Me = GetPlayer();
+	if (bHelp && Me && !VisorLight)
+	{
+		VisorLight = NewObject<UPointLightComponent>(Me);
+		VisorLight->SetupAttachment(Me->GetFirstPersonCamera());
+		VisorLight->RegisterComponent();
+		VisorLight->SetRelativeLocation(FVector(6.f, -16.f, 14.f));
+		VisorLight->SetIntensityUnits(ELightUnits::Candelas);
+		VisorLight->SetIntensity(0.f);
+		VisorLight->SetAttenuationRadius(320.f);
+		VisorLight->SetSourceRadius(12.f);
+		VisorLight->SetLightColor(FLinearColor(0.80f, 0.90f, 1.f));
+		VisorLight->SetCastShadows(false);
+	}
+	if (VisorLight) { VisorLight->SetIntensity(FMath::FInterpTo(VisorLight->Intensity, bHelp ? GetTuning()->HelpLight : 0.f, Dt, 5.f)); }
+	// The pull lifts the view from the floor before the player is on the feet again.
+	const float Up = bHelp ? FMath::SmoothStep(0.f, 1.f, (ReviveProgress - 0.46f) / 0.40f) : 0.f;
+	if (Up > 0.f) { DownedAlpha = FMath::Min(DownedAlpha, 1.f - Up); }
+	else { DownedAlpha = FMath::FInterpConstantTo(DownedAlpha, bDowned ? 1.f : 0.f, Dt, 1.f / (bDowned ? T->DownedFallTime : 0.6f)); }
 	const bool bHide = bDowned || IsSupplyLocked();
 	WeaponHide = FMath::FInterpTo(WeaponHide, bDowned ? 1.f : (bHide ? 0.35f : 0.f), Dt, 8.f);
 	if (!bDowned) { return; }
@@ -297,6 +341,22 @@ void UAegisPlayerAssistComponent::UpdateDowned(float Dt)
 	if (P->IsDead())
 	{
 		bDowned = false;
+		return;
+	}
+	if (bHelp)
+	{
+		// The eyes go to his hand, then to his face.
+		if (AController* C = P->GetController())
+		{
+			const UCameraComponent* Cam = P->GetFirstPersonCamera();
+			const FVector Eye = Cam ? Cam->GetComponentLocation() : P->GetPawnViewLocation();
+			const FVector Face = Helper->GetMesh()->DoesSocketExist(TEXT("head")) ? Helper->GetMesh()->GetSocketLocation(TEXT("head")) : Helper->GetActorLocation() + FVector(0, 0, 50);
+			const FVector Chest = Helper->GetActorLocation() + FVector(0, 0, 25);
+			FRotator Want = (FMath::Lerp(Chest, Face, 0.35f + 0.55f * FMath::SmoothStep(0.45f, 0.9f, ReviveProgress)) - Eye).Rotation();
+			Want.Pitch = FMath::Clamp(Want.Pitch, -30.f, 45.f); Want.Roll = 0.f;
+			C->SetControlRotation(FMath::RInterpTo(C->GetControlRotation(), Want, Dt, 5.5f));
+		}
+		if (ReviveProgress > 0.5f) { if (P->bIsCrouched) { P->UnCrouch(); } }
 		return;
 	}
 	if (!P->bIsCrouched) { P->Crouch(); }

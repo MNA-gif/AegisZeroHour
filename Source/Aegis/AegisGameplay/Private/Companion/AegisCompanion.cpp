@@ -25,6 +25,10 @@
 #include "AegisGameplay.h"
 #include "AIController.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AegisLocomotionAnim.h"
+#include "Animation/AegisLocomotionSet.h"
+#include "Components/StaticMeshComponent.h"
+#include "Data/AegisWeaponData.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -53,7 +57,12 @@ AAegisCompanion::AAegisCompanion()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bUseRVOAvoidance = false;
 	Move->GetNavAgentPropertiesRef().bCanCrouch = true;
-	Move->RotationRate = FRotator(0.f, 540.f, 0.f);
+	Move->RotationRate = FRotator(0.f, 400.f, 0.f);
+	// GDD §21.7: he speeds up and slows down like a body with weight; the animation leans into it.
+	Move->GetNavMovementProperties()->bUseAccelerationForPaths = true;
+	Move->MaxAcceleration = 1500.f;
+	Move->BrakingDecelerationWalking = 1300.f;
+	Move->GroundFriction = 6.f;
 
 	Weapon = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Weapon"));
 	Weapon->bReceivesDecals = false;
@@ -61,6 +70,21 @@ AAegisCompanion::AAegisCompanion()
 	Weapon->SetupAttachment(GetMesh());
 	Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Weapon->SetCastShadow(true);
+	Gun = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Gun"));
+	Gun->SetupAttachment(GetMesh());
+	Gun->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Gun->bReceivesDecals = false;
+	HandProp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HandProp"));
+	HandProp->SetupAttachment(GetMesh());
+	HandProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HandProp->bReceivesDecals = false;
+	HandProp->SetVisibility(false);
+	PropGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("PropGlow"));
+	PropGlow->SetupAttachment(HandProp);
+	PropGlow->SetIntensityUnits(ELightUnits::Candelas);
+	PropGlow->SetIntensity(0.f);
+	PropGlow->SetAttenuationRadius(300.f);
+	PropGlow->SetCastShadows(false);
 	MuzzleFlash = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlash"));
 	MuzzleFlash->SetupAttachment(Weapon);
 	MuzzleFlash->SetIntensity(0.f);
@@ -83,6 +107,27 @@ void AAegisCompanion::AttachWeapon()
 {
 	const UAegisCompanionTuning* T = GetTuning();
 	if (!Weapon) { return; }
+	const bool bModel = T->GunData && T->GunData->GetWorldMesh();
+	Gun->SetStaticMesh(bModel ? T->GunData->GetWorldMesh() : nullptr);
+	Gun->SetVisibility(bModel && !bUnarmedNow);
+	if (bModel)
+	{
+		FTransform OnHand(FQuat::Identity, FVector::ZeroVector, FVector(1.f / FMath::Max(0.01f, (float)GetMesh()->GetRelativeScale3D().X)));
+		if (UAegisLocomotionAnim* B = GetBody())
+		{
+			if (T->Locomotion) { B->SetLocomotionSet(T->Locomotion); }
+			OnHand = B->SetWeapon(bUnarmedNow ? nullptr : T->GunData.Get());
+			if (bUnarmedNow) { OnHand = Gun->GetRelativeTransform(); }
+		}
+		Gun->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_r"));
+		Gun->SetRelativeTransform(OnHand);
+		MuzzleFlash->AttachToComponent(Gun, FAttachmentTransformRules::KeepRelativeTransform);
+		MuzzleFlash->SetRelativeLocation(T->GunData->MuzzleOffset + FVector(0.f, 6.f, 0.f));
+		MuzzleFlash->SetLightColor(T->MuzzleFlashColor);
+		Weapon->SetSkeletalMeshAsset(nullptr);
+		Weapon->SetVisibility(false);
+		return;
+	}
 	Weapon->SetSkeletalMeshAsset(T->WeaponMesh);
 	Weapon->SetVisibility(T->WeaponMesh != nullptr);
 	if (GetMesh() && GetMesh()->DoesSocketExist(T->WeaponSocket))
@@ -188,12 +233,109 @@ FVector AAegisCompanion::GetHandLocation() const
 FVector AAegisCompanion::GetMuzzleLocation() const
 {
 	const UAegisCompanionTuning* T = GetTuning();
+	if (Gun && Gun->GetStaticMesh() && T->GunData) { return Gun->GetComponentTransform().TransformPosition(T->GunData->MuzzleOffset); }
 	if (Weapon && Weapon->GetSkeletalMeshAsset())
 	{
 		if (Weapon->DoesSocketExist(T->MuzzleSocket)) { return Weapon->GetSocketLocation(T->MuzzleSocket); }
 		return Weapon->GetComponentLocation() + Weapon->GetForwardVector() * T->MuzzleForward;
 	}
 	return GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 50);
+}
+
+UAegisLocomotionAnim* AAegisCompanion::GetBody() const
+{
+	return GetMesh() ? Cast<UAegisLocomotionAnim>(GetMesh()->GetAnimInstance()) : nullptr;
+}
+
+void AAegisCompanion::SetUnarmed(bool bUnarmed)
+{
+	if (bUnarmedNow == bUnarmed) { return; }
+	bUnarmedNow = bUnarmed;
+	AttachWeapon();
+}
+
+void AAegisCompanion::SetWorking(bool bWork, FVector At)
+{
+	UAegisLocomotionAnim* B = GetBody();
+	if (!B) { return; }
+	static const FName Type(TEXT("Type"));
+	if (bWork)
+	{
+		// Turned to it, the hand on it (an arm's length ahead at most).
+		const FVector To = (At - GetActorLocation()).GetSafeNormal2D();
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, To.Rotation().Yaw, 0.f), GetWorld()->GetDeltaSeconds(), 6.f));
+		const float Reach = FMath::Min(58.f, (float)FVector::Dist2D(At, GetActorLocation()) - 8.f);
+		At = FVector(GetActorLocation().X, GetActorLocation().Y, FMath::Clamp(At.Z, GetActorLocation().Z - 5.f, GetActorLocation().Z + 45.f)) + To * FMath::Max(30.f, Reach);
+		B->SetHandTarget(At);
+		if (B->GetMove() != Type) { B->PlayMove(Type); }
+	}
+	else if (B->GetMove() == Type) { B->StopMove(Type); }
+}
+
+AAegisEnemyBase* AAegisCompanion::GetMarkedEnemy() const
+{
+	AAegisEnemyBase* E = Marked.Get();
+	return E && !E->IsDead() && GetMarkLeft() > 0.f ? E : nullptr;
+}
+
+float AAegisCompanion::GetMarkLeft() const
+{
+	return GetWorld() ? FMath::Max(0.f, float(MarkedUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+void AAegisCompanion::MarkEnemy(AAegisEnemyBase* Enemy)
+{
+	Marked = Enemy;
+	MarkedUntil = GetWorld()->GetTimeSeconds() + GetTuning()->MarkTime;
+	// He also points at it when his hands are free.
+	UAegisLocomotionAnim* B = GetBody();
+	if (B && Enemy && BurstLeft <= 0 && !IsReloading() && B->GetMove().IsNone())
+	{
+		const FVector Chest = GetActorLocation() + FVector(0.f, 0.f, 45.f);
+		B->SetHandTarget(Chest + (Enemy->GetActorLocation() - Chest).GetSafeNormal() * 62.f);
+		B->PlayMove(TEXT("Point"));
+	}
+}
+
+FText AAegisCompanion::PickTrueLine(const TArray<FText>& Lines, const FVector& Where) const
+{
+	// GDD §21.7: left, right, above ... are meant from the player's eyes; a line that would be wrong now is not said.
+	const AAegisPlayerCharacter* P = GetPlayer();
+	if (!P || Lines.Num() == 0) { return FText::GetEmpty(); }
+	const FVector Eye = P->GetPawnViewLocation(), To = Where - Eye;
+	const FVector L = FRotator(0.f, P->GetControlRotation().Yaw, 0.f).UnrotateVector(To);
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)), Up = FMath::RadiansToDegrees(FMath::Atan2(L.Z, L.Size2D()));
+	TArray<const FText*> True;
+	for (const FText& Line : Lines)
+	{
+		const FString S = Line.ToString().ToLower();
+		auto Has = [&S](const TCHAR* W) { return S.Contains(W); };
+		bool bOk = true;
+		if (Has(TEXT("sa\u011f "))|| Has(TEXT("sa\u011fda")) || Has(TEXT("sa\u011f\u0131n"))) { bOk &= Yaw > 12.f && Yaw < 140.f; }
+		if (Has(TEXT("solda")) || Has(TEXT("sol ")) || Has(TEXT("solun"))) { bOk &= Yaw < -12.f && Yaw > -140.f; }
+		if (Has(TEXT("\u00fcstte")) || Has(TEXT("yukar\u0131"))) { bOk &= Up > 9.f; }
+		if (Has(TEXT("kar\u015f\u0131da"))) { bOk &= FMath::Abs(Yaw) < 25.f; }
+		if (Has(TEXT("arkan"))) { bOk &= FMath::Abs(Yaw) > 130.f; }
+		if (Has(TEXT("uzakta"))) { bOk &= To.Size() > 1500.f; }
+		if (bOk) { True.Add(&Line); }
+	}
+	return True.Num() ? *True[FMath::RandRange(0, True.Num() - 1)] : FText::GetEmpty();
+}
+
+void AAegisCompanion::ShowProp(UStaticMesh* Prop, UMaterialInterface* Material, float Scale, const FLinearColor& Glow, bool bShow)
+{
+	PropHideAt = -1.0;
+	HandProp->SetVisibility(bShow && Prop != nullptr);
+	PropGlow->SetIntensity(bShow && Prop ? 14.f : 0.f);
+	if (!bShow || !Prop) { return; }
+	HandProp->SetStaticMesh(Prop);
+	HandProp->EmptyOverrideMaterials();
+	if (Material) { HandProp->SetMaterial(0, Material); }
+	PropGlow->SetLightColor(Glow);
+	const float Sc = FMath::Max(0.01f, (float)GetMesh()->GetRelativeScale3D().X);
+	HandProp->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("hand_l"));
+	// In the palm: past the wrist toward the fingers (-Y of the bone), under the hand (-Z).
+	HandProp->SetRelativeTransform(FTransform(FQuat::Identity, FVector(0.f, -9.f, -5.f) / Sc, FVector(Scale / Sc)));
 }
 
 bool AAegisCompanion::IsReloading() const
@@ -360,7 +502,10 @@ void AAegisCompanion::UpdateCallouts()
 		else if (EnemyRole == AegisTags::Enemy_Role_Support) { Lines = &T->SupportLines; }
 		else if (E->GetEnemyData()->bElite) { Lines = &T->RusherLines; }
 		if (!Lines || Lines->Num() == 0) { continue; }
-		SayRandom(*Lines);
+		const FText Line = PickTrueLine(*Lines, E->GetActorLocation() + FVector(0.f, 0.f, 40.f));
+		if (Line.IsEmpty()) { continue; }
+		Say(Line);
+		MarkEnemy(E);
 		LastCallout.Add(E, Now);
 		NextLine = Now + T->CalloutCooldown;
 		++Callouts;
@@ -474,6 +619,7 @@ void AAegisCompanion::UpdateShooting()
 	if (AmmoInMag <= 0)
 	{
 		ReloadEnd = Now + T->ReloadTime;
+		if (UAegisLocomotionAnim* B = GetBody()) { B->PlayMove(TEXT("Reload"), T->ReloadTime); }
 		AmmoInMag = T->MagazineSize;
 		BurstLeft = 0;
 		if (T->ReloadSound) { UGameplayStatics::PlaySoundAtLocation(this, T->ReloadSound, GetActorLocation()); }
@@ -497,7 +643,7 @@ void AAegisCompanion::UpdateShooting()
 		if (Now < NextBurst) { return; }
 		BurstLeft = FMath::RandRange(T->BurstMin, FMath::Max(T->BurstMin, T->BurstMax));
 		if (bIsCrouched) { NextShot = Now + T->StandUpTime; }   // up from behind the cover first (UpdatePose)
-		if (T->FireMontage && GetMesh() && GetMesh()->GetAnimInstance() && !GetMesh()->GetAnimInstance()->Montage_IsPlaying(T->FireMontage))
+		if (!GetBody() && T->FireMontage && GetMesh() && GetMesh()->GetAnimInstance() && !GetMesh()->GetAnimInstance()->Montage_IsPlaying(T->FireMontage))
 		{
 			GetMesh()->GetAnimInstance()->Montage_Play(T->FireMontage, 1.f);
 		}
@@ -542,6 +688,7 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 	const FVector Impact = bHit ? FVector(Hit.ImpactPoint) : End;
 	++ShotsFired;
 	--AmmoInMag;
+	if (UAegisLocomotionAnim* B = GetBody()) { B->AddKick(FMath::FRandRange(0.8f, 1.15f)); }
 	if (bHit)
 	{
 		if (UAegisBulletHoleSubsystem* Holes = UAegisBulletHoleSubsystem::Get(this)) { Holes->AddHole(Hit, ShotDir); }
@@ -685,7 +832,7 @@ void AAegisCompanion::UpdatePose()
 {
 	// Combat: down behind cover between bursts and while reloading, up to shoot. Stealth: down with the player.
 	bool bWantCrouch = false;
-	if (Mode == EAegisEmreMode::Revive) { bWantCrouch = ReviveStep == EReviveStep::Reviving; }
+	if (Mode == EAegisEmreMode::Revive) { bWantCrouch = ReviveStep == EReviveStep::Reviving && !GetBody(); }
 	else if (bCombat && bFollowing)
 	{
 		const bool bSettled = GetVelocity().Size2D() < 60.f;
@@ -695,6 +842,14 @@ void AAegisCompanion::UpdatePose()
 	else { bWantCrouch = bStealthCrouch; }
 	if (bWantCrouch && !bIsCrouched) { Crouch(); }
 	else if (!bWantCrouch && bIsCrouched) { UnCrouch(); }
+	if (UAegisLocomotionAnim* B = GetBody())
+	{
+		// Behind cover and for a reload on one knee, sneaking with bent knees; a helping hand has its own move.
+		const bool bKneel = bWantCrouch && !bStealthCrouch && Mode != EAegisEmreMode::Revive;
+		B->SetKneeling(bKneel);
+		B->SetCrouched(bWantCrouch && !bKneel && Mode != EAegisEmreMode::Revive);
+		return;
+	}
 	// The ABP has no crouch pose: a looping kneel montage shows it (same slot as the fire montage, so each one interrupts the other).
 	UAnimMontage* Kneel = GetTuning()->KneelMontage;
 	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
@@ -724,6 +879,9 @@ bool AAegisCompanion::StartSupply(EAegisSupplyKind Kind)
 	if (AAIController* AI = Cast<AAIController>(GetController())) { AI->StopMovement(); }
 	SetFacing(P);
 	if (bIsCrouched) { UnCrouch(); }
+	if (UAegisLocomotionAnim* B = GetBody()) { B->PlayMove(TEXT("Throw")); }
+	const bool bHealthPack = Kind == EAegisSupplyKind::Health;
+	ShowProp(bHealthPack ? T->HealthPackMesh.Get() : T->AmmoPackMesh.Get(), nullptr, T->PackScale, bHealthPack ? T->HealthGlow : T->AmmoGlow);
 	SayRandom(Kind == EAegisSupplyKind::Health ? T->HealthLines : T->AmmoLines);
 	NextLine = Now + 2.5;
 	UE_LOG(LogAegisGameplay, Log, TEXT("Emre throws %s to the player"), Kind == EAegisSupplyKind::Health ? TEXT("a health pack") : TEXT("an ammo box"));
@@ -747,7 +905,8 @@ void AAegisCompanion::UpdateSupply()
 			if (T->ThrowSound) { UGameplayStatics::PlaySoundAtLocation(this, T->ThrowSound, GetActorLocation()); }
 			FActorSpawnParameters SP;
 			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			const FVector From = GetHandLocation();
+			const FVector From = HandProp->IsVisible() ? HandProp->GetComponentLocation() : GetHandLocation();
+			ShowProp(nullptr, nullptr, 1.f, FLinearColor::Black, false);
 			if (AAegisCompanionThrowable* Pack = GetWorld()->SpawnActor<AAegisCompanionThrowable>(AAegisCompanionThrowable::StaticClass(), From, FRotator::ZeroRotator, SP))
 			{
 				TWeakObjectPtr<UAegisPlayerAssistComponent> WeakAssist = Assist;
@@ -824,42 +983,31 @@ bool AAegisCompanion::IsEmpNeeded() const
 	return false;
 }
 
-void AAegisCompanion::ThrowEmp()
+void AAegisCompanion::PlantEmp()
 {
 	const UAegisCompanionTuning* T = GetTuning();
 	AAegisPlayerCharacter* P = GetPlayer();
 	if (!P) { return; }
 	bEmpThrown = true;
+	bEmpBlown = false;
 	++EmpThrows;
-	ReviveStep = EReviveStep::Throwing;
+	ReviveStep = EReviveStep::Planting;
 	ReviveStepStart = GetWorld()->GetTimeSeconds();
 	if (AAIController* AI = Cast<AAIController>(GetController())) { AI->StopMovement(); }
 	SetFacing(P);
 	SayRandom(T->EmpLines);
 	NextLine = ReviveStepStart + 2.5;
-	FVector Where = P->GetActorLocation();
-	FHitResult Ground;
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(EmpGround), false, P);
-	Q.AddIgnoredActor(this);
-	if (GetWorld()->LineTraceSingleByChannel(Ground, Where, Where - FVector(0, 0, 400), ECC_Visibility, Q)) { Where = Ground.ImpactPoint; }
-	FActorSpawnParameters SP;
-	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FVector From = GetHandLocation();
-	if (AAegisCompanionThrowable* G = GetWorld()->SpawnActor<AAegisCompanionThrowable>(AAegisCompanionThrowable::StaticClass(), From, FRotator::ZeroRotator, SP))
-	{
-		TWeakObjectPtr<AAegisCompanion> WeakThis = this;
-		const FVector Land = Where + FVector(0, 0, 8);
-		G->Launch(EAegisThrowKind::Emp, From, Land, T->EmpFlightTime, T->EmpArc, T->EmpMesh, T->EmpMaterial, T->EmpScale, T->EmpColor, nullptr,
-			[WeakThis, Land](AAegisCompanionThrowable*) { if (WeakThis.IsValid()) { WeakThis->DetonateEmp(Land); } });
-	}
-	UE_LOG(LogAegisGameplay, Log, TEXT("Emre throws an EMP at the downed player"));
+	if (UAegisLocomotionAnim* B = GetBody()) { B->PlayMove(TEXT("Emp")); }
+	ShowProp(T->EmpMesh, T->EmpMaterial, T->EmpScale, T->EmpColor);
+	if (T->EmpArmSound) { UGameplayStatics::PlaySoundAtLocation(this, T->EmpArmSound, GetActorLocation()); }
+	UE_LOG(LogAegisGameplay, Log, TEXT("Emre plants an EMP next to the downed player"));
 }
 
-void AAegisCompanion::DetonateEmp(const FVector& Where)
+void AAegisCompanion::DetonateEmp(const FVector& Where, const FVector& Device)
 {
 	const UAegisCompanionTuning* T = GetTuning();
-	if (T->EmpBlastSound) { UGameplayStatics::PlaySoundAtLocation(this, T->EmpBlastSound, Where); }
-	if (T->EmpBlastFX) { AAegisShockwaveFX::SpawnShockwave(GetWorld(), T->EmpBlastFX, Where, T->EmpRadius, 1.f, this); }
+	if (T->EmpBlastSound) { UGameplayStatics::PlaySoundAtLocation(this, T->EmpBlastSound, Device); }
+	if (T->EmpBlastFX) { AAegisShockwaveFX::SpawnShockwave(GetWorld(), T->EmpBlastFX, Device, T->EmpRadius, 1.f, this); }
 	int32 Hit = 0;
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
@@ -886,9 +1034,24 @@ void AAegisCompanion::EndRevive()
 	bFollowing = !bResumeTask;
 	GetCharacterMovement()->MaxWalkSpeed = T->RunSpeed;
 	SetFacing(nullptr);
+	if (UAegisPlayerAssistComponent* Assist = GetAssist()) { Assist->SetHelper(nullptr); }
+	if (HandProp->GetAttachParent() == GetMesh()) { ShowProp(nullptr, nullptr, 1.f, FLinearColor::Black, false); }
 	if (bResumeTask && bHaveTaskSpot) { MoveNear(TaskSpot); }
 	NextPosition = 0.0;
 	NextTargetScore = 0.0;
+}
+
+void AAegisCompanion::BeginHelp()
+{
+	const UAegisCompanionTuning* T = GetTuning();
+	if (AAIController* AI = Cast<AAIController>(GetController())) { AI->StopMovement(); }
+	ReviveStep = EReviveStep::Reviving;
+	ReviveStepStart = GetWorld()->GetTimeSeconds();
+	HelpFrom = GetActorLocation();
+	bClasped = false;
+	SetFacing(GetPlayer());
+	if (UAegisPlayerAssistComponent* Assist = GetAssist()) { Assist->SetHelper(this); }
+	if (UAegisLocomotionAnim* B = GetBody()) { B->PlayMove(TEXT("Help"), T->ReviveTime); }
 }
 
 void AAegisCompanion::UpdateRevive()
@@ -904,14 +1067,16 @@ void AAegisCompanion::UpdateRevive()
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector PL = P->GetActorLocation();
-	const float D = FVector::Dist2D(GetActorLocation(), PL);
+	const float D = FMath::Abs(GetActorLocation().Z - PL.Z) > 260.f ? FVector::Dist(GetActorLocation(), PL) : FVector::Dist2D(GetActorLocation(), PL);   // a floor below is not near
 	switch (ReviveStep)
 	{
 	case EReviveStep::Approach:
 	{
-		if (!bEmpThrown && IsEmpNeeded() && D <= T->EmpThrowRange && CanSeePoint(GetActorLocation() + FVector(0, 0, 60), PL))
+		// GDD §21.7: right next to the player he slams the EMP down; if he cannot get that close, from where he is.
+		const bool bNoCloser = Now - ReviveStepStart > 3.5 && D <= T->EmpThrowRange && GetVelocity().Size2D() < 10.f;
+		if (!bEmpThrown && (D <= T->EmpPlantRange || bNoCloser) && IsEmpNeeded())
 		{
-			ThrowEmp();
+			PlantEmp();
 			return;
 		}
 		// He may come to rest a little outside the reach (a step, an edge of the navmesh, another body): he bends down there all the same.
@@ -920,9 +1085,7 @@ void AAegisCompanion::UpdateRevive()
 		if ((D <= T->ReviveReach || bAtRest) && (bEmpThrown || !IsEmpNeeded()))
 		{
 			AI->StopMovement();
-			ReviveStep = EReviveStep::Reviving;
-			ReviveStepStart = Now;
-			SetFacing(P);
+			BeginHelp();
 			return;
 		}
 		if (Now >= NextReviveMove)
@@ -940,18 +1103,42 @@ void AAegisCompanion::UpdateRevive()
 		}
 		break;
 	}
-	case EReviveStep::Throwing:
-		if (Now - ReviveStepStart > T->EmpFlightTime + 0.3)
+	case EReviveStep::Planting:
+	{
+		const double Age = Now - ReviveStepStart;
+		PropGlow->SetIntensity(20.f + 60.f * FMath::Square(FMath::Abs(FMath::Sin(float(Age) * (6.f + 22.f * float(Age))))));   // beeps faster and faster
+		if (!bEmpBlown && Age >= T->EmpSlamTime)
 		{
-			ReviveStep = EReviveStep::Approach;
-			ReviveStepStart = Now;
-			NextReviveMove = 0.0;
+			bEmpBlown = true;
+			auto Floor = [this, P](FVector At)
+			{
+				FHitResult Ground;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(EmpGround), false, P);
+				Q.AddIgnoredActor(this);
+				if (GetWorld()->LineTraceSingleByChannel(Ground, At + FVector(0, 0, 40), At - FVector(0, 0, 400), ECC_Visibility, Q)) { At = Ground.ImpactPoint; }
+				return At;
+			};
+			const FVector Device = Floor(HandProp->IsVisible() ? HandProp->GetComponentLocation() : GetHandLocation());
+			// It stays on the floor, burnt out, until the player stands again.
+			HandProp->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+			HandProp->SetWorldLocationAndRotation(Device + FVector(0, 0, 3.f), FRotator(0.f, GetActorRotation().Yaw, 0.f));
+			PropGlow->SetIntensity(4.f);
+			PropHideAt = Now + 6.0;
+			DetonateEmp(Floor(PL), Device + FVector(0, 0, 8.f));
+		}
+		if (Age >= T->EmpEndTime)
+		{
+			if (D <= T->ReviveReach * 1.6f) { BeginHelp(); }
+			else { ReviveStep = EReviveStep::Approach; ReviveStepStart = Now; NextReviveMove = 0.0; }
 		}
 		break;
+	}
 	case EReviveStep::Reviving:
 	{
-		if (D > T->ReviveReach + 80.f)
+		if (D > T->ReviveReach * 1.6f + 60.f)
 		{
+			Assist->SetHelper(nullptr);
+			if (UAegisLocomotionAnim* B = GetBody()) { B->StopMove(TEXT("Help")); }
 			// The player crawled away: follow and start again.
 			Assist->SetReviveProgress(0.f);
 			ReviveStep = EReviveStep::Approach;
@@ -961,6 +1148,24 @@ void AAegisCompanion::UpdateRevive()
 		}
 		const float Prog = FMath::Clamp(float(Now - ReviveStepStart) / T->ReviveTime, 0.f, 1.f);
 		Assist->SetReviveProgress(Prog);
+		// He slides in to an arm's length while he goes down on the knee.
+		{
+			const FVector Away = (HelpFrom - PL).GetSafeNormal2D();
+			const float A = FMath::SmoothStep(0.f, 1.f, Prog / 0.16f);
+			const FVector Goal = PL + Away * FMath::Lerp((float)FVector::Dist2D(HelpFrom, PL), T->HelpDistance, A);
+			SetActorLocation(FVector(Goal.X, Goal.Y, GetActorLocation().Z), true);
+		}
+		if (UAegisLocomotionAnim* B = GetBody())
+		{
+			B->SetHandTarget(Assist->GetHelpPoint());
+			B->SetLook(true, P->GetPawnViewLocation());
+		}
+		if (!bClasped && Prog >= 0.38f)
+		{
+			bClasped = true;
+			P->AddCameraShake(0.7f);
+			if (T->HandClaspSound) { UGameplayStatics::PlaySoundAtLocation(this, T->HandClaspSound, Assist->GetHelpPoint()); }
+		}
 		if (Prog >= 1.f)
 		{
 			Assist->Revive(T->ReviveHealthFraction, T->ReviveInvulnTime);
@@ -1034,11 +1239,42 @@ void AAegisCompanion::UpdateFootsteps(float Dt)
 	++StepCount;
 }
 
+void AAegisCompanion::UpdateBody(float Dt)
+{
+	if (PropHideAt > 0.0 && GetWorld()->GetTimeSeconds() > PropHideAt) { ShowProp(nullptr, nullptr, 1.f, FLinearColor::Black, false); }
+	UAegisLocomotionAnim* B = GetBody();
+	if (!B) { return; }
+	const UAegisCompanionTuning* T = GetTuning();
+	const AAegisEnemyBase* At = Target.Get();
+	const bool bFight = bCombat && bFollowing && At && Mode != EAegisEmreMode::Revive && Mode != EAegisEmreMode::Supply;
+	B->SetAim(bFight && !IsReloading() && (BurstLeft > 0 || !bIsCrouched), bFight ? At->GetActorLocation() + FVector(0, 0, 30) : FVector::ZeroVector);
+	// Looks at the player when he is near and nothing happens, else ahead.
+	const AAegisPlayerCharacter* P = GetPlayer();
+	if (Mode != EAegisEmreMode::Revive)
+	{
+		const bool bLook = P && !bCombat && GetVelocity().Size2D() < 60.f && FVector::Dist(P->GetActorLocation(), GetActorLocation()) < 700.f && B->GetMove() != TEXT("Type");
+		B->SetLook(bLook || Mode == EAegisEmreMode::Supply, P ? P->GetPawnViewLocation() : FVector::ZeroVector);
+	}
+	float Speed = Mode == EAegisEmreMode::Revive ? T->SprintSpeed : bFight ? T->CombatSpeed : bStealthCrouch ? T->StealthSpeed : T->RunSpeed;
+	if (Mode == EAegisEmreMode::Follow && P && !bStealthCrouch)
+	{
+		// Walks when he is nearly there, runs when the player is far: never a run of two steps.
+		const float D = FVector::Dist2D(GetActorLocation(), P->GetActorLocation());
+		Speed = FMath::GetMappedRangeValueClamped(FVector2D(T->FollowMaxDistance * 0.7f, T->FollowMaxDistance * 1.6f), FVector2D(300.f, T->RunSpeed), D);
+	}
+	GetCharacterMovement()->MaxWalkSpeed = FMath::FInterpTo(GetCharacterMovement()->MaxWalkSpeed, Speed, Dt, 5.f);
+	GetCharacterMovement()->MaxWalkSpeedCrouched = GetCharacterMovement()->MaxWalkSpeed;
+}
+
 void AAegisCompanion::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	UpdateFootsteps(Dt);
 	if (bDead) { return; }
+	UpdateBody(Dt);
+	// Off an edge or through a gap: back to the player before he is gone (also while the player lies on the ground).
+	FallTime = GetCharacterMovement()->IsFalling() ? FallTime + Dt : 0.f;
+	if (FallTime > 1.4f && !GetAttachParentActor() && TeleportNearPlayer()) { FallTime = 0.f; GetCharacterMovement()->StopMovementImmediately(); }
 	// Pressed against the player's eyes in a tight room his head filled the whole screen: not drawn while the camera is that close.
 	if (const AAegisPlayerCharacter* Near = GetPlayer())
 	{

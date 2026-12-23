@@ -138,6 +138,7 @@ void AAegisPlayerCharacter::BeginPlay()
 	}
 
 	BaseFieldOfView = FirstPersonCamera->FieldOfView;
+	CameraRest = FirstPersonCamera->GetRelativeLocation();
 
 	if (UAegisCharacterMovementComponent* Move = GetAegisMovement())
 	{
@@ -664,7 +665,7 @@ void AAegisPlayerCharacter::Tick(float DeltaSeconds)
 		const UAegisFeelTuning* Feel = GetFeelTuning();
 		const float Dropped = FMath::Clamp(DeathFall * Feel->DeathFallTime / FMath::Max(0.01f, Feel->DeathWeaponDropTime), 0.f, 1.f);
 		FPRig->SetExternalHide(FMath::Max(Assist->GetWeaponHide(), Dropped * Dropped));
-		FPRig->SetRigHidden(bSceneHidesRig || Assist->GetDownedAlpha() > 0.35f || Dropped >= 1.f);   // GDD §18.1.3: on the ground, no gun in view
+		FPRig->SetRigHidden(bSceneHidesRig || (Assist->GetDownedAlpha() > 0.35f && !Assist->IsHelped()) || Dropped >= 1.f);   // GDD §18.1.3: on the ground, no gun in view
 	}
 }
 
@@ -1138,7 +1139,9 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 	{
 		// GDD §18.1.3: on the ground the view lies low and tilted.
 		Offset += Assist->GetCameraRotationOffset();
-		OffsetLocation += Assist->GetCameraLocationOffset();
+		// The camera itself goes down, not only the picture: the player's hand and Emre's have to meet there (GDD §21.7).
+		CrouchEase = FMath::FInterpTo(CrouchEase, 0.f, DeltaSeconds, Assist->IsHelped() ? 4.f : 16.f);
+		FirstPersonCamera->SetRelativeLocation(CameraRest + Assist->GetCameraLocationOffset() + FVector(0.f, 0.f, CrouchEase));
 	}
 	if (DeathFall > 0.f)
 	{
@@ -1164,6 +1167,18 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 	{
 		FirstPersonCamera->AddAdditiveOffset(FTransform(Offset, OffsetLocation), 0.f);
 	}
+}
+
+void AAegisPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	if (GetCharacterMovement()->bCrouchMaintainsBaseLocation) { CrouchEase += ScaledHalfHeightAdjust; }
+}
+
+void AAegisPlayerCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	if (GetCharacterMovement()->bCrouchMaintainsBaseLocation) { CrouchEase -= ScaledHalfHeightAdjust; }
 }
 
 void AAegisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

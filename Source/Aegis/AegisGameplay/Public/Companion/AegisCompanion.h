@@ -19,6 +19,8 @@ class UAegisCompanionTuning;
 class AAegisPlayerCharacter;
 class AAegisEnemyBase;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
+class UAegisLocomotionAnim;
 class UPointLightComponent;
 
 UENUM(BlueprintType)
@@ -73,6 +75,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") EAegisEmreMode GetMode() const { return Mode; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") AAegisEnemyBase* GetCombatTarget() const { return Target.Get(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") USkeletalMeshComponent* GetWeaponMesh() const { return Weapon; }
+	/** GDD §21.7: the weapon model of GunData on his right hand. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") UStaticMeshComponent* GetGun() const { return Gun; }
+	/** His animation (steps, weapon hold, body moves); null with another anim class. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") UAegisLocomotionAnim* GetBody() const;
+	/** No weapon in his hands (scenes). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void SetUnarmed(bool bUnarmed);
+	/** Works on something in front of him (terminal): his left hand types at At. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void SetWorking(bool bWork, FVector At);
+	/** GDD §21.7: the enemy he has just warned about (for the HUD) and how long the mark stays. */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") AAegisEnemyBase* GetMarkedEnemy() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") float GetMarkLeft() const;
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") void MarkEnemy(AAegisEnemyBase* Enemy);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") FVector GetMuzzleLocation() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") int32 GetAmmoInMagazine() const { return AmmoInMag; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") bool IsReloading() const;
@@ -82,7 +96,7 @@ public:
 	/** Starts a throw now if the player can take it (tests skip the thresholds). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Companion") bool StartSupply(EAegisSupplyKind Kind);
 	/** The EMP went off at Where: stun and push every enemy in EmpRadius. */
-	void DetonateEmp(const FVector& Where);
+	void DetonateEmp(const FVector& Where, const FVector& Device);
 
 	// ---- Test hooks ----
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") int32 GetCalloutCount() const { return Callouts; }
@@ -103,6 +117,10 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Companion") TObjectPtr<USkeletalMeshComponent> Weapon;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Companion") TObjectPtr<UStaticMeshComponent> Gun;
+	/** What he holds in the left hand: a pack before the throw, the EMP before the slam. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Companion") TObjectPtr<UStaticMeshComponent> HandProp;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Companion") TObjectPtr<UPointLightComponent> PropGlow;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Companion") TObjectPtr<UPointLightComponent> MuzzleFlash;
 
 	void AttachWeapon();
@@ -119,7 +137,13 @@ protected:
 	void UpdatePose();
 	void UpdateSupply();
 	void UpdateRevive();
-	void ThrowEmp();
+	void PlantEmp();
+	/** Kneels at the player and holds out a hand. */
+	void BeginHelp();
+	void ShowProp(class UStaticMesh* Prop, UMaterialInterface* Material, float Scale, const FLinearColor& Glow, bool bShow = true);
+	/** Picks a line whose words about the direction are true for the player's view. */
+	FText PickTrueLine(const TArray<FText>& Lines, const FVector& Where) const;
+	void UpdateBody(float Dt);
 	bool IsEmpNeeded() const;
 	void SetFacing(AActor* Focus);
 	void EndRevive();
@@ -176,12 +200,20 @@ protected:
 	bool bSupplyThrown = false;
 
 	// revive
-	enum class EReviveStep : uint8 { Approach, Throwing, Reviving };
+	enum class EReviveStep : uint8 { Approach, Planting, Reviving };
 	EReviveStep ReviveStep = EReviveStep::Approach;
 	double ReviveStepStart = 0.0;
 	double NextReviveMove = 0.0;
 	double ReviveStartTime = 0.0;
 	bool bEmpThrown = false;
+	bool bEmpBlown = false;
+	bool bClasped = false;
+	FVector HelpFrom = FVector::ZeroVector;
+	double PropHideAt = -1.0;
+	bool bUnarmedNow = false;
+	float FallTime = 0.f;
+	TWeakObjectPtr<AAegisEnemyBase> Marked;
+	double MarkedUntil = 0.0;
 	bool bResumeTask = false;
 	bool bHaveTaskSpot = false;
 	float TaskNearest = MAX_flt;

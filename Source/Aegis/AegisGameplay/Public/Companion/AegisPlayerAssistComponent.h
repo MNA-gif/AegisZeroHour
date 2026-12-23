@@ -54,6 +54,11 @@ public:
 	/** 0..1 how far the view has dropped to the ground (camera, post process, HUD). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Assist") float GetDownedAlpha() const { return DownedAlpha; }
 	void SetReviveProgress(float P) { ReviveProgress = P; }
+	/** GDD §21.7: Emre holds out his hand; the view turns to him, the player's own hand takes it and the pull lifts the view. */
+	void SetHelper(AAegisCompanion* InHelper);
+	bool IsHelped() const { return bDowned && Helper.IsValid(); }
+	/** Where the two hands meet (world). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Assist") FVector GetHelpPoint() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Assist") float GetReviveProgress() const { return ReviveProgress; }
 	/** Back on the feet with HealthFraction of max health and InvulnTime of no damage. Starts the revive cooldown. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Assist") void Revive(float HealthFraction, float InvulnTime);
@@ -69,8 +74,8 @@ public:
 	/** No shooting, no abilities, no jumping (downed or locked). */
 	bool IsActionLocked() const { return bDowned || IsSupplyLocked() || bCinematic; }
 	/** Mouse look ignored (the view is driven). */
-	bool IsLookLocked() const { return IsSupplyLocked() || bCinematic; }
-	bool IsMoveLocked() const { return IsSupplyLocked() || bCinematic; }
+	bool IsLookLocked() const { return IsSupplyLocked() || bCinematic || IsHelped(); }
+	bool IsMoveLocked() const { return IsSupplyLocked() || bCinematic || IsHelped(); }
 	/** Boss intro (GDD §18.2): the player stands still, cannot act and takes no damage. */
 	void SetCinematicLock(bool bLock);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Assist") bool IsCinematicLocked() const { return bCinematic; }
@@ -125,6 +130,9 @@ private:
 	double LastReviveTime = -1.0e6;
 	float DownedAlpha = 0.f;
 	float ReviveProgress = 0.f;
+	TWeakObjectPtr<AAegisCompanion> Helper;
+	/** Light of the player's visor on Emre's face while he helps (levels at night have no other). */
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> VisorLight;
 	float SavedCrouchSpeed = 0.f;
 	float SavedCrouchHalfHeight = 0.f;
 	float WeaponHide = 0.f;

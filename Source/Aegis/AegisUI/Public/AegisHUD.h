@@ -146,6 +146,10 @@ protected:
 	void DrawAmmo(const class AAegisWeaponBase* Weapon, const class UAegisWeaponInventoryComponent* Inventory);
 	void DrawPickups(float VitalsTop);
 	void DrawDetectionArcs();
+	/** GDD §21.7: the enemy Emre has just called out, for UAegisCompanionTuning::MarkTime (an arrow at the edge when it is off screen). */
+	void DrawCompanionMark();
+	/** For tests: 0 nothing, 1 over the enemy, 2 arrow at the edge. */
+	UPROPERTY(BlueprintReadOnly, Category = "Aegis|HUD", meta = (AllowPrivateAccess = "true")) int32 LastCompanionMark = 0;
 	void DrawPrompts(const AAegisPlayerCharacter* Player);
 	/** A thick arc around Centre; angles in degrees, 0 = straight down, positive = to the player's right. */
 	void DrawArc(const FVector2D& Centre, float Radius, float FromDeg, float ToDeg, float Thickness, const FLinearColor& Color, int32 Segments);

@@ -789,3 +789,6 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **Weapon moves** (`fp_weapon_moves.py`) run after `setup_weapons.py` "data"; the glory kill moves run on the player's own clock while the world is slow: pause the game for screenshots, read `rig.get_move_time()`.
 - **`unreal.Color(a, b, c)` is B, G, R in positional order:** always write `unreal.Color(r=, g=, b=, a=)`. The menu lights were red/blue swapped for weeks because of it (23.12.2026).
 - **Skeletal FBX for an existing skeleton:** name the armature object after the root bone (`root`), else the importer drops that bone and the mesh is "incompatible". No Nanite on skeletal meshes with `M_HardSurface` (vertex colours are lost). `regenerate_lod` takes over 30 s: VibeUE reports a timeout, but it finishes.
+- **AI pawns slide in their idle pose** when `bUseAccelerationForPaths` is off: animation reads acceleration. Bodies with the `_Tripo` / `_Loco` clips need mesh yaw -90 (the clips look along +Y).
+- **Additive camera offsets (`AddAdditiveOffset`) move only the picture**, not the first-person arms: anything the hands must follow has to move the camera component itself.
+- `L_Test_Movement` ends at x -3000: whoever is placed further out falls for ever. Its hack terminal keeps Emre in Task mode, and his `help_in_combat` is off there.

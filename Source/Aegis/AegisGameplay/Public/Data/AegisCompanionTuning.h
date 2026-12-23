@@ -17,6 +17,8 @@ class UNiagaraSystem;
 class UAnimMontage;
 class UAegisSlamFXSettings;
 class UMaterialInterface;
+class UAegisLocomotionSet;
+class UAegisWeaponData;
 
 UCLASS(BlueprintType)
 class AEGISGAMEPLAY_API UAegisCompanionTuning : public UPrimaryDataAsset
@@ -50,6 +52,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts") TArray<FText> CrouchQuips;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts") TArray<FText> HackStartLines;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts") TArray<FText> HackDoneLines;
+	/** GDD §21.7: the enemy he talks about is marked this long; a line that names a direction is only said when it is true for the player's view. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts", meta = (ClampMin = "0", Units = "s")) float MarkTime = 4.f;
 	/** Context chatter (cold, new weapon, a promise to his mother): at least 2 per chapter. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts") TArray<FText> ChatterLines;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts", meta = (ClampMin = "0", Units = "s")) float ChatterInterval = 45.f;
@@ -65,7 +69,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Callouts") TArray<FText> PlayerHurtLines;
 
 	// ---- Weapon and fighting (§18.1.1) ----
-	/** The gun in his hand (always visible). */
+	// ---- Body (GDD §21.7) ----
+	/** Clips, weapon holds and body moves (UAegisLocomotionAnim). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TObjectPtr<UAegisLocomotionSet> Locomotion;
+	/** His weapon: world model, grips and muzzle of the player's weapon data. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TObjectPtr<UAegisWeaponData> GunData;
+	/** While he fights he moves slower than on the way (strafing at a run looks like skating). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "50", Units = "cm/s")) float CombatSpeed = 460.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body", meta = (ClampMin = "50", Units = "cm/s")) float StealthSpeed = 260.f;
+
+	/** Old gun mesh, used only without GunData. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") TObjectPtr<USkeletalMesh> WeaponMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") FName WeaponSocket = TEXT("weapon");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") FVector WeaponLocation = FVector::ZeroVector;
@@ -171,6 +184,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0", Units = "s")) float EmpBossSlowTime = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0.1", Units = "s")) float EmpFlightTime = 0.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0", Units = "cm")) float EmpArc = 160.f;
+	/** GDD §21.7: he runs up to the player, goes down on a knee and slams the EMP on the floor; it blows at EmpSlamTime of the move "Emp". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0", Units = "cm")) float EmpPlantRange = 230.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0", Units = "s")) float EmpSlamTime = 0.95f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0", Units = "s")) float EmpEndTime = 1.45f;
+	/** He kneels this far from the player for the helping hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "50", Units = "cm")) float HelpDistance = 112.f;
+	/** Soft light of the player's visor on his face during the help (candela). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0")) float HelpLight = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive") TObjectPtr<USoundBase> EmpArmSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive") TObjectPtr<USoundBase> HandClaspSound;
 	/** He only throws the EMP when an enemy in combat is this close to the player (EmpRadius x this). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0")) float EmpNeededRadiusScale = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Revive", meta = (ClampMin = "0.1", Units = "s")) float ReviveTime = 2.5f;

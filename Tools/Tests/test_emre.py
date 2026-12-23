@@ -88,15 +88,45 @@ def scenario(c):
     yield from wait(c, 0.5)
 
     # ---- armed ----
-    wm = em.get_weapon_mesh()
-    has_gun = wm is not None and wm.get_skeletal_mesh_asset() is not None and wm.is_visible()
-    check("Emre holds a visible gun", has_gun, str(wm.get_skeletal_mesh_asset() if wm else None))
+    gun = em.get_gun()
+    check("Emre holds a visible gun", gun.get_editor_property("static_mesh") is not None and gun.is_visible(), str(gun.get_editor_property("static_mesh")))
     hand = em.get_editor_property("mesh").get_socket_location("hand_r")
     mz = em.get_muzzle_location()
-    check("Muzzle is at his hand (< 40 cm)", (mz - hand).length() < 40.0, "%.1f cm" % (mz - hand).length())
+    check("Muzzle is in front of his hand (< 75 cm)", (mz - hand).length() < 75.0, "%.1f cm" % (mz - hand).length())
     hit = unreal.SystemLibrary.line_trace_single(c.world, em.get_actor_location() + V(-300, 0, 0), em.get_actor_location() + V(300, 0, 0),
                                                  unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
     check("Shots and traces pass through Emre", not hit, str(hit))
+
+    # ---- GDD 21.7: walks, runs and does not skate ----
+    body = em.get_body()
+    check("Emre has the locomotion animation", body is not None, str(em.mesh.get_anim_instance()))
+    ai = em.get_controller()
+    em.set_editor_property("following", False)
+    em.set_actor_location(V(-1900, 2300, 92), False, True)
+    ai.move_to_location(V(400, 2300, 90), 5, False, False, False, True, None, True)
+    last, slide, face, t_last = {}, [], [], c.now()
+    t0 = c.now()
+    while c.now() - t0 < 2.6:
+        yield
+        now, d = c.now(), {}
+        vel = em.get_velocity()
+        for s in ("ball_l", "ball_r"):
+            q = em.mesh.get_socket_location(s)
+            if s in last and now > t_last:
+                d[s] = ((q.x - last[s].x) ** 2 + (q.y - last[s].y) ** 2) ** 0.5 / (now - t_last)
+            last[s] = q
+        t_last = now
+        if len(d) == 2 and vel.length() > 250:
+            slide.append(min(d.values()) / vel.length())
+            f = em.get_actor_forward_vector()
+            face.append((f.x * vel.x + f.y * vel.y) / vel.length())
+    slide.sort()
+    mid = slide[len(slide) // 2] if slide else 9.0
+    check("The planted foot stands still while he runs", len(slide) > 20 and mid < 0.35, "median %.0f %% of his speed over %d frames" % (mid * 100, len(slide)))
+    check("He looks where he runs", face and min(face[len(face) // 3:]) > 0.9, "%.2f" % (min(face[len(face) // 3:]) if face else 0))
+    em.set_editor_property("following", True)
+    em.set_actor_location(V(-3000, 2900, 100), False, True)
+    em.reset_task() if hasattr(em, "reset_task") else None
 
     # ---- following outside the aim line ----
     c.console("aegis.AI.Freeze 0")
@@ -113,6 +143,15 @@ def scenario(c):
     mx = r1.get_max_health()
     unreal.AegisDamageLibrary.apply_damage(c.pawn, r1, max(0.0, r1.get_health() - 30.0), unreal.GameplayTag(), None)
     look_at(c, r1.get_actor_location())
+    hud = c.pc.get_hud()
+    em.mark_enemy(r1)
+    yield from wait(c, 0.3)
+    check("The enemy he warns about is marked", em.get_marked_enemy() == r1 and hud.get_editor_property("last_companion_mark") == 1, "mark %s, %.1f s left" % (hud.get_editor_property("last_companion_mark"), em.get_mark_left()))
+    rot = c.pc.get_control_rotation()
+    c.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=0, yaw=rot.yaw + 150))
+    yield from wait(c, 0.2)
+    check("Off the screen an arrow points to it", hud.get_editor_property("last_companion_mark") == 2, "%s" % hud.get_editor_property("last_companion_mark"))
+    c.pc.set_control_rotation(rot)
     em.reset_cooldowns()
     shots0, kills0 = em.get_support_shots(), em.get_kills()
     STATE["combat_t0"] = c.now()
@@ -174,7 +213,7 @@ def scenario(c):
     r2 = rushers[1]
     r2.get_movement_component().set_editor_property("max_walk_speed", 0.0)   # pinned but launchable (MOVE_None ignores LaunchCharacter)
     r2.set_actor_location(c.pawn.get_actor_location() + V(450, 0, -8), False, True)
-    em.set_actor_location(c.pawn.get_actor_location() + V(-700, 300, 0), False, True)
+    em.set_actor_location(c.pawn.get_actor_location() + V(600, -500, 0), False, True)
     yield
     unreal.AegisDamageLibrary.apply_damage(c.pawn, r2, 1.0, unreal.GameplayTag(), None)
     yield from wait(c, 0.5)
@@ -187,7 +226,15 @@ def scenario(c):
     check("Emre throws an EMP that stuns nearby enemies", em.get_emp_throws() >= 1 and r2.is_emp_stunned(), "emps %d stunned %d" % (em.get_emp_throws(), em.get_emp_stunned()))
     yield from wait(c, 0.8)
     check("EMP pushes enemies away", r2.get_distance_to(c.pawn) > d_before + 300, "%.0f -> %.0f cm" % (d_before, r2.get_distance_to(c.pawn)))
-    yield from wait_until(c, lambda: not assist.is_downed(), 15.0)
+    check("He slams the EMP down next to the player", em.get_distance_to(c.pawn) < 420.0, "%.0f cm" % em.get_distance_to(c.pawn))
+    gap = [999.0]
+
+    def helped():
+        if assist.get_revive_progress() > 0.42 and assist.get_revive_progress() < 0.8:
+            gap[0] = min(gap[0], (em.mesh.get_socket_location("hand_l") - assist.get_help_point()).length())
+        return not assist.is_downed()
+    yield from wait_until(c, helped, 15.0)
+    check("His hand reaches the player's hand", gap[0] < 8.0, "%.1f cm" % gap[0])
     frac = c.pawn.get_health() / maxhp
     check("Emre revives the player at 50 % health", not assist.is_downed() and not c.pawn.is_dead() and 0.45 < frac < 0.55 and em.get_revives() >= 1,
           "downed %s hp %.0f %%" % (assist.is_downed(), frac * 100))

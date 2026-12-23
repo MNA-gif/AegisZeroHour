@@ -57,6 +57,8 @@ class AEGISGAMEPLAY_API AAegisPlayerCharacter : public ACharacter, public IAbili
 public:
 	AAegisPlayerCharacter(const FObjectInitializer& ObjectInitializer);
 
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Movement")
@@ -478,6 +480,9 @@ private:
 	bool bOwnTimePending = false;
 	TSet<TWeakObjectPtr<AActor>> SlideKickedThisSlide;
 	float BaseFieldOfView = 90.f;
+	FVector CameraRest = FVector::ZeroVector;
+	/** The capsule jumps to its new height when a crouch or slide starts and ends; the eyes follow within a tenth of a second. */
+	float CrouchEase = 0.f;
 	bool bDiedBroadcast = false;
 	TWeakObjectPtr<AActor> FocusedInteractable;
 	bool bInteractHeld = false;

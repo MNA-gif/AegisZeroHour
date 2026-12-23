@@ -11,7 +11,7 @@ Format per entry: date · name · Done / Next / Problems.
 3. [done] First-person hands: new armoured arms, new hold (§21.3)
 4. [done] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
 5. [done] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
-6. [open] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
+6. [done] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
 7. [open] Chapter 3 boss KOLOS (§21.9)
 8. [open] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [open] Final boss SERAPHIM (§21.10)
@@ -23,6 +23,22 @@ Format per entry: date · name · Done / Next / Problems.
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
+
+---
+
+## 23.12.2026 (6) · Karahan · Emre has a body: steps, rescue with the hand, enemy marker (GDD §21.7)
+
+**Why he slid:** path following gave him no acceleration, so the enemy Animation Blueprint stayed in its idle pose at 650 cm/s, and his mesh was turned 90 degrees against his way.
+
+**Done:**
+- **Own animation instance** `UAegisLocomotionAnim` + data `DA_Loco_Rifle` (`Tools/Content/setup_locomotion.py`): walk, run and sprint in four directions, stride matched to the real speed, turning on the spot, lean, crouch and kneel, feet flat on the floor, aim with the spine, head follows the player, both hands on the weapon (his own Wraith), recoil. Usable for every body with the UE5 bone names.
+- **Moves from keys:** magazine change, pack throw, EMP slam, helping hand, typing at a terminal, pointing at an enemy.
+- **Rescue:** he runs up, slams the EMP (own model, `Tools/Content/Models/Props/build_emp.py`) on the floor, the wave throws the enemies back, he kneels and holds out his hand; the player's hand takes it and the pull lifts the view. The visor light shows his face, the HUD keeps only a thin line.
+- **Enemy marker:** the enemy he warns about is marked for 4 s, an arrow at the edge when it is off the screen; a line that names a direction is only said when it is true for the player's view.
+- The view follows a crouch or slide within a tenth of a second instead of jumping.
+- Emre comes back to the player after 1.4 s of falling (also during a rescue).
+
+**Tests:** emre 36/36 (new: planted foot, faces his way, marker, arrow, hand on hand), feel 11/11, glory 143/143, fparms 27/27, weapons 24/24. Looked at in play from the side and from the first person. The scenes with Emre (boat, helipad) are checked with points 10 and 12.
 
 ---
 

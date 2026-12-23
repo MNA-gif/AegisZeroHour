@@ -56,6 +56,7 @@ void AAegisHackTerminal::Tick(float Dt)
 			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) < ProtectRadius) { bBlocked = true; break; }
 	}
 	bHacking = true;
+	H->SetWorking(H->GetVelocity().Size2D() < 60.f, GetActorLocation());
 	Progress += Dt * (bBlocked ? BlockedRate : 1.f);
 	if (Progress >= HackSeconds)
 	{
@@ -63,6 +64,7 @@ void AAegisHackTerminal::Tick(float Dt)
 		bHacking = false;
 		H->SayRandom(T->HackDoneLines);
 		H->bFollowing = true;
+		H->SetWorking(false, FVector::ZeroVector);
 		OnHacked.Broadcast();
 	}
 }

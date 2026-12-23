@@ -52,6 +52,7 @@
 #include "Environment/AegisSnowfall.h"
 #include "Companion/AegisPlayerAssistComponent.h"
 #include "Companion/AegisCompanion.h"
+#include "Data/AegisCompanionTuning.h"
 #include "Engine/World.h"
 
 float AAegisHUD::Now() const
@@ -441,6 +442,7 @@ void AAegisHUD::DrawHUD()
 	}
 	DrawMovementFx(Player);
 	DrawDetectionArcs();
+	DrawCompanionMark();
 	const float VitalsTop = DrawVitals(Player);
 	DrawPickups(VitalsTop);
 	DrawChronoAndDash(Player);
@@ -510,6 +512,14 @@ void AAegisHUD::DrawAssist(const AAegisPlayerCharacter* Player)
 			DrawTexture(HUDData->HurtEdgeTexture, 0.f, 0.f, W, H, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.1f, 0.f, 0.f, 0.6f * D * Bleed), BLEND_Translucent);
 		}
 		DrawRect(FLinearColor(0.05f, 0.f, 0.f, 0.18f * D), 0.f, 0.f, W, H);
+		if (A->IsHelped())
+		{
+			// Emre's face and the two hands own the picture: only a thin line at the bottom fills up.
+			const float P = A->GetReviveProgress(), BW = 260.f * S, X = W * 0.5f - BW * 0.5f, Y = H - 70.f * S;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), X, Y, BW, 3.f * S);
+			DrawRect(FLinearColor(0.55f, 0.88f, 1.f, 0.95f), X, Y, BW * P, 3.f * S);
+			return;
+		}
 		const FVector2D Centre(W * 0.5f, H * 0.62f);
 		const float R = 46.f * S;
 		const float Pulse = 0.75f + 0.25f * FMath::Sin(T * 6.0);
@@ -982,6 +992,70 @@ void AAegisHUD::DrawDetectionArcs()
 			DrawArc(Screen, Radius, 180.f - 360.f * Fill, 180.f, Thick, Color, FMath::Max(2, FMath::RoundToInt(32 * Fill)));
 		}
 		LastDetectionArcs.Emplace(Fill, Color);
+	}
+}
+
+void AAegisHUD::DrawCompanionMark()
+{
+	LastCompanionMark = 0;
+	const AAegisCompanion* Emre = nullptr;
+	for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { Emre = *It; break; }
+	const AAegisEnemyBase* E = Emre ? Emre->GetMarkedEnemy() : nullptr;
+	if (!E || !PlayerOwner) { return; }
+	const float S = UIScale(), Left = Emre->GetMarkLeft(), Age = Emre->GetTuning()->MarkTime - Left;
+	const float In = FMath::Clamp(Age / 0.22f, 0.f, 1.f), Out = FMath::Clamp(Left / 0.45f, 0.f, 1.f), Pop = 1.f + 1.6f * FMath::Square(1.f - In);
+	const float Beat = 0.5f + 0.5f * FMath::Sin(Age * 9.f);
+	const FLinearColor Main(1.f, 0.42f, 0.08f, 0.95f * In * Out), Dark(0.02f, 0.01f, 0.f, 0.6f * In * Out);
+	const float HH = E->GetCapsuleComponent() ? E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector At = E->GetActorLocation() + FVector(0.f, 0.f, HH + 34.f);
+	FVector Cam; FRotator CamR;
+	PlayerOwner->GetPlayerViewPoint(Cam, CamR);
+	const float W = Canvas->ClipX, H = Canvas->ClipY, M = 90.f * S;
+	FVector2D P;
+	auto Line = [&](const FVector2D& A, const FVector2D& B, float Th, const FLinearColor& C) { DrawLine(A.X, A.Y, B.X, B.Y, C, Th); };
+	auto Chevron = [&](const FVector2D& Tip, const FVector2D& Dir, float Size, float Th, const FLinearColor& C)
+	{
+		const FVector2D Side(-Dir.Y, Dir.X);
+		Line(Tip, Tip - Dir * Size + Side * Size, Th, C);
+		Line(Tip, Tip - Dir * Size - Side * Size, Th, C);
+	};
+	const bool bFront = FVector::DotProduct(At - Cam, CamR.Vector()) > 0.f && PlayerOwner->ProjectWorldLocationToScreen(At, P);
+	if (bFront && P.X > M && P.X < W - M && P.Y > M && P.Y < H - M)
+	{
+		LastCompanionMark = 1;
+		// Two chevrons that fall onto the head, brackets round it, how far it is.
+		const FVector2D Down(0.f, 1.f);
+		const float Sz = 13.f * S * Pop, Hop = (4.f + 5.f * Beat) * S;
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const FVector2D Tip = P - FVector2D(0.f, Hop + i * 11.f * S * Pop);
+			FLinearColor C = Main; C.A *= i ? 0.55f : 1.f;
+			Chevron(Tip + FVector2D(0.f, 1.5f * S), Down, Sz, 6.f * S, Dark);
+			Chevron(Tip, Down, Sz, 3.2f * S, C);
+		}
+		const FString Dist = FString::Printf(TEXT("%d m"), FMath::RoundToInt(FVector::Dist(Cam, E->GetActorLocation()) / 100.f));
+		UFont* Font = GEngine->GetSmallFont();
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Dist, TW, TH, Font, 1.05f * S);
+		const float TX = P.X - TW * 0.5f, TY = P.Y - Hop - 36.f * S * Pop - TH;
+		DrawText(Dist, Dark, TX + 1.5f * S, TY + 1.5f * S, Font, 1.05f * S);
+		DrawText(Dist, Main, TX, TY, Font, 1.05f * S);
+		return;
+	}
+	// Off the screen: an arrow on an ellipse round the centre, toward the enemy as seen from the player's view.
+	LastCompanionMark = 2;
+	const FVector L = CamR.UnrotateVector(E->GetActorLocation() - Cam);
+	FVector2D Dir2((float)L.Y, -(float)L.Z);
+	if (L.X < 0.f && FMath::Abs(Dir2.X) < 1.f) { Dir2.X = 1.f; }
+	if (L.X < 0.f) { Dir2.Y = FMath::Abs(Dir2.Y) * 0.3f; }   // behind: to the side it is on
+	Dir2 = Dir2.GetSafeNormal();
+	const FVector2D Tip(W * 0.5f + Dir2.X * (W * 0.5f - M), H * 0.5f + Dir2.Y * (H * 0.5f - M));
+	const FVector2D Push = Dir2 * (6.f * S * Beat);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FLinearColor C = Main; C.A *= 1.f - 0.3f * i;
+		Chevron(Tip + Push - Dir2 * (i * 13.f * S) + FVector2D(0.f, 1.5f * S), Dir2, 17.f * S * Pop, 7.f * S, Dark);
+		Chevron(Tip + Push - Dir2 * (i * 13.f * S), Dir2, 17.f * S * Pop, 4.f * S, C);
 	}
 }
 
