@@ -120,7 +120,9 @@ def rig():
 
 
 def scaffold():
-    """Mortar post: 700 x 700, floors at 330 and 660, two flights of steps, sandbags on top. Steps start at -x."""
+    """Mortar post: 700 x 700, floors at 330 and 660, two flights of steps, sandbags on top. The first flight climbs
+    to +x along the south side, the second one turns the corner and climbs to +y along the east side: before 23.12.2026 it went back over
+    the first one and left 66 cm of headroom, nobody could get up."""
     p = Part("SM_Dig_Scaffold", M); rnd = random.Random(3); H = 330
     for x in (-340, 0, 340):
         for y in (-340, 340):
@@ -128,22 +130,25 @@ def scaffold():
     for z in (0, H):
         for y in (-340, 340):
             for x in (-340, 0):
-                if not (y < 0):
+                if not (y < 0):                                                 # no braces over the stairs
                     p.tube((x, y, z + 20), (x + 340, y, z + H - 20), 3.4, "Steel", 6)
             p.tube((-340, y, z + H - 16), (340, y, z + H - 16), 4.4, "Paint", 6)
         for x in (-340, 340):
             p.tube((x, -340, z + H - 16), (x, 340, z + H - 16), 4.4, "Paint", 6)
         p.tube((340, -340, z + 20), (340, 340, z + H - 20), 3.4, "Steel", 6)
-    deck(p, -350, 350, -160, 350, H, rnd); deck(p, 230, 350, -350, -160, H, rnd); deck(p, -350, 350, -160, 350, 2 * H, rnd); deck(p, -350, -230, -350, -160, 2 * H, rnd)
-    stairs(p, -400, 230, -345, -165, 0, H); q = Part("t", M)
-    n = 16                                                                       # second flight goes back (-x)
+    deck(p, -350, 350, -160, 350, H, rnd); deck(p, 226, 350, -350, -160, H, rnd); deck(p, -350, 166, -160, 350, 2 * H, rnd); deck(p, 166, 350, 226, 350, 2 * H, rnd)
+    stairs(p, -420, 230, -345, -165, 0, H); q = Part("t", M)
+    n = 16; y0, y1, x0, x1 = -170, 230, 172, 346                                 # second flight: along +y, solid wedge on the lower floor
     for k in range(n):
-        top = lerp(H, 2 * H, (k + 1) / n); x = 230 - (k + .5) * 460 / n; p.box((x, -255, top - 5), (32, 180, 10), "Steel")
-    p.hull([(230, y, H - 2) for y in (-339, -171)] + [(-230, y, H - 2 + 0) for y in (-339, -171)] + [(-230, y, 2 * H - 12) for y in (-339, -171)], "Paint")
+        top = lerp(H, 2 * H, (k + 1) / n); p.box(((x0 + x1) / 2, y0 + (k + .5) * (y1 - y0) / n, top - 5), (x1 - x0, (y1 - y0) / n + 3, 10), "Steel")
+    p.hull([(x, y0, H - 2) for x in (x0 + 5, x1 - 5)] + [(x, y1, H - 2) for x in (x0 + 5, x1 - 5)] + [(x, y1, 2 * H - 12) for x in (x0 + 5, x1 - 5)], "Paint")
+    p.tube((x0 - 3, y0, H + 95), (x0 - 3, y1, 2 * H + 95), 2.6, "Paint", 6)
+    for k in range(4):
+        t = k / 3; y, z = lerp(y0, y1, t), lerp(H, 2 * H, t); p.tube((x0 - 3, y, z), (x0 - 3, y, z + 95), 2.2, "Paint", 6)
     q.bm.free()
     for z in (H, 2 * H):
-        rail(p, (-345, 345), (345, 345), z); rail(p, (345, -345), (345, 345), z); rail(p, (-345, -160 if z == H else -345), (-345, 345), z)
-    rail(p, (-200, -165), (345, -165), 2 * H) if False else None
+        rail(p, (-345, 345), (345, 345), z); rail(p, (345, -345), (345, 345), z); rail(p, (-345, -160), (-345, 345), z)
+    rail(p, (-345, -156), (160, -156), 2 * H); rail(p, (226, -345), (345, -345), H); rail(p, (-345, -156), (-345, 345), H) if False else None
     for k in range(3):                                                          # sandbags towards the field (-x)
         for j in range(5 - k):
             p.box((-300 + rnd.uniform(-4, 4), -20 + (j + k * .5) * 62, 2 * H + 13 + k * 24), (42, 60, 26), "Rubber", rnd.uniform(-.08, .08), 0, 0, 0.86)

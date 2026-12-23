@@ -1123,6 +1123,7 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 		return;
 	}
 
+	UpdateStepEase(DeltaSeconds);
 	const float TargetRoll = Move->IsSliding() ? MovementTuning->SlideCameraTilt : 0.f;
 	CameraRoll = FMath::FInterpTo(CameraRoll, TargetRoll, DeltaSeconds, MovementTuning->SlideCameraTiltSpeed);
 
@@ -1143,7 +1144,7 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 		Offset += Assist->GetCameraRotationOffset();
 		// The camera itself goes down, not only the picture: the player's hand and Emre's have to meet there (GDD §21.7).
 		CrouchEase = FMath::FInterpTo(CrouchEase, 0.f, DeltaSeconds, Assist->IsHelped() ? 4.f : 16.f);
-		FirstPersonCamera->SetRelativeLocation(CameraRest + Assist->GetCameraLocationOffset() + FVector(0.f, 0.f, CrouchEase));
+		FirstPersonCamera->SetRelativeLocation(CameraRest + Assist->GetCameraLocationOffset() + FVector(0.f, 0.f, CrouchEase + StepEase));
 	}
 	if (DeathFall > 0.f)
 	{
@@ -1169,6 +1170,32 @@ void AAegisPlayerCharacter::UpdateCameraTilt(float DeltaSeconds)
 	{
 		FirstPersonCamera->AddAdditiveOffset(FTransform(Offset, OffsetLocation), 0.f);
 	}
+}
+
+void AAegisPlayerCharacter::UpdateStepEase(float DeltaSeconds)
+{
+	// The capsule climbs a step in one frame. The eye follows a line through the steps: it knows the speed of the climb, so it does not
+	// lag behind on ramps and stairs, only the teeth disappear.
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	const float Feet = static_cast<float>(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const bool bGround = Move->IsMovingOnGround();
+	const float Rise = Feet - StepFeetZ;
+	StepFeetZ = Feet;
+	if (!bGround || !bStepGround || FMath::Abs(Rise) > 90.f || DeltaSeconds <= UE_SMALL_NUMBER)
+	{
+		// In the air, landing, carried away: what is left of the offset runs out by itself.
+		bStepGround = bGround;
+		StepSpeed = 0.f;
+		StepEase = FMath::FInterpTo(StepEase, 0.f, DeltaSeconds, 14.f);
+		StepEyeZ = Feet + StepEase;
+		return;
+	}
+	StepSpeed = FMath::Lerp(StepSpeed, FMath::Clamp(Rise / DeltaSeconds, -900.f, 900.f), 1.f - FMath::Exp(-9.f * DeltaSeconds));
+	if (GetVelocity().SizeSquared2D() < 400.f) { StepSpeed = 0.f; }
+	StepEyeZ += StepSpeed * DeltaSeconds;
+	StepEyeZ = FMath::Lerp(StepEyeZ, Feet, 1.f - FMath::Exp(-13.f * DeltaSeconds));
+	StepEase = FMath::Clamp(StepEyeZ - Feet, -42.f, 42.f);
+	StepEyeZ = Feet + StepEase;
 }
 
 void AAegisPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
@@ -1552,7 +1579,11 @@ void AAegisPlayerCharacter::UpdateInteract(float DeltaSeconds)
 {
 	// What is under the crosshair (GDD §4.1 E "interact, hold").
 	AActor* Found = nullptr;
-	if (FirstPersonCamera && CombatTuning && !IsActionLocked())
+	if (HeldInteractable.IsValid() && !IsActionLocked())
+	{
+		Found = HeldInteractable.Get();
+	}
+	else if (FirstPersonCamera && CombatTuning && !IsActionLocked())
 	{
 		const FVector Start = FirstPersonCamera->GetComponentLocation();
 		const FVector End = Start + FirstPersonCamera->GetForwardVector() * CombatTuning->InteractRange;

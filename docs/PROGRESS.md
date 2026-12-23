@@ -16,7 +16,7 @@ Format per entry: date · name · Done / Next / Problems.
 8. [done] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [done] Final boss SERAPHIM (§21.10)
 10. [done] Chapter 1 rebuilt surroundings, helipad container (§21.11)
-11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
+11. [Chapter 3 done, Chapter 2 open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [open] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
 14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
@@ -25,6 +25,15 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (11) · Karahan · Chapter 3 filled, stairs and floors repaired, puzzle of light (GDD §21.11)
+
+- **Own model kit for the dig** (`Tools/Content/Models/Desert/build_dig_world.py`, 34 meshes `SM_DW_*`; level script `Tools/Env/dress_ch3.py`): trucks, conveyors, gantries, cabins, tents, finds on tables, ruins, obelisks, a buried colossus, dead trees, cables, lamps. Camp, dig, temple and server hall are full now.
+- **Watch towers** have stairs one can walk up (they stood the wrong way round), the last step of the temple stairs is flat, and stepping over an edge is eased for the camera.
+- **Bumpy floors** keep their look, their collision is flat.
+- **Puzzle of light:** three mirrors are turned by hand, the beam is reflected live and lights three eyes one after the other; a wrong angle shows where the light goes. Own sounds (`make_temple_sfx.py`).
+- **`Heatwave_Front`** plays in the part of the storm, from the strongest gust to the shelter.
+- **Tested:** `ch3play` 9/9 from the camp to the chapter report in two runs (seal hall, siege, KOLOS in 119 s, vault, boat), no stuck spot, 60 fps.
 
 ## 23.12.2026 (10) · Karahan · Chapter 1 stands in a working freight harbour (GDD §21.11)
 

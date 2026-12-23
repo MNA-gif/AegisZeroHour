@@ -77,6 +77,7 @@ public:
 	bool ToggleChrono();
 
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+	void SetHeldInteractable(AActor* Thing) { HeldInteractable = Thing; }
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons")
 	UAegisWeaponInventoryComponent* GetWeaponInventory() const { return WeaponInventory; }
@@ -483,8 +484,17 @@ private:
 	FVector CameraRest = FVector::ZeroVector;
 	/** The capsule jumps to its new height when a crouch or slide starts and ends; the eyes follow within a tenth of a second. */
 	float CrouchEase = 0.f;
+	/** Steps and uneven stones: the eye follows a smoothed height of the feet (GDD 21.11), cm below / above the real one. */
+	float StepEase = 0.f;
+	float StepFeetZ = 0.f;
+	float StepEyeZ = 0.f;
+	float StepSpeed = 0.f;
+	bool bStepGround = false;
+	void UpdateStepEase(float DeltaSeconds);
 	bool bDiedBroadcast = false;
 	TWeakObjectPtr<AActor> FocusedInteractable;
+	/** Something he keeps hold of (a sun mirror): it stays under the interact key wherever he looks. */
+	TWeakObjectPtr<AActor> HeldInteractable;
 	bool bInteractHeld = false;
 	bool bInteractDone = false;
 	float InteractHeldTime = 0.f;

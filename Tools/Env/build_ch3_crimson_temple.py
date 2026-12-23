@@ -261,7 +261,7 @@ for x, y, yaw in ((5600, -700, 30), (8900, 1100, 200), (11300, -1300, 80), (1330
 for x, y, yaw in ((6100, 0, 90), (6400, -1500, 70), (7600, 900, 100), (8800, -1200, 90), (9000, 300, 85), (10600, -900, 95), (10900, 900, 90), (11900, -200, 80), (12700, -1000, 100), (12900, 700, 90), (13900, 300, 90), (13900, -500, 90), (7200, -2300, 60), (12300, -2700, 120)):
     put("Dig_Barrier", x, y, gz(x, y) - 6, yaw + rnd.uniform(-8, 8), (1.25, 1.2, 1.15), "Cover")
 for x, y, yaw in ((5300, -1050, 100), (8100, -400, 15), (10100, 200, 95), (11700, 1000, 160), (13200, -1700, 30), (6900, 2900, 0)): put("Dig_Pipes", x, y, gz(x, y) - 4, yaw, 1.15, "Cover")
-for x, y, n, yaw in ((7300, -1100, "Temple_PillarBroken", 0), (9700, -300, "Temple_ColumnFallen", 30), (12300, -1700, "Temple_PillarBroken", 0), (13000, 100, "Temple_ColumnFallen", 100), (14500, 700, "Temple_PillarBroken", 0), (14500, -700, "Temple_PillarBroken", 40), (10800, 1700, "Temple_Rubble", 0), (11800, -1000, "Temple_Rubble", 90)):
+for x, y, n, yaw in ((7300, -1100, "Temple_PillarBroken", 0), (9700, -300, "Temple_ColumnFallen", 30), (12300, -1700, "Temple_PillarBroken", 0), (12950, -900, "Temple_ColumnFallen", 100), (14500, 700, "Temple_PillarBroken", 0), (14500, -700, "Temple_PillarBroken", 40), (10800, 1700, "Temple_Rubble", 0), (11800, -1000, "Temple_Rubble", 90)):
     put(n, x, y, gz(x, y) - 14, yaw, 1.1, "Cover")
 for y in (-620, 620):
     for x in (13900, 14900): put("Temple_Pillar_900", x, y, gz(x, y) - 30, 0, 1.0, "Cover")
@@ -375,14 +375,20 @@ stash(23300, 1480, 5, RES.NANO_ALLOY, 1, ROUTE.EXPLORATION, "Ante")
 for x in (24500, 25300, 26100, 26800):
     for y in (-1330, 1330):
         if not (x == 26100 and y > 0): put("Temple_Pillar_1300", x, y, 0, 0, 1.0, "Seal")
-MIR = [(25200, -900, 0.0), (25200, 600, 135.0), (26400, 600, 180.0)]                        # 1 -> 2 -> 3 -> seal; no mirror can skip the next one
-mirrors = []
-for i, (x, y, yaw) in enumerate(MIR):
-    m = spawn(unreal.AegisSunMirror, x, y, 0, 0, "SunMirror_%d" % (i + 1)); m.base.set_static_mesh(L(D + "SM_Temple_MirrorBase")); m.disc.set_static_mesh(L(D + "SM_Temple_MirrorDisc")); m.set_editor_property("data", TEMPLE); m.set_editor_property("start_yaw", yaw); mirrors.append(m)
+# The way of the light (GDD 21.11): 1 mirror -> eye A wakes mirror 2 -> eye B wakes mirror 3 -> the seal. Two obelisks stand in the short cuts.
+MIR = [(25200, -900, 0.0, 0), (25200, 600, 225.0, 330), (26400, 600, 120.0, 330)]
+mirrors, eyes = [], []
+for i, (x, y, yaw, sunk) in enumerate(MIR):
+    m = spawn(unreal.AegisSunMirror, x, y, 0, 0, "SunMirror_%d" % (i + 1)); m.base.set_static_mesh(L(D + "SM_Temple_MirrorBase")); m.disc.set_static_mesh(L(D + "SM_Temple_MirrorDisc")); mirrors.append(m)
+    for k, v in dict(data=TEMPLE, start_yaw=yaw, sunk=float(sunk)).items(): m.set_editor_property(k, v)
+for i, (x, y, yaw) in enumerate(((24800, 1462, -90), (25720, -1462, 90))):
+    e = spawn(unreal.AegisSunEye, x, y, 175, yaw, "SunEye_%s" % "AB"[i]); e.mesh.set_static_mesh(L(D + "SM_Temple_Eye")); e.iris.set_static_mesh(L(D + "SM_Temple_EyeIris")); eyes.append(e)
+    for k, v in dict(data=TEMPLE, wakes=mirrors[i + 1]).items(): e.set_editor_property(k, v)
+for x, y in ((25950, -520), (26250, 250)): put("Temple_Pillar_600", x, y, 0, 45, (1, 1, 0.8), "Seal")
 doors = [put("Temple_Seal_" + s, 27060, 0, 0, 0, 1.0, "Seal", nav=False, label="Seal" + s) for s in ("L", "R")]
 for d in doors: d.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 pz = spawn(unreal.AegisSunPuzzle, 27000, 0, 175, 180, "SunPuzzle")
-for k, v in dict(data=TEMPLE, mirrors=mirrors, sun_hole=V(25420, -160, 1980), doors=doors, door_moves=[V(0, -345, 0), V(0, 345, 0)]).items(): pz.set_editor_property(k, v)
+for k, v in dict(data=TEMPLE, mirrors=mirrors, eyes=eyes, sun_hole=V(25420, -160, 1980), doors=doors, door_moves=[V(0, -345, 0), V(0, 345, 0)]).items(): pz.set_editor_property(k, v)
 shaft(25500, 0, 1960, 0, 240, "SealShaft", 1500, lean=(-0.12, -0.06), beams=2)
 for x, y in ((24150, -1250), (24150, 1250), (26850, -1000), (26850, 1000)): brazier(x, y)
 for y in (-900, 0, 900): fill(23500, y, 420, 40, 1500)
@@ -398,7 +404,7 @@ story(24330, -1150, 100, (170, 170, 200), [
 rec = spawn(unreal.AegisHoloRecord, 25850, 1990, 4, -90, "HoloRecord_L7")
 for k, v in dict(mesh_a=L("/Game/Aegis/Characters/Story/Lantern/SK_Lantern"), mesh_b=L(E + "TechnoPriest/SK_Ch3_TechnoPriest"), scale_a=1.82, scale_b=1.78, material=L(D + "MI_Hologram_Broken"), sound=L(SFX + "Ch3/SFX_Holo_Record"), label="GÖZLEM 14").items(): rec.set_editor_property(k, v)
 stash(26120, 1800, 5, RES.BIO_POLYMER, 1, ROUTE.EXPLORATION, "Niche")
-story(24600, 0, 200, (300, 1300, 400), [("Emre", "Kapı kapalı. Kol yok, tuş yok... Şu aynalar ne iş abi?", 1.0, 3.5)], "SealHint")
+story(24600, 0, 200, (300, 1300, 400), [("Emre", "Kapı kapalı. Kol yok, tuş yok... Duvarlarda gözler var. Şu ayna ne iş abi?", 1.0, 3.5)], "SealHint")
 
 # =============================================================================== Z4 · server temple (3 minutes, 3 entrances)
 set_zone("Z4_ServerTemple", "Z4")
@@ -495,7 +501,7 @@ set_zone("Z_World", "W0")
 sun = eas.spawn_actor_from_class(unreal.DirectionalLight, V(0, 0, 6000), R(-47, 38)); sc_ = sun.get_component_by_class(unreal.DirectionalLightComponent)
 for k, v in dict(mobility=unreal.ComponentMobility.MOVABLE, atmosphere_sun_light=True, forward_shading_priority=1, light_source_angle=0.9, dynamic_shadow_distance_movable_light=16000.0, volumetric_scattering_intensity=1.6).items(): sc_.set_editor_property(k, v)
 sc_.set_light_color(LC(1.0, 0.83, 0.60, 1)); sc_.set_intensity(7.5); tag(sun, "Sun", "Lights")
-sky = eas.spawn_actor_from_class(unreal.SkyLight, V(0, 0, 4000)); k_ = sky.get_component_by_class(unreal.SkyLightComponent); k_.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE); k_.set_editor_property("real_time_capture", True); k_.set_editor_property("intensity", 1.0); tag(sky, "SkyLight", "Lights")
+sky = eas.spawn_actor_from_class(unreal.SkyLight, V(0, 0, 4000)); k_ = sky.get_component_by_class(unreal.SkyLightComponent); k_.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE); k_.set_editor_property("real_time_capture", True); k_.set_editor_property("intensity", 1.2); k_.set_editor_property("lower_hemisphere_is_black", False); k_.set_editor_property("lower_hemisphere_color", LC(0.44, 0.285, 0.16, 1)); tag(sky, "SkyLight", "Lights")
 atm = eas.spawn_actor_from_class(unreal.SkyAtmosphere, V(0, 0, 0)); ac = atm.get_component_by_class(unreal.SkyAtmosphereComponent); ac.set_editor_property("mie_scattering_scale", 0.012); ac.set_editor_property("mie_anisotropy", 0.76); tag(atm, "SkyAtmosphere", "Lights")
 fog = eas.spawn_actor_from_class(unreal.ExponentialHeightFog, V(0, 0, 0)); fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
 for k, v in dict(fog_density=0.018, fog_height_falloff=0.10, fog_inscattering_luminance=LC(0.30, 0.17, 0.085, 1), fog_max_opacity=0.92, start_distance=600.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.55, volumetric_fog_extinction_scale=1.0, volumetric_fog_distance=7000.0).items(): fc.set_editor_property(k, v)

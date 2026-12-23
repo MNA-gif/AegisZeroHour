@@ -167,8 +167,8 @@ def rooms():
         conc(28200, 29700, 2400, 2424, 500, 590); conc(30700, 32200, 2400, 2424, 500, 590)
         for x in (28200, 28950, 29700, 30700, 31450, 32200):
             conc(x - 12, x + 12, 2392, 2432, 500, 604)
-        for q in range(20):                                                     # stairs from both ends
-            conc(28200 - 40 * (q + 1), 28200 - 40 * q, 2560, 2990, 0, 500 - 25 * q - 25 + 25 * (q == 0)); conc(32200 + 40 * q, 32200 + 40 * (q + 1), 2560, 2990, 0, 500 - 25 * q - 25 + 25 * (q == 0))
+        for q in range(20):                                                     # stairs from both ends, all steps alike (the last one was 50 cm and stopped the player, 23.12.2026)
+            top = 500 * (19.5 - q) / 20.5 + 0.5; conc(28200 - 40 * (q + 1), 28200 - 40 * q, 2560, 2990, 0, top); conc(32200 + 40 * q, 32200 + 40 * (q + 1), 2560, 2990, 0, top)
         for x in (28700, 31700):                                                # cable trunks along the gallery front
             conc(x - 400, x + 400, 2404, 2420, 430, 455, "Steel")
     for x, y in ((28500, -1300), (28500, 1300), (31900, -1300), (31900, 1300)):   # piers to the roof
@@ -324,6 +324,23 @@ def small():
     for s in (-1, 1):
         p.path([(-6, s * 78, 0), (-6, s * 80, -56), (0, s * 24, -86)], 4.5, "Steel"); p.tube((-6, s * 66, 0), (-6, s * 86, 0), 5, "Gold")
     keep(p, bevel=0.5, uv=1.0)
+    p = Part("SM_Temple_Eye", M); rnd = random.Random(21)                        # an eye in the wall: origin = middle of the iris, looks along +x
+    p.tube((-34, 0, 0), (-6, 0, 0), 104, "Stone", 28)
+    for k in range(18):                                                          # collar of stones, deep: light from aside does not reach the iris
+        a0, a1 = k * math.pi / 9 + 0.02, (k + 1) * math.pi / 9 - 0.02; d = 44 + rnd.uniform(-5, 5); r1 = 112 + (10 if k % 3 == 0 else rnd.uniform(-4, 3))
+        p.hull([(x, math.cos(a) * r, math.sin(a) * r) for x, r0 in ((-20, 66), (d, 72)) for a in (a0, (a0 + a1) / 2, a1) for r in (r0, r1)], "Stone")
+        if k % 3 == 0:
+            a = (a0 + a1) / 2; p.hull([(x, math.cos(a + e) * r, math.sin(a + e) * r) for x in (d - 4, d + 5) for e, r in ((-0.07, 80), (0.07, 80), (0, 116))], "Gold")
+    for k in range(24):
+        a0, a1 = k * math.pi / 12, (k + 1) * math.pi / 12; p.hull([(x, math.cos(a) * r, math.sin(a) * r) for x in (-10, 6) for a in (a0, a1) for r in (55, 67)], "Gold")
+    keep(p, bevel=1.4, uv=1.2)
+    p = Part("SM_Temple_EyeIris", M)
+    p.tube((-9, 0, 0), (-5, 0, 0), 55, "Glow", 40); p.tube((-5, 0, 0), (4, 0, 0), 13, "Gold", 20, 8)
+    for k in range(12):                                                          # curved blades like an iris
+        a = k * math.pi / 6; q = [(math.cos(a + t * 0.75) * lerp(13, 55, t), math.sin(a + t * 0.75) * lerp(13, 55, t)) for t in (0, 0.33, 0.66, 1)]
+        for (y0, z0), (y1, z1) in zip(q, q[1:]):
+            p.tube((-4, y0, z0), (-4, y1, z1), 2.3, "Gold", 5)
+    keep(p, bevel=0.3, uv=0.8)
     for s, nm in ((-1, "L"), (1, "R")):                                          # seal: two halves, 700 x 600, front looks to -x
         p = Part("SM_Temple_Seal_" + nm, M); rnd = random.Random(5); a, b = sorted((0, s * 350)); u, v, n = V((0, 1, 0)), V((0, 0, 1)), V((-1, 0, 0))
         block(p, V((0, 0, 0)), u, v, n, a + 1, b - 1, 0, 600, -30, 14, "Stone", (0.1, 0, 0.5, 1))
@@ -406,3 +423,4 @@ if len(args) > 1:
     view([G("Catacombs"), (OBJ["SM_Temple_Sarcophagus"], 20400, 1300, 0, 90), (OBJ["SM_Temple_SarcophagusOpen"], 20800, 1900, 0, 0)], s % 4, (20150, 1000, 170), (20900, 2000, 90), lens=18)
     view([(OBJ[n], x, y, 0, yaw) for n, x, y, yaw in (("SM_Temple_Pillar_600", 0, 0, 0), ("SM_Temple_PillarBroken", 0, 300, 0), ("SM_Temple_ColumnFallen", -300, 700, 60), ("SM_Temple_Sarcophagus", -400, 0, 60), ("SM_Temple_Rubble", -350, -350, 0), ("SM_Temple_Brazier", -600, 250, 0), ("SM_Temple_Urn", -650, 60, 0), ("SM_Temple_Rack", -100, -650, 180))], s % 5, (-1300, -100, 330), (0, 60, 160), lens=22)
     view([G("Seal")], s % 6, (26150, 1300, 180), (26150, 2200, 160), lens=18)
+    view([(OBJ["SM_Temple_Eye"], 0, 0, 0, 0), (OBJ["SM_Temple_EyeIris"], 0, 0, 0, 0)], s % 7, (330, 170, 60), (0, 0, 0), lens=35, tint=T)

@@ -23,6 +23,10 @@ public:
 	/** Replaces what plays now (cross fade). StartAt = second of the piece. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Music") void Play(USoundBase* Sound, float Volume = 1.f, float FadeIn = 0.f, float StartAt = 0.f);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Music") void Stop(float FadeOut = 2.f);
+	/** Louder or quieter while it plays (between two storms). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Music") void SetVolume(float Volume, float Time = 2.f);
+	/** Steps back under a voice line or a menu (set every frame by the chapter music). */
+	void SetDuck(float Gain);
 	/** The chapter music is silent although nothing plays yet (a held breath before the horn). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Music") void HoldSilence(bool bHold) { bSilence = bHold; }
 	/** True: the chapter music is quiet. */
@@ -31,5 +35,6 @@ public:
 
 private:
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Comp;
+	float Base = 1.f;
 	bool bSilence = false;
 };

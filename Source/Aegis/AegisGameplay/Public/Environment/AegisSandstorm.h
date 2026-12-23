@@ -61,6 +61,7 @@ private:
 	float Left = 0.f;
 	float Strength = 0.f;
 	float NextHunter = 0.f;
+	float Outside = 0.f;
 	int32 HuntersLeft = 0;
 	int32 HuntersSent = 0;
 	int32 Storms = 0;

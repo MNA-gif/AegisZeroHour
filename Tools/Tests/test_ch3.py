@@ -232,16 +232,17 @@ def s_record(c):
 
 
 def s_mirrors(c):
-    pz = c.of(unreal.AegisSunPuzzle)[0]; c.place(25600, -200, 5, 0); yield from wait(c, 0.5)
-    ms = [c.one("SunMirror_%d" % i) for i in (1, 2, 3)]; used = []; trail = []
-    for i, m in enumerate(ms[:2]):   # the player lights all three; the last one finds the seal by itself
-        k = 0
-        while k < 8 and not (pz.is_solved() or pz.get_lit_count() > i + 1):
-            m.turn(); k += 1; yield from wait(c, 0.8); trail.append((i + 1, round(m.get_yaw()), pz.get_lit_count()))
-        used.append(k)
-    lit = pz.get_lit_count(); t0 = c.now(); yield from until(c, lambda: pz.is_solved(), 8.0)
-    check("At 3 / 3 the last mirror turns to the seal by itself", lit == 3 and pz.is_solved(), "lit %d, solved after %.1f s, last yaw %d" % (lit, c.now() - t0, round(ms[2].get_yaw())))
-    check("Three mirrors carry the sunlight to the seal", pz.is_solved(), "turns %s lit %d, yaws %s, trail %s, 1-2 %s, 2-3 %s" % (used, pz.get_lit_count(), [round(m.get_yaw()) for m in ms], trail, c.hit(ms[0].get_disc(), ms[1].get_disc(), [ms[0]]), c.hit(ms[1].get_disc(), ms[2].get_disc(), [ms[1]])))
+    pz = c.of(unreal.AegisSunPuzzle)[0]; c.place(24600, -300, 5, 0); yield from wait(c, 0.5)
+    ms = [c.one("SunMirror_%d" % i) for i in (1, 2, 3)]; a, b = [c.one("SunEye_" + k) for k in "AB"]; D = lambda m: m.get_disc(); eye = lambda e: e.get_actor_location(); seal = pz.get_actor_location()
+    check("Only the first mirror stands there at the start", ms[0].is_up() and not ms[1].is_up() and not ms[2].is_up() and pz.get_lit_count() == 1, "up %s" % [m.is_up() for m in ms])
+    ms[0].send_to(eye(b)); yield from wait(c, 3.5); ms[0].send_to(seal); yield from wait(c, 3.5)
+    check("No short cut: eye B and the seal take no light from the first mirror", not b.is_burning() and not pz.is_solved(), "B %s, seal %s" % (b.is_burning(), pz.is_solved()))
+    ms[0].send_to(eye(a)); yield from until(c, lambda: a.is_burning(), 7.0); yield from until(c, lambda: ms[1].is_up(), 5.0)
+    check("The first eye burns and wakes the second mirror", a.is_burning() and ms[1].is_up(), "charge %.2f, up %s" % (a.get_charge(), ms[1].is_up()))
+    ms[0].send_to(D(ms[1])); yield from until(c, lambda: ms[1].is_lit(), 6.0); yield from wait(c, 0.4); ms[1].send_to(eye(b)); yield from until(c, lambda: b.is_burning(), 7.0); yield from until(c, lambda: ms[2].is_up(), 5.0)
+    check("Thrown back by the second mirror the light reaches the second eye", b.is_burning() and ms[2].is_up(), "lit %s, charge %.2f" % (ms[1].is_lit(), b.get_charge()))
+    ms[1].send_to(D(ms[2])); yield from until(c, lambda: ms[2].is_lit(), 6.0); yield from wait(c, 0.4); ms[2].send_to(seal); yield from until(c, lambda: pz.is_solved(), 8.0)
+    check("Three mirrors carry the sunlight to the seal", pz.is_solved(), "lit %d, yaws %s" % (pz.get_lit_count(), [round(m.get_yaw()) for m in ms]))
     yield from until(c, lambda: pz.is_open(), 9.0); yield from wait(c, 0.3)
     check("The seal opens and the way into the server temple is free", pz.is_open() and not c.blocked(V(26800, 0, 150), V(27400, 0, 150)), "open %s" % pz.is_open())
 

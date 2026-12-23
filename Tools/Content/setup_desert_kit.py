@@ -85,7 +85,7 @@ return Color.rgb * Power * (0.18 + 0.95 * rim) * scan * drop * (1 + 2.2 * tear);
 """
 PAINT, STEEL = (0.42, 0.21, 0.028), (0.16, 0.15, 0.145)
 # colour, metallic, roughness, wear, cover (sand), glow
-KITS = {"Paint": (PAINT, 0.15, 0.55, 0.9, 0.9, 0), "Steel": (STEEL, 0.75, 0.5, 0.8, 0.8, 0), "Concrete": ((0.25, 0.235, 0.215), 0.0, 0.86, 0.35, 0.8, 0), "Glow": ((0.72, 0.90, 1.0), 0.0, 0.4, 0.0, 0.0, 9.0),
+KITS = {"Canvas": ((0.40, 0.33, 0.225), 0.0, 0.94, 0.45, 0.55, 0), "Paint": (PAINT, 0.15, 0.55, 0.9, 0.9, 0), "Steel": (STEEL, 0.75, 0.5, 0.8, 0.8, 0), "Concrete": ((0.25, 0.235, 0.215), 0.0, 0.86, 0.35, 0.8, 0), "Glow": ((0.72, 0.90, 1.0), 0.0, 0.4, 0.0, 0.0, 9.0),
         "Wood": ((0.17, 0.105, 0.06), 0.0, 0.85, 0.6, 0.6, 0), "Rubber": ((0.03, 0.028, 0.026), 0.0, 0.85, 0.3, 0.7, 0), "Gold": ((0.62, 0.36, 0.085), 1.0, 0.36, 0.5, 0.25, 0),
         "Hull": ((0.035, 0.042, 0.050), 0.3, 0.48, 0.5, 0.0, 0), "Case": ((0.20, 0.21, 0.225), 0.35, 0.45, 0.7, 0.35, 0), "Mirror": ((0.95, 0.78, 0.46), 1.0, 0.07, 0.0, 0.0, 0), "Hot": ((1.0, 0.30, 0.05), 0.0, 0.4, 0.0, 0.0, 22.0), "Inside": ((0.10, 0.098, 0.094), 0.0, 0.8, 0.3, 0.45, 0)}
 
@@ -149,15 +149,16 @@ def meshes():
         if only and not any(o in n for o in only):
             continue
         s = dict(k); s["Rock"] = L("MI_Desert_Mesas" if "Mesas" in n or n == "SM_Pit_Chasm" else "MI_Desert_Flow" if ("Funnel" in n or "Sand_Pool" in n) else "MI_Desert")
-        s["Stone"] = L("MI_Sandstone_Outside" if n in ("SM_Temple_Facade", "SM_Temple_Pyramid") else "MI_Sandstone_Tomb" if "Catacombs" in n or "Sarcophagus" in n else "MI_Sandstone")
+        s["Stone"] = L("MI_Sandstone_Outside" if n in ("SM_Temple_Facade", "SM_Temple_Pyramid") or n.startswith(("SM_DW_Ruin", "SM_DW_Obelisk", "SM_DW_Colossus", "SM_DW_Guardian", "SM_DW_Gantry")) else "MI_Sandstone_Tomb" if "Catacombs" in n or "Sarcophagus" in n else "MI_Sandstone")
         if n.startswith("SM_Boat"): s["Paint"] = k["Hull"]
         if n.startswith("SM_Vault") or n == "SM_Holo_Table": s["Paint"] = k["Case"]
         if n == "SM_Temple_MirrorDisc": s["Steel"] = k["Mirror"]
+        if n == "SM_Temple_EyeIris": s["Glow"] = k["Hot"]
         if n == "SM_Pit_Cooler": s["Glow"] = k["Hot"]
         if n in ("SM_Temple_Server", "SM_Temple_Records", "SM_Temple_Vault", "SM_Temple_ServerCore", "SM_Temple_Rack"): s["Concrete"] = k["Concrete"]
         if n == "SM_Beam_Tube": s["Glow"] = L("MI_SunBeam_Mirror")
-        far = "Mesas" in n or "Pyramid" in n; moves = n in ("SM_Dig_DrillBit", "SM_Pool_Drill", "SM_Beam_Tube", "SM_Pit_Cooler", "SM_Sand_Pool", "SM_Sand_Funnel", "SM_Sand_Funnel_Big")
-        mesh(DIR, n, f, s, nanite=not moves and n not in ("SM_Boat_Attack", "SM_Vault_Lid", "SM_Holo_Table"), collision="none" if "Mesas" in n or n == "SM_Beam_Tube" else "box" if n == "SM_Pit_Cooler" else "complex")
+        far = "Mesas" in n or "Pyramid" in n; moves = n in ("SM_Dig_DrillBit", "SM_Pool_Drill", "SM_Beam_Tube", "SM_Pit_Cooler", "SM_Sand_Pool", "SM_Sand_Funnel", "SM_Sand_Funnel_Big", "SM_Temple_EyeIris")
+        mesh(DIR, n, f, s, nanite=not moves and n not in ("SM_Boat_Attack", "SM_Vault_Lid", "SM_Holo_Table"), collision="none" if "Mesas" in n or n == "SM_Beam_Tube" else "none" if n in ("SM_DW_Banner", "SM_DW_Shrub", "SM_DW_Lamps", "SM_DW_Cables") else "box" if n == "SM_Pit_Cooler" else "complex")
 
 
 def run():

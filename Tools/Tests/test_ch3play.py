@@ -92,19 +92,21 @@ def go(c, name, x, y, st, reach=REACH):
 
 
 def mirrors(c, st):
-    """Stand in front of each mirror and use it until the next one is lit."""
-    pz = by_class(c, unreal.AegisSunPuzzle)[0]; ms = [c.labels["Z3_SunMirror_%d" % i] for i in (1, 2, 3)]; turns = []
-    for i, m in enumerate(ms):
-        p = m.get_actor_location(); yield from go(c, "mirror %d" % (i + 1), p.x - 120, p.y - 90, st, 60); k, t0 = 0, c.now()
-        while not (pz.is_solved() or pz.get_lit_count() > i + 1) and c.now() - t0 < 25:
-            cam = c.pc.player_camera_manager.get_camera_location(); c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, m.get_disc()))
-            was = m.is_turning(); IS.inject_action(I + "IA_Interact", 0.0 if was or c.now() % 0.6 > 0.45 else 1.0); yield
-            if m.is_turning() and not was: k += 1
-        turns.append(k)
-        if not (pz.is_solved() or pz.get_lit_count() > i + 1): ev(c, "MIRROR", "%d not lit on: yaw %.0f, locked %s, lit %d, prompt '%s'" % (i + 1, m.get_yaw(), m.is_turning(), pz.get_lit_count(), c.pawn.get_interact_prompt()))
+    """Walk to a mirror, take hold of it with the interact key, look where the light has to go, let go."""
+    pz = by_class(c, unreal.AegisSunPuzzle)[0]; ms = [c.labels["Z3_SunMirror_%d" % i] for i in (1, 2, 3)]; a, b = [c.labels["Z3_SunEye_" + k] for k in "AB"]; seal = pz.get_actor_location(); eye = lambda e: e.get_actor_location(); held = []
+    look = lambda at: c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(c.pc.player_camera_manager.get_camera_location(), at))
+    for i, at, done in ((0, lambda: eye(a), lambda: ms[1].is_up()), (0, lambda: ms[1].get_disc(), lambda: ms[1].is_lit()), (1, lambda: eye(b), lambda: ms[2].is_up()), (1, lambda: ms[2].get_disc(), lambda: ms[2].is_lit()), (2, lambda: seal, lambda: pz.is_solved())):   # the discs rise from the floor: ask each time
+        m = ms[i]; p = m.get_actor_location(); yield from go(c, "mirror %d" % (i + 1), p.x - 130, p.y - 90, st, 60); t0 = c.now()
+        while not m.is_held() and c.now() - t0 < 8: look(m.get_disc()); IS.inject_action(I + "IA_Interact", 1.0 if c.now() % 0.7 < 0.45 else 0.0); yield
+        got = m.is_held(); t0 = c.now()
+        while not done() and c.now() - t0 < 12: look(at()); yield
+        ok = done(); held.append((i + 1, got, ok, round(c.now() - t0, 1))); t0 = c.now()
+        while m.is_held() and c.now() - t0 < 4: IS.inject_action(I + "IA_Interact", 1.0 if c.now() % 0.7 < 0.45 else 0.0); yield
+        IS.inject_action(I + "IA_Interact", 0.0); yield
+        if not ok: ev(c, "MIRROR", "%d: held %s, yaw %.0f, lit %d, burning %d" % (i + 1, got, m.get_yaw(), pz.get_lit_count(), pz.get_burning()))
     t0 = c.now()
     while not pz.is_open() and c.now() - t0 < 15: yield
-    st["mirrors"] = pz.is_open(); ev(c, "MIRRORS", "turned %s, seal open %s" % (turns, pz.is_open()))
+    st["mirrors"] = pz.is_open(); ev(c, "MIRRORS", "%s, seal open %s" % (held, pz.is_open()))
 
 
 def siege(c, st):
@@ -133,6 +135,13 @@ def boss(c, st):
     ev(c, "BOSS", "awake after %.0f s" % (c.now() - t0)); t0, side, phases, h0, d0, n0, low = c.now(), [1.0, c.now()], {}, k.get_hits_on_player(), k.get_drop_count(), k.get_core_hits(), 1e9
     ring_v = k.get_editor_property("data").get_editor_property("ring_speed"); rings, was, press = [], (None, 0.0), [0.0, 0]
     IMPACT = {"Punch": (1.51,), "Double": (1.70, 2.58)}; core_time = 0.0; last = c.now(); seen = {}
+    way = [0.0, c.loc(), 0.0]                                                    # since when he walks to the loot, from where, until when he leaves it (a rock in the way)
+    def fetch(l):
+        if c.now() < way[2]: return False
+        if c.now() - way[0] > 1.2:
+            if c.now() - way[0] < 2.0 and (l - way[1]).length() < 120: way[2] = c.now() + 5.0
+            way[0], way[1] = c.now(), l
+        return grab_loot(c, 6000, lambda q: math.hypot(q.x - CX, q.y) < 3450)
     def jump():
         if c.now() - press[0] > .5: c.tap("IA_Jump"); press[0] = c.now()
     while not (k.is_falling() or k.is_dead()) and c.now() - t0 < 600:
@@ -150,7 +159,7 @@ def boss(c, st):
             elif mt > 1.82 and now - press[0] > .2: c.tap("IA_Jump"); press[0] = now + 1
         if now - side[1] > 2.4 or abs(l.y) > 2300 and l.y * side[0] > 0: side[0], side[1] = (-1.0 if l.y > 2300 else 1.0 if l.y < -2300 else -side[0]), now
         if sum(ammo(c)) == 0: equip(c, "Kodiak"); equip(c, "Wraith")
-        if (sum(ammo(c)) < 90 or k.get_drop_count() - d0 > st.get("drops", 0)) and m not in ("Punch", "Double", "SweepLow", "SweepHigh", "Beam") and grab_loot(c, 6000, lambda q: math.hypot(q.x - CX, q.y) < 3450): yield; continue
+        if (sum(ammo(c)) < 90 or k.get_drop_count() - d0 > st.get("drops", 0)) and m not in ("Punch", "Double", "SweepLow", "SweepHigh", "Beam") and fetch(l): yield; continue
         st["drops"] = k.get_drop_count() - d0
         mag, res = ammo(c); w = c.pawn.get_weapon_inventory().get_current_weapon()
         if mag == 0 and res > 0 and not w.is_reloading(): c.tap("IA_Reload")

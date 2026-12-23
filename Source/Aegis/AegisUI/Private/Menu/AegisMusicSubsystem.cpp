@@ -162,7 +162,7 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 	const bool bPaused = GetWorld() && GetWorld()->IsPaused();
 	PauseDuck = FMath::FInterpConstantTo(PauseDuck, bPaused ? S->PausedLevel : 1.f, Dt, 2.f);
 	// A scene or a boss has its own music (GDD §21.9): ours steps back quickly and returns slowly.
-	const UAegisScriptedMusicSubsystem* Scripted = UAegisScriptedMusicSubsystem::Get(this);
+	UAegisScriptedMusicSubsystem* Scripted = UAegisScriptedMusicSubsystem::Get(this);
 	const bool bQuiet = bEnding || (Scripted && Scripted->IsHolding());
 	MasterFade = FMath::FInterpConstantTo(MasterFade, bQuiet ? 0.f : 1.f, Dt, bQuiet ? 0.8f : 0.4f);
 
@@ -172,6 +172,7 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 	else { VoiceHold -= Dt; }
 	const float DuckTarget = VoiceHold > 0.f ? 1.f : 0.f;
 	VoiceDuck = FMath::FInterpConstantTo(VoiceDuck, DuckTarget, Dt, 1.f / (DuckTarget > VoiceDuck ? S->VoiceDuckAttack : S->VoiceDuckRelease));
+	if (Scripted) { Scripted->SetDuck(PauseDuck * FMath::Lerp(1.f, 0.6f, VoiceDuck)); }
 	ApplyVolumes();
 }
 

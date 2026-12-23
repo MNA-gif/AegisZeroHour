@@ -29,6 +29,7 @@ void UAegisScriptedMusicSubsystem::Play(USoundBase* Sound, float Volume, float F
 	if (Comp) { Comp->bAutoDestroy = true; Comp->FadeOut(FMath::Max(0.05f, FadeIn), 0.f); Comp = nullptr; }
 	bSilence = false;
 	if (!Sound) { return; }
+	Base = Volume;
 	Comp = UGameplayStatics::CreateSound2D(GetWorld(), Sound, Volume, 1.f, 0.f, nullptr, false, false);
 	if (!Comp) { return; }
 	Comp->bIsUISound = false;      // stops with the pause menu, in time with the scene
@@ -39,6 +40,16 @@ void UAegisScriptedMusicSubsystem::Stop(float FadeOut)
 {
 	bSilence = false;
 	if (Comp) { Comp->bAutoDestroy = true; Comp->FadeOut(FMath::Max(0.05f, FadeOut), 0.f); Comp = nullptr; }
+}
+
+void UAegisScriptedMusicSubsystem::SetVolume(float Volume, float Time)
+{
+	if (Comp && Comp->IsPlaying()) { Comp->AdjustVolume(Time, Volume / FMath::Max(0.01f, Base)); }
+}
+
+void UAegisScriptedMusicSubsystem::SetDuck(float Gain)
+{
+	if (Comp && Comp->IsPlaying()) { Comp->SetVolumeMultiplier(FMath::Max(0.001f, Base * Gain)); }
 }
 
 bool UAegisScriptedMusicSubsystem::IsHolding() const { return bSilence || (Comp && Comp->IsPlaying()); }

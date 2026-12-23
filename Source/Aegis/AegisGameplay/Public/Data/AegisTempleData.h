@@ -42,6 +42,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm", meta = (Units = "cm")) float HunterMinDistance = 550.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm", meta = (Units = "cm")) float HunterMaxDistance = 950.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm") TObjectPtr<USoundBase> StormSound;
+	/** Comes in with the first storm and stays until the player leaves the dig; quieter while the air is clear. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm") TObjectPtr<USoundBase> StormMusic;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm", meta = (ClampMin = "0", ClampMax = "2")) float StormMusicVolume = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm", meta = (ClampMin = "0", ClampMax = "2")) float StormMusicCalmVolume = 0.55f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storm") TObjectPtr<USoundBase> StormWarningSound;
 
 	// ---------- Quicksand (GDD §7.3: pulls within 8 m of the drill) ----------
@@ -56,13 +60,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quicksand") TObjectPtr<USoundBase> DrillHitSound;
 
 	// ---------- Sun mirrors ----------
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "deg")) float MirrorStep = 45.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0.05", Units = "s")) float MirrorTurnTime = 0.55f;
+	/** Fastest turn of a mirror in the player's hands, and how quickly it follows his look. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "deg")) float MirrorTurnSpeed = 85.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0.5")) float MirrorFollow = 7.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0", Units = "s")) float MirrorHold = 0.15f;
+	/** Further away than this the hands let go. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "cm")) float MirrorReach = 330.f;
+	/** A goal closer to the look than this angle pulls the light in. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "deg")) float MirrorAssist = 4.f;
+	/** So much light an eye wants before it burns. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float EyeDrinks = 1.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float MirrorRiseTime = 2.6f;
+	/** Dust when a mirror breaks out of the floor, smoke and mark where the light burns stone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors") TObjectPtr<class UAegisPuffData> RiseDust;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors") TObjectPtr<class UAegisPuffData> ScorchSmoke;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors") TObjectPtr<UMaterialInterface> ScorchDecal;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors") TObjectPtr<USoundBase> EyeSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors") TObjectPtr<USoundBase> GrindSound;
 	/** The door opens this long after the light has reached the seal. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float SealDelay = 1.1f;
-	/** All mirrors have light: after this pause the last one turns to the seal by itself (Karahan 22.12.2026). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (ClampMin = "0", Units = "s")) float LastMirrorDelay = 0.7f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float SealOpenTime = 5.f;
 	/** Emre gives a hint after this long in the hall. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mirrors", meta = (Units = "s")) float MirrorHintAfter = 25.f;

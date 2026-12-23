@@ -3,6 +3,7 @@
 #include "Environment/AegisSandstorm.h"
 #include "AegisGameplay.h"
 #include "AegisPlayerCharacter.h"
+#include "Combat/AegisScriptedMusicSubsystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
@@ -74,6 +75,11 @@ void AAegisSandstorm::Enter(EAegisStormState NewState)
 		if (Subs) { Subs->SayOnce(TEXT("Valkyrie"), TEXT("Ch3.StormWarning"), LOCTEXT("StormWarning", "Kum f\u0131rt\u0131nas\u0131 yakla\u015F\u0131yor. G\u00F6r\u00FC\u015F on metreye d\u00FC\u015Fecek."), 3.5f, 60.f); }
 		if (Air) { Air->SetAmount(FMath::Lerp(1.f, Data->StormAir, 0.4f), Data->StormWarning); }
 		if (Wind->Sound) { Wind->FadeIn(Data->StormWarning, 1.f); }
+		if (UAegisScriptedMusicSubsystem* M = Data->StormMusic ? UAegisScriptedMusicSubsystem::Get(this) : nullptr)
+		{
+			if (M->GetSound() == Data->StormMusic) { M->SetVolume(Data->StormMusicVolume, Data->StormWarning * 0.5f); }
+			else if (!M->IsHolding()) { M->Play(Data->StormMusic, Data->StormMusicVolume, 1.5f); }
+		}
 	}
 	else if (State == EAegisStormState::Storm)
 	{
@@ -89,6 +95,8 @@ void AAegisSandstorm::Enter(EAegisStormState NewState)
 		Left = Data->StormInterval;
 		if (Air) { Air->SetAmount(1.f, 5.f); }
 		if (Wind->IsPlaying()) { Wind->FadeOut(5.f, 0.f); }
+		UAegisScriptedMusicSubsystem* M = UAegisScriptedMusicSubsystem::Get(this);
+		if (M && Data->StormMusic && M->GetSound() == Data->StormMusic) { M->SetVolume(Data->StormMusicCalmVolume, 6.f); }
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("Sandstorm: %s"), *UEnum::GetValueAsString(State));
 }
@@ -134,6 +142,14 @@ void AAegisSandstorm::Tick(float DeltaSeconds)
 	else if (State != EAegisStormState::Calm)
 	{
 		Enter(EAegisStormState::Calm);                     // the temple door closes behind the player
+	}
+
+	// The song belongs to the dig: it goes with the player's last step out of it.
+	Outside = bInside ? 0.f : Outside + DeltaSeconds;
+	if (Outside > 1.5f && Data->StormMusic)
+	{
+		UAegisScriptedMusicSubsystem* M = UAegisScriptedMusicSubsystem::Get(this);
+		if (M && M->GetSound() == Data->StormMusic) { M->Stop(5.f); }
 	}
 
 	if (State == EAegisStormState::Storm && HuntersLeft > 0)

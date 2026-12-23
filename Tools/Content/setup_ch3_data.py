@@ -12,10 +12,10 @@ L = unreal.load_asset
 V, LC = unreal.Vector, unreal.LinearColor
 
 # ----------------------------------------------------------------------------------------------------------- sounds
-LOOPS = ("Sandstorm_Loop", "Drill_Loop", "Sand_Wave_Loop", "Sea_Storm_Loop", "Boat_Engine_Loop", "Server_Hum_Loop")
-FAR = ("Drill_Hit", "Seal_Open", "Colossus_Dive", "Scaffold_Collapse", "Tower_Hit")
+LOOPS = ("Sandstorm_Loop", "Drill_Loop", "Sand_Wave_Loop", "Sea_Storm_Loop", "Boat_Engine_Loop", "Server_Hum_Loop", "Mirror_Grind_Loop")
+FAR = ("Sun_Eye", "Drill_Hit", "Seal_Open", "Colossus_Dive", "Scaffold_Collapse", "Tower_Hit")
 FLAT = ("Sandstorm_Loop", "Sandstorm_Warning", "Sea_Storm_Loop", "Boat_Engine_Loop", "Thunder", "Download_Done", "Vektor_Pull")
-NEAR = ("Mirror_Turn", "Mirror_Lit", "Torch_Out", "Vault_Lock", "Vault_Open", "Holo_Record", "Drill_Loop", "Sand_Wave_Loop", "Server_Hum_Loop")
+NEAR = ("Mirror_Grind_Loop", "Mirror_Turn", "Mirror_Lit", "Torch_Out", "Vault_Lock", "Vault_Open", "Holo_Record", "Drill_Loop", "Sand_Wave_Loop", "Server_Hum_Loop")
 
 
 def attenuation(name, inner, falloff):
@@ -30,7 +30,7 @@ def EAL_FIND(n):
 
 def sounds():
     src = _r + "Tools/Content/Audio/"; near, far = attenuation("ATT_Ch3_Near", 260, 2200), attenuation("ATT_Ch3_Far", 900, 9000)
-    jobs = [("Music", "/Game/Aegis/Audio/Music", "MUS_Ch3_Explore", True, "SC_Music", None), ("Music", "/Game/Aegis/Audio/Music", "MUS_Ch3_Combat", True, "SC_Music", None), ("Ambience", "/Game/Aegis/Audio/Ambience", "AMB_Ch3_Desert", True, "SC_World", None)]
+    jobs = [("Music", "/Game/Aegis/Audio/Music", "MUS_Ch3_Explore", True, "SC_Music", None), ("Music", "/Game/Aegis/Audio/Music", "MUS_Ch3_Combat", True, "SC_Music", None), ("Ch3", "/Game/Aegis/Audio/Music", "MUS_Heatwave_Front", True, "SC_Music", None), ("Ambience", "/Game/Aegis/Audio/Ambience", "AMB_Ch3_Desert", True, "SC_World", None)]
     jobs += [("Ch3", "/Game/Aegis/Audio/SFX/Ch3", "SFX_" + n, n in LOOPS, "SC_World", near if n in NEAR else far if n in FAR else None) for n in sorted(set(LOOPS + FAR + FLAT + NEAR))]
     for folder, dest, name, loop, cls, att in jobs:
         if not EAL.does_asset_exist(dest + "/" + name):
@@ -219,8 +219,9 @@ def temple_data():
     ring = inst(DIG, "MI_SandBurst_Ring", slam.get_editor_property("dust_ring_material"), None, dict(Color=(0.62, 0.36, 0.17))); wall = inst(DIG, "MI_SandBurst_Wall", slam.get_editor_property("dust_wall_material"), None, dict(Color=(0.62, 0.36, 0.17)))
     fill(sand, dust_ring_material=ring, dust_wall_material=wall, debris_material=L(DIG + "/MI_Desert"), wall_height_min=260.0, wall_height_max=620.0, debris_count_max=44, debris_speed_max=1350.0, wall_time=1.6)
     fill(da_of("/Game/Aegis/Data/Environment", "DA_CrimsonTemple", unreal.AegisTempleData), hunter_class=cls(E + "SandHunter/BP_Enemy_SandHunter"), elite_class=cls(E + "SandClaw/BP_Enemy_SandClaw"),
-         storm_sound=S_("Sandstorm_Loop"), storm_warning_sound=S_("Sandstorm_Warning"), drill_sound=S_("Drill_Loop"), drill_hit_sound=S_("Drill_Hit"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=L(DIG + "/MI_SunBeam_Mirror"),
-         mirror_turn_sound=S_("Mirror_Turn"), mirror_lit_sound=S_("Mirror_Lit"), seal_sound=S_("Seal_Open"), tower_hit_sound=S_("Tower_Hit"), download_done_sound=S_("Download_Done"), pulse_fx=L("/Game/Aegis/Data/DA_EmpBlastFX"),
+         storm_sound=S_("Sandstorm_Loop"), storm_warning_sound=S_("Sandstorm_Warning"), storm_music=L("/Game/Aegis/Audio/Music/MUS_Heatwave_Front"), drill_sound=S_("Drill_Loop"), drill_hit_sound=S_("Drill_Hit"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=L(DIG + "/MI_SunBeam_Mirror"),
+         mirror_turn_sound=S_("Mirror_Turn"), mirror_lit_sound=S_("Mirror_Lit"), seal_sound=S_("Seal_Open"), eye_sound=S_("Sun_Eye"), grind_sound=S_("Mirror_Grind_Loop"),
+         rise_dust=L("/Game/Aegis/Data/DA_PuffFX"), scorch_smoke=L("/Game/Aegis/Data/DA_PuffFX"), scorch_decal=L("/Game/Aegis/Materials/FX/MI_Scorch_Barrel"), tower_hit_sound=S_("Tower_Hit"), download_done_sound=S_("Download_Done"), pulse_fx=L("/Game/Aegis/Data/DA_EmpBlastFX"),
          sand_burst_fx=sand, pulse_radius=5200.0)
 
 
