@@ -76,10 +76,11 @@ LOOK = {   # colour, metallic, roughness, worn-edge colour, glow: the same numbe
 EXTRA = {"Steel": dict(Brushed=1.0, Grain=.1), "Dark": dict(Brushed=.35, Grain=.15, Fill=.8), "Brass": dict(Brushed=.6, Grain=.05), "Rubber": dict(Grain=1.0, Wear=.3, Fill=.9), "Mark": dict(Grain=.1, Wear=.5), "Glow": dict(Wear=0, Dirt=0, Grain=0), "Shell": dict(Grain=.45, Fill=.9), "Panel": dict(Grain=.30), "Accent": dict(Grain=.2)}
 
 
-def hs_set(folder, prefix, parent, over=None, dot=None):
+def hs_set(folder, prefix, parent, over=None, dot=None, skip=()):
     """material instances of one machine: over = {slot: (colour, metallic, roughness[, edge, glow])}; returns slot -> material"""
     out = {}
     for n, v in LOOK.items():
+        if n in skip: continue
         o = (over or {}).get(n)
         if o: v = (tuple(o[0]), o[1], o[2], tuple(o[3]) if len(o) > 3 else (tuple(o[0]) if n == "Glow" else v[3]), o[4] if len(o) > 4 else v[4])
         out[n] = inst(folder, "MI_%s_%s" % (prefix, n), parent, {**dict(Metallic=v[1], Roughness=v[2], Glow=v[4], Fill=.45), **EXTRA.get(n, {})}, dict(Color=v[0], EdgeColor=v[3]))

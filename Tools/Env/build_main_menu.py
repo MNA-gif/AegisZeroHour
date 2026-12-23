@@ -116,11 +116,11 @@ log("CREATED: Menu_Valkyrie")
 # ---------------------------------------------------------------------------------------------------------------------
 sky = spawn(unreal.SkyLight, (0, 0, 600), label="Menu_SkyLight")
 sky.light_component.set_editor_property("intensity", 0.35)
-sky.light_component.set_editor_property("light_color", unreal.Color(70, 90, 120, 255))
+sky.light_component.set_editor_property("light_color", unreal.Color(r=70, g=90, b=120, a=255))
 
 moon = spawn(unreal.DirectionalLight, (0, 0, 800), R(pitch=-38, yaw=150), "Menu_Moon")
 moon.light_component.set_editor_property("intensity", 0.6)
-moon.light_component.set_editor_property("light_color", unreal.Color(110, 140, 200, 255))
+moon.light_component.set_editor_property("light_color", unreal.Color(r=110, g=140, b=200, a=255))
 moon.light_component.set_editor_property("forward_shading_priority", 1)
 
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), label="Menu_Fog")
@@ -156,24 +156,24 @@ def point(label, loc, color, intensity, radius=600.0, shadows=False):
     return p
 
 
-ICE = unreal.Color(92, 200, 255, 255)        # #5CC8FF
-NEON = unreal.Color(255, 70, 35, 255)        # Ch1 crane neon red/orange
-SODIUM = unreal.Color(255, 150, 60, 255)
+ICE = unreal.Color(r=92, g=200, b=255, a=255)        # #5CC8FF
+NEON = unreal.Color(r=255, g=70, b=35, a=255)        # Ch1 crane neon red/orange
+SODIUM = unreal.Color(r=255, g=150, b=60, a=255)
 
 # Key: cold ice-blue from the front left, high.
-spot("Menu_Key", (520, -380, 520), R(pitch=-38, yaw=145), ICE, 900.0, outer=32, inner=14)
+spot("Menu_Key", (520, -380, 520), R(pitch=-38, yaw=145), ICE, 75.0, outer=32, inner=14)
 # Rims: hard red neon from behind right, orange sodium from behind left (separate the suit from the dark).
 spot("Menu_RimRed", (-420, 360, 330), R(pitch=-24, yaw=-40), NEON, 2600.0, outer=30, inner=10)
 spot("Menu_RimSodium", (-380, -420, 460), R(pitch=-40, yaw=48), SODIUM, 1600.0, outer=34, inner=12)
 # Top down sodium cone over the scene (crane lamp) for the rain to show in.
 spot("Menu_CraneLamp", (-150, 0, 1300), R(pitch=-90), SODIUM, 1400.0, outer=28, inner=8, radius=2200)
 # Low fill from the front so the chest plates read.
-point("Menu_Fill", (380, 120, 140), unreal.Color(60, 110, 160, 255), 35.0, radius=700)
+point("Menu_Fill", (380, 120, 140), unreal.Color(r=60, g=110, b=160, a=255), 35.0, radius=700)
 # Visor glow (ice blue) in front of the helmet.
-point("Menu_Visor", (40, 0, 178), ICE, 20.0, radius=90)
+point("Menu_Visor", (40, 0, 178), ICE, 2.5, radius=90)
 # Background neon spill on the containers.
 point("Menu_NeonSpill_A", (-700, 300, 220), NEON, 180.0, radius=700)
-point("Menu_NeonSpill_B", (-1250, -400, 500), unreal.Color(255, 40, 80, 255), 160.0, radius=900)
+point("Menu_NeonSpill_B", (-1250, -400, 500), unreal.Color(r=255, g=40, b=80, a=255), 160.0, radius=900)
 point("Menu_Maintenance", (-700, -700, 160), ICE, 90.0, radius=500)
 
 # Rain (Chapter 1 weather controller: streaks follow the camera, splashes around this actor).

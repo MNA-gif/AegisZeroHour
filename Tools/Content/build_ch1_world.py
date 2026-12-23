@@ -171,7 +171,7 @@ def atmosphere():
         fog.set_editor_property(k, v)
     fog.set_editor_property("inscattering_color_cubemap", unreal.load_asset("/Game/Aegis/Environment/Port/Textures/T_HDRI_MoonlessGolf"))
     fog.set_editor_property("inscattering_texture_tint", unreal.LinearColor(0.12, 0.16, 0.24, 1))
-    fog.set_editor_property("volumetric_fog_albedo", unreal.Color(150, 160, 175, 255))
+    fog.set_editor_property("volumetric_fog_albedo", unreal.Color(r=150, g=160, b=175, a=255))
     sun = [a for a in acts if isinstance(a, unreal.DirectionalLight)][0].light_component
     sun.set_editor_property("volumetric_scattering_intensity", 2.0)
     print("MODIFIED: fog cubemap T_HDRI_MoonlessGolf, moon volumetric scattering 2")
