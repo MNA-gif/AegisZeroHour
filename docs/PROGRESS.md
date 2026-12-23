@@ -16,8 +16,8 @@ Format per entry: date · name · Done / Next / Problems.
 8. [done] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [done] Final boss SERAPHIM (§21.10)
 10. [done] Chapter 1 rebuilt surroundings, helipad container (§21.11)
-11. [Chapter 3 done, Chapter 2 open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
-12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
+11. [done] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
+12. [boat scene done, rest open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
 14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
 15. [open] All suites, play every chapter, final pass
@@ -25,6 +25,14 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (13) · Karahan · Chapter 2 filled, new boat and sea (GDD §21.11)
+
+- **Facility kit for the cryo station** (`Tools/Content/Models/Arctic/build_facility.py`, 30 meshes `SM_FW_*`; level script `Tools/Env/dress_ch2.py`): chillers, pumps, dewars, cabinets, benches with samples, robot arms, pod cranes, turbine housings, fallen vents, icicles, a control room with a wall of screens. Tunnel, pod hall, turbine gallery, pod room, yard and control room are full now, the two dark halls are lit.
+- **Walls** wear a new material (`M_ColdWall`): panels with ribs and screws, kick plate, colour stripe, run-off marks, glazed ice, frost that climbs from the floor.
+- **Boat scene:** a new 20 m patrol boat with painted hull, real wheelhouse (screens, helm), radar arch and deck gear (`Models/Ocean/build_boat.py`), a new sea (waves, foam, wake, moon glitter), storm sky, bow spray, lightning that lights all of it. Shots look through the real windscreen.
+- **Hold SPACE to skip** works the same in every scene (`FAegisHoldSkip`): boat, helipad ride, KOLOS, story scenes. The name card of the bosses is new, without the wide dark band.
+- **Tested:** suites ch2 42/42, spawns2 10/10, edges2 4/4; boat scene filmed shot by shot; skip tried with a held key. `ch2play`: no stuck spot; in one of two runs the bot missed a jump in the turbine gallery.
 
 ## 23.12.2026 (12) · Karahan · HUD made new, Crysis style (GDD §21.12)
 
