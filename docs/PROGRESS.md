@@ -26,6 +26,11 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 
 ---
 
+## 23.12.2026 (19) · Karahan · Readme: team areas, list of documents, setup
+**Done:** areas of the team brought up to date, every document listed with a link, setup without packs that are no longer needed, controls, Chapter 4, package command.
+**Problems:** the 32 rocks in the tunnels and the turbine pit of Chapter 2 have no mesh again (level saved on a PC without Frostscape on 23.12.2026). They are decoration without collision.
+**Next:** give these rocks a mesh of our own Arctic kit, then no PC needs Frostscape.
+
 ## 23.12.2026 (18) · Karahan · Final pass: every suite, every chapter, first package (GDD §21)
 **Done**
 - First packaged game. It showed two things the editor hid: the muzzle light burnt the left arm white (the light now stands ahead of the hands), and the effect data was dropped from memory at every garbage collection (now held as long as the level runs).
