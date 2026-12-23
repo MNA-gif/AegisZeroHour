@@ -37,6 +37,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "General") FLinearColor EmptyColor = FLinearColor(0.1f, 0.14f, 0.18f, 0.55f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "General") FLinearColor WarningColor = FLinearColor(1.f, 0.3f, 0.15f, 1.f);
 
+	// ---------- Hologram panels (GDD §21.12, Karahan 23.12.2026) ----------
+	/** Turn of the side panels toward the middle of the screen. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "0", ClampMax = "45", Units = "deg")) float HoloYaw = 23.f;
+	/** Outer lower corner of the side panels, from the screen edges (1080p px). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FVector2D HoloMargin = FVector2D(92.f, 74.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FLinearColor HoloAccent = FLinearColor(0.16f, 0.72f, 1.f, 1.f);
+	/** Pixels they hang back per degree / s of camera turn, and the most. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "0")) float HoloLagPerTurn = 0.17f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "1")) float HoloLagMax = 58.f;
+	/** Spring that brings them back (1 / s^2) and its damping (1 = no swing). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "1")) float HoloSpring = 135.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "0.05", ClampMax = "2")) float HoloDamping = 0.5f;
+	/** Loot card (GDD §21.12): seconds on the screen, words. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels", meta = (ClampMin = "0.5", Units = "s")) float LootCardTime = 3.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FText CacheTitle = NSLOCTEXT("AegisHUD", "CacheOpened", "CACHE OPENED");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FText CacheTotalFormat = NSLOCTEXT("AegisHUD", "CacheTotal", "IN STOCK: {0}");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FText NewWeaponTitle = NSLOCTEXT("AegisHUD", "NewWeapon", "NEW WEAPON");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FText NanoAlloyName = NSLOCTEXT("AegisHUD", "NanoAlloy", "NANO-ALLOY");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Panels") FText BioPolymerName = NSLOCTEXT("AegisHUD", "BioPolymer", "BIO-POLYMER");
+
 	// ---------- Detection meter over enemies (GDD §4.9: white -> yellow -> red arc) ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Detection") FLinearColor DetectionNoticeColor = FLinearColor(1.f, 1.f, 1.f, 0.9f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Detection") FLinearColor DetectionSuspiciousColor = FLinearColor(1.f, 0.85f, 0.1f, 0.95f);
@@ -99,6 +119,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0", Units = "s")) float SlotListFade = 0.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "0.1")) float SlotListScale = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo") FText ReloadingText = NSLOCTEXT("AegisHUD", "Reloading", "RELOADING");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo") FText EmptyText = NSLOCTEXT("AegisHUD", "EmptyMag", "EMPTY");
 
 	// ---------- Health + armor plates (bottom left) ----------
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals", meta = (ClampMin = "1")) float VitalsWidth = 320.f;

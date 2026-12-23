@@ -1,4 +1,4 @@
-# GDD §4.11 workbench screen · imports the weapon illustrations (Tools/Content/UI/Workbench/*.png, made by make_weapon_art.ps1)
+# GDD §4.11 workbench screen · imports the weapon illustrations (Tools/Content/UI/Workbench/*.png, rendered from the weapon models by Tools/Content/Models/Weapons/render_cards.py)
 # and fills DA_HUD.WorkbenchCards. Safe to run again (PIE stopped).
 import unreal, os
 

@@ -9,6 +9,7 @@
 #include "Story/AegisStoryScene.h"
 #include "Abilities/GA_GloryKill.h"
 #include "AegisHUDData.h"
+#include "AegisHoloCanvas.h"
 #include "AegisGameplayTags.h"
 #include "Data/AegisEnemyData.h"
 #include "AegisUI.h"
@@ -67,6 +68,20 @@ float AAegisHUD::UIScale() const
 	return Canvas ? Canvas->ClipY / 1080.f : 1.f;
 }
 
+void AAegisHUD::GetTextSize(const FString& Text, float& OutWidth, float& OutHeight, UFont* Font, float Scale) const
+{
+	const FVector2D Size = FAegisHolo::Measure(Text, Scale * (GEngine && Font == GEngine->GetLargeFont() ? 16.f : 13.f), 20.f);
+	OutWidth = Size.X; OutHeight = Size.Y;
+}
+
+void AAegisHUD::DrawText(const FString& Text, const FLinearColor& TextColor, float ScreenX, float ScreenY, UFont* Font, float Scale)
+{
+	FCanvasTextItem Item(FVector2D(ScreenX, ScreenY), FText::FromString(Text), FAegisHolo::Font(Scale * (GEngine && Font == GEngine->GetLargeFont() ? 16.f : 13.f), 20.f), TextColor);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.6f * TextColor.A), FVector2D(1.f, 1.f));
+	Canvas->DrawItem(Item);
+}
+
 void AAegisHUD::BeginPlay()
 {
 	Super::BeginPlay();
@@ -102,6 +117,7 @@ void AAegisHUD::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		Loot->OnLootCollected.RemoveDynamic(this, &AAegisHUD::HandleLootCollected);
 	}
+	if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this)) { E->OnStashOpened.RemoveDynamic(this, &AAegisHUD::HandleStashOpened); }
 	Super::EndPlay(Reason);
 }
 
@@ -129,6 +145,7 @@ void AAegisHUD::BindEvents(AAegisPlayerCharacter* Player)
 		if (UAegisLootSubsystem* Loot = GetWorld() ? GetWorld()->GetSubsystem<UAegisLootSubsystem>() : nullptr)
 		{
 			Loot->OnLootCollected.AddUniqueDynamic(this, &AAegisHUD::HandleLootCollected);
+			if (UAegisEconomySubsystem* E = UAegisEconomySubsystem::Get(this)) { E->OnStashOpened.AddUniqueDynamic(this, &AAegisHUD::HandleStashOpened); }
 			bLootBound = true;
 		}
 	}
@@ -441,6 +458,7 @@ void AAegisHUD::DrawHUD()
 		DrawDamageArrows(Player);
 		return;
 	}
+	UpdateHoloMotion(Player);
 	DrawMovementFx(Player);
 	DrawDetectionArcs();
 	DrawCompanionMark();
@@ -457,6 +475,7 @@ void AAegisHUD::DrawHUD()
 	if (DrawFrozen(Player)) { LastAmmoText.Reset(); return; }   // inside the ice: nothing to aim, one thing to do
 	DrawPrompts(Player);
 	DrawUpgradeBanner(Player);
+	DrawHudCards(Player);
 
 	const UAegisWeaponInventoryComponent* Inventory = Player->GetWeaponInventory();
 	const AAegisWeaponBase* Weapon = Inventory ? Inventory->GetCurrentWeapon() : nullptr;
@@ -465,7 +484,6 @@ void AAegisHUD::DrawHUD()
 		DrawCrosshair(Weapon);
 		DrawHitMarker();
 		DrawAmmo(Weapon, Inventory);
-		DrawAltFire(Weapon);
 		DrawThermal(Weapon);
 	}
 	else
@@ -480,8 +498,6 @@ void AAegisHUD::DrawAssist(const AAegisPlayerCharacter* Player)
 	const UAegisPlayerAssistComponent* A = Player->GetAssist();
 	if (!A) { return; }
 	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
-	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
-	UFont* Small = GEngine ? GEngine->GetMediumFont() : nullptr;
 	const double T = GetWorld()->GetRealTimeSeconds();
 
 	// Supply lock: a cold blue edge = "no damage now".
@@ -522,42 +538,31 @@ void AAegisHUD::DrawAssist(const AAegisPlayerCharacter* Player)
 			DrawRect(FLinearColor(0.55f, 0.88f, 1.f, 0.95f), X, Y, BW * P, 3.f * S);
 			return;
 		}
-		const FVector2D Centre(W * 0.5f, H * 0.62f);
-		const float R = 46.f * S;
-		const float Pulse = 0.75f + 0.25f * FMath::Sin(T * 6.0);
-		DrawArc(Centre, R, 0.f, 360.f, 5.f * S, FLinearColor(0.1f, 0.f, 0.f, 0.6f * D), 48);
-		DrawArc(Centre, R, -90.f, -90.f + 360.f * A->GetBleedOutFraction(), 5.f * S, FLinearColor(1.f, 0.15f, 0.1f, 0.95f * D * Pulse), 48);
-		const FString Secs = FString::Printf(TEXT("%d"), FMath::CeilToInt(A->GetBleedOutLeft()));
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(Secs, TW, TH, Font, 1.4f * S);
-		DrawText(Secs, FLinearColor(1.f, 0.85f, 0.8f, D), Centre.X - TW * 0.5f, Centre.Y - TH * 0.5f, Font, 1.4f * S);
+		// GDD §21.12: ring of cells that burn away, the seconds inside, words on a band of glass under it.
 		const bool bReviving = A->GetReviveProgress() > 0.f;
-		const FString Title = TEXT("DOWN");
-		const FString Sub = bReviving ? TEXT("EMRE IS GETTING YOU UP") : TEXT("HOLD ON - EMRE IS COMING");
-		GetTextSize(Title, TW, TH, Font, 2.f * S);
-		DrawText(Title, FLinearColor(1.f, 0.22f, 0.15f, D), W * 0.5f - TW * 0.5f, H * 0.45f, Font, 2.f * S);
-		GetTextSize(Sub, TW, TH, Small, 1.f * S);
-		DrawText(Sub, FLinearColor(0.85f, 0.9f, 1.f, D * (bReviving ? 1.f : Pulse)), W * 0.5f - TW * 0.5f, H * 0.45f + 52.f * S, Small, 1.f * S);
-		if (bReviving)
+		const float Pulse = 0.75f + 0.25f * FMath::Sin(T * 6.0), Left = A->GetBleedOutFraction();
+		const FLinearColor Red(1.f, 0.16f, 0.10f, 1.f), Cold(0.35f, 0.8f, 1.f, 1.f), Glass(0.03f, 0.f, 0.f, 0.72f), Clear(0.03f, 0.f, 0.f, 0.f);
+		FAegisHolo Ui(Canvas, FVector2D(W * 0.5f, H * 0.52f), S);
+		Ui.Tint = FLinearColor(1.f, 1.f, 1.f, D);
+		constexpr int32 Cells = 30;
+		for (int32 i = 0; i < Cells; ++i)
 		{
-			const float BW = 320.f * S, BH = 8.f * S, X = W * 0.5f - BW * 0.5f, Y = H * 0.45f + 86.f * S;
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X, Y, BW, BH);
-			DrawRect(FLinearColor(0.4f, 0.8f, 1.f, 0.95f), X, Y, BW * A->GetReviveProgress(), BH);
+			const float From = 180.f - 360.f * (i + 1) / Cells + 1.6f, F = FMath::Clamp(Left * Cells - i, 0.f, 1.f);
+			Ui.Arc(FVector2D::ZeroVector, 62.f, From, From + 360.f / Cells - 3.2f, 9.f, FLinearColor(Red.R, Red.G, Red.B, 0.16f));
+			if (F > 0.f) { Ui.Arc(FVector2D::ZeroVector, 62.f, From, From + 360.f / Cells - 3.2f, 9.f, FLinearColor(Red.R, Red.G, Red.B, F * (Left < 0.35f ? Pulse : 1.f))); }
 		}
+		if (bReviving) { Ui.Arc(FVector2D::ZeroVector, 76.f, 180.f - 360.f * A->GetReviveProgress(), 180.f, 4.f, Cold); }
+		const FString Secs = FString::FromInt(FMath::CeilToInt(A->GetBleedOutLeft()));
+		Ui.Text(Secs, 44.f, 0.f, -36.f, FLinearColor(1.f, 0.88f, 0.84f, 1.f), 1, 0.f, 0.7f);
+		Ui.SlabFade(-420.f, 96.f, 420.f, 84.f, 0.f, Clear, Glass); Ui.SlabFade(0.f, 96.f, 420.f, 84.f, 0.f, Glass, Clear);
+		const FLinearColor Line = bReviving ? Cold : Red;
+		Ui.Line({ -320.f, 96.f }, { 0.f, 96.f }, 1.8f, FLinearColor(Line.R, Line.G, Line.B, 0.f), Line); Ui.Line({ 0.f, 96.f }, { 320.f, 96.f }, 1.8f, Line, FLinearColor(Line.R, Line.G, Line.B, 0.f));
+		Ui.Text(TEXT("DOWN"), 30.f, 0.f, 100.f, Red, 1, 420.f, 0.6f);
+		Ui.Text(bReviving ? TEXT("EMRE IS GETTING YOU UP") : TEXT("HOLD ON - EMRE IS COMING"), 17.f, 0.f, 144.f, FLinearColor(0.88f, 0.94f, 1.f, bReviving ? 1.f : Pulse), 1, 120.f, 0.2f);
 		return;
 	}
 
-	// Emre's revive status, small, under the vitals corner (only where Emre can help).
-	if (A->HasCompanion())
-	{
-		const float Left = A->GetReviveCooldownLeft();
-		const bool bReady = Left <= 0.f;
-		const FString Txt = bReady ? TEXT("EMRE  REVIVE READY") : FString::Printf(TEXT("EMRE  REVIVE %d:%02d"), FMath::FloorToInt(Left / 60.f), FMath::FloorToInt(FMath::Fmod(Left, 60.f)));
-		const FLinearColor C = bReady ? FLinearColor(0.45f, 0.85f, 1.f, 0.85f) : FLinearColor(0.6f, 0.6f, 0.65f, 0.7f);
-		const float X = 40.f * S, Y = H - 40.f * S;
-		DrawRect(C, X, Y + 5.f * S, 8.f * S, 8.f * S);
-		DrawText(Txt, C, X + 16.f * S, Y, Small, 0.8f * S);
-	}
+	// Emre's revive status stands in the vitals panel (DrawVitals).
 }
 
 void AAegisHUD::DrawVisorCold()
@@ -716,13 +721,9 @@ bool AAegisHUD::DrawStoryScene()
 	}
 	if (const float A = Scene->GetSkipHint(); A > 0.f && T > 0.f)
 	{
-		const FString Text = TEXT("HOLD SPACE TO SKIP");
-		float Tw = 0.f, Th = 0.f;
-		GetTextSize(Text, Tw, Th, Font, 1.f * S);
-		const float X = W - Tw - 48.f * S, Y = H - 60.f * S;
-		DrawText(Text, FLinearColor(0.85f, 0.92f, 1.f, 0.75f * A), X, Y, Font, 1.f * S);
-		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.15f * A), X, Y + Th + 6.f * S, Tw, 3.f * S);
-		DrawRect(FLinearColor(0.35f, 0.8f, 1.f, A), X, Y + Th + 6.f * S, Tw * FMath::Clamp(Scene->GetSkip(), 0.f, 1.f), 3.f * S);
+		const FString Text = TEXT("[SPACE] HOLD TO SKIP");
+		const float Wide = FAegisHolo::Measure(Text, 15.f * S, 30.f).X;
+		DrawKeyPrompt(Text, W - Wide * 0.5f - 84.f * S, H - 66.f * S, Scene->GetSkip(), FLinearColor(0.35f, 0.8f, 1.f, A));
 	}
 	DrawSubtitles();
 	return true;
@@ -825,15 +826,7 @@ void AAegisHUD::DrawPrompts(const AAegisPlayerCharacter* Player)
 	LastPromptText = Prompt.ToString();
 	// GDD §18.8: executions have their marker on the enemy, no text under the crosshair.
 	if (bExecution) { return; }
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float Scale = D.PromptTextScale * S;
-	float W = 0.f, H = 0.f;
-	GetTextSize(LastPromptText, W, H, Font, Scale);
-	DrawText(LastPromptText, D.TextColor, Centre.X - W * 0.5f, Centre.Y + D.PromptOffsetY * S, Font, Scale);
-	if (LastHoldFill > 0.f)
-	{
-		DrawArc(Centre, D.HoldArcRadius * S, 180.f - 360.f * LastHoldFill, 180.f, D.HoldArcThickness * S, D.TextColor, 32);
-	}
+	DrawKeyPrompt(LastPromptText, Centre.X, Centre.Y + D.PromptOffsetY * S * 1.5f, LastHoldFill, D.HoloAccent);
 }
 
 bool AAegisHUD::DrawFrozen(const AAegisPlayerCharacter* Player)
@@ -872,7 +865,7 @@ bool AAegisHUD::DrawFrozen(const AAegisPlayerCharacter* Player)
 	{
 		auto Text = [&](const FString& Str, float Size, const FVector2D& P, const FLinearColor& Col)
 		{
-			FCanvasTextItem Item(P, FText::FromString(Str), FSlateFontInfo(HUDData->CardFont, FMath::Max(7, FMath::RoundToInt(Size * S)), TEXT("Bold")), Col);
+			FCanvasTextItem Item(P, FText::FromString(Str), FAegisHolo::Font(FMath::Max(7, FMath::RoundToInt(Size * S))), Col);
 			Item.BlendMode = SE_BLEND_Translucent;
 			Item.bCentreX = Item.bCentreY = true;
 			Item.EnableShadow(FLinearColor(0.f, 0.03f, 0.06f, 0.8f * In));
@@ -943,7 +936,7 @@ void AAegisHUD::DrawExecutionMarker(const FVector2D& At, float Lock, float Time,
 	if (D.CardFont)
 	{
 		const float Size = R / S * (Key.Len() > 1 ? 0.42f : 0.72f);
-		const FSlateFontInfo Font(D.CardFont, FMath::Max(7, FMath::RoundToInt(Size * S)), TEXT("Bold"));
+		const FSlateFontInfo Font = FAegisHolo::Font(FMath::Max(7, FMath::RoundToInt(Size * S)));
 		FCanvasTextItem Item(At, FText::FromString(Key), Font, FLinearColor(1.f, 1.f, 1.f, Alpha));
 		Item.BlendMode = SE_BLEND_Translucent;
 		Item.bCentreX = Item.bCentreY = true;
@@ -1134,102 +1127,6 @@ void AAegisHUD::DrawOverdrive(const AAegisPlayerCharacter* Player)
 	}
 }
 
-void AAegisHUD::DrawArc(const FVector2D& Centre, float Radius, float FromDeg, float ToDeg, float Thickness, const FLinearColor& Color, int32 Segments)
-{
-	if (ToDeg <= FromDeg)
-	{
-		return;
-	}
-	const int32 Steps = FMath::Max(1, FMath::CeilToInt(Segments * (ToDeg - FromDeg) / 360.f * 4.f));
-	auto Point = [&](float Deg)
-	{
-		const float Rad = FMath::DegreesToRadians(Deg);
-		return FVector2D(Centre.X + Radius * FMath::Sin(Rad), Centre.Y + Radius * FMath::Cos(Rad));
-	};
-	FVector2D Prev = Point(FromDeg);
-	for (int32 i = 1; i <= Steps; ++i)
-	{
-		const FVector2D Next = Point(FMath::Lerp(FromDeg, ToDeg, float(i) / Steps));
-		DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, Thickness);
-		Prev = Next;
-	}
-}
-
-void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
-{
-	const float S = UIScale();
-	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
-	// GDD §21.4: through the sight only its own red dot is left (the cross would cover the target), and no cross while a weapon is looked at.
-	const AAegisPlayerCharacter* Holder = Cast<AAegisPlayerCharacter>(GetOwningPawn());
-	const UAegisFPRigComponent* Rig = Holder ? Holder->GetFPRig() : nullptr;
-	const float Fade = Rig && Rig->IsInspecting() ? 0.f : 1.f - FMath::SmoothStep(0.25f, 0.7f, Weapon->GetAimAlpha());
-	if (Fade <= 0.01f)
-	{
-		LastCrosshairGap = HUDData->CrosshairBaseGap * S;
-		return;
-	}
-	const FLinearColor Color = HUDData->CrosshairColor.CopyWithNewOpacity(HUDData->CrosshairColor.A * Fade);
-	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
-	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
-	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
-	const float Len = HUDData->CrosshairLength * S;
-	const float Thick = FMath::Max(1.f, HUDData->CrosshairThickness * S);
-	LastCrosshairGap = Gap;
-	const FVector2D Dirs[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
-	for (const FVector2D& D : Dirs)
-	{
-		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), Color, Thick);
-	}
-	DrawRect(Color, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
-}
-
-void AAegisHUD::DrawSubtitles()
-{
-	// GDD §13: subtitles at the bottom centre; size, background and speaker name are options; SFX captions get a direction arrow.
-	const UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this);
-	if (!Sub) { return; }
-	const TArray<FAegisSubtitleLine> Lines = Sub->GetActiveLines();
-	const UAegisAccessibilitySettings* A = UAegisAccessibilityLibrary::Get();
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float S = UIScale() * A->SubtitleScale;
-	APlayerController* PC = GetOwningPlayerController();
-	float Y = Canvas->ClipY - 170.f * UIScale() - 20.f * (S - UIScale());
-	LastSubtitleTexts.Reset();
-	for (int32 i = Lines.Num() - 1; i >= 0; --i)
-	{
-		const FAegisSubtitleLine& L = Lines[i];
-		FString Text;
-		if (L.bSfx)
-		{
-			// left / right / behind arrow from the view direction to the sound
-			FString Arrow;
-			if (PC && PC->GetPawn())
-			{
-				const FVector To = (L.Location - PC->GetPawn()->GetActorLocation()).GetSafeNormal2D();
-				const FVector Fwd = PC->GetControlRotation().Vector().GetSafeNormal2D();
-				const float Side = FVector::CrossProduct(Fwd, To).Z;
-				const float Front = FVector::DotProduct(Fwd, To);
-				Arrow = Front < -0.5f ? TEXT("v ") : (Side > 0.25f ? TEXT("> ") : (Side < -0.25f ? TEXT("< ") : TEXT("^ ")));
-			}
-			Text = FString::Printf(TEXT("%s[%s]"), *Arrow, *L.Text.ToString());
-		}
-		else
-		{
-			Text = A->bSubtitleSpeakerNames ? FString::Printf(TEXT("%s: %s"), *L.Speaker.ToString(), *L.Text.ToString()) : L.Text.ToString();
-		}
-		LastSubtitleTexts.Add(Text);
-		float W = 0.f, H = 0.f;
-		GetTextSize(Text, W, H, Font, S);
-		if (A->SubtitleBackgroundOpacity > 0.01f)
-		{
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, A->SubtitleBackgroundOpacity), Canvas->ClipX * 0.5f - W * 0.5f - 8.f * S, Y - 3.f * S, W + 16.f * S, H + 6.f * S);
-		}
-		const FLinearColor C = L.bSfx ? FLinearColor(0.8f, 0.8f, 0.8f, 1.f) : (L.Speaker == TEXT("Valkyrie") ? HUDData->ArmorColor : HUDData->TextColor);
-		DrawText(Text, C, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
-		Y -= H + 10.f * S;
-	}
-}
-
 void AAegisHUD::DrawRoleIcons()
 {
 	// GDD §13: role colours are also told apart by shape: Rusher triangle, Support cross, Glass Cannon diamond, Elite square, boss none (bar).
@@ -1275,255 +1172,6 @@ void AAegisHUD::DrawRoleIcons()
 	}
 }
 
-void AAegisHUD::DrawStyle()
-{
-	// GDD §4.14: style rank (D .. VALKYRIE) top right; optional element, on by default.
-	const UAegisStyleSubsystem* Style = UAegisStyleSubsystem::Get(this);
-	if (!Style || !Style->IsHudVisible() || Style->GetScore() < 1.f) { return; }
-	const float S = UIScale();
-	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
-	const FString Name = UAegisStyleSubsystem::RankName(Style->GetRank());
-	float W = 0.f, H = 0.f;
-	GetTextSize(Name, W, H, Font, 2.f * S);
-	const float X = Canvas->ClipX - HUDData->Margin * S;
-	const float Y = HUDData->Margin * S;
-	const FLinearColor C = Style->GetRank() >= EAegisStyleRank::S ? HUDData->WarningColor : HUDData->TextColor;
-	DrawText(Name, C, X - W, Y, Font, 2.f * S);
-	const float BarW = 160.f * S;
-	DrawRect(HUDData->EmptyColor, X - BarW, Y + H + 4.f * S, BarW, 5.f * S);
-	DrawRect(C, X - BarW, Y + H + 4.f * S, BarW * Style->GetRankProgress(), 5.f * S);
-}
-
-void AAegisHUD::DrawChronoAndDash(const AAegisPlayerCharacter* Player)
-{
-	const float S = UIScale();
-	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
-	const UAegisHUDData& D = *HUDData;
-
-	// ---- Chrono bar: arc under the crosshair, filling left to right ----
-	if (const UAegisChronoComponent* Chrono = Player->GetChrono())
-	{
-		const float Fill = FMath::Clamp(Chrono->GetEnergy() / 100.f, 0.f, 1.f);
-		const UAegisCombatTuning* Tuning = Player->GetCombatTuning();
-		const float MinFill = Tuning ? FMath::Clamp(Tuning->ChronoMinActivatePercent / 100.f, 0.f, 1.f) : 0.f;
-		const float From = -D.ChronoArcHalfAngle;
-		const float Span = D.ChronoArcHalfAngle * 2.f;
-		const float R = D.ChronoArcRadius * S;
-		const float Thick = FMath::Max(1.f, D.ChronoArcThickness * S);
-		const FLinearColor FillColor = Chrono->IsChronoActive() ? D.ChronoActiveColor : (Chrono->CanStartChrono() ? D.ChronoReadyColor : D.ChronoChargingColor);
-		DrawArc(Centre, R, From, From + Span, Thick, D.EmptyColor, D.ChronoArcSegments);
-		DrawArc(Centre, R, From, From + Span * Fill, Thick, FillColor, D.ChronoArcSegments);
-		// Tick where Chrono can be switched on.
-		const float MarkRad = FMath::DegreesToRadians(From + Span * MinFill);
-		const FVector2D Dir(FMath::Sin(MarkRad), FMath::Cos(MarkRad));
-		const float HalfMark = D.ChronoMarkLength * 0.5f * S;
-		DrawLine(Centre.X + Dir.X * (R - HalfMark), Centre.Y + Dir.Y * (R - HalfMark), Centre.X + Dir.X * (R + HalfMark), Centre.Y + Dir.Y * (R + HalfMark), D.TextColor, FMath::Max(1.f, S * 1.5f));
-		LastChronoFill = Fill;
-	}
-
-	// ---- Dash notches: one per charge on a smaller arc; the recharging one fills up ----
-	const UAegisCharacterMovementComponent* Move = Player->GetAegisMovement();
-	const UAegisMovementTuning* MoveTuning = Move ? Move->GetTuning() : nullptr;
-	if (Move && MoveTuning)
-	{
-		const int32 MaxCharges = FMath::Max(1, MoveTuning->DashCharges);
-		const int32 Charges = FMath::Clamp(Move->GetDashCharges(), 0, MaxCharges);
-		const float Total = MaxCharges * D.DashNotchAngle + (MaxCharges - 1) * D.DashNotchGapAngle;
-		const float R = D.DashArcRadius * S;
-		const float Thick = FMath::Max(1.f, D.DashNotchThickness * S);
-		for (int32 i = 0; i < MaxCharges; ++i)
-		{
-			const float From = -Total * 0.5f + i * (D.DashNotchAngle + D.DashNotchGapAngle);
-			DrawArc(Centre, R, From, From + D.DashNotchAngle, Thick, D.EmptyColor, D.ChronoArcSegments);
-			if (i < Charges)
-			{
-				DrawArc(Centre, R, From, From + D.DashNotchAngle, Thick, D.DashReadyColor, D.ChronoArcSegments);
-			}
-			else if (i == Charges)
-			{
-				FLinearColor Partial = D.DashReadyColor;
-				Partial.A *= 0.5f;
-				DrawArc(Centre, R, From, From + D.DashNotchAngle * FMath::Clamp(Move->GetDashRechargeAlpha(), 0.f, 1.f), Thick, Partial, D.ChronoArcSegments);
-			}
-		}
-		LastDashShown = Charges;
-	}
-}
-
-float AAegisHUD::DrawVitals(const AAegisPlayerCharacter* Player)
-{
-	const float S = UIScale();
-	const UAegisHUDData& D = *HUDData;
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float X = D.Margin * S;
-	const float W = D.VitalsWidth * S;
-	const float Bottom = Canvas->ClipY - D.Margin * S;
-	const float T = Now();
-
-	// ---- Health bar (bottom row) ----
-	const float MaxHealth = FMath::Max(1.f, Player->GetMaxHealth());
-	const float HealthFrac = FMath::Clamp(Player->GetHealth() / MaxHealth, 0.f, 1.f);
-	bLastLowHealth = HealthFrac < D.LowHealthFraction;
-	FLinearColor HealthColor = D.HealthColor;
-	if (bLastLowHealth)
-	{
-		const float Pulse = UAegisAccessibilityLibrary::Get()->bReduceFlicker ? 1.f : 0.5f + 0.5f * FMath::Sin(T * D.LowHealthPulseRate * 2.f * PI);   // GDD §13 flicker reduction: steady
-		HealthColor = FLinearColor::LerpUsingHSV(D.WarningColor, D.HealthColor, Pulse * 0.6f);
-	}
-	const float HealthH = D.HealthBarHeight * S;
-	const float HealthY = Bottom - HealthH;
-	DrawRect(D.EmptyColor, X, HealthY, W, HealthH);
-	DrawRect(HealthColor, X, HealthY, W * HealthFrac, HealthH);
-
-	// ---- Armor plates (row above) ----
-	const int32 PlateCount = Player->GetArmorPlateCount();
-	const int32 PlatesLeft = Player->GetArmorPlatesLeft();
-	const float PerPlate = FMath::Max(1.f, Player->GetMaxArmor()) / PlateCount;
-	const float Armor = Player->GetArmor();
-	const float PlateH = D.PlateHeight * S;
-	const float PlateY = HealthY - D.VitalsRowGap * S - PlateH;
-	const float PlateGap = D.PlateGap * S;
-	const float PlateW = (W - PlateGap * (PlateCount - 1)) / PlateCount;
-	bLastPlateLostShown = T - PlateLostStart < D.PlateLostTime;
-	for (int32 i = 0; i < PlateCount; ++i)
-	{
-		const float PX = X + i * (PlateW + PlateGap);
-		const float PlateFill = FMath::Clamp((Armor - i * PerPlate) / PerPlate, 0.f, 1.f);
-		DrawRect(D.EmptyColor, PX, PlateY, PlateW, PlateH);
-		DrawRect(D.ArmorColor, PX, PlateY, PlateW * PlateFill, PlateH);
-		if (bLastPlateLostShown && i == PlateLostIndex && (UAegisAccessibilityLibrary::Get()->bReduceFlicker || FMath::Frac(T * 6.f) < 0.5f))
-		{
-			DrawRect(D.WarningColor, PX, PlateY, PlateW, PlateH);
-		}
-	}
-	LastPlatesShown = PlatesLeft;
-
-	// ---- Numbers: health and armor ----
-	const FString HealthText = FString::Printf(TEXT("%d"), FMath::CeilToInt(Player->GetHealth()));
-	const FString ArmorText = FString::Printf(TEXT("%d"), FMath::CeilToInt(Armor));
-	const float TextScale = D.VitalsTextScale * S;
-	float HW = 0.f, HH = 0.f, AW = 0.f, AH = 0.f;
-	GetTextSize(HealthText, HW, HH, Font, TextScale);
-	GetTextSize(ArmorText, AW, AH, Font, TextScale);
-	const float TextY = PlateY - D.VitalsRowGap * S - HH;
-	DrawText(HealthText, bLastLowHealth ? D.WarningColor : D.HealthColor, X, TextY, Font, TextScale);
-	DrawText(ArmorText, D.ArmorColor, X + W - AW, TextY, Font, TextScale);
-	LastVitalsText = FString::Printf(TEXT("%s | %s | %d/%d"), *HealthText, *ArmorText, PlatesLeft, PlateCount);
-
-	float Top = TextY;
-	if (bLastPlateLostShown)
-	{
-		const FString Lost = D.PlateLostText.ToString();
-		float LW = 0.f, LH = 0.f;
-		GetTextSize(Lost, LW, LH, Font, TextScale);
-		Top -= LH + D.VitalsRowGap * S;
-		DrawText(Lost, D.WarningColor, X, Top, Font, TextScale);
-	}
-	return Top;
-}
-
-void AAegisHUD::DrawPickups(float VitalsTop)
-{
-	const float S = UIScale();
-	const UAegisHUDData& D = *HUDData;
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float T = Now();
-	const float Scale = D.PickupTextScale * S;
-	float Y = VitalsTop - D.VitalsRowGap * S;
-	PickupMessages.RemoveAll([&](const FAegisHUDPickupMessage& M) { return T - M.StartTime >= D.PickupMessageTime; });
-	for (const FAegisHUDPickupMessage& Message : PickupMessages)
-	{
-		const FString Text = TEXT("+ ") + PickupMessageText(Message);
-		float W = 0.f, H = 0.f;
-		GetTextSize(Text, W, H, Font, Scale);
-		Y -= H;
-		const float Left = D.PickupMessageTime - (T - Message.StartTime);
-		FLinearColor Color = D.PickupColors.Contains(Message.Type) ? D.PickupColors[Message.Type] : D.TextColor;
-		if (D.PickupFadeTime > 0.f)
-		{
-			Color.A *= FMath::Clamp(Left / D.PickupFadeTime, 0.f, 1.f);
-		}
-		DrawText(Text, Color, D.Margin * S, Y, Font, Scale);
-	}
-}
-
-void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInventoryComponent* Inventory)
-{
-	const UAegisHUDData& D = *HUDData;
-	const UAegisWeaponData* Data = Weapon->GetWeaponData();
-	const int32 Mag = Weapon->GetAmmoInMagazine();
-	const int32 Pool = Inventory->GetReserve(Data->AmmoPool);
-	const bool bLow = Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
-	// Player-facing weapon names will come from ST_UI (GDD §16.1.8); the dev id stands in until then.
-	const FString Name = Data->GetHUDName() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
-	const FString Count = FString::Printf(TEXT("%d / %d"), Mag, Pool);
-	LastAmmoText = Name + TEXT(" | ") + Count;
-
-	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
-	const float S = UIScale();
-	const float Scale = D.AmmoTextScale * S;
-	float W = 0.f, H = 0.f, NW = 0.f, NH = 0.f;
-	GetTextSize(Count, W, H, Font, Scale);
-	GetTextSize(Name, NW, NH, Font, Scale * D.AmmoNameScale);
-	const float X = Canvas->ClipX - D.Margin * S;
-	const float Y = Canvas->ClipY - D.Margin * S;
-	DrawText(Count, bLow ? D.WarningColor : D.TextColor, X - W, Y - H, Font, Scale);
-	DrawText(Name, D.TextColor, X - NW, Y - H - NH, Font, Scale * D.AmmoNameScale);
-	// The carried weapons and their keys for a moment after a change.
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (ShownSlot != Inventory->GetCurrentSlot()) { SlotShownAt = ShownSlot == INDEX_NONE ? -100.0 : Now; ShownSlot = Inventory->GetCurrentSlot(); }
-	const float Age = static_cast<float>(Now - SlotShownAt);
-	if (Age < D.SlotListTime)
-	{
-		const float A = FMath::Clamp((D.SlotListTime - Age) / FMath::Max(0.01f, D.SlotListFade), 0.f, 1.f);
-		const float ListScale = Scale * D.SlotListScale;
-		float RowY = Y - H - NH - 14.f * S;
-		for (int32 Key = Inventory->GetWeaponCount(); Key >= 1; --Key)
-		{
-			const int32 Slot = Key - 1;
-			const AAegisWeaponBase* W2 = Inventory->GetWeaponInSlot(Slot);
-			if (!W2 || !W2->GetWeaponData()) { continue; }
-			const bool bHeld = Slot == Inventory->GetCurrentSlot();
-			const FString Row = W2->GetWeaponData()->GetHUDName();
-			const FString Cap = FString::FromInt(Key);
-			float RW = 0.f, RH = 0.f, CW = 0.f, CH = 0.f;
-			GetTextSize(Row, RW, RH, Font, ListScale);
-			GetTextSize(Cap, CW, CH, Font, ListScale);
-			RowY -= RH + 9.f * S;
-			const float Box = RH + 4.f * S;
-			FLinearColor C = bHeld ? D.TextColor : D.TextColor * 0.6f;
-			C.A = A * (bHeld ? 1.f : 0.75f);
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), X - Box, RowY - 2.f * S, Box, Box);
-			if (bHeld) { DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - Box, RowY - 2.f * S + Box, Box, 2.f * S); }
-			DrawText(Cap, C, X - Box * 0.5f - CW * 0.5f, RowY, Font, ListScale);
-			DrawText(Row, C, X - Box - RW - 9.f * S, RowY, Font, ListScale);
-		}
-	}
-	// Upgrade power pips (one per active mod) left of the weapon name.
-	const int32 Power = Weapon->GetPowerLevel();
-	for (int32 i = 0; i < Power; ++i)
-	{
-		const float PS = 10.f * S;
-		DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 1.f), X - NW - (i + 1) * (PS + 5.f * S) - 6.f * S, Y - H - NH * 0.5f - PS * 0.5f, PS, PS);
-	}
-}
-
-void AAegisHUD::DrawUpgradeBanner(const AAegisPlayerCharacter* Player)
-{
-	const float A = Player->GetUpgradeBannerAlpha();
-	if (A <= 0.f) { LastBannerText.Reset(); return; }
-	LastBannerText = Player->GetUpgradeBanner().ToString();
-	UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
-	const float S = UIScale();
-	float W = 0.f, H = 0.f;
-	GetTextSize(LastBannerText, W, H, Big, 1.8f * S);
-	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = Canvas->ClipY * 0.3f;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f * A), X - 24.f * S, Y - 10.f * S, W + 48.f * S, H + 20.f * S);
-	DrawRect(FLinearColor(1.f, 0.55f, 0.1f, A), X - 24.f * S, Y + H + 10.f * S, W + 48.f * S, 3.f * S);
-	DrawText(LastBannerText, FLinearColor(1.f, 0.75f, 0.25f, A), X, Y, Big, 1.8f * S);
-}
-
 bool AAegisHUD::DrawBossDeath()
 {
 	const AAegisBossDeath* Scene = AAegisBossDeath::GetActive(this);
@@ -1540,7 +1188,7 @@ bool AAegisHUD::DrawBossDeath()
 		const FText Key = FText::FromString(Keys.Num() > 0 ? AAegisPlayerCharacter::GetKeyLabel(Keys[0]) : TEXT("LMB"));
 		const FText Prompt = FText::Format(HUDData->BossDeathPromptFormat, Key);
 		LastPromptText = Prompt.ToString();
-		const FSlateFontInfo Font = FSlateFontInfo(HUDData->CardFont, FMath::Max(10, FMath::RoundToInt(26.f * S)), TEXT("Bold"));
+		const FSlateFontInfo Font = FAegisHolo::Font(FMath::Max(10, FMath::RoundToInt(26.f * S)));
 		FCanvasTextItem Item(FVector2D(W * 0.5f, H * 0.79f), Prompt, Font, FLinearColor(1.f, 0.97f, 0.93f));
 		Item.BlendMode = SE_BLEND_Translucent;
 		Item.bCentreX = true;
@@ -1584,8 +1232,8 @@ bool AAegisHUD::DrawBossIntro()
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f * A * FMath::Square(1.f - float(i) / Steps)), X0, FMath::RoundToFloat(Y - 26.f * S), X1 - X0, FMath::RoundToFloat(190.f * S));
 		}
 		DrawRect(Accent, X - 26.f * S, Y - 4.f * S, 9.f * S, 142.f * S);
-		const FSlateFontInfo Big = FSlateFontInfo(HUDData->CardFont, FMath::Max(12, FMath::RoundToInt(56.f * S)), TEXT("Bold"));
-		FSlateFontInfo Small = FSlateFontInfo(HUDData->CardFont, FMath::Max(8, FMath::RoundToInt(22.f * S)), TEXT("Bold"));
+		const FSlateFontInfo Big = FAegisHolo::Font(FMath::Max(12, FMath::RoundToInt(56.f * S)));
+		FSlateFontInfo Small = FAegisHolo::Font(FMath::Max(8, FMath::RoundToInt(22.f * S)));
 		Small.LetterSpacing = 320;
 		Put(Name, Big, X, Y - 12.f * S, FLinearColor(1.f, 0.97f, 0.93f, A), 3.f * S);
 		// The rule under the name draws itself from the left.
@@ -1594,117 +1242,6 @@ bool AAegisHUD::DrawBossIntro()
 		Put(Title, Small, X + 2.f * S, Y + 98.f * S, FLinearColor(1.f, 0.42f, 0.30f, A), 2.f * S);
 	}
 	return true;
-}
-
-void AAegisHUD::DrawBosses()
-{
-	// GDD §8: every boss has a health bar at the top with its name and phase notches; a 2-3 s name card at the start.
-	TArray<UAegisBossComponent*> Bosses;
-	UAegisBossComponent::GetActiveBosses(GetWorld(), Bosses);
-	const float S = UIScale();
-	float Y = HUDData->Margin * S;
-	BossBarsBottom = Y;
-	UFont* Big = GEngine ? GEngine->GetLargeFont() : nullptr;
-	for (UAegisBossComponent* B : Bosses)
-	{
-		if (!B->IsEngaged() || !B->GetData()) { continue; }
-		const AAegisEnemyBase* Twin = B->GetTwin();
-		if (Twin)
-		{
-			const UAegisBossComponent* TB = Twin->GetBoss();
-			if (TB && TB < B && !TB->IsDefeated()) { continue; }   // a pair is drawn once, by the lower pointer
-		}
-		if (B->IsDefeated()) { continue; }
-		DrawBossBar(B, Y);
-		BossBarsBottom = Y;
-		const float A = B->GetNameCardAlpha();
-		if (A > 0.01f && !B->HadIntro())   // the intro scene shows its own card
-		{
-			const FString Card = FString::Printf(TEXT("%s - %s"), *B->GetData()->BossName.ToString(), *B->GetData()->Title.ToString());
-			float W = 0.f, H = 0.f;
-			GetTextSize(Card, W, H, Big, 2.f * S);
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * A), 0.f, Canvas->ClipY * 0.28f - 14.f * S, Canvas->ClipX, H + 28.f * S);
-			FLinearColor C = HUDData->WarningColor; C.A = A;
-			DrawText(Card, C, Canvas->ClipX * 0.5f - W * 0.5f, Canvas->ClipY * 0.28f, Big, 2.f * S);
-		}
-	}
-}
-
-void AAegisHUD::DrawBossBar(UAegisBossComponent* B, float& Y)
-{
-	const float S = UIScale();
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const float BarW = Canvas->ClipX * 0.42f;
-	const float X = Canvas->ClipX * 0.5f - BarW * 0.5f;
-	const float BarH = 12.f * S;
-	TArray<UAegisBossComponent*> Bars;
-	Bars.Add(B);
-	if (AAegisEnemyBase* T = B->GetTwin()) { if (UAegisBossComponent* TB = T->GetBoss()) { Bars.Add(TB); } }
-	const FString Name = B->GetData()->BossName.ToString();
-	float W = 0.f, H = 0.f;
-	GetTextSize(Name, W, H, Font, S);
-	DrawText(Name, HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y, Font, S);
-	Y += H + 3.f * S;
-	for (UAegisBossComponent* Bar : Bars)
-	{
-		const float F = Bar->GetHealthFraction();
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 2.f * S, Y - 2.f * S, BarW + 4.f * S, BarH + 4.f * S);
-		DrawRect(HUDData->EmptyColor, X, Y, BarW, BarH);
-		const FLinearColor Fill = Bar->IsWeakWindowOpen() ? HUDData->WarningColor : (Bar->IsEnraged() ? FLinearColor(1.f, 0.2f, 0.1f, 1.f) : HUDData->HealthColor);
-		DrawRect(Bar->IsInTransition() ? FLinearColor(0.7f, 0.7f, 0.7f, 1.f) : Fill, X, Y, BarW * F, BarH);
-		for (int32 i = 1; i < Bar->GetPhaseCount(); ++i)
-		{
-			DrawRect(FLinearColor::Black, X + BarW * Bar->GetPhaseThreshold(i) - 1.f * S, Y - 3.f * S, 2.f * S, BarH + 6.f * S);   // phase notch
-		}
-		const float Left = Bar->GetReviveCountdown();
-		if (Left > 0.f)
-		{
-			const FString Txt = FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Left));
-			float TW = 0.f, TH = 0.f;
-			GetTextSize(Txt, TW, TH, Font, S);
-			DrawText(Txt, HUDData->WarningColor, X + BarW + 8.f * S, Y - 2.f * S, Font, S);
-		}
-		Y += BarH + 8.f * S;
-	}
-	if (const FAegisBossPhase* Ph = B->GetData()->Phases.IsValidIndex(B->GetPhaseIndex()) ? &B->GetData()->Phases[B->GetPhaseIndex()] : nullptr)
-	{
-		if (!Ph->Label.IsEmpty())
-		{
-			const FString L = Ph->Label.ToString();
-			GetTextSize(L, W, H, Font, 0.8f * S);
-			DrawText(L, HUDData->TextColor, Canvas->ClipX * 0.5f - W * 0.5f, Y - 4.f * S, Font, 0.8f * S);
-			Y += H;
-		}
-	}
-}
-
-void AAegisHUD::DrawAltFire(const AAegisWeaponBase* Weapon)
-{
-	// GDD §6.2: secondary fire state next to the ammo: shock grenade / gravity wave / singularity charge, full-auto switch.
-	const UAegisWeaponData* Data = Weapon->GetWeaponData();
-	if (!Data || Data->AltFire == EAegisAltFire::None || Data->AltFire == EAegisAltFire::AimZoom) { return; }
-	const UAegisHUDData& D = *HUDData;
-	const float S = UIScale();
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	FString Label;
-	float Alpha = 1.f;
-	bool bReady = true;
-	switch (Data->AltFire)
-	{
-	case EAegisAltFire::ToggleFullAuto: Label = Weapon->IsFullAuto() ? TEXT("FULL AUTO") : TEXT("SEMI"); break;
-	case EAegisAltFire::AimGrenade: Label = TEXT("SHOCK x2"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
-	case EAegisAltFire::GravityWave: Label = TEXT("GRAVITY"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
-	case EAegisAltFire::Singularity: Label = TEXT("SINGULARITY"); Alpha = Weapon->GetAltReadyAlpha(); bReady = Weapon->IsAltReady(); break;
-	default: return;
-	}
-	float W = 0.f, H = 0.f;
-	GetTextSize(Label, W, H, Font, S);
-	const float BarW = FMath::Max(W, 110.f * S);
-	const float X = Canvas->ClipX - D.Margin * S - BarW;
-	const float Y = Canvas->ClipY - D.Margin * S - 120.f * S;
-	DrawText(Label, bReady ? D.TextColor : D.EmptyColor, Canvas->ClipX - D.Margin * S - W, Y - H - 2.f * S, Font, S);
-	DrawRect(D.EmptyColor, X, Y, BarW, 5.f * S);
-	DrawRect(bReady ? D.HealthColor : D.WarningColor, X, Y, BarW * FMath::Clamp(Alpha, 0.f, 1.f), 5.f * S);
 }
 
 void AAegisHUD::DrawThermal(const AAegisWeaponBase* Weapon)
@@ -1731,7 +1268,7 @@ void AAegisHUD::DrawThermal(const AAegisWeaponBase* Weapon)
 
 FVector2D AAegisHUD::DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color)
 {
-	const FSlateFontInfo Font(HUDData->CardFont, FMath::Max(7, FMath::RoundToInt(Size * Canvas->ClipY / 1080.f)), TEXT("Bold"));
+	const FSlateFontInfo Font = FAegisHolo::Font(FMath::Max(7, FMath::RoundToInt(Size * Canvas->ClipY / 1080.f)));
 	FCanvasTextItem Item(FVector2D(CentreX, Y), Text, Font, Color);
 	Item.BlendMode = SE_BLEND_Translucent;
 	Item.bCentreX = true;
@@ -1842,37 +1379,6 @@ void AAegisHUD::DrawFadeBand(float CX, float Y, float W, float H)
 	FCanvasTriangleItem Item(Tris, GWhiteTexture);
 	Item.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(Item);
-}
-
-void AAegisHUD::DrawObjectiveLine()
-{
-	const UAegisObjectiveSubsystem* Sub = UAegisObjectiveSubsystem::Get(this);
-	FAegisObjective O;
-	if (!Sub || !Sub->GetTop(O)) { return; }
-	const float S = Canvas->ClipY / 1080.f, CX = Canvas->ClipX * 0.5f;
-	float Y = BossBarsBottom + 14.f * S;
-	const double T = GetWorld()->GetTimeSeconds();
-	const float Beat = O.bAlarm ? 0.6f + 0.4f * FMath::Sin(T * 11.0) : 1.f;
-	LastObjectiveText = O.Line.ToString();
-	const bool bBar = O.Progress >= 0.f, bState = !O.State.IsEmpty();
-	const float Back = 700.f * S, High = (38.f + (bBar ? 18.f : 0.f) + (bState ? 24.f : 0.f)) * S;
-	DrawFadeBand(CX, Y - 5.f * S, Back, High);
-	DrawCardText(O.Line, 20.f, CX, Y, O.bAlarm ? O.Color * FLinearColor(1.f, 1.f, 1.f, Beat) : FLinearColor::White);
-	Y += 37.f * S;
-	if (bBar)
-	{
-		const float W = 420.f * S, K = FMath::Clamp(O.Progress, 0.f, 1.f), X = CX - W * 0.5f;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), X - 2.f * S, Y - 2.f * S, W + 4.f * S, 12.f * S);
-		DrawRect(FLinearColor(O.Color.R, O.Color.G, O.Color.B, 0.22f), X, Y, W, 8.f * S);
-		DrawRect(O.Color * FLinearColor(1.f, 1.f, 1.f, Beat), X, Y, W * K, 8.f * S);
-		if (O.bPercent)
-		{
-			for (int32 i = 1; i < 4; ++i) { DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), X + W * i / 4.f - S, Y, 2.f * S, 8.f * S); }
-			DrawCardText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(K * 100.f))), 19.f, X + W + 44.f * S, Y - 11.f * S, O.Color);
-		}
-		Y += 16.f * S;
-	}
-	if (bState) { DrawCardText(O.State, 13.f, CX, Y, O.Color); }
 }
 
 void AAegisHUD::DrawObjectiveMarkers()

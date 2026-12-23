@@ -2,6 +2,7 @@
 
 #include "Menu/AegisUIStyle.h"
 
+#include "Engine/Font.h"
 #include "Fonts/CompositeFont.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,9 +39,34 @@ namespace AegisUI
 		}
 	}
 
+	UFont* HudFont()
+	{
+		// One runtime font out of the three faces: the canvas of the HUD draws only UFont objects, Slate takes it as well.
+		static TStrongObjectPtr<UFont> Kept;
+		static bool bTried = false;
+		if (!bTried && IsInGameThread())
+		{
+			bTried = true;
+			UFont* F = NewObject<UFont>(GetTransientPackage(), TEXT("AegisInterfaceFont"));
+			F->FontCacheType = EFontCacheType::Runtime;
+			for (const TCHAR* Face : { TEXT("Bold"), TEXT("SemiBold"), TEXT("Medium") })
+			{
+				const FString Path = FString::Printf(TEXT("/Game/Aegis/UI/Fonts/FF_Rajdhani_%s.FF_Rajdhani_%s"), Face, Face);
+				if (UObject* Asset = LoadObject<UObject>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					FTypefaceEntry& Entry = F->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.AddDefaulted_GetRef();
+					Entry.Name = Face;
+					Entry.Font = FFontData(Asset);
+				}
+			}
+			if (F->GetInternalCompositeFont().DefaultTypeface.Fonts.Num() > 0) { Kept.Reset(F); }
+		}
+		return Kept.Get();
+	}
+
 	FSlateFontInfo Heading(float Size, float LetterSpacing)
 	{
-		FSlateFontInfo F(FontCondensed(), Size);
+		FSlateFontInfo F = HudFont() ? FSlateFontInfo(HudFont(), Size, TEXT("Bold")) : FSlateFontInfo(FontCondensed(), Size);
 		F.LetterSpacing = FMath::RoundToInt(LetterSpacing);
 		return F;
 	}

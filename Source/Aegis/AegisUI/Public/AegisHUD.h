@@ -100,7 +100,6 @@ protected:
 	/** GDD §7.1: cinema bars and the trigger prompt of the boss death scene. True while it runs. */
 	bool DrawBossDeath();
 	void DrawThermal(const class AAegisWeaponBase* Weapon);
-	void DrawAltFire(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
 	/** GDD §18.3: the laser grid objective (line, strip pips, what Emre does) and the ring over his terminal. */
 	void DrawHackObjective();
@@ -132,6 +131,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") bool IsLastGloryMarkerOnEdge() const { return bLastMarkerOnEdge; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastBannerText() const { return LastBannerText; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastObjectiveText() const { return LastObjectiveText; }
+	/** Loot card on the screen, e.g. "CACHE OPENED | NANO-ALLOY +3". */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastCardText() const { return LastCardText; }
+	/** How far the panels hang behind the camera now (1080p pixels). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FVector2D GetPanelLag() const { return HoloPos * HoloScale; }
 protected:
 	TArray<FString> LastSubtitleTexts;
 	int32 LastRoleIconCount = 0;
@@ -145,6 +148,19 @@ protected:
 	float DrawVitals(const AAegisPlayerCharacter* Player);
 	void DrawAmmo(const class AAegisWeaponBase* Weapon, const class UAegisWeaponInventoryComponent* Inventory);
 	void DrawPickups(float VitalsTop);
+	// ---------- GDD §21.12 hologram panels (AegisHUDPanels.cpp) ----------
+	/** Springs of the panels: camera turn, movement, landing, shots; and the trails of the bars. */
+	void UpdateHoloMotion(const AAegisPlayerCharacter* Player);
+	/** Runs Draw inside a plane tilted around Pivot (pixels). Follow = how much of the lag it takes. While a hit rings it is drawn three times (colour ghosts): Draw must not change state. */
+	void HoloPanel(const FVector2D& Pivot, float Yaw, float Pitch, float Follow, TFunctionRef<void(struct FAegisHolo&)> Draw);
+	void DrawPickupRows(struct FAegisHolo& H, float Y);
+	/** Key cap + words; "[E] Lights off". Hold 0..1 fills the cap. */
+	void DrawKeyPrompt(const FString& Full, float CentreX, float Y, float Hold, const FLinearColor& Accent);
+	/** Card at the right: what a cache gave, a new weapon. */
+	void DrawHudCards(const AAegisPlayerCharacter* Player);
+	// The canvas text of AHUD, in the condensed font of the menus (sharp at any size).
+	void GetTextSize(const FString& Text, float& OutWidth, float& OutHeight, UFont* Font = nullptr, float Scale = 1.f) const;
+	void DrawText(const FString& Text, const FLinearColor& TextColor, float ScreenX, float ScreenY, UFont* Font = nullptr, float Scale = 1.f);
 	void DrawDetectionArcs();
 	/** GDD §21.7: the enemy Emre has just called out, for UAegisCompanionTuning::MarkTime (an arrow at the edge when it is off screen). */
 	void DrawCompanionMark();
@@ -171,6 +187,7 @@ protected:
 	void DrawWorkbench();
 	void DrawMovementFx(const AAegisPlayerCharacter* Player);
 	UFUNCTION() void HandleLootCollected(EAegisLootType Type, AAegisPickup* Pickup);
+	UFUNCTION() void HandleStashOpened(class AAegisStash* Stash);
 
 	/** DA_HUD: all sizes, colours, times and texts. */
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|HUD")
@@ -188,6 +205,22 @@ protected:
 	TObjectPtr<UUserWidget> HelmetFrame;
 
 private:
+	struct FHudCard { FString Title, Name, Amount, Note; FLinearColor Color = FLinearColor::White; EAegisLootType Sign = EAegisLootType::NanoFragment; TWeakObjectPtr<class UTexture2D> Shape; float Start = -1.f; };
+	TArray<FHudCard> HudCards;
+	FString LastCardText, PromptShown, ObjectiveShown;
+	int32 KnownWeapons = -1, HoloShots = 0, HoloRank = 0;
+	float HudStartedAt = 0.f, PromptAt = -100.f, PromptSeenAt = -100.f, ObjectiveAt = -100.f, HoloShotAt = -100.f, HoloGunAt = -100.f, HoloRankAt = -100.f;
+	float ChronoBusyAt = 0.f, ChronoReadyAt = -100.f, DashBusyAt = 0.f, HealedAt = -100.f;
+	bool bChronoWasReady = true, bHoloReady = false;
+	double HoloTime = 0.0;
+	FRotator HoloLook = FRotator::ZeroRotator;
+	FVector2D HoloTurn = FVector2D::ZeroVector, HoloPos = FVector2D::ZeroVector, HoloVel = FVector2D::ZeroVector;
+	float HoloDepth = 0.f, HoloDepthVel = 0.f, HoloFall = 0.f, HoloStride = 0.f, HoloScale = 1.f;
+	TWeakObjectPtr<const class AAegisWeaponBase> HoloGun;
+	float HealthTrail = 0.f, TrailHold = 0.f, LastHealthSeen = 0.f;
+	struct FBossTrail { float Value = 0.f, Last = 0.f, Hold = 0.f, HitAt = -100.f, SeenAt = -1.f; };
+	TMap<TWeakObjectPtr<class UAegisBossComponent>, FBossTrail> BossTrails;
+
 	TArray<FAegisHUDPickupMessage> PickupMessages;   // newest first
 
 	TWeakObjectPtr<AAegisPlayerCharacter> BoundPlayer;

@@ -27,7 +27,9 @@ namespace AegisUI
 	inline FLinearColor WithAlpha(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }
 
 	// ---------- Fonts ----------
-	/** Roboto Bold Condensed (engine font, always staged): titles and buttons. */
+	/** Rajdhani (SIL OFL, Tools/Content/setup_ui_font.py): faces Bold, SemiBold, Medium. Null when the assets are missing. */
+	class UFont* HudFont();
+	/** HudFont Bold, or Roboto Bold Condensed without it: titles, buttons, the whole HUD. */
 	FSlateFontInfo Heading(float Size, float LetterSpacing = 0.f);
 	/** Roboto Regular / Light: body text. */
 	FSlateFontInfo Body(float Size);

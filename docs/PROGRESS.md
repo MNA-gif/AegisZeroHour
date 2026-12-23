@@ -18,13 +18,22 @@ Format per entry: date · name · Done / Next / Problems.
 10. [done] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [Chapter 3 done, Chapter 2 open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
-13. [open] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
+13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
 14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (12) · Karahan · HUD made new, Crysis style (GDD §21.12)
+
+- **Panels in perspective** (`AegisHUDPanels.cpp`, `AegisHoloCanvas`): vitals left, weapon right, turned 23 degrees. They lag behind the camera with a spring, sink on a landing, shake and split into red / cyan on a hit. The crosshair stays fixed; "camera shake" in the settings makes it all calmer.
+- **Vitals:** 20 cells with a trail of what was lost, armour plates that break off, red pulse at low health. **Weapon:** silhouette, one mark per round, falling cases, reload sweep, weapon list.
+- **New drawings** for style rank, dash and Chrono, boss bars with phase notches, objectives, subtitles, key prompts that fill while held, upgrade banner, downed screen.
+- **Loot card:** opening a cache shows icon, name and amount of what was won; so does a new weapon.
+- **Font** Rajdhani (OFL) for the HUD and all menus. **Workbench pictures** are renders of the real weapon models (`render_cards.py`).
+- **Tested:** films on the test map and in Chapter 3; suites hud 20/20, weapons 24/24, economy 9/9, takedown 10/10, upgrade 17/17. Still to look at: 1440p, 21:9, cost.
 
 ## 23.12.2026 (11) · Karahan · Chapter 3 filled, stairs and floors repaired, puzzle of light (GDD §21.11)
 
