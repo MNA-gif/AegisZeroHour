@@ -2,6 +2,12 @@
 
 #include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisBossIntro.h"
+#include "Animation/AegisLocomotionAnim.h"
+#include "Bosses/AegisBossMove.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Combat/AegisPlayerFreezeComponent.h"
+#include "Data/AegisWeaponData.h"
 #include "Enemies/AegisBossDeath.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisDetectionComponent.h"
@@ -59,6 +65,91 @@ void UAegisBossComponent::BeginPlay()
 	if (!Data && O && O->GetEnemyData()) { Data = O->GetEnemyData()->Boss; }
 	if (O && O->GetEnemyData()) { BaseRunSpeed = O->GetEnemyData()->RunSpeed; }
 	GActiveBosses.AddUnique(this);
+}
+
+AAegisBossMove* UAegisBossComponent::GetMove() const { return Move.IsValid() && Move->IsBusy() ? Move.Get() : nullptr; }
+AAegisBossMove* UAegisBossComponent::GetLastMove() const { return Move.Get(); }
+void UAegisBossComponent::AbortMove() { if (GetMove()) { Move->Abort(); } }
+
+void UAegisBossComponent::Inherit()
+{
+	AAegisEnemyBase* T = Twin.Get();
+	const UAegisBossComponent* TB = T ? T->FindComponentByClass<UAegisBossComponent>() : nullptr;
+	if (bInherited || !TB || !TB->Data) { return; }
+	bInherited = true;
+	// His own weapon stays in his hand, the other one goes into the free hand.
+	const FName Free = Data && Data->HandBone == TEXT("hand_r") ? TEXT("hand_l") : TEXT("hand_r");
+	SecondWeapon = Carry(TB->Data, Free);
+	if (TB->HandWeapon) { TB->HandWeapon->SetVisibility(false); }
+	UE_LOG(LogAegisGameplay, Log, TEXT("Boss %s takes over the weapon of %s"), *GetNameSafe(GetOwner()), *GetNameSafe(T));
+}
+
+UStaticMeshComponent* UAegisBossComponent::Carry(const UAegisBossData* From, FName Bone)
+{
+	AAegisEnemyBase* O = Owner();
+	if (!From || !From->HandWeapon || !O || !O->GetMesh()) { return nullptr; }
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(O);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(From->HandWeapon);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(false);
+	C->SetupAttachment(O->GetMesh(), Bone);
+	C->RegisterComponent();
+	// The offset is written for the bone it was made for; the other hand has its thumb on the other side of x.
+	FTransform X = From->HandOffset;
+	if (Bone != From->HandBone)
+	{
+		auto Flip = [](FVector V) { V.X = -V.X; return V; };
+		X.SetLocation(Flip(X.GetLocation()));
+		X.SetRotation(FRotationMatrix::MakeFromXZ(Flip(X.GetRotation().GetAxisX()), Flip(X.GetRotation().GetAxisZ())).ToQuat());
+	}
+	const float S = FMath::Max(0.01f, (float)O->GetMesh()->GetComponentScale().X);
+	X.SetLocation(X.GetLocation() / S);
+	X.SetScale3D(X.GetScale3D() / S);
+	C->SetRelativeTransform(X);
+	return C;
+}
+
+/** The head follows the player; a boss without this animation is not touched. */
+void UAegisBossComponent::UpdateBody()
+{
+	AAegisEnemyBase* O = Owner();
+	const APawn* P = Cast<APawn>(GetPlayer());
+	UAegisLocomotionAnim* A = O && O->GetMesh() ? Cast<UAegisLocomotionAnim>(O->GetMesh()->GetAnimInstance()) : nullptr;
+	if (!A) { return; }
+	const bool bFight = bEngaged && !O->IsDead() && !bDying && P != nullptr;
+	A->SetLook(bFight, P ? P->GetPawnViewLocation() : FVector::ZeroVector);
+	if (P) { A->SetHandTarget(P->GetActorLocation() + FVector(0, 0, 30)); }
+	// His own chain (GDD 21.8): arm back, throw, haul the catch in.
+	const EAegisChainPhase Chain = O->GetChainPhase();
+	if (Chain != ShownChain)
+	{
+		if (Chain == EAegisChainPhase::Windup) { A->PlayMove(TEXT("Hook"), 0.f); }
+		else if (Chain == EAegisChainPhase::Pull) { A->PlayMove(TEXT("Pull"), 0.f); }
+		else if (Chain == EAegisChainPhase::None) { A->StopMove(TEXT("Hook")); }
+		ShownChain = Chain;
+	}
+	if (!Data->Gun) { return; }
+	if (!GunMesh && Data->Gun->GetWorldMesh() && !O->IsDead())
+	{
+		GunMesh = NewObject<UStaticMeshComponent>(O);
+		GunMesh->SetMobility(EComponentMobility::Movable);
+		GunMesh->SetStaticMesh(Data->Gun->GetWorldMesh());
+		GunMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GunMesh->SetCanEverAffectNavigation(false);
+		GunMesh->SetupAttachment(O->GetMesh(), TEXT("hand_r"));
+		GunMesh->RegisterComponent();
+		GunMesh->SetRelativeTransform(A->SetWeapon(Data->Gun));
+	}
+	const bool bAim = bFight && !GetMove() && !IsStalled() && !O->IsStaggered() && !O->IsChaining() && (bAttacking || FVector::Dist(P->GetActorLocation(), O->GetActorLocation()) < 1700.f);
+	A->SetAim(bAim, P ? P->GetActorLocation() + FVector(0, 0, 25) : FVector::ZeroVector);
+}
+
+bool UAegisBossComponent::GetGunMuzzle(FVector& Out) const
+{
+	if (!GunMesh || !Data || !Data->Gun) { return false; }
+	Out = GunMesh->GetComponentTransform().TransformPosition(Data->Gun->MuzzleOffset);
+	return true;
 }
 
 void UAegisBossComponent::EndPlay(const EEndPlayReason::Type Reason)
@@ -147,6 +238,7 @@ void UAegisBossComponent::EnterPhase(int32 NewPhase)
 	NextAttack = FMath::Max(NextAttack, TransitionEnd + P->AttackInterval);
 	bAttacking = false;
 	bChargeActive = false;
+	if (NewPhase > 0) { AbortMove(); }
 	if (AAegisEnemyBase* O = Owner())
 	{
 		if (NewPhase > 0) { O->CancelAttack(); O->CancelChain(); }
@@ -231,6 +323,21 @@ void UAegisBossComponent::BeginAttack(const FAegisBossAttack& A)
 	AttackStrikeAt = Time + A.Telegraph;
 	AttackEnd = AttackStrikeAt + 0.5;
 	NextReady.Add((uint8)A.Type, Time + A.Cooldown);
+	if (A.MoveClass)
+	{
+		O->CancelAttack();
+		AbortMove();
+		FActorSpawnParameters Params;
+		Params.Owner = O;
+		Params.ObjectFlags |= RF_Transient;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Move = GetWorld()->SpawnActor<AAegisBossMove>(A.MoveClass, O->GetActorLocation(), FRotator::ZeroRotator, Params);
+		if (Move.IsValid()) { Move->Init(this, A); }
+		AttackStrikeAt = 0.0; AttackEnd = Time + 0.1;
+		++Done.FindOrAdd((uint8)A.Type);
+		++AttacksDone;
+		return;
+	}
 	if (A.Type == EAegisBossAttackType::Hook)
 	{
 		// The enemy's own chain does the wind-up, pull and elbow (DA_Enemy chain values).
@@ -241,6 +348,10 @@ void UAegisBossComponent::BeginAttack(const FAegisBossAttack& A)
 	else
 	{
 		PlayBossMontage(O, A.WindupMontage, A.Telegraph);
+		if (!A.WindupMontage && !A.BodyMove.IsNone())
+		{
+			if (UAegisLocomotionAnim* An = Cast<UAegisLocomotionAnim>(O->GetMesh()->GetAnimInstance())) { An->PlayMove(A.BodyMove, A.Telegraph * 1.6f); }   // keyed so that the blow falls at 1.0 of 1.6
+		}
 	}
 	if (A.Type == EAegisBossAttackType::MortarRain || A.Type == EAegisBossAttackType::FuelThrow)
 	{
@@ -323,6 +434,11 @@ void UAegisBossComponent::UpdateAttacks()
 	AActor* P = GetPlayer();
 	const FAegisBossPhase* Ph = CurrentPhase();
 	if (!O || !P || !Ph || O->IsDead() || O->IsBuried() || IsInTransition()) { return; }
+	if (UAegisPlayerFreezeComponent::HoldsFire(GetWorld()) && !bChargeActive)   // GDD 21.8: nobody attacks a frozen player
+	{
+		ShotsLeft = 0;
+		if (!GetMove()) { bAttacking = false; NextAttack = FMath::Max(NextAttack, Time + 0.6); return; }
+	}
 
 	// Hook: when the chain is over the back tank is open.
 	// (also after the boss's own chain AI throws: the hook is the opening either way)
@@ -343,6 +459,7 @@ void UAegisBossComponent::UpdateAttacks()
 	{
 		--ShotsLeft;
 		NextShot = Time + 0.16;
+		if (UAegisLocomotionAnim* An = Cast<UAegisLocomotionAnim>(O->GetMesh()->GetAnimInstance())) { An->AddKick(1.3f); }
 		const FVector From = O->GetMuzzleLocationPublic();
 		const float D = FVector::Dist(From, P->GetActorLocation());
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(BossShot), false, O);
@@ -380,6 +497,7 @@ void UAegisBossComponent::UpdateAttacks()
 
 	if (bAttacking)
 	{
+		if (GetMove()) { return; }          // the signature attack says when it is over
 		if (Time >= AttackStrikeAt && AttackStrikeAt > 0.0)
 		{
 			AttackStrikeAt = 0.0;
@@ -392,8 +510,19 @@ void UAegisBossComponent::UpdateAttacks()
 	if (!bEngaged || Time < NextAttack || IsStalled() || O->IsStaggered() || O->IsAttacking() || O->IsChaining()) { return; }
 	TArray<const FAegisBossAttack*> Ready;
 	const double Dist = FVector::Dist2D(O->GetActorLocation(), P->GetActorLocation());
-	for (const FAegisBossAttack& A : Ph->Attacks)
+	TArray<const FAegisBossAttack*, TInlineAllocator<12>> All;
+	for (const FAegisBossAttack& A : Ph->Attacks) { All.Add(&A); }
+	if (bInherited && Twin.IsValid())
 	{
+		// GDD 21.8: the survivor fights with both weapons. What needs two of them is gone.
+		const UAegisBossComponent* TB = Twin->FindComponentByClass<UAegisBossComponent>();
+		if (TB && TB->Data && TB->Data->Phases.Num()) { for (const FAegisBossAttack& A : TB->Data->Phases[FMath::Clamp(Phase, 0, TB->Data->Phases.Num() - 1)].Attacks) { All.Add(&A); } }
+	}
+	for (const FAegisBossAttack* Each : All)
+	{
+		const FAegisBossAttack& A = *Each;
+		if (A.Type == EAegisBossAttackType::TwinChain && (!Twin.IsValid() || Twin->IsDead())) { continue; }
+		if (A.MoveClass && A.Range > 0.f && Dist > A.Range) { continue; }
 		if (const double* R = NextReady.Find((uint8)A.Type)) { if (Time < *R) { continue; } }
 		if (A.Type == EAegisBossAttackType::SummonAdds && CountAddsAlive() >= Data->MaxAdds) { continue; }
 		if (A.Type == EAegisBossAttackType::ShotgunBurst && Dist > A.Range) { continue; }
@@ -407,13 +536,17 @@ void UAegisBossComponent::UpdateAttacks()
 
 bool UAegisBossComponent::ForceAttack(EAegisBossAttackType Type)
 {
-	const FAegisBossPhase* Ph = CurrentPhase();
-	if (!Ph) { return false; }
-	for (const FAegisBossAttack& A : Ph->Attacks)
+	auto Try = [&](const FAegisBossPhase* Ph)
 	{
-		if (A.Type == Type) { NextReady.Remove((uint8)Type); bAttacking = false; ShotsLeft = 0; BeginAttack(A); return true; }
-	}
-	return false;
+		for (int32 i = 0; Ph && i < Ph->Attacks.Num(); ++i)
+		{
+			if (Ph->Attacks[i].Type == Type) { NextReady.Remove((uint8)Type); bAttacking = false; ShotsLeft = 0; AbortMove(); if (Owner()) { Owner()->CancelAttack(); Owner()->ClearChainCooldown(); } BeginAttack(Ph->Attacks[i]); return true; }
+		}
+		return false;
+	};
+	if (Try(CurrentPhase())) { return true; }
+	const UAegisBossComponent* TB = bInherited && Twin.IsValid() ? Twin->FindComponentByClass<UAegisBossComponent>() : nullptr;
+	return TB && TB->Data && TB->Data->Phases.Num() && Try(&TB->Data->Phases[FMath::Clamp(Phase, 0, TB->Data->Phases.Num() - 1)]);
 }
 
 // ---------------------------------------------------------------- speed, twin, end
@@ -424,7 +557,7 @@ void UAegisBossComponent::UpdateRun()
 	if (!O || O->IsDead() || !bEngaged || bChargeActive) { return; }
 	UCharacterMovementComponent* M = O->GetCharacterMovement();
 	const bool bDazed = IsWeakWindowOpen() && Current.Type == EAegisBossAttackType::Charge && bAttacking;
-	M->MaxWalkSpeed = bDazed || IsStalled() || IsInTransition() ? 0.f : BaseRunSpeed * GetSpeedMultiplier();
+	M->MaxWalkSpeed = bDazed || IsStalled() || IsInTransition() || (GetMove() && Move->HoldsBoss()) || O->IsChaining() || (bAttacking && !Current.BodyMove.IsNone()) ? 0.f : BaseRunSpeed * GetSpeedMultiplier();
 }
 
 void UAegisBossComponent::UpdateTwin()
@@ -444,6 +577,7 @@ void UAegisBossComponent::UpdateTwin()
 		{
 			TwinDeadSince = Time;
 			bEnraged = true;                         // the survivor is furious: speed +40 %
+			if (Data->TakeOver.MoveClass && !bInherited) { bAttacking = false; ShotsLeft = 0; BeginAttack(Data->TakeOver); }
 			if (Data->TwinReviveWindow > 0.f) { T->SetRevivePending(true, Data->TwinReviveWindow + 2.f); }
 		}
 		if (Data->TwinReviveWindow > 0.f && !T->WasRevived() && Time - TwinDeadSince >= Data->TwinReviveWindow)
@@ -495,6 +629,7 @@ bool UAegisBossComponent::BeginDying(AActor* Killer)
 	DyingKiller = Killer;
 	bAttacking = false;
 	bChargeActive = false;
+	AbortMove();
 	O->SetCinematicHold(true);
 	return true;
 }
@@ -569,6 +704,9 @@ void UAegisBossComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Time += DeltaTime;
 	AAegisEnemyBase* O = Owner();
 	if (!O || !Data) { return; }
+	UpdateBody();
+	if (!HandWeapon && Data->HandWeapon && !O->IsDead() && O->GetMesh() && O->GetMesh()->GetSkeletalMeshAsset()) { HandWeapon = Carry(Data, Data->HandBone); }
+	if (O->IsDead()) { AbortMove(); }
 	if (bDying && !O->IsDead()) { UpdateDying(); return; }
 	if (!bEngaged && !O->IsDead() && Data->EngageRadius > 0.f)
 	{

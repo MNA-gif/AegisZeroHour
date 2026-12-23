@@ -441,6 +441,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain")
 	FName ChainSocket;
 
+	/** Real chain links instead of the glowing line (GDD 21.8). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain") TObjectPtr<UStaticMesh> ChainLinkMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain", meta = (Units = "cm")) float ChainLinkLength = 11.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain", meta = (ClampMin = "0.1")) float ChainLinkScale = 1.f;
+	/** Hangs at the end of the links; lies along +x from its eye. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain") TObjectPtr<UStaticMesh> ChainHookMesh;
+
 	/** Chain line look (same material parameters as the aim laser: Color, Glow). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Chain")
 	TObjectPtr<UMaterialInterface> ChainMaterial;
@@ -522,6 +529,10 @@ public:
 	/** ABP_<Enemy>: locomotion only (reads the pawn velocity). Actions below play as montages on top. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	TSubclassOf<class UAnimInstance> AnimClass;
+
+	/** Set = the body runs on UAegisLocomotionAnim with these clips and moves instead of AnimClass (bosses, GDD 21.8). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aegis|Model")
+	TObjectPtr<class UAegisLocomotionSet> Locomotion;
 
 	/** GDD §5.1: played over AttackTelegraphTime (the rate is fitted). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")

@@ -13,6 +13,8 @@ class AAegisEnemyBase;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisBossPhaseSignature, int32, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisBossEventSignature);
 
+enum class EAegisChainPhase : uint8;
+
 UCLASS(ClassGroup = "Aegis", meta = (BlueprintSpawnableComponent))
 class AEGISGAMEPLAY_API UAegisBossComponent : public UActorComponent
 {
@@ -46,6 +48,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsAttackAnimating() const { return bAttacking && Current.Type != EAegisBossAttackType::Hook; }
 	/** Seconds until the running attack strikes, -1 when none is winding up (attack glint). */
 	float GetWindupLeft() const { return bAttacking && AttackStrikeAt > Time ? static_cast<float>(AttackStrikeAt - Time) : -1.f; }
+	/** The signature attack that is running (null = none). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class AAegisBossMove* GetMove() const;
+	/** The last signature attack, also after the boss is done with it (tests). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class AAegisBossMove* GetLastMove() const;
+	/** Open for WeakMultiplier for this long. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Boss") void OpenWeakWindow(float Seconds) { WeakEnd = FMath::Max(WeakEnd, Time + Seconds); }
+	/** The survivor of the twins took over the attacks of the fallen one (GDD 21.8). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool HasInherited() const { return bInherited; }
+	void Inherit();
+	/** Where the bullets of his gun leave (false: he has none). */
+	bool GetGunMuzzle(FVector& Out) const;
+	/** The weapon in his hand (HandWeapon of the data). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") class UStaticMeshComponent* GetHandWeapon() const { return HandWeapon; }
 	/** Damage multiplier the boss takes right now: 0 in a phase transition, WeakMultiplier in a weak window. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetDamageGate() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetNameCardAlpha() const;
@@ -137,6 +152,15 @@ private:
 	bool bPrevChaining = false;
 	bool bEndHandled = false;
 	FAegisBossAttack Current;
+	TWeakObjectPtr<class AAegisBossMove> Move;
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> HandWeapon;
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> SecondWeapon;
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> GunMesh;
+	EAegisChainPhase ShownChain = EAegisChainPhase(0);
+	class UStaticMeshComponent* Carry(const UAegisBossData* From, FName Bone);
+	bool bInherited = false;
+	void AbortMove();
+	void UpdateBody();
 	FVector ChargeDir = FVector::ForwardVector;
 	float BaseRunSpeed = 0.f;
 };

@@ -66,8 +66,8 @@ def scenario(c):
     yield from wait(c, 0.5)
 
     # ---- the GDD §8 table: health per boss ----
-    want = {"Malik": 2500, "Frost": 4000, "Haddad": 5500, "Kastor": 3000, "Polluks": 3000, "Vural": 6000, "Sterling": 12000}
-    phases = {"Malik": 2, "Frost": 3, "Haddad": 3, "Kastor": 3, "Polluks": 3, "Vural": 3, "Sterling": 3}
+    want = {"Malik": 5200, "Frost": 6800, "Haddad": 5500, "Kastor": 3600, "Polluks": 3400, "Vural": 9000, "Sterling": 7600}
+    phases = {"Malik": 2, "Frost": 3, "Haddad": 3, "Kastor": 3, "Polluks": 3, "Vural": 3, "Sterling": 2}
     bad = []
     for k, hp in want.items():
         d = unreal.get_default_object(bp(k)).get_editor_property("enemy_data")
@@ -75,7 +75,7 @@ def scenario(c):
         v = d.get_editor_property("vitals").get_editor_property("max_health")
         if b is None or abs(v - hp) > 0.1 or len(b.get_editor_property("phases")) != phases[k]:
             bad.append("%s hp %s boss %s" % (k, v, b))
-    check("7 boss assets: health and phase count follow GDD section 8", not bad, "; ".join(bad))
+    check("7 boss assets: health and phase count follow GDD section 21.8", not bad, "; ".join(bad))
 
     # ---- Malik: phases, adds, hook, gate ----
     c.console("aegis.AI.Freeze 0")
@@ -99,22 +99,29 @@ def scenario(c):
     yield
     check("No damage during the phase transition", abs(m.get_health() - h) < 0.01, "lost %.1f" % (h - m.get_health()))
     yield from wait(c, 1.6)
+    # his port: the container, then the barrel on the chain
     c.pawn.set_actor_location(V(-2200, 2500, 100), False, True)
-    m.set_actor_location(V(-1500, 2500, 120), False, True)
-    bs.force_attack(unreal.AegisBossAttackType.FUEL_THROW)
-    ok_fuel = False
-    for _ in range(12):
-        yield from wait(c, 0.2)
-        if len(list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisMortarShell))) > 0: ok_fuel = True; break
-    check("Phase 2 fuel throw marks a burning circle", ok_fuel and bs.get_attack_count(unreal.AegisBossAttackType.FUEL_THROW) == 1, "")
-    fuel = list(unreal.GameplayStatics.get_all_actors_of_class(c.world, unreal.AegisMortarShell))
-    check("The fuel circle is a glowing ring projected on the ground (DA_TelegraphFX decal)", any(s_.is_warning_visible() for s_ in fuel), "shells %d" % len(fuel))
-    yield from wait(c, 2.0)
-    burnt = [s_ for s_ in fuel if s_ is not None and s_.has_exploded()]
-    check("After the blast the fuel keeps burning on the ground", any(s_.get_fire_count() > 0 for s_ in burnt) and not any(s_.is_warning_visible() for s_ in burnt), "exploded %d fires %s" % (len(burnt), [s_.get_fire_count() for s_ in burnt]))
-    for _ in range(40):
-        if m.can_start_chain(): break
+    m.set_actor_location(V(-1100, 2500, 120), False, True)
+    bs.force_attack(unreal.AegisBossAttackType.CONTAINER_DROP)
+    yield from wait(c, 0.3)
+    mv = bs.get_move()
+    for _ in range(50):
         yield from wait(c, 0.1)
+        if mv.get_landed() > 0: break
+    check("Containers come down from the crane and hit the marked place", mv.get_landed() > 0 and mv.get_hits() > 0, "landed %d hits %d" % (mv.get_landed(), mv.get_hits()))
+    yield from wait(c, 2.0)
+    bs.force_attack(unreal.AegisBossAttackType.CHAIN_BARREL)
+    yield from wait(c, 0.4)
+    mv = bs.get_move()
+    held = mv is not None and mv.get_barrel() is not None
+    burn = False
+    for _ in range(45):
+        yield from wait(c, 0.1)
+        if mv and mv.is_burning(): burn = True; break
+    check("Fuel barrel on the chain: swung, thrown, the ground burns", held and burn, "barrel %s burning %s" % (held, burn))
+    yield from wait(c, 1.0)
+    c.pawn.set_actor_location(V(-2200, 2500, 100), False, True)
+    m.set_actor_location(V(-1400, 2500, 120), False, True)
     bs.force_attack(unreal.AegisBossAttackType.HOOK)
     opened = False
     tl = []
@@ -146,6 +153,40 @@ def scenario(c):
     c.hurt_to(f, 0.65)
     yield from wait(c, 1.8)
     check("Frost reaches phase 2 at 70 %", fb.get_phase_index() == 1, "phase %d" % fb.get_phase_index())
+    # ---- the wave freezes: only the cold hurts, nobody fires, three blows break it ----
+    c.console("aegis.God 0")
+    c.pawn.set_actor_location(V(-2200, 2500, 100), False, True)
+    f.set_actor_location(V(-1100, 2500, 120), False, True)
+    ice = unreal.AegisPlayerFreezeComponent.find(c.pawn)
+    fb.force_attack(unreal.AegisBossAttackType.FREEZE_WAVE)
+    for _ in range(50):
+        yield from wait(c, 0.05)
+        ice = ice or unreal.AegisPlayerFreezeComponent.find(c.pawn)
+        if ice and ice.is_frozen(): break
+    check("The wave freezes the player", bool(ice and ice.is_frozen()), "")
+    vit = lambda: c.pawn.get_health() + c.pawn.get_armor()
+    h0 = vit()
+    unreal.AegisDamageLibrary.apply_damage(f, c.pawn, 30.0, unreal.GameplayTag(), None)
+    yield
+    h1 = vit()
+    check("Frozen: shots and blows do nothing", h0 - h1 < 6.0, "lost %.1f" % (h0 - h1))
+    yield from wait(c, 1.2)
+    h2 = vit()
+    check("Frozen: the cold hurts slowly", 1.0 < h1 - h2 < 25.0, "lost %.1f in 1.2 s" % (h1 - h2))
+    check("Frozen: Frost holds his attacks", fb.get_move() is None or not fb.get_move().is_busy() or fb.get_move().get_name().find("Wave") >= 0, str(fb.get_move()))
+    n = 0
+    while ice.is_frozen() and n < 6:
+        if ice.strike(): n += 1
+        yield from wait(c, 0.4)
+    check("Three blows of F break the ice", n == 3 and not ice.is_frozen(), "blows %d frozen %s" % (n, ice.is_frozen()))
+    c.console("aegis.God 1")
+    fb.force_attack(unreal.AegisBossAttackType.ICE_SPIKES)
+    mv = fb.get_move()
+    hit = 0
+    for _ in range(50):
+        yield from wait(c, 0.1)
+        hit = max(hit, mv.get_hits() if mv else 0)
+    check("Ice spikes run along the floor", mv is not None and fb.get_attack_count(unreal.AegisBossAttackType.ICE_SPIKES) >= 1, "hits %d" % hit)
     f.set_actor_location(V(-1100, 2500, 120), False, True)
     c.pawn.set_actor_location(V(-2500, 2500, 100), False, True)
     fb.force_attack(unreal.AegisBossAttackType.CHARGE)
@@ -188,20 +229,24 @@ def scenario(c):
     kb.link_twin(p); pb.link_twin(k)
     k.alert(c.pawn); p.alert(c.pawn)
     yield from wait(c, 0.8)
+    kb.force_attack(unreal.AegisBossAttackType.TWIN_CHAIN)
+    live = False
+    for _ in range(40):
+        yield from wait(c, 0.1)
+        mv = kb.get_move()
+        if mv and mv.is_live(): live = True; break
+    check("The bond: live chain between the twins", live, "")
     unreal.AegisDamageLibrary.apply_damage(c.pawn, k, 100000.0, unreal.GameplayTag(), None)
     yield from wait(c, 0.4)
-    check("Twin bond: the survivor is enraged and a 10 s clock runs", k.is_dead() and pb.is_enraged() and 8.0 < pb.get_revive_countdown() <= 10.0 or (k.is_dead() and kb.get_revive_countdown() > 8.0),
-          "dead %s enraged %s cd %.1f/%.1f" % (k.is_dead(), pb.is_enraged(), pb.get_revive_countdown(), kb.get_revive_countdown()))
-    check("The pair is not defeated while one can rise", not kb.is_defeated() and not pb.is_defeated(), "")
-    yield from wait(c, 10.5)
-    check("Ten seconds later the dead twin rises with half health", (not k.is_dead()) and k.was_revived() and 0.4 < k.get_health() / k.get_max_health() < 0.6,
-          "dead %s hp %.0f/%.0f" % (k.is_dead(), k.get_health(), k.get_max_health()))
-    yield from wait(c, 1.6)
-    unreal.AegisDamageLibrary.apply_damage(c.pawn, k, 100000.0, unreal.GameplayTag(), None)
-    yield from wait(c, 0.3)
+    check("Twin bond: the survivor is enraged, nobody rises", k.is_dead() and pb.is_enraged() and kb.get_revive_countdown() <= 0.0, "dead %s enraged %s cd %.1f" % (k.is_dead(), pb.is_enraged(), kb.get_revive_countdown()))
+    check("The pair is not defeated while one stands", not kb.is_defeated() and not pb.is_defeated(), "")
+    yield from wait(c, 5.0)
+    check("The survivor takes the weapon of the fallen twin", pb.has_inherited() and k.is_dead(), "inherited %s" % pb.has_inherited())
+    check("... and fights with the other one's attacks too", pb.force_attack(unreal.AegisBossAttackType.GROUND_SLAM), "")
+    yield from wait(c, 1.5)
     unreal.AegisDamageLibrary.apply_damage(c.pawn, p, 100000.0, unreal.GameplayTag(), None)
     yield from wait(c, 0.8)
-    check("Both dead inside the window: the encounter ends", k.is_dead() and p.is_dead() and (kb.is_defeated() or pb.is_defeated()), "k dead %s p dead %s kb %s pb %s phpl %.2f" % (k.is_dead(), p.is_dead(), kb.is_defeated(), pb.is_defeated(), p.get_health()))
+    check("Both dead: the encounter ends", k.is_dead() and p.is_dead() and (kb.is_defeated() or pb.is_defeated()), "k %s p %s kb %s pb %s" % (k.is_dead(), p.is_dead(), kb.is_defeated(), pb.is_defeated()))
     c.park(k); c.park(p)
     yield
 
@@ -212,6 +257,28 @@ def scenario(c):
     v.alert(c.pawn)
     yield from wait(c, 0.8)
     was = c.pawn.is_in_overdrive()
+    vb = v.get_boss()
+    vb.force_attack(unreal.AegisBossAttackType.BACKSTAB)
+    gone = False
+    for _ in range(30):
+        yield from wait(c, 0.05)
+        to = v.get_actor_location() - c.pawn.get_actor_location()
+        gone = gone or (to.length() < 420.0 and to.normal().dot(c.pawn.get_actor_forward_vector()) < -0.3)
+    check("The Wolf vanishes and comes out behind the player", gone, "behind %s dist %.0f" % (gone, v.get_distance_to(c.pawn)))
+    yield from wait(c, 1.6)
+    c.hurt_to(v, 0.6)
+    yield from wait(c, 2.2)
+    vb.force_attack(unreal.AegisBossAttackType.WOLF_SMOKE)
+    left = 0
+    for _ in range(40):
+        yield from wait(c, 0.1)
+        mv = vb.get_move()
+        left = max(left, mv.get_images_left() if mv and hasattr(mv, "get_images_left") else 0)
+        if left: break
+    check("Smoke: false images of him stand around the player", left >= 2, "images %d" % left)
+    unreal.AegisDamageLibrary.apply_damage(c.pawn, v, 700.0, unreal.GameplayTag(), None)
+    yield from wait(c, 0.4)
+    check("Hitting the real one ends the trick and opens him", mv.was_found() and vb.is_weak_window_open(), "found %s weak %s" % (mv.was_found(), vb.is_weak_window_open()))
     unreal.AegisDamageLibrary.apply_damage(c.pawn, v, 100000.0, unreal.GameplayTag(), None)
     yield from wait(c, 0.8)
     check("Vural falls: Overdrive ends", was and v.is_dead() and not c.pawn.is_in_overdrive(), "was %s now %s" % (was, c.pawn.is_in_overdrive()))
@@ -222,12 +289,9 @@ def scenario(c):
     s.alert(c.pawn)
     yield from wait(c, 0.8)
     sb = s.get_boss()
-    c.hurt_to(s, 0.6)
+    c.hurt_to(s, 0.45)
     yield from wait(c, 1.8)
-    p2 = sb.get_phase_index()
-    c.hurt_to(s, 0.3)
-    yield from wait(c, 1.8)
-    check("Sterling: phases at 66 % and 33 %", p2 == 1 and sb.get_phase_index() == 2, "p2 %d p3 %d" % (p2, sb.get_phase_index()))
+    check("Sterling: phase 2 at 50 %", sb.get_phase_index() == 1, "phase %d" % sb.get_phase_index())
     check("Glory kill and takedown are off for bosses", (not s.is_glory_killable()) and (not s.can_be_taken_down()), "")
     c.park(s)
     c.console("aegis.AI.Freeze 1")

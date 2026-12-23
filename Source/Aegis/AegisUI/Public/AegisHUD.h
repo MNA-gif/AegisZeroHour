@@ -151,6 +151,8 @@ protected:
 	/** For tests: 0 nothing, 1 over the enemy, 2 arrow at the edge. */
 	UPROPERTY(BlueprintReadOnly, Category = "Aegis|HUD", meta = (AllowPrivateAccess = "true")) int32 LastCompanionMark = 0;
 	void DrawPrompts(const AAegisPlayerCharacter* Player);
+	/** GDD 21.8: frozen by Frost - the key and the blows left. True while the ice holds. */
+	bool DrawFrozen(const AAegisPlayerCharacter* Player);
 	/** A thick arc around Centre; angles in degrees, 0 = straight down, positive = to the player's right. */
 	void DrawArc(const FVector2D& Centre, float Radius, float FromDeg, float ToDeg, float Thickness, const FLinearColor& Color, int32 Segments);
 	FString PickupMessageText(const FAegisHUDPickupMessage& Message) const;

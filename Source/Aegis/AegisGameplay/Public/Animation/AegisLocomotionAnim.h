@@ -54,7 +54,7 @@ private:
 	TArray<FTransform> Local;                    // working pose, compact indices
 	TArray<int32> Parent;
 	int32 Idx[BoneCount];
-	TArray<int32> FingersL;
+	TArray<int32> FingersL, FingersR;
 	/** Feet of the reference pose (component space) and the toe joints: a standing foot lies flat like there. */
 	FTransform RefFoot[2];
 	FVector RefToe[2] = { FVector::ZeroVector, FVector::ZeroVector };

@@ -1,6 +1,7 @@
 // GDD §4.4 Damage model, GDD §5.1 Support bond damage resistance
 
 #include "GAS/AegisDamageLibrary.h"
+#include "Combat/AegisPlayerFreezeComponent.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "GAS/AegisDamageEffect.h"
 #include "AegisGameplay.h"
@@ -18,6 +19,7 @@ bool UAegisDamageLibrary::ApplyDamage(AActor* Instigator, AActor* Target, float 
 	{
 		return false;
 	}
+	if (UAegisPlayerFreezeComponent::BlocksDamage(Target)) { return false; }   // GDD 21.8: in the ice only the cold hurts
 
 	if (!DamageEffect)
 	{

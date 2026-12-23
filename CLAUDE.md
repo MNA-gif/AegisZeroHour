@@ -797,3 +797,7 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - After `rebuild_ch3_zone.py` the nav bounds (zone W0) are not rebuilt: move them by hand when the zone changed its outline, or `place_map_edges.py` walls off the new room.
 - A material on an instanced mesh needs `used_with_instanced_static_meshes`, or it is drawn as the grey grid in play.
 - "Can the player see it": trace from eye height in play with the boss included; a free editor camera a few metres higher hides the problem (core behind the head, 23.12.2026).
+- **Never run a data or asset script while PIE runs:** the save opens an invisible overwrite dialog and an off-screen editor hangs for good. Stop PIE in one call, run the script in the next.
+- **Hand bones of the Tripo bodies:** fingers point along -Y, the palm looks along -Z, the thumb is -X on hand_r and +X on hand_l. A held tool leaves the fist on the thumb's side.
+- A boss with `UAegisLocomotionAnim` must not play the old `_Tripo` telegraph / strike montages on top (the feet leave the floor): give him the body move instead (`Melee`, `Hook`, ... in `boss_body_moves.py`).
+- `Aegis.God 1` makes the player invulnerable for the chain and the ice too: a hook that "flies through" the player in a test is this.

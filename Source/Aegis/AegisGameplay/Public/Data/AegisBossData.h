@@ -24,6 +24,16 @@ enum class EAegisBossAttackType : uint8
 	SummonAdds,     // reinforcements (capped)
 	Teleport,       // blink next to the player (twin swap, Seraphim)
 	FuelThrow,      // one big burning circle on the player (Malik phase 2)
+	TwinTake,       // the survivor of the twins pulls the fallen one's weapon to himself (starts by itself)
+	// GDD 21.8 signatures: what they do is in MoveClass
+	ContainerDrop,  // Malik: the crane over the pier drops a container
+	ChainBarrel,    // Malik: a fuel barrel on the chain, thrown, the floor burns
+	FreezeWave,     // Frost: a wall of cold; who is caught stands in the ice
+	IceSpikes,      // Frost: spikes out of the floor
+	TwinChain,      // Kastor and Polluks: the lightning between them sweeps the room
+	WolfSmoke,      // Vural: smoke and false images
+	WolfDive,       // Vural: out of sight, then down on the mark
+	Backstab,       // Vural: behind the player's back
 };
 
 USTRUCT(BlueprintType)
@@ -51,6 +61,11 @@ struct AEGISGAMEPLAY_API FAegisBossAttack
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UAnimMontage> WindupMontage;
 	/** Played when the attack goes off (shotgun kick, throw release). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UAnimMontage> StrikeMontage;
+	/** A signature attack (GDD 21.8): this actor runs it, with its looks and numbers from MoveData. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSubclassOf<class AAegisBossMove> MoveClass;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<UDataAsset> MoveData;
+	/** Body move for the wind-up (UAegisLocomotionSet::Moves), stretched to the Telegraph; used when WindupMontage is empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName BodyMove;
 };
 
 USTRUCT(BlueprintType)
@@ -167,6 +182,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") float IntroImpactRadius = 450.f;
 
 	// ----- Twins (Kastor and Polluks, GDD §6 Ch4) -----
+	/** The gun he holds with both hands (grips of the first-person data) and shoots with; needs Locomotion in the enemy data. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<class UAegisWeaponData> Gun;
+	/** What he carries: on this hand, all the time (GDD 21.8: the arc hammer, the arc cannon, the wolf's knife). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") TObjectPtr<class UStaticMesh> HandWeapon;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") FName HandBone = TEXT("hand_r");
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Look") FTransform HandOffset;
+	/** Plays when his twin has fallen (Type TwinTake). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") FAegisBossAttack TakeOver;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") bool bTwin = false;
 	/** The first twin comes back with this much health if the other lives past the window. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Twin") float TwinReviveWindow = 10.f;

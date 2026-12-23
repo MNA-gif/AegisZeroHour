@@ -57,6 +57,15 @@ struct FAegisBodyKey
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector Palm = FVector(0.f, 1.f, 0.f);
 	/** 0 open hand, 1 as in the clip, 1.6 fist. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") float Curl = 1.f;
+	/** The right hand, for bodies without a carried weapon (bosses, GDD 21.8). Weapon = stays as in the clip. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") EAegisBodySpace RightSpace = EAegisBodySpace::Weapon;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector RightHand = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector RightFingers = FVector(1.f, 0.f, 0.f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector RightPalm = FVector(0.f, -1.f, 0.f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") float RightCurl = 1.f;
+	/** The feet, moved from where the clip has them (a lunge, a wide stance). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector LeftFoot = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector RightFoot = FVector::ZeroVector;
 	/** The weapon: offset and turn on top of how it is carried. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FVector Gun = FVector::ZeroVector;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Key") FRotator GunTurn = FRotator::ZeroRotator;

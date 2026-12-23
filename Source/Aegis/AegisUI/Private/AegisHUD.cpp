@@ -1,6 +1,7 @@
 // GDD §12 HUD, GDD §4.3 Armor feedback (helmet frame, PLATE LOST) · AAegisHUD, GDD §4.9 detection arcs, GDD §4.1 / §4.9 F / E prompts
 
 #include "AegisHUD.h"
+#include "Combat/AegisPlayerFreezeComponent.h"
 #include "Story/AegisHelipadScene.h"
 #include "Story/AegisBoatScene.h"
 #include "Data/AegisSaveSubsystem.h"
@@ -453,6 +454,7 @@ void AAegisHUD::DrawHUD()
 	DrawObjectiveMarkers();
 	DrawRoleIcons();
 	DrawGloryIcons(Player);
+	if (DrawFrozen(Player)) { LastAmmoText.Reset(); return; }   // inside the ice: nothing to aim, one thing to do
 	DrawPrompts(Player);
 	DrawUpgradeBanner(Player);
 
@@ -822,6 +824,56 @@ void AAegisHUD::DrawPrompts(const AAegisPlayerCharacter* Player)
 	{
 		DrawArc(Centre, D.HoldArcRadius * S, 180.f - 360.f * LastHoldFill, 180.f, D.HoldArcThickness * S, D.TextColor, 32);
 	}
+}
+
+bool AAegisHUD::DrawFrozen(const AAegisPlayerCharacter* Player)
+{
+	const UAegisPlayerFreezeComponent* Ice = UAegisPlayerFreezeComponent::Find(Player);
+	if (!Ice || !Ice->IsFrozen()) { return false; }
+	const float S = Canvas->ClipY / 1080.f, T = GetWorld()->GetRealTimeSeconds(), Hit = Ice->GetBlowPulse(), In = FMath::Clamp(Ice->GetIce() * 1.4f - 0.2f, 0.f, 1.f);
+	if (In <= 0.f) { return true; }
+	auto Tri = [this](const FVector2D& A, const FVector2D& B, const FVector2D& C, const FLinearColor& Col)
+	{
+		FCanvasTriangleItem Item(A, B, C, GWhiteTexture);
+		Item.SetColor(Col);
+		Item.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Item);
+	};
+	const FVector2D Kick(FMath::Sin(T * 91.f) * 13.f * Hit * S, FMath::Cos(T * 77.f) * 9.f * Hit * S);
+	const FVector2D At = FVector2D(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.68f) + Kick;
+	const float Beat = FMath::Pow(0.5f + 0.5f * FMath::Cos(T * 9.f), 3.f), R = (46.f + 5.f * Beat - 9.f * Hit) * S;
+	const FLinearColor Frost(0.72f, 0.92f, 1.f, In), Deep(0.01f, 0.05f, 0.09f, 0.72f * In), White(1.f, 1.f, 1.f, In);
+	// The key in a six-sided plate of ice.
+	auto Hex = [&](float Rad, const FLinearColor& Col) { for (int32 i = 0; i < 6; ++i) { const float A = i * PI / 3.f, B = A + PI / 3.f; Tri(At, At + Rad * FVector2D(FMath::Cos(B), FMath::Sin(B)), At + Rad * FVector2D(FMath::Cos(A), FMath::Sin(A)), Col); } };
+	Hex(R * 1.12f, FLinearColor(Frost.R, Frost.G, Frost.B, (0.55f + 0.45f * Beat) * In));
+	Hex(R, Deep);
+	// Blows left: long splinters on both sides and below; a struck one is a dark gap with a crack through it.
+	const int32 N = Ice->GetBlowsNeeded(), Done = Ice->GetBlows();
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float X = (i - (N - 1) * 0.5f) * 74.f * S, W = 31.f * S, H = 21.f * S;
+		const FVector2D C = At + FVector2D(X, R * 1.12f + 34.f * S + (i < Done ? 5.f * S : 0.f));
+		const FVector2D L = C - FVector2D(W, 0), Rt = C + FVector2D(W, 0), U = C + FVector2D(-W * 0.35f, -H), D = C + FVector2D(W * 0.35f, H);
+		const FLinearColor Col = i < Done ? FLinearColor(0.02f, 0.06f, 0.1f, 0.45f * In) : Frost;
+		Tri(L, U, Rt, Col); Tri(L, Rt, D, FLinearColor(Col.R * 0.72f, Col.G * 0.8f, Col.B * 0.9f, Col.A));
+		if (i < Done) { DrawLine(U.X, U.Y, D.X, D.Y, FLinearColor(0.6f, 0.85f, 1.f, 0.7f * In), 1.6f * S); }
+	}
+	if (HUDData->CardFont)
+	{
+		auto Text = [&](const FString& Str, float Size, const FVector2D& P, const FLinearColor& Col)
+		{
+			FCanvasTextItem Item(P, FText::FromString(Str), FSlateFontInfo(HUDData->CardFont, FMath::Max(7, FMath::RoundToInt(Size * S)), TEXT("Bold")), Col);
+			Item.BlendMode = SE_BLEND_Translucent;
+			Item.bCentreX = Item.bCentreY = true;
+			Item.EnableShadow(FLinearColor(0.f, 0.03f, 0.06f, 0.8f * In));
+			Canvas->DrawItem(Item);
+		};
+		const FString Key = Player->GetExecuteKeyName();
+		Text(Key, Key.Len() > 1 ? 22.f : 38.f, At, White);
+		LastPromptText = TEXT("BREAK THE ICE");
+		Text(LastPromptText, 19.f, At - FVector2D(0, R * 1.12f + 26.f * S), Frost);
+	}
+	return true;
 }
 
 void AAegisHUD::DrawExecutionMarker(const FVector2D& At, float Lock, float Time, const FLinearColor& Tint, const FString& Key)

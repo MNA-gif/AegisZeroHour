@@ -29,15 +29,17 @@ namespace
 	FQuat YawQ(float Degrees) { return FQuat(FVector::UpVector, FMath::DegreesToRadians(Degrees)); }
 
 	/** A key as plain numbers, for a smooth curve through all keys. */
-	constexpr int32 KeyN = 23;
+	constexpr int32 KeyN = 39;
 	using FKeyValues = TStaticArray<float, KeyN>;
-	FKeyValues Flat(const FAegisBodyKey& K, const FVector& HandAt, const FVector& Shoulder)
+	FKeyValues Flat(const FAegisBodyKey& K, const FVector& HandAt, const FVector& Shoulder, const FVector& RightAt, const FVector& RightShoulder)
 	{
 		FKeyValues V;
 		const FVector Fingers = K.Fingers.IsNearlyZero() ? (HandAt - Shoulder).GetSafeNormal() : K.Fingers;
+		const FVector RF = K.RightFingers.IsNearlyZero() ? (RightAt - RightShoulder).GetSafeNormal() : K.RightFingers;
 		const float A[KeyN] = { (float)HandAt.X, (float)HandAt.Y, (float)HandAt.Z, (float)Fingers.X, (float)Fingers.Y, (float)Fingers.Z, (float)K.Palm.X, (float)K.Palm.Y, (float)K.Palm.Z,
 			K.Curl, (float)K.Gun.X, (float)K.Gun.Y, (float)K.Gun.Z, (float)K.GunTurn.Pitch, (float)K.GunTurn.Yaw, (float)K.GunTurn.Roll, K.Kneel, K.Drop, (float)K.Torso.X, (float)K.Torso.Y, (float)K.Torso.Z,
-			(float)K.Head.X, (float)K.Head.Y };
+			(float)K.Head.X, (float)K.Head.Y, (float)RightAt.X, (float)RightAt.Y, (float)RightAt.Z, (float)RF.X, (float)RF.Y, (float)RF.Z, (float)K.RightPalm.X, (float)K.RightPalm.Y, (float)K.RightPalm.Z, K.RightCurl,
+			(float)K.LeftFoot.X, (float)K.LeftFoot.Y, (float)K.LeftFoot.Z, (float)K.RightFoot.X, (float)K.RightFoot.Y, (float)K.RightFoot.Z };
 		for (int32 i = 0; i < KeyN; ++i) { V[i] = A[i]; }
 		return V;
 	}
@@ -123,10 +125,10 @@ void FAegisLocomotionProxy::CacheBones()
 		RefFoot[s] = RefCS(Idx[s ? FootR : FootL]);
 		RefToe[s] = Ball[s] != INDEX_NONE ? RefCS(Ball[s]).GetLocation() - RefFoot[s].GetLocation() : FVector::ZeroVector;
 	}
-	FingersL.Reset(); TwistL.Reset(); TwistR.Reset();
+	FingersL.Reset(); FingersR.Reset(); TwistL.Reset(); TwistR.Reset();
 	for (const TCHAR* F : { TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky"), TEXT("thumb") })
 	{
-		for (int32 k = 1; k <= 3; ++k) { const int32 b = Find(*FString::Printf(TEXT("%s_0%d_l"), F, k)); if (b != INDEX_NONE) { FingersL.Add(b); } }
+		for (int32 k = 1; k <= 3; ++k) { const int32 b = Find(*FString::Printf(TEXT("%s_0%d_l"), F, k)); if (b != INDEX_NONE) { FingersL.Add(b); } const int32 r = Find(*FString::Printf(TEXT("%s_0%d_r"), F, k)); if (r != INDEX_NONE) { FingersR.Add(r); } }
 	}
 	for (const TCHAR* S : { TEXT("lowerarm_twist_02"), TEXT("lowerarm_twist_01") })
 	{
@@ -248,8 +250,9 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 
 	// ---- the move
 	FAegisBodyKey K;
-	FVector KeyHand = FVector::ZeroVector;     // component space
-	float KeyHandW = 0.f;                      // 0 on the weapon .. 1 free
+	const float Big = Sc / 1.72f;              // the keys are written for a man of 1.8 m
+	FVector KeyHand = FVector::ZeroVector, KeyRight = FVector::ZeroVector;     // component space
+	float KeyHandW = 0.f, KeyRightW = 0.f;     // 0 on the weapon .. 1 free
 	const float M = In.MoveAlpha;
 	auto EvalMove = [&]()
 	{
@@ -259,15 +262,19 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		int32 A = 0;
 		while (A + 2 < Ks.Num() && Ks[A + 1].Time <= In.MoveTime) { ++A; }
 		const int32 B = FMath::Min(A + 1, Ks.Num() - 1), P = FMath::Max(A - 1, 0), N = FMath::Min(B + 1, Ks.Num() - 1);
-		auto HandOf = [&](const FAegisBodyKey& Q) -> FVector
+		auto Place = [&](EAegisBodySpace Space, const FVector& H, const FVector& Rest) -> FVector
 		{
-			if (Q.Space == EAegisBodySpace::Target) { return In.HandTarget + Q.Hand; }
-			if (Q.Space == EAegisBodySpace::Floor) { return Q.Hand; }
-			if (Q.Space == EAegisBodySpace::Chest) { return ChestB + Q.Hand; }
-			return ChestB + FVector(38.f, 0.f, -8.f) + Q.Hand;   // near the weapon: only the way there, the grip takes over
+			if (Space == EAegisBodySpace::Target) { return In.HandTarget + H * Big; }
+			if (Space == EAegisBodySpace::Floor) { return H * Big; }
+			if (Space == EAegisBodySpace::Chest) { return ChestB + H * Big; }
+			return Rest;
 		};
-		const FVector Shoulder = ChestB + FVector(0.f, -18.f, 8.f);
-		const FKeyValues VP = Flat(Ks[P], HandOf(Ks[P]), Shoulder), VA = Flat(Ks[A], HandOf(Ks[A]), Shoulder), VB = Flat(Ks[B], HandOf(Ks[B]), Shoulder), VN = Flat(Ks[N], HandOf(Ks[N]), Shoulder);
+		// Near the weapon: only the way there, the grip takes over. Without a weapon: where the clip has the hand.
+		const FVector ClipL = In.MeshRel.TransformPosition(CS(Idx[HandL]).GetLocation()), ClipR = In.MeshRel.TransformPosition(CS(Idx[HandR]).GetLocation());
+		auto HandOf = [&](const FAegisBodyKey& Q) { return Place(Q.Space, Q.Hand, In.bWeapon ? ChestB + FVector(38.f, 0.f, -8.f) + Q.Hand : ClipL); };
+		auto RightOf = [&](const FAegisBodyKey& Q) { return Place(Q.RightSpace, Q.RightHand, ClipR); };
+		const FVector Shoulder = ChestB + FVector(0.f, -18.f, 8.f) * Big, ShoulderR = ChestB + FVector(0.f, 18.f, 8.f) * Big;
+		const FKeyValues VP = Flat(Ks[P], HandOf(Ks[P]), Shoulder, RightOf(Ks[P]), ShoulderR), VA = Flat(Ks[A], HandOf(Ks[A]), Shoulder, RightOf(Ks[A]), ShoulderR), VB = Flat(Ks[B], HandOf(Ks[B]), Shoulder, RightOf(Ks[B]), ShoulderR), VN = Flat(Ks[N], HandOf(Ks[N]), Shoulder, RightOf(Ks[N]), ShoulderR);
 		const float T0 = Ks[A].Time, T1 = Ks[B].Time, H = FMath::Max(1e-3f, T1 - T0), U = FMath::Clamp((In.MoveTime - T0) / H, 0.f, 1.f);
 		FKeyValues V;
 		for (int32 i = 0; i < KeyN; ++i)
@@ -288,6 +295,10 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		K.Kneel = V[16] * M; K.Drop = V[17] * M; K.Torso = FVector(V[18], V[19], V[20]) * M; K.Head = FVector2D(V[21], V[22]) * M;
 		const float WA = Ks[A].Space == EAegisBodySpace::Weapon ? 0.f : 1.f, WB = Ks[B].Space == EAegisBodySpace::Weapon ? 0.f : 1.f;
 		KeyHandW = FMath::Lerp(WA, WB, Smooth(U)) * M;
+		KeyRight = At(FVector(V[23], V[24], V[25]));
+		K.RightFingers = FVector(V[26], V[27], V[28]); K.RightPalm = FVector(V[29], V[30], V[31]); K.RightCurl = V[32];
+		K.LeftFoot = FVector(V[33], V[34], V[35]) * (M * Big); K.RightFoot = FVector(V[36], V[37], V[38]) * (M * Big);
+		KeyRightW = FMath::Lerp(Ks[A].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Ks[B].RightSpace == EAegisBodySpace::Weapon ? 0.f : 1.f, Smooth(U)) * M;
 	};
 	EvalMove();
 
@@ -341,11 +352,12 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		PoleL = FMath::Lerp(PoleL, Ahead + FVector::UpVector * 0.6f - RightV * 0.12f, Kneel);
 		PoleR = FMath::Lerp(PoleR, Ahead + FVector::UpVector * 0.1f + RightV * 0.1f, Kneel);
 	}
+	PL += Dir(K.LeftFoot) * (FullFree / Sc); PR += Dir(K.RightFoot) * (FullFree / Sc);
 	const float GroundW = 1.f - AirWeight;
 	PL.Z += In.GroundL * GroundW / Sc; PR.Z += In.GroundR * GroundW / Sc;
 
 	// ---- hips
-	float Drop = (S->CrouchDrop * In.Crouch * (1.f - Kneel) + K.Drop) / Sc;
+	float Drop = (S->CrouchDrop * In.Crouch * (1.f - Kneel) + K.Drop * Big) / Sc;
 	Drop = FMath::Lerp(Drop, HipR.Z - (Thigh + 5.f / Sc), Kneel);
 	Drop -= FMath::Min(0.f, FMath::Min(In.GroundL, In.GroundR)) * GroundW / Sc;
 	Drop *= FullFree;
@@ -377,63 +389,77 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 		const FQuat Q = Conj(YawQ((In.LookYaw - K.Torso.Y) * LookW + K.Head.Y)) * Tip(Ahead, K.Head.X - In.LookPitch * LookW - Bow * 0.6f - In.AimPitch * Aim * 0.45f - Aim * 5.f);
 		Turn(Idx[Neck1], FQuat::Slerp(FQuat::Identity, Q, 0.25f)); Turn(Idx[Neck2], FQuat::Slerp(FQuat::Identity, Q, 0.25f)); Turn(Idx[Head], FQuat::Slerp(FQuat::Identity, Q, 0.5f));
 	}
-	if (!In.bWeapon || Free <= 0.f) { return; }
+	if (Free <= 0.f || (!In.bWeapon && KeyHandW <= 0.f && KeyRightW <= 0.f)) { return; }
 
 	// ---- weapon and hands
 	EvalMove();   // again: the chest has moved, the hand goes with it
 	const TArray<FTransform> Before = Free < 1.f ? Local : TArray<FTransform>();
-	const FVector Chest = CS(Idx[Spine5]).GetLocation();
-	// How far the clip itself has turned the shoulders from straight ahead: the carried weapon goes along with half of it.
-	const FVector Across = (CS(Idx[UpperR]).GetLocation() - CS(Idx[UpperL]).GetLocation()).GetSafeNormal2D();
-	const float Sway = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Across, -Ahead), FVector::DotProduct(Across, RightV))), -50.f, 50.f);
-	const FVector CarryAt = FMath::Lerp(FMath::Lerp(S->Ready.Location, S->Run.Location, In.RunAlpha), S->Aim.Location, Aim);
-	const FQuat CarryQ = FQuat::Slerp(FQuat::Slerp(S->Ready.Rotation.Quaternion(), S->Run.Rotation.Quaternion(), In.RunAlpha), S->Aim.Rotation.Quaternion(), Aim);
-	const FQuat Point = YawQ(FMath::Lerp(-Sway * 0.5f, In.AimYaw, Aim) + K.Torso.Y) * FQuat(FRotator(In.AimPitch * Aim - K.Torso.X * 0.6f * (1.f - Aim), 0.f, 0.f));   // body axes
-	const FQuat GunB = Point * CarryQ * K.GunTurn.Quaternion() * FQuat(FRotator(S->Kick.Y * In.Kick, 0.f, 0.f));
-	const FVector GunAt = Chest + Dir(Point.RotateVector(CarryAt + K.Gun) - GunB.RotateVector(FVector(S->Kick.X * In.Kick, 0, 0))) / Sc;
-	const FTransform Gun(ToCS * GunB * YawQ(-90.f), GunAt, FVector(1.f / Sc));     // model: barrel along +Y
-	auto OnGun = [&](const FTransform& G) { return FTransform(Gun.GetRotation() * G.GetRotation(), Gun.TransformPosition(G.GetLocation())); };
-	const FVector PoleArmR = Dir(FVector(-0.35f, 0.75f, -1.f)), PoleArmL = Dir(FVector(0.05f, -0.55f, -1.f));
-	Hand(true, OnGun(In.GripR), PoleArmR);
-	FTransform LeftT = OnGun(In.GripL);
-	if (KeyHandW > 0.f)
+	const FVector PoleArmR = Dir(FVector(-0.35f, 0.75f, -1.f)), PoleArmL = Dir(FVector(0.05f, -0.55f, -1.f)), PoleFreeL = Dir(FVector(-0.35f, -0.75f, -1.f));
+	FTransform LeftT = CS(Idx[HandL]), RightT = CS(Idx[HandR]);
+	if (In.bWeapon)
 	{
-		// Fingers and palm -> bone axes of this skeleton, from the reference pose (left hand: thumb = back x fingers).
-		FVector Fi = Dir(K.Fingers).GetSafeNormal(), Pa = Dir(K.Palm);
-		Pa = (Pa - Fi * FVector::DotProduct(Pa, Fi)).GetSafeNormal();
-		const FReferenceSkeleton& RS = Req.GetReferenceSkeleton();
-		const int32 Mid = RS.FindBoneIndex(TEXT("middle_01_l")), Ind = RS.FindBoneIndex(TEXT("index_01_l")), Pin = RS.FindBoneIndex(TEXT("pinky_01_l"));
-		FQuat Rot = LeftT.GetRotation();
-		if (Mid != INDEX_NONE && Ind != INDEX_NONE && Pin != INDEX_NONE)
+		const FVector Chest = CS(Idx[Spine5]).GetLocation();
+		// How far the clip itself has turned the shoulders from straight ahead: the carried weapon goes along with half of it.
+		const FVector Across = (CS(Idx[UpperR]).GetLocation() - CS(Idx[UpperL]).GetLocation()).GetSafeNormal2D();
+		const float Sway = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Across, -Ahead), FVector::DotProduct(Across, RightV))), -50.f, 50.f);
+		const FVector CarryAt = FMath::Lerp(FMath::Lerp(S->Ready.Location, S->Run.Location, In.RunAlpha), S->Aim.Location, Aim);
+		const FQuat CarryQ = FQuat::Slerp(FQuat::Slerp(S->Ready.Rotation.Quaternion(), S->Run.Rotation.Quaternion(), In.RunAlpha), S->Aim.Rotation.Quaternion(), Aim);
+		const FQuat Point = YawQ(FMath::Lerp(-Sway * 0.5f, In.AimYaw, Aim) + K.Torso.Y) * FQuat(FRotator(In.AimPitch * Aim - K.Torso.X * 0.6f * (1.f - Aim), 0.f, 0.f));   // body axes
+		const FQuat GunB = Point * CarryQ * K.GunTurn.Quaternion() * FQuat(FRotator(S->Kick.Y * In.Kick, 0.f, 0.f));
+		const FVector GunAt = Chest + Dir(Point.RotateVector(CarryAt + K.Gun) - GunB.RotateVector(FVector(S->Kick.X * In.Kick, 0, 0))) / Sc;
+		const FTransform Gun(ToCS * GunB * YawQ(-90.f), GunAt, FVector(1.f / Sc));     // model: barrel along +Y
+		auto OnGun = [&](const FTransform& G) { return FTransform(Gun.GetRotation() * G.GetRotation(), Gun.TransformPosition(G.GetLocation())); };
+		RightT = OnGun(In.GripR); LeftT = OnGun(In.GripL);
+	}
+	// One hand: where it was, pulled to the key by its weight; then the wrist and the fingers.
+	auto Free1 = [&](bool bRight, FTransform T, float W, const FVector& KeyAt, const FVector& Fingers, const FVector& Palm, float CurlTo)
+	{
+		bool bFist = false;
+		if (W > 0.f)
 		{
-			auto InHand = [&](int32 b) { FTransform T = RS.GetRefBonePose()[b]; const FName HandN(TEXT("hand_l")); for (int32 p = RS.GetParentIndex(b); p != INDEX_NONE && RS.GetBoneName(p) != HandN; p = RS.GetParentIndex(p)) { T = T * RS.GetRefBonePose()[p]; } return T.GetLocation(); };
-			const FVector F = InHand(Mid).GetSafeNormal(), Th = InHand(Ind) - InHand(Pin), Back = FVector::CrossProduct(F, Th).GetSafeNormal();
-			Rot = FRotationMatrix::MakeFromXY(Fi, -Pa).ToQuat() * FRotationMatrix::MakeFromXY(F, Back).ToQuat().Inverse();
+			// Fingers and palm -> bone axes of this skeleton, from the reference pose (left hand: thumb = back x fingers).
+			FVector Fi = Dir(Fingers).GetSafeNormal(), Pa = Dir(Palm);
+			Pa = (Pa - Fi * FVector::DotProduct(Pa, Fi)).GetSafeNormal();
+			const FReferenceSkeleton& RS = Req.GetReferenceSkeleton();
+			const int32 Mid = RS.FindBoneIndex(bRight ? TEXT("middle_01_r") : TEXT("middle_01_l")), Ind = RS.FindBoneIndex(bRight ? TEXT("index_01_r") : TEXT("index_01_l")), Pin = RS.FindBoneIndex(bRight ? TEXT("pinky_01_r") : TEXT("pinky_01_l"));
+			FQuat Rot = T.GetRotation();
+			if (Mid != INDEX_NONE && Ind != INDEX_NONE && Pin != INDEX_NONE)
+			{
+				const FName HandN(bRight ? TEXT("hand_r") : TEXT("hand_l"));
+				auto InHand = [&](int32 b) { FTransform X = RS.GetRefBonePose()[b]; for (int32 p = RS.GetParentIndex(b); p != INDEX_NONE && RS.GetBoneName(p) != HandN; p = RS.GetParentIndex(p)) { X = X * RS.GetRefBonePose()[p]; } return X.GetLocation(); };
+				FVector F = InHand(Mid).GetSafeNormal(), Th = InHand(Ind) - InHand(Pin);
+				// Some generated bodies were made with a closed fist: its knuckles say nothing. The bone itself: fingers -Y, thumb -X (left +X).
+				bFist = -F.Y < 0.85f || Th.X * (bRight ? -1.f : 1.f) < 0.3f * Th.Size();
+				if (bFist) { F = FVector(0, -1, 0); Th = FVector(bRight ? -1.f : 1.f, 0, 0); }
+				const FVector Back = (bRight ? FVector::CrossProduct(Th, F) : FVector::CrossProduct(F, Th)).GetSafeNormal();
+				Rot = FRotationMatrix::MakeFromXY(Fi, -Pa).ToQuat() * FRotationMatrix::MakeFromXY(F, Back).ToQuat().Inverse();
+			}
+			T.SetLocation(FMath::Lerp(T.GetLocation(), KeyAt, W));
+			T.SetRotation(FQuat::Slerp(T.GetRotation(), Rot, W).GetNormalized());
 		}
-		LeftT.SetLocation(FMath::Lerp(LeftT.GetLocation(), KeyHand, KeyHandW));
-		LeftT.SetRotation(FQuat::Slerp(LeftT.GetRotation(), Rot, KeyHandW).GetNormalized());
-	}
-	Hand(false, LeftT, PoleArmL);
-	if (KeyHandW > 0.f)
-	{
-		// A wrist bends about 50 degrees, not more: what is left over goes back toward the forearm.
-		const FVector Fi = Dir(K.Fingers).GetSafeNormal(), Fore = (CS(Idx[HandL]).GetLocation() - CS(Idx[LowerL]).GetLocation()).GetSafeNormal();
-		const float Off = FMath::Acos(FMath::Clamp((float)FVector::DotProduct(Fi, Fore), -1.f, 1.f)), Most = FMath::DegreesToRadians(50.f);
-		const FVector Axis = FVector::CrossProduct(Fi, Fore).GetSafeNormal();
-		if (Off > Most && !Axis.IsNearlyZero()) { SetCSRot(Idx[HandL], FQuat(Axis, (Off - Most) * KeyHandW) * CS(Idx[HandL]).GetRotation()); }
-	}
-	const float Curl = FMath::Lerp(1.f, K.Curl, KeyHandW);
-	if (!FMath::IsNearlyEqual(Curl, 1.f, 0.01f))
-	{
-		for (int32 b : FingersL)
+		Hand(bRight, T, bRight ? PoleArmR : FMath::Lerp(PoleFreeL, PoleArmL, In.bWeapon ? 1.f : 0.f));
+		if (W <= 0.f) { return; }
+		{
+			// A wrist bends about 50 degrees, not more: what is left over goes back toward the forearm.
+			const int32 H = Idx[bRight ? HandR : HandL], L = Idx[bRight ? LowerR : LowerL];
+			const FVector Fi = Dir(Fingers).GetSafeNormal(), Fore = (CS(H).GetLocation() - CS(L).GetLocation()).GetSafeNormal();
+			const float Off = FMath::Acos(FMath::Clamp((float)FVector::DotProduct(Fi, Fore), -1.f, 1.f)), Most = FMath::DegreesToRadians(50.f);
+			const FVector Axis = FVector::CrossProduct(Fi, Fore).GetSafeNormal();
+			if (Off > Most && !Axis.IsNearlyZero()) { SetCSRot(H, FQuat(Axis, (Off - Most) * W) * CS(H).GetRotation()); }
+		}
+		const float Curl = FMath::Lerp(1.f, CurlTo, W);
+		if (FMath::IsNearlyEqual(Curl, 1.f, 0.01f) && !bFist) { return; }
+		for (int32 b : bRight ? FingersR : FingersL)
 		{
 			const FQuat R = Req.GetRefPoseTransform(FCompactPoseBoneIndex(b)).GetRotation();
 			FQuat D = (Local[b].GetRotation() * R.Inverse()).GetNormalized();
 			D.EnforceShortestArcWith(FQuat::Identity);
 			FVector Ax; float An; D.ToAxisAndAngle(Ax, An);
-			Local[b].SetRotation((FQuat(Ax, FMath::Clamp(An * Curl, 0.f, 1.75f)) * R).GetNormalized());
+			Local[b].SetRotation((FQuat(Ax, bFist ? FMath::Min(An, 0.25f) : FMath::Clamp(An * Curl, 0.f, 1.5f)) * R).GetNormalized());
 		}
-	}
+	};
+	if (In.bWeapon || KeyRightW > 0.f) { Free1(true, RightT, In.bWeapon ? 0.f : KeyRightW, KeyRight, K.RightFingers, K.RightPalm, K.RightCurl); }
+	if (In.bWeapon || KeyHandW > 0.f) { Free1(false, LeftT, KeyHandW, KeyHand, K.Fingers, K.Palm, K.Curl); }
 	if (Free < 1.f)
 	{
 		for (int32 b = 0; b < Local.Num(); ++b) { Local[b].SetRotation(FQuat::Slerp(Before[b].GetRotation(), Local[b].GetRotation(), Free).GetNormalized()); }

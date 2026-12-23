@@ -34,3 +34,40 @@ def _aegis_pistol_parts():
 
 
 _aegis_pistol_parts()
+
+
+def _aegis_boss_clips():
+    """Kastor and Vural walk with clips retargeted from Paragon: Kallari. The pack may not go into a public repository, so they are made here once."""
+    import os
+    import unreal
+    content = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+    if os.path.exists(content + "Aegis/Characters/Shared/Loco/Kallari/Sprint_Kal.uasset"):
+        return
+    if not os.path.isdir(content + "ParagonKallari"):
+        unreal.log_warning("AEGIS: Paragon: Kallari is missing (see README): the bosses Kastor and Vural have no steps")
+        return
+
+    def make():
+        ns = {"__name__": "boss_clips", "STEPS": ()}
+        exec(open(content + "../Tools/Content/setup_boss_moves.py", encoding="utf-8").read(), ns)
+        ns["step_clips"]()
+        folder = "/Game/Aegis/Characters/Shared/Loco/Kallari"
+        for a in unreal.EditorAssetLibrary.list_assets(folder):
+            unreal.EditorAssetLibrary.save_asset(a, False)
+        # The walking sets were loaded with empty clips: load them again (nothing is saved into them).
+        unreal.EditorLoadingAndSavingUtils.reload_packages([unreal.load_asset("/Game/Aegis/Characters/Bosses/%s/DA_Loco_%s" % (b, b)).get_outermost() for b in ("Kastor", "Vural")])
+        unreal.log("AEGIS: the steps of Kastor and Vural were made from Paragon: Kallari")
+
+    state = {"frames": 0}
+
+    def tick(_dt):
+        state["frames"] += 1
+        if state["frames"] < 90 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+            return
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        make()
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+
+
+_aegis_boss_clips()

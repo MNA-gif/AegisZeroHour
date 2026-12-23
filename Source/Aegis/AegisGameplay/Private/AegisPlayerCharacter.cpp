@@ -47,6 +47,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Combat/AegisPlayerFreezeComponent.h"
 #include "Sound/SoundMix.h"
 #include "Sound/SoundBase.h"
 #include "Components/CapsuleComponent.h"
@@ -676,7 +677,8 @@ bool AAegisPlayerCharacter::IsInGloryKill() const
 
 bool AAegisPlayerCharacter::IsActionLocked() const
 {
-	return IsInGloryKill() || (Assist && Assist->IsActionLocked());
+	const UAegisPlayerFreezeComponent* Ice = UAegisPlayerFreezeComponent::Find(this);
+	return IsInGloryKill() || (Assist && Assist->IsActionLocked()) || (Ice && Ice->IsFrozen());
 }
 
 bool AAegisPlayerCharacter::TryPreventDeath(const FAegisDamageResult& /*Result*/)
@@ -1254,7 +1256,8 @@ void AAegisPlayerCharacter::Input_ToggleSuppressor()
 void AAegisPlayerCharacter::Input_Move(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (!Controller || (Assist && Assist->IsMoveLocked()))
+	const UAegisPlayerFreezeComponent* Ice = UAegisPlayerFreezeComponent::Find(this);
+	if (!Controller || (Assist && Assist->IsMoveLocked()) || (Ice && Ice->IsFrozen()))
 	{
 		return;
 	}
@@ -1272,6 +1275,7 @@ void AAegisPlayerCharacter::Input_Look(const FInputActionValue& Value)
 	const UAegisUserOptions* Options = UAegisUserOptions::Get();
 	FVector2D Axis = Value.Get<FVector2D>() * Options->MouseSensitivity * GetAimLookScale();
 	if (Assist && Assist->IsDowned()) { Axis *= 0.45f; }   // on the ground: slow, heavy looking around
+	if (const UAegisPlayerFreezeComponent* Ice = UAegisPlayerFreezeComponent::Find(this)) { Axis *= Ice->GetLookScale(); }
 	AddControllerYawInput(Axis.X);
 	AddControllerPitchInput(Options->bInvertY ? -Axis.Y : Axis.Y);
 }
@@ -1373,6 +1377,7 @@ void AAegisPlayerCharacter::Input_Execute()
 {
 	// GDD §4.1 F: glory kill first (a staggered enemy), else a stealth takedown, else a stock bash.
 	if (Assist && Assist->IsActionLocked()) { return; }
+	if (UAegisPlayerFreezeComponent* Ice = UAegisPlayerFreezeComponent::Find(this); Ice && Ice->IsFrozen()) { Ice->Strike(); return; }   // GDD 21.8: three blows break the ice
 	if (!TryGloryKill() && !TryStealthTakedown())
 	{
 		TryMelee();

@@ -2,6 +2,9 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Animation/AegisLocomotionAnim.h"
+#include "Bosses/AegisBossMove.h"
+#include "Combat/AegisPlayerFreezeComponent.h"
 #include "Environment/AegisSandstorm.h"
 #include "Data/AegisExplosiveData.h"
 #include "Environment/AegisBreakableProp.h"
@@ -215,7 +218,15 @@ void AAegisEnemyBase::InitCharacterMesh()
 	SkelMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	SkelMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	SkelMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	if (EnemyData->AnimClass)
+	if (EnemyData->Locomotion)
+	{
+		// GDD 21.8: steps by the real speed, body moves of the signature attacks; montages still play on top.
+		SkelMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		SkelMesh->SetAnimInstanceClass(UAegisLocomotionAnim::StaticClass());
+		SkelMesh->SetBoundsScale(1.6f);   // hook, hammer and raised arms leave the physics bounds: their shadow stayed on the floor
+		if (UAegisLocomotionAnim* A = Cast<UAegisLocomotionAnim>(SkelMesh->GetAnimInstance())) { A->SetLocomotionSet(EnemyData->Locomotion); }
+	}
+	else if (EnemyData->AnimClass)
 	{
 		SkelMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 		SkelMesh->SetAnimInstanceClass(EnemyData->AnimClass);
@@ -305,6 +316,11 @@ void AAegisEnemyBase::UpdateActionMontage()
 	if (Want <= 2 && BossComp && BossComp->IsAttackAnimating())
 	{
 		return;   // the boss attack montage owns the upper body (stagger and death still cut in)
+	}
+	// A body with the locomotion anim has its own blow (GDD 21.8); its chain moves come from the boss component.
+	if (UAegisLocomotionAnim* Body2 = Cast<UAegisLocomotionAnim>(Anim); Body2 && (Want == 1 || Want == 2))
+	{
+		if (IsChaining() || Want == 2 || Body2->PlayMove(TEXT("Melee"), GetAttackTelegraphTime() * 1.6f)) { return; }
 	}
 	UAnimMontage* Montage = nullptr;
 	float Rate = 1.f;
@@ -1365,7 +1381,7 @@ void AAegisEnemyBase::AbortGloryKill()
 
 bool AAegisEnemyBase::StartAttack(AActor* Target)
 {
-	if (bBuried) { return false; }
+	if (bBuried || UAegisPlayerFreezeComponent::HoldsFire(GetWorld())) { return false; }
 	if (bDead || !EnemyData || !Target || IsStaggered() || IsAttacking() || IsChaining())
 	{
 		return false;
@@ -1427,7 +1443,7 @@ void AAegisEnemyBase::CancelAttack()
 
 bool AAegisEnemyBase::CanStartChain() const
 {
-	return EnemyData && EnemyData->bChainPull && !bDead && !IsStaggered() && !bGloryStaggered && !bBeingExecuted
+	return EnemyData && EnemyData->bChainPull && !UAegisPlayerFreezeComponent::HoldsFire(GetWorld()) && !bDead && !IsStaggered() && !bGloryStaggered && !bBeingExecuted
 		&& !IsAttacking() && !IsChaining() && LocalTime >= ChainReadyTime;
 }
 
@@ -1638,6 +1654,32 @@ void AAegisEnemyBase::UpdateChainLine()
 		}
 	}
 	const bool bShow = !bDead && (ChainPhase == EAegisChainPhase::Throw || ChainPhase == EAegisChainPhase::Pull);
+	if (EnemyData->ChainLinkMesh)
+	{
+		// Real links instead of the glowing line (GDD 21.8: Malik's hook).
+		ChainLine->SetVisibility(false);
+		if (!ChainLinks)
+		{
+			ChainLinks = NewObject<UAegisChainComponent>(this, TEXT("ChainLinks"));
+			ChainLinks->SetupAttachment(RootComponent);
+			ChainLinks->RegisterComponent();
+			ChainLinks->Setup(EnemyData->ChainLinkMesh, nullptr, EnemyData->ChainLinkLength, EnemyData->ChainLinkScale);
+			ChainLinks->SetTip(EnemyData->ChainHookMesh);
+		}
+		const float Far = FVector::Dist(GetChainStart(), ChainHead);
+		if (bShow) { ChainLinks->Draw(GetChainStart(), ChainHead, ChainPhase == EAegisChainPhase::Pull ? 0.f : Far * 0.05f, ChainPhase == EAegisChainPhase::Pull ? 0.f : FMath::Min(26.f, Far * 0.03f)); }
+		else if (!bDead && ChainPhase == EAegisChainPhase::Windup)
+		{
+			// The hook hangs from his fist and swings faster and faster.
+			const float Left = FMath::Max(0.f, static_cast<float>(ChainPhaseEndTime - LocalTime)), Q = 1.f - FMath::Clamp(Left / FMath::Max(0.1f, EnemyData->ChainWindupTime), 0.f, 1.f);
+			const FVector Hand = GetChainStart();
+			const float A = Q * Q * 15.f;
+			ChainHead = Hand + GetActorForwardVector() * (FMath::Sin(A) * 62.f * Q) + GetActorRightVector() * (FMath::Cos(A) * 24.f * Q) - FVector(0, 0, FMath::Min(92.f, FMath::Max(30.f, Hand.Z - GetActorLocation().Z + GetSimpleCollisionHalfHeight() - 34.f)) * (1.f - 0.35f * Q));
+			ChainLinks->Draw(Hand, ChainHead, 0.f, 0.f);
+		}
+		else if (ChainLinks->GetLinkCount() > 0) { ChainLinks->Clear(); }
+		return;
+	}
 	ChainLine->SetVisibility(bShow);
 	if (!bShow)
 	{
@@ -1748,6 +1790,8 @@ FVector AAegisEnemyBase::GetMuzzleLocation() const
 {
 	const UAegisEnemyData* D = EnemyData;
 	const USkeletalMeshComponent* SkelMesh = GetMesh();
+	FVector Gun;
+	if (BossComp && BossComp->GetGunMuzzle(Gun)) { return Gun; }
 	return (D && bUsesCharacterMesh && D->MuzzleSocket != NAME_None && SkelMesh->DoesSocketExist(D->MuzzleSocket))
 		? SkelMesh->GetSocketLocation(D->MuzzleSocket)
 		: Head->GetComponentLocation();

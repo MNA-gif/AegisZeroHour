@@ -204,7 +204,7 @@ public:
 	// ---------- Attack ----------
 
 	/** Telegraph -> hit (if the target is still in range) -> recovery. False if the enemy cannot attack now. */
-	bool StartAttack(AActor* Target);
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") bool StartAttack(AActor* Target);
 	void CancelAttack();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsAttacking() const { return AttackPhase != EAegisAttackPhase::None; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") EAegisAttackPhase GetAttackPhase() const { return AttackPhase; }
@@ -225,6 +225,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool CanStartChain() const;
 	/** Starts the wind-up. False if CanStartChain() is false. */
 	bool StartChain(AActor* Target);
+	/** The next throw may start at once (UAegisBossComponent::ForceAttack). */
+	void ClearChainCooldown() { ChainReadyTime = 0.0; }
 	void CancelChain();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsChaining() const { return ChainPhase != EAegisChainPhase::None; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") EAegisChainPhase GetChainPhase() const { return ChainPhase; }
@@ -558,6 +560,7 @@ private:
 	int32 ChainThrows = 0;
 	int32 ChainHooks = 0;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ChainLine;
+	UPROPERTY(Transient) TObjectPtr<class UAegisChainComponent> ChainLinks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ChainLineMaterial;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> ChainAudio;
 };

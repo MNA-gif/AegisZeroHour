@@ -13,7 +13,7 @@ Format per entry: date · name · Done / Next / Problems.
 5. [done] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
 6. [done] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
 7. [done] Chapter 3 boss KOLOS (§21.9)
-8. [open] Signatures of Malik, Frost, the twins, Vural (§21.8)
+8. [done] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [open] Final boss SERAPHIM (§21.10)
 10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
@@ -23,6 +23,23 @@ Format per entry: date · name · Done / Next / Problems.
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
+
+---
+
+## 23.12.2026 (8) · Karahan · Every boss fights in his own way (GDD §21.8)
+
+**Bosses of Chapters 1, 2 and 4 are no longer soldiers with more health.** Each has attacks that only he has, new body language and his own weapon in his hands.
+
+- **Malik, the port:** a gantry crane (own model, `BP_PortCrane` on the pier) carries containers over the player and drops them on the marked spot (Malik is hurt too when he stands there); he swings a fuel barrel on his chain and throws it, the ground burns, the barrel can be shot down; the cargo hook on real links pulls the player in.
+- **Frost, the cold:** a wall of ice freezes the player. Frozen: only the cold hurts, nobody fires, F three times breaks the ice (key, blows left and cracks on the screen). Ice spikes run along the floor.
+- **Kastor and Polluks, the bond:** a live arc between the two sweeps the arena. Nobody rises again: the survivor calls the dead twin's weapon into his other hand and fights with both. Own models of the arc hammer and the arc cannon.
+- **Vural, the wolf:** smoke with false images (the real one has a shadow; hitting him ends the trick and opens him), a marked dive from the air, a knife in the back out of the smoke.
+- **Bodies:** `UAegisLocomotionAnim` for all five (`DA_Loco_*`), keyed moves in `Tools/Content/boss_body_moves.py`, weapons held with real hand axes, own close blows instead of the old montages that jumped off the floor. New health: 5200, 6800, 3600 + 3400, 9000.
+- **Code:** `AAegisBossMove` and its children (`Bosses/`), `UAegisPlayerFreezeComponent`, `UAegisChainComponent`. Data and models: `setup_boss_moves.py`, `Models/Bosses/build_boss_props.py`, `make_boss_sfx.py`.
+
+**Tests:** suite `bosses` written again for the new rules 34/34, `bossintro` 10/10, `ch1` 41/41. Every signature looked at in play in the test map, Malik also on his pier.
+**For the team:** the steps of Kastor and Vural come from Paragon: Kallari and are not in the (public) repository; the editor makes them at its first start when the pack is installed.
+**Known:** Frost, the twins and Vural were not yet fought in their own arenas (the play-through of point 15). The sounds were only measured, not heard.
 
 ---
 

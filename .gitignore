@@ -81,3 +81,6 @@ Content/Aegis/Characters/Bosses/Malik/MetaHuman/Built/MHC_Malik/Clothing/
 Content/Aegis/Characters/MetaHumanCommon/Optional/Clothing/
 Content/Aegis/Characters/MetaHumanCommon/Common/
 Content/Aegis/Characters/MetaHumanCommon/Female/
+
+# Steps of Kastor and Vural, retargeted from Paragon: Kallari (Fab licence, public repository): Content/Python/init_unreal.py makes them on every computer
+Content/Aegis/Characters/Shared/Loco/Kallari/
