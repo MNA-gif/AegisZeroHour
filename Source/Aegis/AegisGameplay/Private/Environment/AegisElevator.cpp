@@ -74,6 +74,8 @@ void AAegisElevator::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (bArrived) { return; }
+	// Locked again (gate, or a scene that shows the ride itself): it forgets that somebody stepped on.
+	if (bLocked && !bMoving) { StartAt = -1.0; return; }
 	if (StartAt < 0.0)
 	{
 		if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0)) { if (StepOn->IsOverlappingActor(P)) { StartRide(); } }

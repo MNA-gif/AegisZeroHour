@@ -17,7 +17,7 @@ Format per entry: date · name · Done / Next / Problems.
 9. [done] Final boss SERAPHIM (§21.10)
 10. [done] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [done] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
-12. [boat scene done, rest open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
+12. [done] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
 14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
 15. [open] All suites, play every chapter, final pass
@@ -25,6 +25,14 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (14) · Karahan · Chapter 4: garden above the clouds, ride into the light (GDD §21.11)
+
+- **Heaven kit** (`Tools/Content/Models/Heaven/build_heaven.py`, 25 meshes `SM_Hv_*`, materials `setup_heaven.py`, level script `Tools/Env/dress_ch4.py`): blossom trees, lawn, flower beds, rose arches, fountain with falling water, vines from the glass roof, urns, box trees, petals on the marble. Plants move in walking gusts. Butterflies, doves, drifting leaves, cloud puffs and light shafts are cards that their material moves (no tick).
+- **Outside:** palace front with columns, domes and a golden sun, open golden lift shaft, marble base, twelve isles with waterfalls. The storm side of the tower is new too (fins, hundreds of lit windows, pipes, beacons).
+- **"Ascension" scene** (45 s, `DA_Scene_Ch4_Ascension`): the lift in the storm, the tower, cloud swallows the cabin, out over the clouds in front of the sun, doors open, Emre and Kaelen walk into the garden. Choir: "Fantasy Choir 1" (CC0, Snabisch), its two swells sit on the break through the cloud and on the garden. `AAegisStoryScene` can now ride along with a cast member, carry lamps, call lightning and own a lift.
+- **Sound:** birds and fountain from real recordings (CC0).
+- **Tested:** scene filmed in real time from the step onto the lift; `ch4play` 17/18, the one failure was the bot waiting for the scene (start box is smaller now, checked again from the lift).
 
 ## 23.12.2026 (13) · Karahan · Chapter 2 filled, new boat and sea (GDD §21.11)
 

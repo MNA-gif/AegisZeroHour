@@ -50,6 +50,35 @@ T = SKY + 900; NOWHERE = (0, 0, -3000)
 emre, vural, sterling = find("Emre"), find("Boss_Vural"), find("Boss_Sterling"); assert emre and vural and sterling
 BLUE, GOLDC, SHOT = (0.25, 0.6, 1.0, 1), (1.0, 0.72, 0.25, 1), (1.0, 0.75, 0.4, 1)
 
+# =============================================================================== 0 · the ride above the clouds: storm, cloud, gold, garden (GDD §21.11)
+zone("Z3_Theatre", "Z3"); lift = find("Lift"); assert lift
+RIDERS = (("C", (0, 0), 0), ("K", (-75, -80), 180), ("E", (70, 95), 168))
+
+
+def ride(t, z0, z1, sec, yaw=None, soft=False):
+    """cabin and riders from z0 to z1; yaw = both look that way"""
+    return [b for w, (x, y), a in RIDERS for b in (move(t, w, (x, y, z0), a if yaw is None or w == "C" else yaw, 0.0), move(t, w, (x, y, z1), a if yaw is None or w == "C" else yaw, sec, soft))]
+
+
+def on(s, ride_="C", even=False): return props(s, ride=ride_, even=even)
+def bolt(at, vol=0.0, pitch=1.0): return [B(at, EV.LIGHTNING)] + ([snd(at + 0.35, "Ch3/SFX_Thunder", vol, pitch)] if vol else [])
+
+
+WALK = C + "Shared/Loco/Walk_Fwd_Loco"; GX = 390                                       # GX: the garden begins this far from the lift
+scene("Ascension", (18550, 0, 0), (120, 220, 160), (0, 0, 100), [
+    props(who("C", prop=O + "SM_Ocean_LiftCabin", at=(0, 0, 1150)), light_cd=26.0, light_at=V(0, 0, 320), light_radius=1300.0),
+    who("K", KAELEN, IDLE, (-75, -80, 1150), 180, KS), who("E", EMRE, IDLE, (70, 95, 1150), 168, ES)],
+    ride(0.0, 1150, 2150, 5.2) + bolt(1.1, 0.7) + bolt(3.6) + ride(5.2, 3900, 5900, 5.4) + bolt(5.7, 1.1, 0.8) + bolt(8.6, 0.8) + ride(10.6, 6300, 9100, 3.6) + bolt(11.5, 1.0, 1.1) + ride(14.2, 9150, 11050, 5.8) + ride(20.0, 10350, 11750, 8.0, None, True) + ride(28.0, 11820, 12000, 2.6, 0, True) +
+    [snd(0.0, "Ch2/SFX_Elevator_Hum", 0.8, 0.9), snd(0.0, "SFX_Slam_Hydraulic", 0.7, 0.7), snd(10.7, "Ch2/SFX_Turbine_Whoosh", 0.7, 0.7), snd(14.2, "Ch2/SFX_Wind_Blizzard", 0.45, 0.6), shake(14.6, 3), shake(16.0, 2), snd(19.4, "Ch2/SFX_Turbine_Whoosh", 0.8, 0.55),
+     music(9.0, "MUS_Ch4_Ascension", 0.85, 0.3), snd(30.4, "Ch2/SFX_Door_Open", 0.6, 0.8),
+     anim(32.0, "K", "A_Walk_Slow"), move(32.0, "K", (GX - 130, -60, 12000), 0, 0.0), move(32.0, "K", (GX - 130 + 13.2 * 52, -60, 12000), 0, 13.2, False),
+     anim(32.0, "E", WALK), move(32.0, "E", (GX - 60, 95, 12000), 0, 0.0), move(32.0, "E", (GX + 640, 95, 12000), 4, 4.6, False), anim(36.6, "E", IDLE), move(36.6, "E", (GX + 650, 95, 12000), 40, 0.9)],
+    [on(shot(0, (225, 190, 212), (190, 150, 204), (-150, -40, 122), (-190, -50, 118), 60, 1.0, 0)), shot(5.2, (-4700, -6300, 3500), (-4100, -5600, 5000), (300, 0, 4700), (300, 0, 6500), 44, 3.0, 0),
+     props(shot(10.6, (-1150, -640, 7350), (-1150, -640, 7500), (0, 0, 6500), (0, 0, 9300), 62, 2.5, 0), even=True), on(shot(14.2, (-300, -215, 158), (-262, -178, 164), (-60, -52, 150), (-40, -34, 150), 38, 1.6, 2.8)),
+     shot(20.0, (-7400, 2200, 11500), (-9700, 3000, 12450), (0, 350, 11420), (400, 1250, 12980), 54, 3.0, 0), on(shot(28.0, (-275, 20, 188), (-215, 12, 178), (500, 0, 118), (500, 0, 136), 64, 0.8, 0)),
+     shot(32.0, (GX + 760, -205, 12062), (GX + 700, -190, 12080), (GX - 60, 0, 12130), (GX + 180, -10, 12136), 46, 0.8, 3.2), shot(38.4, (GX + 30, -150, 12190), (GX + 330, 0, 12720), (GX + 900, -20, 12150), (GX + 2100, 0, 12170), 68, 1.0, 0)],
+    [], (), 45.6, dict(lift=lift, hide_during=[lift], move_player=True, player_after=V(750, -40, 12100), player_yaw=0.0), key_light=10.0, fade_out=0.6, fade_in=0.8, end_fade=0.7)
+
 # =============================================================================== 1 · rotunda: "Kalkanını… indirdim abi…"
 zone("Z5_Gallery", "Z5"); GUN = "/Game/Audio/Sounds/Weapons/Pistol/MSS_Weapons_Pistol_Fire"
 body = eas.spawn_actor_from_class(unreal.SkeletalMeshActor, V(29550, -60, SKY), R(0, 0)); bc = body.skeletal_mesh_component; bc.set_skinned_asset_and_update(L(EMRE)); body.set_actor_scale3d(V(ES, ES, ES))

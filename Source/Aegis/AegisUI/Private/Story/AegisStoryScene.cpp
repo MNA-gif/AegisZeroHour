@@ -19,6 +19,8 @@
 #include "Enemies/AegisBossComponent.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Engine/World.h"
+#include "Environment/AegisElevator.h"
+#include "Environment/AegisWeatherController.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -110,6 +112,7 @@ void AAegisStoryScene::Play()
 	if (bRunning || bDone || !Data || !UGameplayStatics::GetPlayerPawn(this, 0)) { return; }
 	bRunning = true;
 	Clock = -FMath::Max(Data->FadeOut, 0.01f);
+	if (Lift) { Lift->bLocked = true; }
 	HoldWorld(true);
 	UE_LOG(LogAegisUI, Log, TEXT("%s: story scene starts"), *GetName());
 }
@@ -163,6 +166,20 @@ void AAegisStoryScene::BuildCast()
 		}
 		if (C.Material) { for (int32 i = 0; i < Prim->GetNumMaterials(); ++i) { Prim->SetMaterial(i, C.Material); } }
 		if (USkeletalMeshComponent* M = Cast<USkeletalMeshComponent>(New)) { if (C.Anim) { M->PlayAnimation(C.Anim, true); } }
+		if (C.LightCd > 0.f)
+		{
+			UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+			Lamp->SetupAttachment(New);
+			Lamp->SetRelativeLocation(C.LightAt);
+			Lamp->SetIntensityUnits(ELightUnits::Candelas);
+			Lamp->SetIntensity(C.LightCd);
+			Lamp->SetLightColor(C.LightColor);
+			Lamp->SetAttenuationRadius(C.LightRadius);
+			Lamp->SetSourceRadius(20.f);
+			Lamp->SetCastShadows(false);
+			Lamp->RegisterComponent();
+			Lamps.Add(Lamp);
+		}
 		New->SetVisibility(!C.bHidden, true);
 		People.Add(C.Id, New);
 	}
@@ -184,6 +201,8 @@ void AAegisStoryScene::DoBeat(const FAegisSceneBeat& B)
 		if (Who)
 		{
 			Moves.RemoveAll([Who](const FMove& X) { return X.Who == Who; });
+			// No time to take: there at once, and a move in the same moment starts from here.
+			if (B.Seconds <= 0.f) { Who->SetRelativeLocationAndRotation(B.To, B.Turn.Quaternion()); break; }
 			FMove& X = Moves.AddDefaulted_GetRef();
 			X.Who = Who; X.From = Who->GetRelativeLocation(); X.To = B.To; X.FromQ = Who->GetRelativeRotation().Quaternion(); X.ToQ = B.Turn.Quaternion(); X.Start = B.At; X.Seconds = B.Seconds; X.bSoft = B.bLoop;
 		}
@@ -202,6 +221,7 @@ void AAegisStoryScene::DoBeat(const FAegisSceneBeat& B)
 		FlashPower = B.Value;
 		break;
 	case EAegisSceneEvent::Cue: if (UAegisBossComponent* C = Sleeper ? Sleeper->FindComponentByClass<UAegisBossComponent>() : nullptr) { C->StageCue(B.Cue, B.Seconds); } break;
+	case EAegisSceneEvent::Lightning: for (TActorIterator<AAegisWeatherController> It(GetWorld()); It; ++It) { It->TriggerLightning(); } break;
 	case EAegisSceneEvent::Shake: Shake = FMath::Max(Shake, B.Value); break;
 	}
 }
@@ -213,12 +233,15 @@ void AAegisStoryScene::PlaceCamera(float Dt)
 	while (Data->Shots.IsValidIndex(i + 1) && Clock >= Data->Shots[i + 1].At) { ++i; }
 	const FAegisSceneShot& S = Data->Shots[i];
 	const float Until = Data->Shots.IsValidIndex(i + 1) ? Data->Shots[i + 1].At : Data->End;
-	const float K = Soft((Clock - S.At) / FMath::Max(Until - S.At, 0.1f));
+	const float Raw = FMath::Clamp((Clock - S.At) / FMath::Max(Until - S.At, 0.1f), 0.f, 1.f), K = S.bEven ? Raw : Soft(Raw);
 	Shake = FMath::FInterpTo(Shake, 0.f, Dt, 4.f);
 	const float U = S.Unrest;
 	const FVector Hand(U * FMath::Sin(Clock * 1.7f), U * FMath::Sin(Clock * 1.31f + 2.f), U * FMath::Sin(Clock * 2.3f + 1.f));
 	const FVector Jolt(Shake * FMath::Sin(Clock * 47.f), Shake * FMath::Sin(Clock * 39.f + 1.f), Shake * FMath::Sin(Clock * 53.f + 2.f));
-	const FVector At = FMath::Lerp(S.From, S.To, K) + Hand + Jolt, Look = FMath::Lerp(S.LookFrom, S.LookTo, K) + Hand * 0.6f;
+	const TObjectPtr<USceneComponent>* RidePivot = Pivots.Find(S.Ride);
+	const USceneComponent* Carrier = S.Ride.IsNone() ? nullptr : RidePivot ? RidePivot->Get() : Find(S.Ride);
+	const FVector Base = Carrier ? Carrier->GetRelativeLocation() : FVector::ZeroVector;
+	const FVector At = Base + FMath::Lerp(S.From, S.To, K) + Hand + Jolt, Look = Base + FMath::Lerp(S.LookFrom, S.LookTo, K) + Hand * 0.6f;
 	Camera->SetRelativeLocationAndRotation(At, (Look - At).Rotation());
 	Camera->SetFieldOfView(S.Fov);
 	FPostProcessSettings& P = Camera->PostProcessSettings;
@@ -272,6 +295,7 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 			Waited += DeltaSeconds;
 			if (Waited < WaitAfter) { return; }
 		}
+		if (Lift && (Lift->bLocked || Lift->HasArrived())) { return; }
 		if (bInside && !P->IsDead() && P->GetCharacterMovement()->IsMovingOnGround()) { Play(); }
 		return;
 	}
@@ -329,6 +353,9 @@ void AAegisStoryScene::Finish()
 	}
 	for (const TPair<FName, TObjectPtr<USceneComponent>>& C : People) { if (C.Value) { C.Value->DestroyComponent(); } }
 	People.Empty();
+	for (UPointLightComponent* Lamp : Lamps) { if (Lamp) { Lamp->DestroyComponent(); } }
+	Lamps.Empty();
+	if (Lift) { Lift->RestoreProgressState(1); }
 	for (const TPair<FName, TObjectPtr<USceneComponent>>& C : Pivots) { if (C.Value) { C.Value->DestroyComponent(); } }
 	Pivots.Empty();
 	Key->SetIntensity(0.f);
@@ -340,6 +367,11 @@ void AAegisStoryScene::Finish()
 	{
 		P->TeleportTo(GetActorTransform().TransformPosition(PlayerAfter), FRotator(0.f, GetActorRotation().Yaw + PlayerYaw, 0.f), false, true);
 		if (AController* C = P->GetController()) { C->SetControlRotation(FRotator(0.f, GetActorRotation().Yaw + PlayerYaw, 0.f)); }
+	}
+	if (Lift && bMovePlayer)
+	{
+		// Emre rode with him: he steps out at his side.
+		for (TActorIterator<AAegisCompanion> It(GetWorld()); It; ++It) { It->TeleportTo(GetActorTransform().TransformPosition(PlayerAfter + FVector(-90.f, 150.f, 0.f)), FRotator(0.f, GetActorRotation().Yaw + PlayerYaw, 0.f), false, true); }
 	}
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->SetViewTarget(P); }
 	HoldWorld(false);

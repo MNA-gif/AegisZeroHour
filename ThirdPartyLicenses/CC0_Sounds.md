@@ -13,6 +13,9 @@ from the recordings below (layers per sound: see the `SFX` and `LONG` tables the
 | AMB_Rain_Loop | Rain (loopable) | Ylmir | https://opengameart.org/content/rain-loopable |
 | SFX_Chrono_Heartbeat | Heartbeat sounds | bart | https://opengameart.org/content/heartbeat-sounds |
 | Break_*, Chain_*, Glory_*, Land, Slam | 100 CC0 metal and wood SFX; 75 CC0 breaking / falling / hit SFX; 100 CC0 SFX; 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx , https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx , https://opengameart.org/content/100-cc0-sfx , https://opengameart.org/content/100-cc0-sfx-2 |
+| MUS_Ch4_Ascension (the ride above the clouds) | Fantasy Choir: 3 orchestral pieces ("Fantasy Choir 1"), downloaded 23.12.2026 | Snabisch | https://opengameart.org/content/fantasy-choir-3-orchestral-pieces |
+| SFX_Garden_Birds_Loop | Ambient Bird Sounds, downloaded 23.12.2026 | isaiah658 | https://opengameart.org/content/ambient-bird-sounds |
+| SFX_Fountain_Loop | Park Ambiences (river), downloaded 23.12.2026; 100 CC0 SFX #2 (loop_water_02) | thimras; rubberduck | https://opengameart.org/content/park-ambiences , https://opengameart.org/content/100-cc0-sfx-2 |
 | SFX_Step_* | 100 CC0 metal and wood SFX; 75 CC0 breaking / falling / hit SFX; 100 CC0 SFX; 100 CC0 SFX #2; 40 CC0 water / splash / slime SFX | rubberduck | (above), https://opengameart.org/content/40-cc0-water-splash-slime-sfx |
 | GlassCannon_* | 50 CC0 Sci-Fi SFX; 60 CC0 Sci-Fi SFX; 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/50-cc0-sci-fi-sfx , https://opengameart.org/content/60-cc0-sci-fi-sfx , https://opengameart.org/content/25-cc0-bang-firework-sfx |
 | Glory_Rip, Glory_HeadPop | 8 wet squish, slurp impacts | independent.nu | https://opengameart.org/content/8-wet-squish-slurp-impacts |

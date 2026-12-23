@@ -12,6 +12,7 @@
 #include "Data/AegisProgress.h"
 #include "AegisStoryScene.generated.h"
 
+class AAegisElevator;
 class AAegisEnemyBase;
 class UAnimSequence;
 class UAudioComponent;
@@ -42,10 +43,15 @@ struct FAegisSceneActor
 	/** In the hand (or on any bone) of this other actor: At / Turn / Scale count from the bone. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName HeldBy;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName Bone;
+	/** A lamp that travels with it (cd, 0 = none), LightAt above its origin. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float LightCd = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector LightAt = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FLinearColor LightColor = FLinearColor(1.f, 0.7f, 0.4f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float LightRadius = 1500.f;
 };
 
 UENUM(BlueprintType)
-enum class EAegisSceneEvent : uint8 { Anim, Move, Show, Hide, Sound, Flash, Shake, Music, Cue };
+enum class EAegisSceneEvent : uint8 { Anim, Move, Show, Hide, Sound, Flash, Shake, Music, Cue, Lightning };
 
 USTRUCT(BlueprintType)
 struct FAegisSceneBeat
@@ -82,6 +88,10 @@ struct FAegisSceneShot
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Fov = 60.f;
 	/** Hand-held unrest (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Unrest = 1.2f;
+	/** The camera rides with this one of the cast: every place counts from where he stands at that moment. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName Ride;
+	/** Even speed instead of a soft start and stop. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bEven = false;
 	/** Soft background: aperture, 0 = all sharp. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Fstop = 4.f;
 };
@@ -156,6 +166,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") bool bSleeperActs = false;
 	/** Where he waits (actor space); the floor would pull him out of a seat before the stage is set. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") FTransform SleeperSeat;
+	/** The scene is the ride of this lift: it waits until the lift is unlocked, holds it while it plays, and the lift is up when it ends. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TObjectPtr<AAegisElevator> Lift;
 	/** Level actors that are out of the picture while it runs (the real one of somebody in the cast), and for good after it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TArray<TObjectPtr<AActor>> HideDuring;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Story") TArray<TObjectPtr<AActor>> HideAfter;
@@ -196,6 +208,7 @@ private:
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<USceneComponent>> People;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<USceneComponent>> Pivots;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
+	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	TArray<FMove> Moves;
 	void Seat();
 	float Clock = -100.f, Waited = 0.f, Shake = 0.f, FlashLeft = 0.f, FlashFor = 1.f, FlashPower = 0.f, SeenCheck = 1.f;
