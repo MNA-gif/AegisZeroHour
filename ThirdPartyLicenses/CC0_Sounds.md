@@ -92,3 +92,26 @@ Mixed by `Tools/Content/make_footsteps.py` into `Tools/Content/Audio/Footsteps/S
 | 42 Snow And Gravel Footsteps | Corsica_S, uploaded by qubodup | https://opengameart.org/content/42-snow-and-gravel-footsteps |
 
 `SFX_Jet_Glide_Loop` (jet glide) is mixed by the same script from our own `SFX_Wind_Blizzard` and `SFX_Steam_Hiss` (`Generated_SFX.md`) and filtered noise.
+
+## KOLOS, the boss of Chapter 3 (CC0 1.0, OpenGameArt), downloaded 23.12.2026
+
+Layered, pitched down and filtered by `Tools/Content/make_kolos_sfx.py` into `Tools/Content/Audio/Kolos/SFX_Kolos_*` (17 WAVs), imported by `setup_kolos.py` as
+`Content/Aegis/Audio/SFX/Ch3/Kolos/*`. His two pieces of music (`MUS_Kolos_*`) come from the user.
+
+| Pack | Author | Page |
+|---|---|---|
+| Steam release sounds | bart | https://opengameart.org/content/steam-release-sounds |
+| Steamboat engine sound | Spring Spring | https://opengameart.org/content/steamboat-engine-sound |
+| 30 CC0 SFX loops | rubberduck | https://opengameart.org/content/30-cc0-sfx-loops |
+| 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
+| 75 CC0 breaking / falling / hit SFX | rubberduck | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
+| 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
+| 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/25-cc0-bang-firework-sfx |
+| 50 CC0 sci-fi SFX | rubberduck | https://opengameart.org/content/50-cc0-sci-fi-sfx |
+| Cave in | StarNinjas | https://opengameart.org/content/cave-in |
+| Moving boulder | TheMightyGlider | https://opengameart.org/content/moving-boulder |
+| Earthquake and open sesame | mieki256 | https://opengameart.org/content/earthquake-and-open-sesame |
+| Engine/mechanic working sound | jwiese (CC-BY 3.0 or CC0; used under CC0) | https://opengameart.org/content/enginemechanic-working-sound |
+| Swishes sound pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
+| Chunky explosion | Joth | https://opengameart.org/content/chunky-explosion |

@@ -62,7 +62,7 @@ AAegisBossIntro* AAegisBossIntro::Begin(UAegisBossComponent* InBoss)
 	AAegisEnemyBase* E = InBoss ? Cast<AAegisEnemyBase>(InBoss->GetOwner()) : nullptr;
 	if (!E || !InBoss->GetData() || !CanBegin(InBoss)) { return nullptr; }
 	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(E, 0));
-	AAegisBossIntro* I = E->GetWorld()->SpawnActor<AAegisBossIntro>(E->GetActorLocation(), FRotator::ZeroRotator);
+	AAegisBossIntro* I = E->GetWorld()->SpawnActor<AAegisBossIntro>(InBoss->GetData()->IntroClass ? InBoss->GetData()->IntroClass.Get() : AAegisBossIntro::StaticClass(), E->GetActorLocation(), FRotator::ZeroRotator);
 	if (!I) { return nullptr; }
 	I->Boss = InBoss;
 	I->BossPawn = E;
@@ -74,6 +74,7 @@ AAegisBossIntro* AAegisBossIntro::Begin(UAegisBossComponent* InBoss)
 	I->CardAt = I->bShort ? 0.15f : I->Data->IntroCardTime;
 	I->BaseYaw = (P->GetActorLocation() - E->GetActorLocation()).Rotation().Yaw;
 	I->Ground = E->GetActorLocation();
+	I->OnBegin();
 	I->SetHold(true);
 	I->bDropping = !I->bShort && I->Data->IntroDropHeight > 0.f;
 	I->UpdateDrop();
@@ -110,6 +111,7 @@ void AAegisBossIntro::SetHold(bool bHold)
 			P->GetCharacterMovement()->StopMovementImmediately();
 			if (UAegisWeaponInventoryComponent* Inv = P->GetWeaponInventory()) { Inv->StopFire(); }
 		}
+		P->SetSceneHidesRig(bHold);   // the arms of the first person view would hang in the air
 		if (UAegisPlayerAssistComponent* A = P->GetAssist())
 		{
 			A->SetCinematicLock(bHold);
@@ -252,6 +254,7 @@ void AAegisBossIntro::Finish()
 	Key->SetIntensity(0.f);
 	SetHold(false);
 	if (UAegisBossComponent* B = Boss.Get()) { B->FinishIntro(); }
+	OnFinish();
 	SetLifeSpan(0.2f);
 	SetActorTickEnabled(false);
 }
@@ -260,6 +263,14 @@ void AAegisBossIntro::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (!bFinished && Reason == EEndPlayReason::Destroyed) { Finish(); }   // never leave the world on hold
 	Super::EndPlay(Reason);
+}
+
+void AAegisBossIntro::FaceBoss(float Dt)
+{
+	AAegisEnemyBase* E = BossPawn.Get();
+	if (!E) { return; }
+	E->SetActorRotation(FMath::RInterpTo(E->GetActorRotation(), FRotator(0.f, BaseYaw, 0.f), Dt, 8.f));
+	if (AController* C = E->GetController()) { C->SetControlRotation(E->GetActorRotation()); }
 }
 
 void AAegisBossIntro::Tick(float DeltaSeconds)
@@ -275,9 +286,7 @@ void AAegisBossIntro::Tick(float DeltaSeconds)
 		Finish();
 		return;
 	}
-	const FRotator Face(0.f, BaseYaw, 0.f);
-	E->SetActorRotation(FMath::RInterpTo(E->GetActorRotation(), Face, DeltaSeconds, 8.f));
-	if (AController* C = E->GetController()) { C->SetControlRotation(E->GetActorRotation()); }
+	FaceBoss(DeltaSeconds);
 	UpdateDrop();
 	UpdateBeats();
 	UpdateCamera(DeltaSeconds);

@@ -34,17 +34,21 @@ public:
 	/** 0..1 cinema bars. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetLetterbox() const;
 	/** 0..1 name card; it slides in with this and fades with it. */
-	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetCardAlpha() const;
+	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") virtual float GetCardAlpha() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") bool IsShort() const { return bShort; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Boss") float GetElapsed() const { return Elapsed; }
 	const UAegisBossData* GetData() const { return Data; }
 
-private:
+protected:
+	/** Everything is set (Boss, Player, Data, bShort): a scene of its own changes the times here. */
+	virtual void OnBegin() {}
+	virtual void UpdateCamera(float Dt);
+	virtual void UpdateBeats();
+	virtual void FaceBoss(float Dt);
+	virtual void OnFinish() {}
 	void SetHold(bool bHold);
-	void UpdateCamera(float Dt);
 	void UpdateDrop();
 	float ImpactTime() const;
-	void UpdateBeats();
 	void BeginReturn();
 	void Finish();
 	bool WantsSkip() const;

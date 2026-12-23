@@ -792,3 +792,8 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **AI pawns slide in their idle pose** when `bUseAccelerationForPaths` is off: animation reads acceleration. Bodies with the `_Tripo` / `_Loco` clips need mesh yaw -90 (the clips look along +Y).
 - **Additive camera offsets (`AddAdditiveOffset`) move only the picture**, not the first-person arms: anything the hands must follow has to move the camera component itself.
 - `L_Test_Movement` ends at x -3000: whoever is placed further out falls for ever. Its hack terminal keeps Emre in Task mode, and his `help_in_combat` is off there.
+- **Manual exposure works like a real camera:** `DepthOfFieldFstop` in a camera's post process also changes the brightness (f/8 = 4 times darker than f/4). Keep 4 or correct `ColorGain`.
+- **KOLOS** (`AAegisKolos`): no skeletal mesh; poses, cues and camera shots are Python tables in `Tools/Content/kolos_moves.py` (then `setup_kolos.py`, `STEPS=("data",)`). Rig space: x to the arena, y to its right, 0 = arena floor, cliff edge at x 1400. `ForceMove` / `ReleaseBrain` for looking at one move.
+- After `rebuild_ch3_zone.py` the nav bounds (zone W0) are not rebuilt: move them by hand when the zone changed its outline, or `place_map_edges.py` walls off the new room.
+- A material on an instanced mesh needs `used_with_instanced_static_meshes`, or it is drawn as the grey grid in play.
+- "Can the player see it": trace from eye height in play with the boss included; a free editor camera a few metres higher hides the problem (core behind the head, 23.12.2026).

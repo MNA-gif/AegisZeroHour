@@ -139,6 +139,8 @@ public:
 	/** Bosses cannot be glory killed or staggered by the player (GDD §4.5 table). */
 
 	// ----- Intro (GDD §18.2). Distances and heights are in capsule half heights, so every boss size frames the same. -----
+	/** Its own scene instead of the standard one (KOLOS, GDD §21.9). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro") TSubclassOf<class AAegisBossIntro> IntroClass;
 	/** 0 = no intro. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Intro", meta = (ClampMin = "0", Units = "s")) float IntroSeconds = 4.5f;
 	/** Second and later tries of the same boss (any key skips it). */

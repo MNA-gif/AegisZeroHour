@@ -7,7 +7,8 @@
 #   Z3 Seal hall                x 24000..27000   three sun mirrors, archaeologist's note, L7 niche
 #   Z4 Server temple            x 27200..33200   3 minutes, 3 entrances, Sand Claw at minute 2
 #   Z5 Server records           x 33300..35200   the neural map, L6 terminal
-#   Z6 Drill pit                centre 40300, 0  Rourke Haddad / Drill Colossus; vault with the Vektor behind it
+#   Z6 The pit at the cliff     centre 40300, 0  KOLOS in the chasm east of it (GDD 21.9); vault with the Vektor in the north
+#   One zone alone: Tools/Env/rebuild_ch3_zone.py
 #   Z7 Night boat               far away         last scene (AAegisBoatScene)
 import unreal, random, math
 
@@ -290,7 +291,7 @@ sound("Ch3/SFX_Drill_Loop", 9600, -3950, 400, "Rig", 1.2, 900, 6500)
 
 # =============================================================================== Z2 · hall, catacombs (Shadow), sand pool (Storm)
 set_zone("Z2_Temple", "Z2")
-for n in ("Hall", "Catacombs", "Pool", "Ante", "Seal", "Server", "Records", "Vault"): put("Temple_" + n, label="Room_" + n, sub="Rooms")
+for n in ("Hall", "Catacombs", "Pool", "Ante", "Seal", "Server", "Records"): put("Temple_" + n, label="Room_" + n, sub="Rooms")
 for x in (16500, 17500):
     for y in (-950, -350, 350, 950):
         if (x, abs(y)) != (17500, 350): put("Temple_Pillar_900", x, y, 0, 0, 1.0, "Hall")
@@ -449,42 +450,41 @@ story(35000, -560, 100, (190, 190, 200), [
 
 for x, y, loot in ((33800, -520, LOOT.AMMO_UNIVERSAL), (33800, 520, LOOT.AMMO_UNIVERSAL), (34600, 560, LOOT.AMMO_UNIVERSAL), (34500, -300, LOOT.BIO_GEL_LARGE)): supply(x, y, 0, loot, 0.0, "Records_%d_%d" % (x, y), 1800.0)
 
-# =============================================================================== Z6 · drill pit, vault
+# =============================================================================== Z6 · the pit at the cliff (KOLOS), vault
 set_zone("Z6_DrillPit", "Z6"); CX = 40300.0
 checkpoint(35450, 0, 0, 7, boss=True)
-put("Pit_Crater", CX, 0, 0, label="Crater")
-small, big = put("Pit_Floor", CX, 0, 0, label="FloorSmall"), put("Pit_Floor_Big", CX, 0, 0, label="FloorBig")
-for f in (small, big): f.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-sands = []
-for n, r in (("Sand_Funnel", 1150.0), ("Sand_Funnel_Big", 2100.0)):
-    q = spawn(unreal.AegisQuicksand, CX, 0, 0, 0, n); q.sand.set_static_mesh(L(D + "SM_" + n)); q.drill.set_static_mesh(L(D + "SM_Pool_Drill")); q.drill.set_relative_location(V(0, 0, -434 if r < 1500 else -574), False, False)
-    q.set_editor_property("data", TEMPLE); q.set_editor_property("radius", r); sands.append(q)
-sands[1].set_editor_property("running", False)
+put("Pit_Crater", CX, 0, 0, label="Crater"); put("Pit_Floor", CX, 0, 0, label="Floor"); put("Pit_Edge", CX, 0, 0, label="Edge", nav=False); put("Pit_Chasm", CX, 0, 0, label="Chasm", nav=False)
 sc = []
-for a in (45, 135, 225, 315):
-    x, y = CX + 3050 * math.cos(math.radians(a)), 3050 * math.sin(math.radians(a)); s = spawn(unreal.AegisPitScaffold, x, y, 0, a, "Scaffold_%d" % a)
+for a in (60, 135, 225, 300):
+    x, y = CX + 3000 * math.cos(math.radians(a)), 3000 * math.sin(math.radians(a)); s = spawn(unreal.AegisPitScaffold, x, y, 0, a, "Scaffold_%d" % a)
     for c in s.storeys: c.set_static_mesh(L(D + "SM_Pit_Storey"))
     s.wreck.set_static_mesh(L(D + "SM_Pit_Wreck")); sc.append(s)
-boss = spawn(L("/Game/Aegis/Characters/Bosses/Haddad/BP_Boss_Haddad").generated_class(), CX + 2300, 0, 190, 180, "Boss_Haddad")
-entry, leave = blast_door(CX - 4560, 0, 960, 760, "PitDoor_West", True), blast_door(CX + 4560, 0, 960, 760, "PitDoor_East", False)
-pit = spawn(unreal.AegisDrillPit, CX, 0, 0, 0, "DrillPit")
-for k, v in dict(data=TEMPLE, boss=boss, scaffolds=sc, small_sand=sands[0], small_floor=small, big_sand=sands[1], big_floor=big, entry_door=entry, exit_door=leave, pit_radius=3500.0, fire_class=unreal.AegisFireFX.static_class()).items(): pit.set_editor_property(k, v)
+boss = spawn(L("/Game/Aegis/Characters/Bosses/Kolos/BP_Boss_Kolos").generated_class(), CX + 3700, 0, 1600, 180, "Boss_Kolos")
+entry, leave = blast_door(CX - 4560, 0, 960, 760, "PitDoor_West", True), blast_door(CX, 4560, 960, 760, "PitDoor_North", False); leave.set_actor_rotation(R(0, 90), False)
+pit = spawn(unreal.AegisDrillPit, CX, 0, 0, 0, "BossPit")
+for k, v in dict(boss=boss, entry_door=entry, exit_door=leave).items(): pit.set_editor_property(k, v)
 for a in range(0, 360, 45):
-    x, y = CX + 3420 * math.cos(math.radians(a + 22.5)), 3420 * math.sin(math.radians(a + 22.5)); put("Dig_FloodMast", x, y, 0, a + 22.5 + 180, 1.0, "Pit", nav=False)
-for a in (20, 70, 110, 160, 200, 250, 290, 340):
+    x, y = CX + 3420 * math.cos(math.radians(a + 22.5)), 3420 * math.sin(math.radians(a + 22.5))
+    if x < CX + 1500: put("Dig_FloodMast", x, y, 0, a + 22.5 + 180, 1.0, "Pit", nav=False)
+for a in (75, 110, 160, 200, 250, 285):
     x, y = CX + 2300 * math.cos(math.radians(a)), 2300 * math.sin(math.radians(a)); put("Dig_Barrier", x, y, 0, a + 90, 1.25, "Pit")
 for a in (0, 90, 180, 270): light(CX + 2600 * math.cos(math.radians(a + 45)), 2600 * math.sin(math.radians(a + 45)), 1100, FLAME, 160, 3200, "Pit_%d" % a, 1.4)
-for k in range(8):                                                                       # the fight has no small enemies that could drop ammo
-    a = math.radians(k * 45 + 8); supply(CX + 2620 * math.cos(a), 2620 * math.sin(a), 0, LOOT.BIO_GEL_LARGE if k % 4 == 1 else LOOT.AMMO_UNIVERSAL, 40.0 if k % 4 == 1 else 24.0, "Pit_%d" % k)
-for x, y, res in ((37300, -1300, RES.NANO_ALLOY), (43300, 1300, RES.BIO_POLYMER)): stash(x, y, 5, res, 1, ROUTE.STORM, "Pit_%d" % x)
-crate = spawn(unreal.AegisVault, 46200, 0, 0, -90, "PrototypeVault"); crate.crate.set_static_mesh(L(D + "SM_Vault_Crate")); crate.lid.set_static_mesh(L(D + "SM_Vault_Lid"))
-vek = pickup(46200, 0, 130, "Vektor", unreal.AegisWeaponPickupMode.LOCKED, "Vektor", "Emre", "Bu tüfek mi, bilim kurgu mu abi?! Dikkat et, çekiyor bu şey!")
+for x, y, sz, yaw, r in ((2050, 3350, 1.5, 40, "A"), (1500, 3700, 1.1, 200, "B"), (2080, -3300, 1.4, 120, "A"), (1300, -3780, 1.2, 10, "B"), (-3300, 1500, .8, 70, "A"), (-3200, -1700, .9, 300, "B")): put("Canyon_Rock_" + r, CX + x, y, -60, yaw, sz, "Pit")
+# The colossus drops what the player needs (GDD 21.9); this is only the reserve for an empty magazine.
+for x, y, lt, s in ((-2400, 0, LOOT.AMMO_UNIVERSAL, 50.0), (0, -2900, LOOT.AMMO_UNIVERSAL, 50.0), (-700, 2700, LOOT.BIO_GEL_LARGE, 70.0)): supply(CX + x, y, 0, lt, s, "Pit_%d_%d" % (x, y))
+for x, y, res in ((37300, -1300, RES.NANO_ALLOY), (CX - 1300, 3000, RES.BIO_POLYMER)): stash(x, y, 5, res, 1, ROUTE.STORM, "Pit_%d" % x)
+# The vault room was modelled in the east; it stands in the north now: a quarter turn round the middle of the pit.
+N = lambda x, y: (CX - y, x - CX)
+put("Temple_Vault", CX, -CX, 0, 90, label="Room_Vault", sub="Rooms")
+crate = spawn(unreal.AegisVault, *N(46200, 0), 0, 0, "PrototypeVault"); crate.crate.set_static_mesh(L(D + "SM_Vault_Crate")); crate.lid.set_static_mesh(L(D + "SM_Vault_Lid"))
+vek = pickup(*N(46200, 0), 130, "Vektor", unreal.AegisWeaponPickupMode.LOCKED, "Vektor", "Emre", "Bu tüfek mi, bilim kurgu mu abi?! Dikkat et, çekiyor bu şey!")
 for k, v in dict(pit=pit, pickup=vek, emre_line="Dur abi, kilit bende. Helios prototipi bu... Üstünde etiketi bile duruyor.", lock_sound=L(SFX + "Ch3/SFX_Vault_Lock"), open_sound=L(SFX + "Ch3/SFX_Vault_Open")).items(): crate.set_editor_property(k, v)
-put("/Game/Aegis/Environment/Shared/SM_Shared_HeliosSign", 46960, 0, 260, 180, 2.2, "Vault", False)
+put("/Game/Aegis/Environment/Shared/SM_Shared_HeliosSign", *N(46960, 0), 260, 270, 2.2, "Vault", False)
 for y in (-800, 800):
-    for x in (45600, 46800): put("Temple_Rack", x, y, 0, 90 if y < 0 else -90, 1.0, "Vault")
-light(46200, 0, 480, COLD, 90, 1700, "Vault", 1.6); light(46200, 0, 560, COLD, 260, 1200, "VaultCone", 4.0, True, 26)
-for x in (35350, 44650): fill(x, 0, 480, 50, 1500); light(45400, 0, 420, GOLD, 30, 1200, "VaultIn")
+    for x in (45600, 46800): put("Temple_Rack", *N(x, y), 0, (90 if y < 0 else -90) + 90, 1.0, "Vault")
+light(*N(46200, 0), 480, COLD, 90, 1700, "Vault", 1.6); light(*N(46200, 0), 560, COLD, 260, 1200, "VaultCone", 4.0, True, 26)
+fill(35350, 0, 480, 50, 1500); fill(*N(44650, 0), 480, 50, 1500); light(*N(45400, 0), 420, GOLD, 30, 1200, "VaultIn")
+for b_ in [a for a in eas.get_all_level_actors() if isinstance(a, unreal.AegisBoatScene)]: b_.set_editor_property("after", vek)
 
 # =============================================================================== Z7 · the boat at night
 set_zone("Z7_NightBoat", "Z7")
@@ -512,7 +512,7 @@ boat = spawn(unreal.AegisBoatScene, -250000, 0, 0, 0, "BoatScene", "Story")
 for k, v in dict(data=L(DATA + "Story/DA_BoatScene_Ch3"), after=vek, chapter_exit=ex, sun=sun, fog=fog, sky=sky, storm=storm).items(): boat.set_editor_property(k, v)
 set_zone("Z_World", "W0")
 world.get_world_settings().set_editor_property("kill_z", -2500.0)
-for i, (x, y, z, sx, sy, sz) in enumerate([(-1500, -400, 1400, 6200, 7000, 1400), (8600, 0, 700, 15400, 12600, 2600), (20300, 0, 300, 9000, 7700, 1400), (30200, 0, 500, 13400, 8400, 1500), (CX, 0, 500, 10400, 9200, 1700), (45900, 0, 200, 2400, 2000, 600)]):
+for i, (x, y, z, sx, sy, sz) in enumerate([(-1500, -400, 1400, 6200, 7000, 1400), (8600, 0, 700, 15400, 12600, 2600), (20300, 0, 300, 9000, 7700, 1400), (30200, 0, 500, 13400, 8400, 1500), (CX - 1100, 0, 500, 8200, 9200, 1700), (CX, 5600, 200, 2000, 2400, 600)]):
     nav = eas.spawn_actor_from_class(unreal.NavMeshBoundsVolume, V(x, y, z)); nav.set_actor_scale3d(V(sx / 200, sy / 200, sz / 200)); tag(nav, "NavMeshBounds_%d" % i, "Gameplay")
 for rn in [a for a in eas.get_all_level_actors() if isinstance(a, unreal.RecastNavMesh)]: rn.set_editor_property("runtime_generation", unreal.RuntimeGenerationType.DYNAMIC)
 les.save_current_level(); print("BUILT:", LEVEL, count)

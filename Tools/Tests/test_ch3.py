@@ -1,8 +1,8 @@
 # GDD §7.3 Chapter 3 "Crimson Temple" · PIE test for L_Ch3_CrimsonTemple (Tools/Env/build_ch3_crimson_temple.py).
 # Content, start kit (Kodiak), the sand storm, sand pool, torches, patrol drone, shield dome, the L7 record, the mirror seal, the
-# three-minute defence with the Sand Claw, the neural map, Haddad (dive, coolers, open cockpit, the end by hand), the vault with
+# three-minute defence with the Sand Claw, the neural map, KOLOS (every attack and its answer, core, supplies, phases, the fall), the vault with
 # the Vektor and the boat scene up to the chapter exit.
-# How to run: suite "ch3" in Tools/Tests/run_suites.py. Results: Saved/Tests/ch3_results.txt
+# How to run: suite "ch3" (or "kolos") in Tools/Tests/run_suites.py. Results: Saved/Tests/ch3_results.txt
 
 import unreal, builtins, math, os
 
@@ -10,7 +10,8 @@ IS = unreal.InputService
 I = "/Game/Aegis/Core/Input/"
 V = unreal.Vector
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-OUT = os.path.join(PROJECT, "Saved", "Tests", "ch3_results.txt")
+NAME = globals().get("SUITE", "ch3")                       # "kolos" = only the boss and the vault
+OUT = os.path.join(PROJECT, "Saved", "Tests", NAME + "_results.txt")
 AS = unreal.AegisArenaState
 RESULTS = []
 
@@ -130,7 +131,7 @@ def s_content(c):
     yield
     n = lambda cls: len(c.of(cls))
     want = {"arenas": (n(unreal.AegisArenaDirector), 4), "checkpoints": (n(unreal.AegisCheckpoint), 8), "exit": (n(unreal.AegisChapterExit), 1), "mirrors": (n(unreal.AegisSunMirror), 3), "torches": (n(unreal.AegisTorch), 18),
-            "drones": (n(unreal.AegisWatchDrone), 3), "scaffolds": (n(unreal.AegisPitScaffold), 4), "sand": (n(unreal.AegisQuicksand), 4), "weapon pickups": (n(unreal.AegisWeaponPickup), 2), "bench": (n(unreal.AegisWorkbench), 1),
+            "drones": (n(unreal.AegisWatchDrone), 3), "scaffolds": (n(unreal.AegisPitScaffold), 4), "sand": (n(unreal.AegisQuicksand), 2), "weapon pickups": (n(unreal.AegisWeaponPickup), 2), "bench": (n(unreal.AegisWorkbench), 1),
             "storm": (n(unreal.AegisSandstorm), 1), "record": (n(unreal.AegisHoloRecord), 1), "defence": (n(unreal.AegisServerDefense), 1), "pit": (n(unreal.AegisDrillPit), 1), "vault": (n(unreal.AegisVault), 1), "boat": (n(unreal.AegisBoatScene), 1)}
     bad = {k: v for k, v in want.items() if v[0] != v[1]}
     check("Chapter 3 content: 4 arenas, 8 checkpoints, 3 mirrors, 18 torches, 3 drones, 4 scaffolds, vault, boat, exit", not bad, "wrong: %s" % bad if bad else "ok")
@@ -143,8 +144,8 @@ def s_content(c):
     low = {k: v for k, v in spots.items() if v < -15 or v > 160}
     check("Player start, bench and all checkpoints stand on free ground", not low and len(spots) == 9, "wrong: %s" % low if low else str(spots))
     check("The player begins on his feet in the camp, Emre beside him", c.feet() > 1150 and emre(c) is not None and emre(c).get_actor_location().z > 1150, "feet %.0f, Emre %s" % (c.feet(), emre(c) and round(emre(c).get_actor_location().z)))
-    boss = c.one("Boss_Haddad")
-    check("Haddad stands in the pit in the drill colossus (5500 hp)", boss is not None and boss.get_boss() is not None and abs(boss.get_max_health() - 5500) < 1, str(boss and boss.get_max_health()))
+    boss = c.one("Boss_Kolos")
+    check("KOLOS sleeps in the chasm behind the pit", boss is not None and boss.get_boss() is not None and not boss.is_awake() and boss.get_move() == "Dormant", str(boss and (boss.get_move(), boss.get_max_health())))
     check("GDD §7.3 lines are placed", n(unreal.AegisStoryTrigger) >= 10, "%d story triggers" % n(unreal.AegisStoryTrigger))
     d = [a for a in c.of(unreal.AegisDrillPit)][0]
     check("No enemy crowd at the start: at most 15 on the whole map, waves bring the rest", len([e for e in c.of(unreal.AegisEnemyBase)]) <= 15, "%d enemies" % len(c.of(unreal.AegisEnemyBase)))
@@ -283,56 +284,97 @@ def s_defence(c):
 
 
 def s_pit(c):
-    pit = c.of(unreal.AegisDrillPit)[0]; boss = c.one("Boss_Haddad"); bc = boss.get_boss(); D = unreal.AegisDiveState
-    c.console("aegis.God 1"); c.place(38200, 0, 20, 0)
-    yield from until(c, lambda: bc.is_engaged(), 10.0); yield from wait(c, 1.5)
-    check("The fight starts and the door closes behind the player", bc.is_engaged() and c.blocked(V(36300, 0, 150), V(35300, 0, 150)), "engaged %s" % bc.is_engaged())
-    p0 = boss.get_actor_location(); yield from wait(c, 6.0); mv = boss.get_actor_location().distance(p0) if hasattr(p0, "distance") else (boss.get_actor_location() - p0).length()
-    check("The colossus moves and fights (not stuck)", mv > 150, "%.0f cm in 6 s" % mv)
-    def to(share):
+    """GDD 21.9 KOLOS: every attack hits who stands still and misses who answers it the right way; core, supplies, phases, the end."""
+    pit = c.of(unreal.AegisDrillPit)[0]; k = c.one("Boss_Kolos"); bc = k.get_boss(); CX = 40300.0
+    c.console("aegis.God 1"); c.place(38900, 0, 20, 0); hits = k.get_hits_on_player
+    yield from until(c, lambda: k.is_awake() and bc.is_engaged(), 60.0); yield from wait(c, 1.5)
+    check("The colossus wakes and the door closes behind the player", k.is_awake() and c.blocked(V(36300, 0, 150), V(35300, 0, 150)), "awake %s" % k.is_awake())
+    m = unreal.AegisScriptedMusicSubsystem.get(c.world); song = m.get_sound()
+    check("His own battle music plays, the chapter music is quiet", m.is_holding() and song is not None and "Battle" in song.get_name(), str(song and song.get_name()))
+
+    def attack(name, answer=None, x=38900, y=0, tail=1.2):
+        """Runs one move against a player at x, y; answer(t) runs every frame with the time of the move. Returns the hits."""
+        k.force_move("Idle"); c.place(x, y, 5, 0); yield from wait(c, 1.3); h0 = hits(); assert k.force_move(name); c.done = set()
+        t0 = c.now(); idle = lambda: k.get_move() != name
+        while not idle() and c.now() - t0 < 9:
+            if answer: answer(k.get_move_time())
+            yield
+        yield from wait(c, tail); c.hit_n = hits() - h0
+
+    def once(key, fn):
+        if key not in c.done: c.done.add(key); fn()
+    def jump_ring(centre_t):
+        """Jump when a ring is about to arrive."""
+        def f(t):
+            at = k.get_target_point(); d = math.hypot(c.loc().x - at.x, c.loc().y - at.y); arrive = centre_t + d / ring_speed
+            if abs(t - (arrive - .16)) < .05: once("j", lambda: c.tap("IA_Jump"))
+        return f
+    ring_speed = k.get_editor_property("data").get_editor_property("ring_speed")
+    out = lambda t, a=0.85, b=1.55: c.move(0.0, -1.0) if a < t < b else None      # walk away from the mark
+    yield from attack("Punch"); check("Punch hits who stands on the mark", c.hit_n >= 1, "%d hits" % c.hit_n)
+    yield from attack("Rock"); check("Rock hits who stands on the mark", c.hit_n >= 1, "%d hits" % c.hit_n)
+    yield from attack("Rock", lambda t: c.move(1.0, 0.0) if t > 1.0 else None); check("Rock misses who keeps running", c.hit_n == 0, "%d hits" % c.hit_n)
+    yield from attack("Double"); check("Both fists hit who stands still", c.hit_n >= 2, "%d hits" % c.hit_n)
+    for n, val in (("SweepHigh", 1), ("SweepLow", 0)):
+        yield from attack(n, None, 39700); check(n + " hits who stands still", c.hit_n == 1, "%d hits" % c.hit_n)
+    # the arm passes the player when the hand crosses their line; the answer starts shortly before
+    def duck(t): IS.inject_action(I + "IA_Slide", 1.0 if 1.45 < t < 2.5 else 0.0)
+    yield from attack("SweepHigh", duck, 39700); IS.inject_action(I + "IA_Slide", 0.0); check("SweepHigh misses who ducks or slides", c.hit_n == 0, "%d hits" % c.hit_n)
+    best = 9
+    for start in (1.55, 1.68, 1.42):
+        def dj(t, s=start):
+            if t > s: once("a", lambda: c.tap("IA_Jump"))
+            if t > s + .26: once("b", lambda: c.tap("IA_Jump"))
+        yield from attack("SweepLow", dj, 39700); best = min(best, c.hit_n)
+        if best == 0: break
+    check("SweepLow misses a double jump", best == 0, "%d hits (start %.2f s)" % (best, start))
+    yield from attack("Beam"); check("The eye beam burns who stands still", c.hit_n >= 2, "%d hits" % c.hit_n); burnt = c.hit_n
+    def circle(t):
+        l = c.loc(); a = math.atan2(l.y, l.x - CX) + .3; q = V(CX + 2100 * math.cos(a), 2100 * math.sin(a), l.z)
+        c.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=0, yaw=math.degrees(math.atan2(q.y - l.y, q.x - l.x)))); c.move(0.0, 1.0)
+    yield from attack("Beam", circle, CX - 2100, 0); check("The eye beam loses who runs", c.hit_n <= max(1, burnt // 3), "%d hits against %d" % (c.hit_n, burnt))
+
+    # the core
+    k.force_move("CoreOut"); yield from until(c, lambda: k.get_move() == "CoreHold", 5.0); t0 = c.now(); k.release_brain()
+    check("Too hot: the core stands out of his back", k.is_core_open() and k.get_core().z > k.get_face().z - 200, "core %.0f, face %.0f" % (k.get_core().z, k.get_face().z))
+    def sees(x, y):
+        a = V(x, y, 170); q = k.get_core(); h = unreal.SystemLibrary.line_trace_single(c.world, a, a + (q - a) * 1.1, unreal.TraceTypeQuery.ECC_VISIBILITY, True, [c.pawn, emre(c)], unreal.DrawDebugTrace.NONE, True)
+        t = h.to_tuple() if h else None; return bool(t and t[0] and t[10] and t[10].component_has_tag("KolosCore"))
+    spots = [(x, y) for x in (36700, 37700, 38700, 39700, 40500, 41200) for y in (-2200, -1100, 0, 1100, 2200)]; blind = [q for q in spots if not sees(*q)]; seen = len(blind) <= 9
+    check("The core can be hit from almost everywhere in the pit", seen, "hidden from %d of %d: %s" % (len(blind), len(spots), blind))
+    yield from until(c, lambda: not k.is_core_open(), 14.0); check("Untouched it goes back in after 10 s", 8.5 < c.now() - t0 < 12.0 and seen, "%.1f s, in sight %s" % (c.now() - t0, seen))
+    k.force_move("CoreOut"); yield from until(c, lambda: k.get_move() == "CoreHold", 5.0); k.release_brain(); n0 = k.get_core_hits(); hp = k.get_health()
+    yield from shoot_at(c, k.get_core, 6.0, lambda: k.get_core_hits() > n0); t0 = c.now()
+    check("Shots reach the core and hurt him", k.get_core_hits() > n0 and k.get_health() < hp, "core hits %d, health %.0f -> %.0f" % (k.get_core_hits() - n0, hp, k.get_health()))
+    yield from until(c, lambda: not k.is_core_open(), 9.0); check("After the first hit it goes back in after 5 s", 4.0 < c.now() - t0 < 6.6, "%.1f s" % (c.now() - t0))
+
+    # supplies and phases
+    k.hold_brain(); d0 = k.get_drop_count(); full = k.get_max_health(); inv = c.pawn.get_weapon_inventory()
+    for _ in range(12): DMG(c, k, full * .02 / max(.01, bc.get_damage_gate() or 1)); yield from wait(c, .5)
+    d1 = k.get_drop_count() - d0; check("Damage gives supplies, but not in a stream", 1 <= d1 <= 3, "%d drops for %.0f %% in 6 s" % (d1, 100 * (hp - k.get_health()) / full))
+    k.release_brain()
+    for i, share in ((1, .62), (2, .30)):
         for _ in range(40):
-            left = boss.get_health() - share * boss.get_max_health()
+            left = k.get_health() - share * full
             if left <= 1: break
-            h = boss.get_health(); DMG(c, boss, min(left, 60.0)); k = (h - boss.get_health()) / min(left, 60.0)      # measure what one point does (gates, armour, bonus)
-            if k > 0.01 and left > 60.0: DMG(c, boss, (left - 60.0 * k) / k)
-            yield from wait(c, 0.1)
-    yield from to(0.60); yield from wait(c, 4.0)
-    check("Phase 2 at 66 %", bc.get_phase_index() == 1, "phase %d, health %.0f" % (bc.get_phase_index(), boss.get_health()))
-    sc = min(c.of(unreal.AegisPitScaffold), key=lambda a: a.get_distance_to(c.pawn)); l = sc.get_actor_location(); c.place(l.x, l.y, 700, 0); yield from wait(c, 0.6)
-    up = c.feet()
-    pit.dive_now(); yield from until(c, lambda: pit.get_dive() == D.WAVE, 14.0, lambda: pit.dive_now())
-    check("He dives under the sand", pit.get_dive() == D.WAVE and pit.get_dives() >= 1, "dive %s, dives %d" % (pit.get_dive(), pit.get_dives()))
-    yield from until(c, lambda: pit.get_dive() == D.SURFACE, 16.0); yield from wait(c, 0.4)
-    check("The dune follows the player up to the scaffold and brings it down", up > 250 and sc.is_down(), "player %.0f cm up, scaffold down %s" % (up, sc.is_down()))
-    cool = pit.get_coolers(); op = pit.are_coolers_open()
-    check("Two coolers on his back open when he comes up", op and len(cool) == 2, "open %s, %d" % (op, len(cool)))
-    h0 = boss.get_health(); [x.apply_break_damage(1000.0, c.loc(), 1.0) for x in cool]; yield from wait(c, 0.6)
-    check("Both coolers burst and cost him health", pit.get_coolers_burst() >= 2 and boss.get_health() < h0 - 300, "burst %d, health %.0f -> %.0f" % (pit.get_coolers_burst(), h0, boss.get_health()))
-    c.place(l.x, l.y, 20, 0)
-    yield from to(0.30); yield from wait(c, 4.5)
-    check("Phase 3: the middle turns to quicksand and the cockpit is open", pit.is_sand_big() and pit.is_cockpit_open(), "big %s cockpit %s phase %d" % (pit.is_sand_big(), pit.is_cockpit_open(), bc.get_phase_index()))
-    for _ in range(200):
-        if boss.is_dead() or bc.is_defeated(): break
-        DMG(c, boss, 1.0e6); yield from wait(c, 0.05)
-    yield from until(c, lambda: pit.get_pilot() is not None, 9.0); p = pit.get_pilot(); yield from wait(c, 0.8)
-    check("Haddad crawls out of the wreck", p is not None and not p.is_dead(), str(p))
-    if p:
-        q = p.get_actor_location(); c.place(q.x + 130, q.y, max(q.z - 90, 5), 180); yield from wait(c, 0.4); c.aim_at(p.get_actor_location())
-        def grab():
-            c.aim_at(p.get_actor_location()); c.g = getattr(c, "g", 0) + 1; IS.inject_action(I + "IA_Execute", 1.0 if (c.g // 8) % 2 == 0 else 0.0)
-        yield from until(c, lambda: p.is_dead(), 9.0, grab)
-        check("He is silenced by hand (execution)", p.is_dead(), "dead %s" % p.is_dead())
-        if not p.is_dead(): DMG(c, p, 1.0e6)
-    yield from until(c, lambda: pit.is_over(), 6.0); yield from wait(c, 5.0)
-    check("The way to the vault opens", pit.is_over() and not c.blocked(V(44500, 0, 150), V(45300, 0, 150)), "over %s, in the way: %s" % (pit.is_over(), c.hit(V(44500, 0, 150), V(45300, 0, 150))))
+            DMG(c, k, left); yield from wait(c, .1)
+        yield from until(c, lambda: k.get_move() == "Rage", 8.0); check("Phase %d: he rages" % (i + 1), bc.get_phase_index() == i and k.get_move() == "Rage", "phase %d, %s, health %.0f" % (bc.get_phase_index(), k.get_move(), k.get_health()))
+        yield from until(c, lambda: k.get_move() != "Rage", 8.0)
+    n = k.get_attacks_done(); yield from wait(c, 14.0); check("He keeps attacking on his own", k.get_attacks_done() - n >= 2, "%d attacks in 14 s" % (k.get_attacks_done() - n))
+    for _ in range(100):
+        if k.is_falling() or k.is_dead(): break
+        DMG(c, k, 1.0e6); yield from wait(c, .05)
+    check("The end is a scene: he falls into the abyss", k.is_falling() or k.is_dead(), "falling %s dead %s" % (k.is_falling(), k.is_dead()))
+    yield from until(c, lambda: pit.is_over(), 16.0); yield from wait(c, 5.0)
+    check("The way to the vault opens in the north", pit.is_over() and not c.blocked(V(CX, 4200, 150), V(CX, 5000, 150)), "over %s, in the way: %s" % (pit.is_over(), c.hit(V(CX, 4200, 150), V(CX, 5000, 150))))
 
 
 def s_vault(c):
-    v = c.of(unreal.AegisVault)[0]; w = c.one("Weapon_Vektor"); had = "Vektor" in c.weapons()
-    c.place(45600, 0, 5, 0); emre(c).set_actor_location(V(45700, 150, 110), False, True)
+    v = c.of(unreal.AegisVault)[0]; w = c.one("Weapon_Vektor"); had = "Vektor" in c.weapons(); X = 40300
+    c.place(X, 5300, 5, 90); emre(c).set_actor_location(V(X - 150, 5400, 110), False, True)
     yield from until(c, lambda: v.is_open(), 14.0)
     check("Emre opens the prototype vault", v.is_open(), str(v.is_open()))
-    c.place(46080, 0, 5, 0); yield from until(c, lambda: "Vektor" in c.weapons(), 6.0, lambda: c.move(0, 1))
+    c.place(X, 5780, 5, 90); yield from until(c, lambda: "Vektor" in c.weapons(), 6.0, lambda: c.move(0, 1))
     check("The Vektor is taken out of the vault", not had and "Vektor" in c.weapons(), str(c.weapons()))
 
 
@@ -347,7 +389,7 @@ def s_boat(c):
 
 
 SCENARIOS = [s_content, s_start, s_storm, s_torch, s_drone, s_dome, s_sand, s_record, s_mirrors, s_defence, s_pit, s_vault, s_boat]
-_only = getattr(builtins, "aegis_ch3_only", None)
+_only = ("pit", "vault") if NAME == "kolos" else getattr(builtins, "aegis_ch3_only", None)
 if _only: SCENARIOS = [s for s in SCENARIOS if s.__name__[2:] in _only]
 
 

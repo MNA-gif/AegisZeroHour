@@ -1651,6 +1651,7 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, y
 - **Kaynak:** verilen her %6 hasarda bir küçük düşüş (can ya da mermi, hangisi eksikse); iki düşüş arasında en az 7 sn; yerde aynı anda en çok 3.
 - **Ağırlık kuralları:** yumruk hazırlığı en az 1,1 sn; darbeden sonra 0,12 sn duruş; kamera sarsıntısı uzaklıkla azalır; ses darbeden önce uğultuyla gelir.
 - **Bitiş:** pistonlar patlar, gözler söner, gövde kenara yığılır ve uçuruma kayar.
+- **Yapımda netleşenler (Karahan 23.12.2026):** süpürme ikiye ayrıldı: yüksek süpürme (altından kay ya da eğil) ve alçak süpürme (çift zıpla). Çift yumruk 2. fazda, göz ışını 3. fazda açılır. Can 11.000. Isınınca kenara yığılır, diken yana yatık çıkar: çekirdek arenanın hemen her yerinden vurulabilir. Çukurun doğusu gerçek bir uçurumdur, Vektor'un kasası kuzeydedir. İkinci denemede uyanışın yalnızca son 6 saniyesi oynar. Haddad yalnızca sesiyle vardır (son sözü yıkılış sahnesinde).
 
 ### 21.10 Final bossu: SERAPHIM [ZORUNLU]
 - **Tasarım (kendi modelimiz):** beyaz ve altın şövalye zırhı, yüzsüz miğfer ve ışık halesi, uzun etek plakaları, **mavi enerji kanatları**, altın kabzalı ışık kılıcı. Ultrakill'deki Gabriel ile aynı tasarım dili, ama kopyası değil.

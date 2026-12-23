@@ -221,8 +221,7 @@ def temple_data():
     fill(da_of("/Game/Aegis/Data/Environment", "DA_CrimsonTemple", unreal.AegisTempleData), hunter_class=cls(E + "SandHunter/BP_Enemy_SandHunter"), elite_class=cls(E + "SandClaw/BP_Enemy_SandClaw"),
          storm_sound=S_("Sandstorm_Loop"), storm_warning_sound=S_("Sandstorm_Warning"), drill_sound=S_("Drill_Loop"), drill_hit_sound=S_("Drill_Hit"), beam_mesh=L(DIG + "/SM_Beam_Tube"), beam_material=L(DIG + "/MI_SunBeam_Mirror"),
          mirror_turn_sound=S_("Mirror_Turn"), mirror_lit_sound=S_("Mirror_Lit"), seal_sound=S_("Seal_Open"), tower_hit_sound=S_("Tower_Hit"), download_done_sound=S_("Download_Done"), pulse_fx=L("/Game/Aegis/Data/DA_EmpBlastFX"),
-         cooler_mesh=L(DIG + "/SM_Pit_Cooler"), cooler_blast=L("/Game/Aegis/Data/DA_ExplosiveBarrel"), sand_burst_fx=sand, dive_sound=S_("Colossus_Dive"), wave_sound=S_("Sand_Wave_Loop"), scaffold_sound=S_("Scaffold_Collapse"),
-         pulse_radius=5200.0, plate_share=[0.24, 0.20, 0.13], min_dives=2, cockpit_fire=L("/Game/Aegis/Data/Environment/DA_Fire_Barrel"), pilot_class=cls("/Game/Aegis/Characters/Bosses/Haddad/BP_HaddadPilot"))
+         sand_burst_fx=sand, pulse_radius=5200.0)
 
 
 def shot(at, a, b, la, lb, fov=62.0, ride=0.6):

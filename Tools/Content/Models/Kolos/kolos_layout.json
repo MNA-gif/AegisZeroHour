@@ -1,0 +1,425 @@
+{
+"Hips": {
+"mesh": "SM_Kolos_Hips",
+"parent": "",
+"pivot": [
+0,
+0,
+-100
+]
+},
+"Belly": {
+"mesh": "SM_Kolos_Belly",
+"parent": "Hips",
+"pivot": [
+0,
+0,
+0
+]
+},
+"Chest": {
+"mesh": "SM_Kolos_Chest",
+"parent": "Belly",
+"pivot": [
+0,
+0,
+860
+]
+},
+"Turbine": {
+"mesh": "SM_Kolos_Turbine",
+"parent": "Chest",
+"pivot": [
+610,
+0,
+890
+]
+},
+"Bellows": {
+"mesh": "SM_Kolos_Bellows",
+"parent": "Chest",
+"pivot": [
+60,
+0,
+1830
+]
+},
+"Head": {
+"mesh": "SM_Kolos_Head",
+"parent": "Chest",
+"pivot": [
+170,
+0,
+2140
+]
+},
+"Eyes": {
+"mesh": "SM_Kolos_Eyes",
+"parent": "Head",
+"pivot": [
+0,
+0,
+0
+]
+},
+"Jaw": {
+"mesh": "SM_Kolos_Jaw",
+"parent": "Head",
+"pivot": [
+60,
+0,
+250
+]
+},
+"PauldronR": {
+"mesh": "SM_Kolos_PauldronR",
+"parent": "Chest",
+"pivot": [
+-20,
+1420,
+1500
+]
+},
+"PauldronL": {
+"mesh": "SM_Kolos_PauldronL",
+"parent": "Chest",
+"pivot": [
+-20,
+-1420,
+1500
+]
+},
+"Flywheel": {
+"mesh": "SM_Kolos_Flywheel",
+"parent": "PauldronR",
+"pivot": [
+0,
+20,
+760
+]
+},
+"Gear": {
+"mesh": "SM_Kolos_Gear",
+"parent": "PauldronR",
+"pivot": [
+0,
+330,
+540
+]
+},
+"Spike1": {
+"mesh": "SM_Kolos_Spike1",
+"parent": "Chest",
+"pivot": [
+-640,
+0,
+1130
+]
+},
+"Spike2": {
+"mesh": "SM_Kolos_Spike2",
+"parent": "Spike1",
+"pivot": [
+0,
+0,
+530
+]
+},
+"Spike3": {
+"mesh": "SM_Kolos_Spike3",
+"parent": "Spike2",
+"pivot": [
+0,
+0,
+560
+]
+},
+"Claw": {
+"mesh": "SM_Kolos_Claw",
+"parent": "Spike3",
+"pivot": [
+0,
+0,
+620
+]
+},
+"Core": {
+"mesh": "SM_Kolos_Core",
+"parent": "Claw",
+"pivot": [
+0,
+0,
+220
+]
+},
+"Piston1": {
+"mesh": "SM_Kolos_Piston",
+"parent": "PauldronL",
+"pivot": [
+-125,
+-60,
+620
+]
+},
+"Piston2": {
+"mesh": "SM_Kolos_Piston",
+"parent": "PauldronL",
+"pivot": [
+125,
+-60,
+620
+]
+},
+"Piston3": {
+"mesh": "SM_Kolos_Piston",
+"parent": "PauldronL",
+"pivot": [
+-125,
+190,
+620
+]
+},
+"Piston4": {
+"mesh": "SM_Kolos_Piston",
+"parent": "PauldronL",
+"pivot": [
+125,
+190,
+620
+]
+},
+"UpperR": {
+"mesh": "SM_Kolos_UpperArm",
+"parent": "PauldronR",
+"pivot": [
+0,
+0,
+0
+]
+},
+"ForeR": {
+"mesh": "SM_Kolos_ForeArm",
+"parent": "UpperR",
+"pivot": [
+0,
+0,
+-1700
+]
+},
+"HandR": {
+"mesh": "SM_Kolos_Hand",
+"parent": "ForeR",
+"pivot": [
+0,
+0,
+-1800
+]
+},
+"F1R": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandR",
+"pivot": [
+270,
+0,
+-560
+]
+},
+"G1R": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F1R",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F2R": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandR",
+"pivot": [
+90,
+0,
+-560
+]
+},
+"G2R": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F2R",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F3R": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandR",
+"pivot": [
+-90,
+0,
+-560
+]
+},
+"G3R": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F3R",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F4R": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandR",
+"pivot": [
+-270,
+0,
+-560
+]
+},
+"G4R": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F4R",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"T1R": {
+"mesh": "SM_Kolos_ThumbA",
+"parent": "HandR",
+"pivot": [
+320,
+-60,
+-230
+]
+},
+"T2R": {
+"mesh": "SM_Kolos_ThumbB",
+"parent": "T1R",
+"pivot": [
+0,
+0,
+-230
+]
+},
+"UpperL": {
+"mesh": "SM_Kolos_UpperArm",
+"parent": "PauldronL",
+"pivot": [
+0,
+0,
+0
+]
+},
+"ForeL": {
+"mesh": "SM_Kolos_ForeArm",
+"parent": "UpperL",
+"pivot": [
+0,
+0,
+-1700
+]
+},
+"HandL": {
+"mesh": "SM_Kolos_Hand",
+"parent": "ForeL",
+"pivot": [
+0,
+0,
+-1800
+]
+},
+"F1L": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandL",
+"pivot": [
+270,
+0,
+-560
+]
+},
+"G1L": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F1L",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F2L": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandL",
+"pivot": [
+90,
+0,
+-560
+]
+},
+"G2L": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F2L",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F3L": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandL",
+"pivot": [
+-90,
+0,
+-560
+]
+},
+"G3L": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F3L",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"F4L": {
+"mesh": "SM_Kolos_FingerA",
+"parent": "HandL",
+"pivot": [
+-270,
+0,
+-560
+]
+},
+"G4L": {
+"mesh": "SM_Kolos_FingerB",
+"parent": "F4L",
+"pivot": [
+0,
+0,
+-250
+]
+},
+"T1L": {
+"mesh": "SM_Kolos_ThumbA",
+"parent": "HandL",
+"pivot": [
+320,
+-60,
+-230
+]
+},
+"T2L": {
+"mesh": "SM_Kolos_ThumbB",
+"parent": "T1L",
+"pivot": [
+0,
+0,
+-230
+]
+}
+}

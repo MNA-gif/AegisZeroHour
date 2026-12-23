@@ -31,12 +31,12 @@ STARTS["checkpoint"] = None
 LEVELS["edges2"] = LEVELS["ch2"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch2play"] = STARTS["edges2"] = STARTS["ch2"]
-LEVELS["ch3"] = LEVELS["ch3play"] = LEVELS["edges3"] = "/Game/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple"
-STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = None   # None = the PlayerStart of the level, where a real player begins (a fixed start once hid a PlayerStart under the ground)
+LEVELS["kolos"] = LEVELS["ch3"] = LEVELS["ch3play"] = LEVELS["edges3"] = "/Game/Aegis/Levels/L_Ch3_CrimsonTemple/L_Ch3_CrimsonTemple"
+STARTS["kolos"] = STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = None   # None = the PlayerStart of the level, where a real player begins (a fixed start once hid a PlayerStart under the ground)
 
 LEVELS["ch4play"] = LEVELS["ch4end"] = LEVELS["edges4"] = "/Game/Aegis/Levels/L_Ch4_NeonAbattoir/L_Ch4_NeonAbattoir"
 STARTS["ch4play"] = STARTS["ch4end"] = STARTS["edges4"] = None
-FILES = {}                                                     # suites that share one test file
+FILES = {"kolos": "ch3"}                                                     # suites that share one test file
 for _k, _l in (("1", "ch1"), ("2", "ch2"), ("3", "ch3"), ("4", "ch4play")):
     LEVELS["spawns" + _k], STARTS["spawns" + _k], FILES["spawns" + _k] = LEVELS[_l], None, "spawns"
 
@@ -47,7 +47,7 @@ def player_start():
     return {"location": {"x": l.x, "y": l.y, "z": l.z}, "rotation": {"pitch": 0, "yaw": r.yaw, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 
 
-TIMEOUTS = {"ch4play": 1500, "ch4end": 700, "ch3": 600, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
+TIMEOUTS = {"ch4play": 1500, "ch4end": 700, "ch3": 800, "kolos": 420, "ch3play": 1500, "ch1play": 900, "ch2": 420, "ch1story": 300, "ch2play": 1200}   # s; the play-test bot fights every arena
 DEFAULT = "/Game/Aegis/Levels/Test/L_Test_Movement"
 
 
@@ -120,7 +120,7 @@ def step():
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
             for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Save.ReloadOnDeath %d" % (1 if name == "checkpoint" else 0), "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play", "ch4play", "ch4end") else 0),
-                        "aegis.Boss.DeathScene %d" % (1 if name in ("bossdeath", "ch1play", "ch4play", "ch4end") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
+                        "aegis.Boss.DeathScene %d" % (1 if name in ("bossdeath", "kolos", "ch3play", "ch1play", "ch4play", "ch4end") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
                 vibeue.exec_tool("EditorToolset.EditorAppToolset", "StartPIE", {"options": {

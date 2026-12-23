@@ -12,7 +12,7 @@ Format per entry: date · name · Done / Next / Problems.
 4. [done] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
 5. [done] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
 6. [done] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
-7. [open] Chapter 3 boss KOLOS (§21.9)
+7. [done] Chapter 3 boss KOLOS (§21.9)
 8. [open] Signatures of Malik, Frost, the twins, Vural (§21.8)
 9. [open] Final boss SERAPHIM (§21.10)
 10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
@@ -23,6 +23,24 @@ Format per entry: date · name · Done / Next / Problems.
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
+
+---
+
+## 23.12.2026 (7) · Karahan · KOLOS wakes up (GDD §21.9)
+
+**The boss of Chapter 3 is new.** A colossus of forged iron and brass, 40 m above the arena when he stands, sleeps in the chasm behind the pit; only his head looks over the edge. He takes the place of Haddad's drill armour.
+
+- **Model** (`Tools/Content/Models/Kolos/build_kolos.py`): 25 meshes, 47 moving parts: split mask with lit eyes and jaw, furnace grate, turbine, bellows, flywheel and gear on one shoulder, four pistons on the other, stacks, hands with fingers, the spike with the energy core.
+- **Rig and moves in C++** (`AAegisKolos`): rigid Nanite pieces, two-bone arms, springs for weight, 14 moves as keys and cues in `DA_Kolos` (`kolos_moves.py`). No skeletal mesh.
+- **Awakening** cut to `Colossal War Horn` (39.6 s): slow approach, gears and pistons, silence in front of the dead eye, eyes and hand on 17.0, second hand on 26.2, he stands up into the horn, bends down on 35.5. Second try: the last 6 s. The battle song starts with the fight and loops.
+- **Attacks:** rock, fist, both fists (phase 2), high sweep (slide or duck), low sweep (double jump), eye beam (phase 3). Shock rings are jumped. After 3 or 4 attacks he overheats, falls onto the edge and the core stands out of his back: 1.5 x damage, in again 5 s after the first hit or after 10 s.
+- **Supplies** for every 6 % of damage, at least 7 s apart, never more than 3 on the floor.
+- **The end:** the cylinders burst, the eyes die, he claws at the edge and slides into the abyss.
+- **Cloud pool** `AAegisPuffFX` (dust, steam, smoke, sparks, stones) for him and all later effects.
+- **The pit** is open to a real chasm in the east; the vault with the Vektor stands in the north. Map edges, navigation and rain height were made again.
+
+**Tests:** new suite `kolos` 26 checks (every attack hits who stands still and misses the right answer, core, supplies, phases, the end, vault); the play-test bot beats him in about 170 s with 8 to 12 hits taken, 16 supplies, 60 fps, and walks on to the boat scene.
+**Known:** suite `bosses` still expects the old health values and the old twins (6 checks): it is made again with point 8. The sounds were only measured, not heard.
 
 ---
 

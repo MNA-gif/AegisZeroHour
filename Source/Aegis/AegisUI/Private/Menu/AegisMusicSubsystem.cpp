@@ -2,6 +2,7 @@
 
 #include "Menu/AegisMusicSubsystem.h"
 
+#include "Combat/AegisScriptedMusicSubsystem.h"
 #include "Arena/AegisArenaDirector.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Components/AudioComponent.h"
@@ -160,7 +161,10 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 
 	const bool bPaused = GetWorld() && GetWorld()->IsPaused();
 	PauseDuck = FMath::FInterpConstantTo(PauseDuck, bPaused ? S->PausedLevel : 1.f, Dt, 2.f);
-	MasterFade = FMath::FInterpConstantTo(MasterFade, bEnding ? 0.f : 1.f, Dt, bEnding ? 0.8f : 0.4f);
+	// A scene or a boss has its own music (GDD §21.9): ours steps back quickly and returns slowly.
+	const UAegisScriptedMusicSubsystem* Scripted = UAegisScriptedMusicSubsystem::Get(this);
+	const bool bQuiet = bEnding || (Scripted && Scripted->IsHolding());
+	MasterFade = FMath::FInterpConstantTo(MasterFade, bQuiet ? 0.f : 1.f, Dt, bQuiet ? 0.8f : 0.4f);
 
 	// Speech comes first: music and ambience step back while a line plays.
 	const UAegisSubtitleSubsystem* Voice = UAegisSubtitleSubsystem::Get(this);

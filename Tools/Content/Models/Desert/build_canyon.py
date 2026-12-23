@@ -166,7 +166,8 @@ def tunnel(name, seed, window=False, L=2000):
 
 
 def crater():
-    """The drill pit (centre 0, 0, floor z 0): broken rock wall 2700 high in terraces, rim plain round it. Doors west and east, 1000 wide."""
+    """The pit in front of the cliff (centre 0, 0, floor z 0): broken rock wall 2700 high in terraces, rim plain round it. Doors west (from the
+    records) and north (to the vault), 1000 wide. East of x = EDGE there is nothing: the chasm of KOLOS (GDD 21.9), see chasm()."""
     p = Part("SM_Pit_Crater", M); na, nr = 288, 78; P, C = [], []
     for i in range(na + 1):
         a = (i % na) / na * 2 * math.pi; ca, sa = math.cos(a), math.sin(a); rp, rc = [], []
@@ -179,17 +180,91 @@ def crater():
             else:
                 k = (t - 0.74) / 0.26; r, z, face = 4940 + 9500 * k ** 1.5, 2700 + 120 * math.sin(k * 3) + 260 * k * fbm(ca * 3, sa * 3, k * 3, 4), 1 - smooth(0, 0.12, k)
             lay, gap = ledges(z, 6.0, 80 * fbm(ca * 2.2, sa * 2.2, 1.0, 3)); e1, r1 = cells(a * 9.0, z / 2600, 3.0); e2, r2 = cells(a * 30.0, z / 800, 6.0); cr = 1 - smooth(0, 0.10, e1); c2 = 1 - smooth(0, 0.08, e2)
-            door = max(smooth(0.150, 0.118, abs(math.atan2(sa, ca))), smooth(0.150, 0.118, abs(math.atan2(sa, -ca))))
+            west, north = smooth(0.150, 0.118, abs(math.atan2(sa, -ca))), smooth(0.150, 0.118, abs(math.atan2(ca, sa))); door = max(west, north)
             out = ((r1 - 0.35) * 300 + (r2 - 0.5) * 90 + lay * 170 - gap * 50 - cr * 180 - c2 * 50 + 60 * fbm(ca * 14, sa * 14, z / 300, 4)) * face * (1 - 0.92 * door)
             r -= out
             if t < 0.11: z *= 1 - door                                              # level way in and out
-            if z < 720 and abs(ca * r) > 4800 and abs(sa * r) < 1010: r = 4800 / abs(ca)   # never into the rooms behind the doors
+            if z < 720:                                                             # never into the rooms behind the doors
+                if ca < 0 and abs(ca * r) > 4800 and abs(sa * r) < 1010: r = 4800 / abs(ca)
+                if sa > 0 and abs(sa * r) > 4800 and abs(ca * r) < 1010: r = 4800 / abs(sa)
             rp.append((ca * r, sa * r, z - (30 if j == 0 else 0))); rc.append((clamp(cr * 0.8 + c2 * 0.4 + gap * 0.5) * face, 1 - face, r2, 1))
         P.append(rp); C.append(rc)
     def keep(i, j):
         a = (i + .5) / na * 2 * math.pi; x, y, z = (P[i][j][0] + P[i + 1][j + 1][0]) / 2, (P[i][j][1] + P[i + 1][j + 1][1]) / 2, P[i][j][2]
-        return not (abs(y) < 505 and z < 640 and abs(x) > 4250 and j / nr >= 0.10)
-    p.grid(P, C, "Rock", keep); o = p.done(angle=34, uv=0, flip=False); facing_up(o); OBJ.append(o)
+        return not (z < 640 and j / nr >= 0.10 and ((abs(y) < 505 and x < -4250) or (abs(x) < 505 and y > 4250)))
+    p.grid(P, C, "Rock", keep); cut_edge(p); o = p.done(angle=34, uv=0, flip=False); facing_up(o); OBJ.append(o)
+
+
+EDGE, DEEP = 2300.0, -13000.0
+
+
+def cut_edge(p):
+    bmesh.ops.bisect_plane(p.bm, geom=p.bm.verts[:] + p.bm.edges[:] + p.bm.faces[:], plane_co=U(EDGE, 0, 0), plane_no=(1, 0, 0), clear_outer=True)
+
+
+def towards(o, fn):
+    """The surface looks at the point fn gives for each face (level space, cm). Decided for the whole grid: a ledge alone cannot tell."""
+    s = 0.0
+    for f in o.data.polygons:
+        q = Vector((f.center.x * 100, -f.center.y * 100, f.center.z * 100)); w = (fn(q) - q).normalized(); s += f.normal.dot(Vector((w.x, -w.y, w.z))) * f.area
+    if s < 0: o.data.flip_normals()
+
+
+def chasm():
+    """Where the pit ends: the broken edge, the cliff under it and the deep canyon in which KOLOS stands. Walls 4400 to 8000 from the middle,
+    the far side 14500 away, the bottom at DEEP."""
+    p = Part("SM_Pit_Edge", M); nu, nv = 280, 200; P, C = [], []
+    for i in range(nu + 1):
+        y = lerp(-5500, 5500, i / nu); rp, rc = [], []; bite = 70 * fbm(y / 420, 3.0, 1.0, 4) + 45 * noise.noise((y / 110, 0, 7)); e1, r1 = cells(y / 330, 0.0, 4.0)
+        for j in range(nv + 1):
+            t = j / nv
+            if t < 0.07:
+                k = t / 0.07; x, z, f = lerp(EDGE - 240, EDGE + 40 + bite + 60 * r1, k), 1.5 + 9 * math.sin(k * math.pi) + 7 * fbm(y / 90, k * 3, 2, 3) * k, 0.0
+            else:
+                k = (t - 0.07) / 0.93; z = 2 - 13200 * k ** 1.9; f = smooth(0, 0.03, k); lay, gap = ledges(z / 2.2, 2.0, 40 * fbm(y / 900, 0, 3, 3)); c1, q1 = cells(y / 560, z / 3600 + 0.2 * noise.noise((y / 700, z / 600, 2)), 2.0); c2, q2 = cells(y / 210, z / 700, 8.0)
+                cr, cs = 1 - smooth(0, 0.1, c1), 1 - smooth(0, 0.08, c2)
+                x = EDGE + 40 + bite * (1 - f) + 60 * r1 * (1 - f) + ((q1 - 0.55) * 380 + lay * 210 - gap * 80 - cr * 220 + (q2 - .5) * 90 - cs * 50 + 70 * fbm(y / 260, z / 260, 5, 4) - 120) * f + 900 * k ** 2
+                rp.append((x, y, z)); rc.append((clamp(cr * .8 + cs * .4 + gap * .55 + smooth(.25, .9, k) * .5) * f, (1 - f) * .8, q2, 1)); continue
+            rp.append((x, y, z)); rc.append((0, 1 - .5 * smooth(.6, 1, t / .07), r1, 1))
+        P.append(rp); C.append(rc)
+    p.grid(P, C, "Rock"); o = p.done(angle=34, uv=0); towards(o, lambda q: Vector((20000, q.y, q.z + 9000))); OBJ.append(o)
+    # the canyon: a horseshoe from the south end of the edge round to the north end
+    p = Part("SM_Pit_Chasm", M); nu, nv = 420, 190; P, C = [], []
+    CP = [(1980, -4170), (3300, -4500), (6000, -6100), (9500, -8100), (13000, -7600), (15000, -3600), (15200, 0), (14700, 3900), (12800, 7700), (9300, 8200), (6200, 6000), (3300, 4500), (1980, 4170)]
+    def path(u):
+        u *= len(CP) - 1; i = min(int(u), len(CP) - 2); f = u - i; q = [Vector(CP[clamp(k, 0, len(CP) - 1)] + (0,)) for k in (i - 1, i, i + 1, i + 2)]
+        return 0.5 * ((2 * q[1]) + (q[2] - q[0]) * f + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * f * f + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * f ** 3)
+    S = 0.0; last = path(0)
+    for i in range(nu + 1):
+        u = i / nu; c = path(u); d = (path(min(1, u + .002)) - path(max(0, u - .002))).normalized(); out = Vector((d.y, -d.x, 0)); S += (c - last).length; last = c; end = min(1.0, min(u, 1 - u) * 22)
+        H = 2700 + end * (900 * fbm(S / 5200, 1.0, 4.0, 3) + 500 * smooth(.25, .5, u) * smooth(.75, .5, u)); rp, rc = [], []
+        for j in range(nv + 1):
+            t = j / nv
+            if t < 0.10:
+                k = t / 0.10; b, z, f = lerp(-6600, -2900, k), DEEP + 500 * k ** 2 + 160 * fbm(S / 900, k * 3, 3, 4), 0.0
+            elif t < 0.80:
+                k = (t - 0.10) / 0.70; z = DEEP + 500 + (H - DEEP - 500) * (1 - (1 - k) ** 1.5); f = 1.0; b = -2900 * (1 - k) ** 1.3 + 430 * (z > 190) * smooth(190, 2700, z)
+            else:
+                k = (t - 0.80) / 0.20; b, z, f = 430 + 9000 * k ** 1.6, H + 200 * math.sin(k * 3) + 300 * k * fbm(S / 2600, k * 4, 7, 4), 1 - smooth(0, .1, k)
+            wx, wz = 520 * fbm(S / 1500, z / 1500, 11, 4), 380 * fbm(S / 1700, z / 1300, 17, 4)         # nothing in it runs dead straight
+            lay, gap = ledges((z + wz) / 3.4, 6.0, 0); l2, g2 = ledges(z + wz * .6, 3.0, 0); sx, sz = S + wx, z + wz
+            c1, q1 = cells(sx / 1350, sz / 5200, 3.0); c2, q2 = cells(sx / 480, sz / 1500, 6.0); c3, q3 = cells(sx / 170, sz / 520, 9.0); cr, cs = 1 - smooth(0, .1, c1), 1 - smooth(0, .08, c2)
+            q = lerp(1, .35, smooth(1500, 2700, z)) * ((q1 - .4) * 620 + (q2 - .5) * 130 + lay * 300 - gap * 60 + l2 * 26 - g2 * 14 - cr * 130 - cs * 30 + (q3 - .5) * 16 + 260 * fbm(S / 1300, z / 1100, 23, 5) + 60 * fbm(S / 420, z / 420, 5, 4)) * f * lerp(.12, 1, end)
+            w = c + out * (b * lerp(.45, 1, end) - q); rp.append((w.x, w.y, z)); rc.append((clamp(cr * .8 + cs * .4 + gap * .5 + smooth(-3500, -11000, z) * .6) * max(f, .6 if z < -9000 else 0), 1 - f, q2, 1))
+        P.append(rp); C.append(rc)
+    p.grid(P, C, "Rock"); o = p.done(angle=34, uv=0); towards(o, lambda q: Vector((8500, 0, max(q.z, 0) + 6000 if q.z > 2300 or q.z < DEEP + 700 else q.z))); OBJ.append(o)
+
+
+def pit_floor():
+    """The ground of the arena: packed sand over rock, flat to walk on, ends at the edge."""
+    p = Part("SM_Pit_Floor", M); na, nr = 180, 56; P, C = [], []
+    for i in range(na + 1):
+        a = (i % na) / na * 2 * math.pi; rp, rc = [], []
+        for j in range(nr + 1):
+            r = 3720 * j / nr; x, y = math.cos(a) * r, math.sin(a) * r; n_ = fbm(x / 520, y / 520, 3.0, 4); e1, r1 = cells(x / 640, y / 640, 5.0); cr = 1 - smooth(0, .05, e1); bare = smooth(EDGE - 1500, EDGE - 200, x + 420 * n_)
+            rp.append((x, y, 5 * n_ * smooth(0, .15, 1 - j / nr) - 3 * cr * bare)); rc.append((cr * bare * .9, clamp(1 - bare * .9 + n_ * .5), r1, 1))
+        P.append(rp); C.append(rc)
+    p.grid(P, C, "Rock"); cut_edge(p); o = p.done(angle=180, uv=0, flip=False); facing_up(o); OBJ.append(o)
 
 
 def pool(name, r0, depth, seed):
@@ -292,17 +367,19 @@ wall("SM_Canyon_Wall_A", 1.3); wall("SM_Canyon_Wall_B", 7.9, H=2800); wall("SM_C
 boulder("SM_Canyon_Rock_A", 2, 260, 210, 230); boulder("SM_Canyon_Rock_B", 6, 180, 260, 150); boulder("SM_Canyon_Rock_C", 11, 300, 280, 620); arch()
 dune("SM_Dune_A", 1.0, 1100, 900, 260); dune("SM_Dune_B", 4.0, 700, 420, 120)
 tunnel("SM_Dig_Tunnel_A", 2.0); tunnel("SM_Dig_Tunnel_Window", 5.0, True)
-pool("SM_Sand_Funnel", 1500, 420, 1.0); pool("SM_Sand_Pool", 1050, 330, 1.0); pool("SM_Sand_Funnel_Big", 2750, 560, 2.0); ring("SM_Pit_Floor", 1480, 3700, 3.0); ring("SM_Pit_Floor_Big", 2720, 3700, 3.0); ridge()
-field(); crater(); mesas()
+pool("SM_Sand_Funnel", 1500, 420, 1.0); pool("SM_Sand_Pool", 1050, 330, 1.0); pool("SM_Sand_Funnel_Big", 2750, 560, 2.0); ridge()
+field(); crater(); chasm(); pit_floor(); mesas()
+ONLY = args[2].split(",") if len(args) > 2 else None                             # names without SM_: only these files
 for o in OBJ:
-    export(o, args[0])
+    if not ONLY or o.name.replace("SM_", "") in ONLY: export(o, args[0])
 if len(args) > 1:
     O = {o.name.replace("SM_", ""): o for o in OBJ}; T = {"Rock": ((0.42, 0.15, 0.07), (0.62, 0.36, 0.19))}; s = args[1].replace(".png", "_%d.png")
     line = [(O["Canyon_Wall_" + "ABC"[i % 3]], -2800 + 2750 * i, 6100, 0, 0) for i in range(3)]
     field_ = [(O["Dig_Field"], 0, 0, 0, 0), (O["Desert_Mesas"], 20000, 0, -300, 0)]
     view(line + field_[1:], s % 1, (-3500, 1800, 400), (800, 6000, 900), tint=T)
     view(field_, s % 2, (300, -600, 1380), (9000, 300, 0)); view(field_, s % 3, (9500, -1900, 190), (3000, -1500, 500))
-    view([(O["Pit_Crater"], 0, 0, 0, 0), (O["Sand_Funnel"], 0, 0, 0, 0)], s % 4, (-3300, -900, 190), (3500, 900, 900))
+    PIT = [(O[n], 0, 0, 0, 0) for n in ("Pit_Crater", "Pit_Edge", "Pit_Chasm", "Pit_Floor")]
+    view(PIT, s % 7, (-3000, -500, 400), (3500, 200, 500), tint=T); view(PIT, s % 8, (7000, -3500, 1800), (2000, 300, -400), tint=T); view(PIT, s % 4, (-3300, -900, 190), (0, 4500, 400), tint=T)
     R_ = [(O["Canyon_Ridge"], 0, 0, 0, 0), (O["Canyon_RidgeFrames"], 0, 0, 0, 0), (O["Dig_TunnelProps"], 6000, 5300, 12, 0)]
     view(R_ + field_[:1], s % 5, (4500, 5300, 185), (8000, 5230, 170), tint=T); view(R_ + field_[:1], s % 1, (3300, 2500, 420), (6800, 5300, 330))
     view([(O["Canyon_Arch"], 0, 0, 0, 0), (O["Canyon_Rock_A"], -900, -500, 0, 0), (O["Canyon_Rock_C"], 900, -600, 0, 40), (O["Dune_A"], 0, 1800, 0, 0)], s % 6, (-300, -3200, 200), (0, 0, 600))

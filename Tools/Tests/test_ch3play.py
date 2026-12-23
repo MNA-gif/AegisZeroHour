@@ -21,7 +21,7 @@ WAY = {"tombs": [("walk", "Z2 catacombs", 18620, 1500), ("walk", "Z2 tombs east"
 ROUTE = [("walk", "T2 camp edge", -600, -350), ("walk", "Z1 slide foot", 5000, -1200), ("walk", "Z1 dig", 6900, 0), ("walk", "Z1 gate", 11900, 0), ("walk", "Z1 door", 15600, 0),
          ("walk", "Z2 hall", 16800, 0), ("way",), ("walk", "Z3 ante", 23500, 0), ("walk", "Z3 seal hall", 24700, 0), ("mirrors", "Z3 mirrors"),
          ("walk", "Z4 server", 28300, 0), ("siege", "Z4 siege"), ("walk", "Z5 records", 33900, 300), ("walk", "Z5 end", 35200, 0),
-         ("boss", "Z6 Haddad"), ("walk", "Z6 vault", 45700, 0), ("vault", "Z6 vault case"), ("boat", "Z7 boat")]
+         ("boss", "Z6 KOLOS", 38300, 0), ("walk", "Z6 vault", 40300, 5400), ("vault", "Z6 vault case"), ("boat", "Z7 boat")]
 ARENAS = {"tombs": ["Dig_Director", "Gate_Director"], "pool": ["Dig_Director", "Gate_Director", "Pool_Director"]}
 by_class = lambda c, cls: list(unreal.GameplayStatics.get_all_actors_of_class(c.world, cls))
 _shoot, SWITCH, _safe, CHARGE = shoot_nearest, [-10.0], safe_move, [False]
@@ -125,49 +125,51 @@ def aim_fire(c, at):
 
 
 def boss(c, st):
-    pit = by_class(c, unreal.AegisDrillPit)[0]; b = next(e for e in enemies(c) if e.get_boss()); bc = b.get_boss(); yield from go(c, "the pit", 37000, 0, st)
-    t0, side, phases, dives = c.now(), [1.0, c.now()], {}, 0
-    while not (b.is_dead() or bc.is_defeated()) and c.now() - t0 < 420:
-        if bc.is_engaged(): phases.setdefault(bc.get_phase_index(), round(c.now() - t0))
-        if c.now() - side[1] > 2.2: side[0], side[1] = -side[0], c.now()
-        if sum(ammo(c)) == 0: equip(c, "Kodiak"); equip(c, "Wraith")
-        if sum(ammo(c)) < 20 and grab_loot(c, 6000, lambda q: math.hypot(q.x - 40300, q.y) < 3450): yield; continue   # not what lies behind the closed door
-        op = [x for x in pit.get_coolers() if x.get_editor_property("mesh").is_visible()] if pit.are_coolers_open() else []
-        to = b.get_actor_location() - c.loc()
-        if pit.get_dive() != unreal.AegisDiveState.SURFACE:                          # run round the pit while he is under the sand
-            l = c.loc(); a = math.atan2(l.y, l.x - 40300) + 0.35 * side[0]; c.face(40300 + 2900 * math.cos(a), 2900 * math.sin(a)); c.move()
-        else:
-            mag, res = ammo(c); w = c.pawn.get_weapon_inventory().get_current_weapon()
-            if mag == 0 and res > 0 and not w.is_reloading(): c.tap("IA_Reload")
-            aim_fire(c, op[0].get_actor_location() if op else (pit.get_cockpit() if pit.is_cockpit_open() else b.get_actor_location() + unreal.Vector(0, 0, 60)))
-            if op:                                                                       # the coolers sit on his back: run round him
-                q = b.get_actor_location() - b.get_actor_forward_vector() * 700.0; l = c.loc(); yaw = math.radians(c.pc.get_control_rotation().yaw); a = math.atan2(q.y - l.y, q.x - l.x) - yaw
-                if math.hypot(q.x - l.x, q.y - l.y) > 160:
-                    if abs(math.degrees(math.atan2(to.y, to.x) - math.atan2(q.y - l.y, q.x - l.x))) % 360 < 28: a += 0.9 * side[0]
-                    c.move(math.cos(a), math.sin(a)); yield; continue
-            c.move(-0.7 if to.length() < 900 else (0.6 if to.length() > 2200 else 0.0), side[0])
-        yield
-    dead = b.is_dead() or bc.is_defeated(); st["boss"] = dead
-    ev(c, "BOSS", "%s after %.0f s, phases at %s, dives %d, coolers burst %d, health %.0f, ammo %s" % ("beaten" if dead else "NOT beaten", c.now() - t0, phases, pit.get_dives(), pit.get_coolers_burst(), b.get_health(), ammo(c)))
-    if not dead:
-        for _ in range(60): unreal.AegisDamageLibrary.apply_damage(c.pawn, b, 1.0e6, unreal.GameplayTag(), None); yield
+    """GDD 21.9 KOLOS like a player of average skill: shoots the face, the core when it is out, runs from the marks, jumps the rings, ducks or jumps the arm."""
+    pit = by_class(c, unreal.AegisDrillPit)[0]; k = by_class(c, unreal.AegisKolos)[0]; bc = k.get_boss(); CX = 40300.0; yield from go(c, "the pit", 38300, 0, st)
     t0 = c.now()
-    while pit.get_pilot() is None and c.now() - t0 < 12: yield
-    p = pit.get_pilot(); t0 = c.now()
-    while p and not p.is_dead() and c.now() - t0 < 25:
-        q = p.get_actor_location(); far = (q - c.loc()).length()
-        if far > 170: c.face(q.x, q.y); c.move()
-        else:
-            cam = c.pc.player_camera_manager.get_camera_location(); c.pc.set_control_rotation(unreal.MathLibrary.find_look_at_rotation(cam, q)); IS.inject_action(I + "IA_Execute", 1.0 if int(c.now() * 4) % 2 else 0.0)
-        yield
-    st["pilot"] = bool(p and p.is_dead()); ev(c, "BOSS", "the pilot is %s after %.0f s" % ("silenced" if st["pilot"] else "NOT silenced", c.now() - t0)); yield from wait(c, 5.0)
+    while not k.is_awake() and c.now() - t0 < 60: yield
+    while bc.is_in_intro() if hasattr(bc, "is_in_intro") else False: yield
+    ev(c, "BOSS", "awake after %.0f s" % (c.now() - t0)); t0, side, phases, h0, d0, n0, low = c.now(), [1.0, c.now()], {}, k.get_hits_on_player(), k.get_drop_count(), k.get_core_hits(), 1e9
+    ring_v = k.get_editor_property("data").get_editor_property("ring_speed"); rings, was, press = [], (None, 0.0), [0.0, 0]
+    IMPACT = {"Punch": (1.51,), "Double": (1.70, 2.58)}; core_time = 0.0; last = c.now(); seen = {}
+    def jump():
+        if c.now() - press[0] > .5: c.tap("IA_Jump"); press[0] = c.now()
+    while not (k.is_falling() or k.is_dead()) and c.now() - t0 < 600:
+        now, m, mt = c.now(), str(k.get_move()), k.get_move_time(); dt = now - last; last = now
+        if bc.is_engaged(): phases.setdefault(bc.get_phase_index(), round(now - t0))
+        if was[0] != m or mt < was[1]: seen[m] = seen.get(m, 0) + 1
+        for q in IMPACT.get(m, ()):
+            if was[0] == m and was[1] < q <= mt: at = k.get_target_point(); rings.append((now, at.x, at.y))
+        was = (m, mt); core_time += dt if k.is_core_open() else 0; l = c.loc(); low = min(low, sum(ammo(c)))
+        rings = [r for r in rings if (now - r[0]) * ring_v < 4500]
+        if any(0 < (math.hypot(l.x - r[1], l.y - r[2]) - (now - r[0]) * ring_v) / ring_v < .17 for r in rings): jump()
+        IS.inject_action(I + "IA_Slide", 1.0 if m == "SweepHigh" and 1.5 < mt < 2.4 else 0.0)
+        if m == "SweepLow" and mt > 1.55 and mt < 2.2:
+            if mt < 1.7: jump()
+            elif mt > 1.82 and now - press[0] > .2: c.tap("IA_Jump"); press[0] = now + 1
+        if now - side[1] > 2.4 or abs(l.y) > 2300 and l.y * side[0] > 0: side[0], side[1] = (-1.0 if l.y > 2300 else 1.0 if l.y < -2300 else -side[0]), now
+        if sum(ammo(c)) == 0: equip(c, "Kodiak"); equip(c, "Wraith")
+        if (sum(ammo(c)) < 90 or k.get_drop_count() - d0 > st.get("drops", 0)) and m not in ("Punch", "Double", "SweepLow", "SweepHigh", "Beam") and grab_loot(c, 6000, lambda q: math.hypot(q.x - CX, q.y) < 3450): yield; continue
+        st["drops"] = k.get_drop_count() - d0
+        mag, res = ammo(c); w = c.pawn.get_weapon_inventory().get_current_weapon()
+        if mag == 0 and res > 0 and not w.is_reloading(): c.tap("IA_Reload")
+        aim_fire(c, k.get_core() if k.is_core_open() else k.get_face())
+        run = m in IMPACT or m in ("Rock", "Beam"); far = l.x < 37600
+        c.move(0.0 if run else (0.5 if far else (-.6 if l.x > 40000 else 0.0)), side[0]); yield
+    dead = k.is_falling() or k.is_dead(); st["boss"] = dead
+    ev(c, "BOSS", "%s after %.0f s, phases at %s, hits taken %d, core open %.0f s with %d hits, drops %d, ammo %s (lowest %d), moves %s" % ("beaten" if dead else "NOT beaten", c.now() - t0, phases, k.get_hits_on_player() - h0, core_time, k.get_core_hits() - n0, k.get_drop_count() - d0, ammo(c), low, seen))
+    if not dead: unreal.AegisDamageLibrary.apply_damage(c.pawn, k, 1.0e6, unreal.GameplayTag(), None)
+    t0 = c.now()
+    while not pit.is_over() and c.now() - t0 < 18: yield
+    st["over"] = pit.is_over(); yield from wait(c, 4.0)
 
 
 def vault(c, st):
     v = by_class(c, unreal.AegisVault)[0]; t0 = c.now()
     while not v.is_open() and c.now() - t0 < 25: yield
     has = lambda: "Vektor" in [str(n) for n in c.pawn.get_weapon_inventory().get_weapon_ids()]
-    while not has() and c.now() - t0 < 40: c.face(46200, 0); c.move(1.0 if c.loc().x < 46090 else 0.0); IS.inject_action(I + "IA_Interact", 1.0 if int(c.now() * 3) % 2 else 0.0); yield
+    while not has() and c.now() - t0 < 40: c.face(40300, 5900); c.move(1.0 if c.loc().y < 5790 else 0.0); IS.inject_action(I + "IA_Interact", 1.0 if int(c.now() * 3) % 2 else 0.0); yield
     st["vektor"] = has(); ev(c, "VAULT", "open %s, Vektor %s after %.0f s" % (v.is_open(), has(), c.now() - t0))
 
 
@@ -201,7 +203,7 @@ def playthrough(c):
     want = set(ARENAS[way]) if not first else st["fought"]
     check("The bot plays camp -> boat without a stuck spot (%s)" % way, not st["stuck"], "%s" % st["stuck"])
     check("Every arena on the way starts and is won by fighting", want <= st["finished"], "started %s, won %s" % (sorted(st["fought"]), sorted(st["finished"])))
-    for k, n in (("mirrors", "The mirrors are solved with the interact key"), ("siege", "The three-minute defence is held"), ("boss", "Haddad is beaten by shooting him"), ("pilot", "Haddad is silenced by hand"),
+    for k, n in (("mirrors", "The mirrors are solved with the interact key"), ("siege", "The three-minute defence is held"), ("boss", "KOLOS is beaten by shooting him"), ("over", "He falls and the way north opens"),
                  ("vektor", "The Vektor is taken from the vault"), ("report", "The boat scene ends in the chapter report")):
         if not first or k in st: check(n, st.get(k, False), "")
     check("Run time recorded (the bot is a lower bound for a human)", True, "%.0f s" % (c.now() - t_all))

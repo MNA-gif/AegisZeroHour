@@ -107,7 +107,7 @@ def desert(t):
     c = g.code(DESERT, F3, ins, Color=F3, Normal=F3, Rough=F1, Spec=F1)
     for prop, pin in ((P.MP_EMISSIVE_COLOR, "return"), (P.MP_BASE_COLOR, "Color"), (P.MP_NORMAL, "Normal"), (P.MP_ROUGHNESS, "Rough"), (P.MP_SPECULAR, "Spec")):
         g.out(c, prop, pin)
-    g.m.set_editor_property("used_with_nanite", True); m = g.done()
+    g.m.set_editor_property("used_with_nanite", True); g.m.set_editor_property("used_with_instanced_static_meshes", True); m = g.done()
     return dict(Rock=inst(DIR, "MI_Desert", m), Far=inst(DIR, "MI_Desert_Mesas", m, dict(Scale=26, SandLow=0.62)), Flow=inst(DIR, "MI_Desert_Flow", m, dict(Flow=0.01)), Tunnel=inst(DIR, "MI_Desert_Tunnel", m, dict(SandLow=0.7)))
 
 
@@ -119,7 +119,7 @@ def stone(t):
     c = g.code(STONE, F3, ins, Normal=F3, Rough=F1, Spec=F1)
     for prop, pin in ((P.MP_BASE_COLOR, "return"), (P.MP_NORMAL, "Normal"), (P.MP_ROUGHNESS, "Rough"), (P.MP_SPECULAR, "Spec")):
         g.out(c, prop, pin)
-    g.m.set_editor_property("used_with_nanite", True); m = g.done()
+    g.m.set_editor_property("used_with_nanite", True); g.m.set_editor_property("used_with_instanced_static_meshes", True); m = g.done()
     return dict(Stone=inst(DIR, "MI_Sandstone", m), Tomb=inst(DIR, "MI_Sandstone_Tomb", m, dict(Grime=0.85, SandOn=0.7), dict(Dark=(0.095, 0.045, 0.030), Light=(0.27, 0.155, 0.10))), Out=inst(DIR, "MI_Sandstone_Outside", m, dict(Grime=0.4), dict(Dark=(0.24, 0.085, 0.045), Light=(0.52, 0.27, 0.15))))
 
 
@@ -148,7 +148,7 @@ def meshes():
         n = os.path.basename(f)[:-4]; only = getattr(builtins, "aegis_meshes", None)
         if only and not any(o in n for o in only):
             continue
-        s = dict(k); s["Rock"] = L("MI_Desert_Mesas" if "Mesas" in n else "MI_Desert_Flow" if ("Funnel" in n or "Sand_Pool" in n) else "MI_Desert")
+        s = dict(k); s["Rock"] = L("MI_Desert_Mesas" if "Mesas" in n or n == "SM_Pit_Chasm" else "MI_Desert_Flow" if ("Funnel" in n or "Sand_Pool" in n) else "MI_Desert")
         s["Stone"] = L("MI_Sandstone_Outside" if n in ("SM_Temple_Facade", "SM_Temple_Pyramid") else "MI_Sandstone_Tomb" if "Catacombs" in n or "Sarcophagus" in n else "MI_Sandstone")
         if n.startswith("SM_Boat"): s["Paint"] = k["Hull"]
         if n.startswith("SM_Vault") or n == "SM_Holo_Table": s["Paint"] = k["Case"]

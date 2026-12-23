@@ -125,7 +125,7 @@ public:
 
 	/** One pellet / bullet reached this enemy: a plate absorbs it, a weak point turns it lethal. Returns the damage that
 	 *  goes on to the enemy (the weapon sums this per target). Also remembers the kind of hit for the hit marker. */
-	float ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage);
+	virtual float ProcessPelletHit(const FHitResult& Hit, const FVector& ShotDirection, float Damage);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetPlatesLeft() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetPlateCount() const { return Plates.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") int32 GetArmorChipsSpawned() const { return ArmorChipsSpawned; }
@@ -338,6 +338,8 @@ protected:
 	void ClearBonds();
 	void UpdateLook();
 	void SetStaggerTag(bool bOn);
+	/** Which kind of hit marker the next damage shows. */
+	void SetPendingHitKind(EAegisHitKind Kind) { PendingHitKind = Kind; }
 	void Die(AActor* Killer, EAegisKillType KillType, bool bHeadshot = false);
 	void DetachHitLimbs();
 	void ThrowChunks(const FVector& From, const FVector& Dir, int32 Chunks, float Speed, float ConeDegrees);
