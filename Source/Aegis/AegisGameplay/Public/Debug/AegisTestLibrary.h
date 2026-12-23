@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "AegisTestLibrary.generated.h"
 
@@ -16,4 +17,7 @@ public:
 	/** Spawns an actor in the world of WorldContext (Python cannot spawn into the PIE world by itself). Always spawns. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> ActorClass, FVector Location, FRotator Rotation);
+
+	/** Holds or lets go of a real key (scenes ask IsInputKeyDown; an injected action does not reach them). */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Test") static void HoldKeyForTest(APlayerController* PC, FKey Key, bool bDown);
 };

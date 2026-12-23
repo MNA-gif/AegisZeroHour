@@ -45,6 +45,13 @@ class AEGISGAMEPLAY_API UAegisBoatSceneData : public UDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> BoatMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TArray<TObjectPtr<UStaticMesh>> ExtraMeshes;
+	/** Sky dome of the night (sphere, unlit "is sky" material). Parameters "Moon" (direction to it), "Flash" (lightning 0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> SkyMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UMaterialInterface> SkyMaterial;
+	/** Cards the material throws off the bow. Parameters "Burst" (0..1, the bow hits the water), "Flash". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> SprayMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UMaterialInterface> SprayMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UStaticMesh> SeaMesh;
 	/** Parameter "Travel" (cm sailed), "Rough" (wave height). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UMaterialInterface> SeaMaterial;
@@ -87,6 +94,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") FLinearColor FogColor = FLinearColor(0.006f, 0.010f, 0.018f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float SkyLight = 0.12f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float Flash = 9.f;
+	/** Glow of the screens in the wheelhouse (candela). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night") float HelmLight = 1.6f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Time") TArray<FAegisBoatShot> Shots;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Time") TArray<FAegisBoatLine> Lines;

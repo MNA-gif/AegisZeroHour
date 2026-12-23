@@ -9,6 +9,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/AegisHoldSkip.h"
 #include "GameFramework/Actor.h"
 #include "AegisHelipadScene.generated.h"
 
@@ -115,6 +116,8 @@ protected:
 	void TickTakeoff(double T);
 	void TickLines(double T);
 	void TickCut(double T);
+	void BeginCut();
+	FAegisHoldSkip SkipKey;
 	/** Player out of the way and safe, camera to this actor (and back). */
 	void HoldWorld(bool bHold);
 	void StartRide();

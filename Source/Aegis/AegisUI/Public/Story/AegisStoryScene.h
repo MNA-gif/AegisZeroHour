@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/AegisHoldSkip.h"
 #include "Engine/DataAsset.h"
 #include "GameFramework/Actor.h"
 #include "Data/AegisProgress.h"
@@ -174,9 +175,6 @@ public:
 	/** Tests and pictures: jump ahead (every beat on the way happens). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void SetSceneTime(float Seconds) { Clock = FMath::Max(Clock, Seconds); }
 	float GetBlack() const;
-	/** Hold jump to skip: 0..1, and how clearly the hint shows (any key brings it up). */
-	float GetSkip() const { return SkipHeld / 0.9f; }
-	float GetSkipHint() const { return FMath::Clamp(SkipHint, 0.f, 1.f); }
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void Skip();
 	static const AAegisStoryScene* FindActive(const UObject* WorldContext);
 
@@ -200,7 +198,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
 	TArray<FMove> Moves;
 	void Seat();
-	float Clock = -100.f, Waited = 0.f, Shake = 0.f, FlashLeft = 0.f, FlashFor = 1.f, FlashPower = 0.f, SeenCheck = 1.f, SkipHeld = 0.f, SkipHint = 0.f;
+	float Clock = -100.f, Waited = 0.f, Shake = 0.f, FlashLeft = 0.f, FlashFor = 1.f, FlashPower = 0.f, SeenCheck = 1.f;
+	FAegisHoldSkip SkipKey;
 	int32 NextBeat = 0, NextLine = 0;
 	bool bRunning = false, bDone = false, bInside = false, bOnStage = false;
 };

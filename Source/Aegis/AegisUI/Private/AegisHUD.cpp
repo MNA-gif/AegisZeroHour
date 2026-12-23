@@ -31,6 +31,7 @@
 #include "Weapons/AegisWeaponInventoryComponent.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Enemies/AegisBossComponent.h"
+#include "Combat/AegisHoldSkip.h"
 #include "Enemies/AegisBossIntro.h"
 #include "Enemies/AegisBossDeath.h"
 #include "CanvasItem.h"
@@ -440,6 +441,7 @@ void AAegisHUD::DrawHUD()
 	DeathShownAt = -1.0;
 	if (DrawBossIntro() || DrawBossDeath())
 	{
+		DrawSkipHint();
 		DrawSubtitles();
 		return;
 	}
@@ -630,7 +632,7 @@ bool AAegisHUD::DrawBoatScene()
 		UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
 		const FLinearColor Cyan(0.30f, 0.85f, 1.f, 0.95f * On), Dim(0.30f, 0.75f, 0.95f, 0.45f * On), Red(1.f, 0.10f, 0.07f, On);
 		// Glass: a cold tint, brackets in the corners.
-		DrawRect(FLinearColor(0.004f, 0.016f, 0.026f, 0.80f * On), 0.f, 92.f * S, W, H - 184.f * S);
+		DrawRect(FLinearColor(0.004f, 0.016f, 0.026f, 0.52f * On), 0.f, 92.f * S, W, H - 184.f * S);
 		for (int32 i = 0; i < 4; ++i)
 		{
 			const float X = (i & 1) ? W - 70.f * S : 70.f * S, Y = (i & 2) ? H - 150.f * S : 150.f * S, Dx = (i & 1) ? -1.f : 1.f, Dy = (i & 2) ? -1.f : 1.f;
@@ -693,8 +695,18 @@ bool AAegisHUD::DrawBoatScene()
 		}
 	}
 	if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
+	if (T > 0.f) { DrawSkipHint(); }
 	DrawSubtitles();
 	return true;
+}
+
+void AAegisHUD::DrawSkipHint()
+{
+	float Held = 0.f, Hint = 0.f;
+	if (!FAegisHoldSkip::GetShown(Held, Hint)) { return; }
+	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
+	const FString Text = TEXT("[SPACE] HOLD TO SKIP");
+	DrawKeyPrompt(Text, W - FAegisHolo::Measure(Text, 15.f * S, 30.f).X * 0.5f - 84.f * S, H - 66.f * S, Held, FLinearColor(0.35f, 0.8f, 1.f, Hint));
 }
 
 bool AAegisHUD::DrawStoryScene()
@@ -719,12 +731,7 @@ bool AAegisHUD::DrawStoryScene()
 		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.7f * A), W * 0.5f - Tw * 0.5f + 2.f * S, H * C.Y + 2.f * S, Font, C.Size * S);
 		DrawText(Text, C.Color.CopyWithNewOpacity(A), W * 0.5f - Tw * 0.5f, H * C.Y, Font, C.Size * S);
 	}
-	if (const float A = Scene->GetSkipHint(); A > 0.f && T > 0.f)
-	{
-		const FString Text = TEXT("[SPACE] HOLD TO SKIP");
-		const float Wide = FAegisHolo::Measure(Text, 15.f * S, 30.f).X;
-		DrawKeyPrompt(Text, W - Wide * 0.5f - 84.f * S, H - 66.f * S, Scene->GetSkip(), FLinearColor(0.35f, 0.8f, 1.f, A));
-	}
+	if (T > 0.f) { DrawSkipHint(); }
 	DrawSubtitles();
 	return true;
 }
@@ -748,6 +755,7 @@ bool AAegisHUD::DrawCutCard()
 		DrawSubtitles();
 	}
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, A), 0.f, 0.f, W, H);
+	DrawSkipHint();
 	if (A < 1.f) { return true; }
 	// A dark office: only the cold light of a screen and the ember of a cigarette.
 	for (int32 i = 0; i < 6; ++i)
@@ -1210,36 +1218,28 @@ bool AAegisHUD::DrawBossIntro()
 	const float A = Intro->GetCardAlpha();
 	if (A > 0.01f)
 	{
-		const FText Name = Intro->GetData()->BossName;
-		const FText Title = Intro->GetData()->Title;
-		const float X = W * 0.055f - (1.f - A) * 420.f * S;
-		const float Y = H * 0.66f;
-		const FLinearColor Accent(0.92f, 0.10f, 0.05f, A);
-		const auto Put = [this, A](const FText& T, const FSlateFontInfo& F, float PX, float PY, const FLinearColor& C, float Shadow)
+		// No band behind it: a blade of light runs in, the name splits out of it and closes, the title follows.
+		const FString Name = Intro->GetData()->BossName.ToString().ToUpper(), Title = Intro->GetData()->Title.ToString().ToUpper();
+		const float Since = Intro->IsShort() ? 1.f : FMath::Max(0.f, Intro->GetElapsed() - Intro->GetData()->IntroCardTime);
+		const float Cut = 1.f - FMath::Pow(1.f - FMath::Clamp(Since / 0.45f, 0.f, 1.f), 3.f), In = 1.f - FMath::Pow(1.f - FMath::Clamp((Since - 0.12f) / 0.5f, 0.f, 1.f), 4.f), Late = FMath::Clamp((Since - 0.45f) / 0.4f, 0.f, 1.f);
+		const FLinearColor Hot(1.f, 0.16f, 0.08f, A), Bone(1.f, 0.965f, 0.92f, A);
+		FAegisHolo P(Canvas, FVector2D(W * 0.055f, H * 0.655f), S);
+		const FVector2D Size = FAegisHolo::Measure(Name, 74.f * S, 60.f) / S;
+		const float Wide = FMath::Max(Size.X, 420.f);
+		const FVector2D Shade[] = { FVector2D(-20.f, 0.f), FVector2D(Wide * 0.9f, 0.f), FVector2D(Wide * 0.8f, 128.f), FVector2D(-20.f, 128.f) };
+		P.Poly(Shade, FLinearColor(0.f, 0.f, 0.f, 0.34f * A), 90.f);
+		P.Slab(-30.f, -6.f, 8.f, 142.f * Cut, 0.f, Hot);
+		P.Slab(-18.f, -6.f + 40.f * (1.f - Cut), 3.f, 62.f * Cut, 0.f, Hot.CopyWithNewOpacity(0.45f * A));
+		const float Split = (1.f - In) * 34.f + (Since < 1.1f && FMath::Fmod(Since, 0.37f) < 0.05f ? 5.f : 0.f);
+		if (Split > 0.4f)
 		{
-			FCanvasTextItem Item(FVector2D(PX, PY), T, F, C);
-			Item.BlendMode = SE_BLEND_Translucent;
-			Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f * A), FVector2D(Shadow, Shadow));
-			Canvas->DrawItem(Item);
-			return Item.DrawnSize;
-		};
-		// A dark wash behind the card, fading out to the right (whole pixels: no seams).
-		const int32 Steps = 96;
-		const float Wash = W * 0.66f;
-		for (int32 i = 0; i < Steps; ++i)
-		{
-			const float X0 = FMath::RoundToFloat(Wash * i / Steps), X1 = FMath::RoundToFloat(Wash * (i + 1) / Steps);
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f * A * FMath::Square(1.f - float(i) / Steps)), X0, FMath::RoundToFloat(Y - 26.f * S), X1 - X0, FMath::RoundToFloat(190.f * S));
+			P.Text(Name, 74.f, -Split * 1.6f, -8.f, FLinearColor(1.f, 0.05f, 0.03f, 0.55f * A * In), 0, 60.f, 0.f);
+			P.Text(Name, 74.f, Split, -8.f, FLinearColor(0.1f, 0.75f, 1.f, 0.35f * A * In), 0, 60.f, 0.f);
 		}
-		DrawRect(Accent, X - 26.f * S, Y - 4.f * S, 9.f * S, 142.f * S);
-		const FSlateFontInfo Big = FAegisHolo::Font(FMath::Max(12, FMath::RoundToInt(56.f * S)));
-		FSlateFontInfo Small = FAegisHolo::Font(FMath::Max(8, FMath::RoundToInt(22.f * S)));
-		Small.LetterSpacing = 320;
-		Put(Name, Big, X, Y - 12.f * S, FLinearColor(1.f, 0.97f, 0.93f, A), 3.f * S);
-		// The rule under the name draws itself from the left.
-		const float Grow = FMath::Clamp((Intro->GetElapsed() - Intro->GetData()->IntroCardTime - 0.1f) / 0.5f, 0.f, 1.f);
-		DrawRect(Accent, X, Y + 84.f * S, W * 0.40f * (Intro->IsShort() ? 1.f : 1.f - FMath::Pow(1.f - Grow, 3.f)), 3.f * S);
-		Put(Title, Small, X + 2.f * S, Y + 98.f * S, FLinearColor(1.f, 0.42f, 0.30f, A), 2.f * S);
+		P.Text(Name, 74.f, 0.f, -8.f, Bone.CopyWithNewOpacity(A * In), 0, 60.f, 0.25f);
+		P.SlabFade(0.f, 86.f, Wide * Cut, 3.f, 0.f, Hot, Hot.CopyWithNewOpacity(0.f));
+		for (int32 i = 0; i < 5; ++i) { P.Slab(Wide * Cut * 0.55f + i * 13.f, 92.f, 7.f, 7.f, 4.f, Hot.CopyWithNewOpacity(A * Late * (1.f - i * 0.17f))); }
+		P.Text(Title, 24.f, 2.f + (1.f - Late) * 18.f, 98.f, FLinearColor(1.f, 0.45f, 0.32f, A * Late), 0, 260.f, 0.2f);
 	}
 	return true;
 }

@@ -21,6 +21,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Environment/AegisAirComponent.h"
@@ -56,6 +57,12 @@ AAegisBoatScene::AAegisBoatScene()
 	Boat = MakeMesh(TEXT("Boat"), Hull);
 	Sea = MakeMesh(TEXT("Sea"), RootComponent);
 	Sea->SetCastShadow(false);
+	for (const TCHAR* Name : { TEXT("House"), TEXT("Gear") }) { Extras.Add(MakeMesh(Name, Hull)); }
+	Dome = MakeMesh(TEXT("Dome"), RootComponent);
+	Dome->SetCastShadow(false);
+	Dome->SetRelativeScale3D(FVector(1300.f));
+	Spray = MakeMesh(TEXT("Spray"), RootComponent);
+	Spray->SetCastShadow(false);
 	Gun = MakeMesh(TEXT("Gun"), Hull);
 	Bottle = MakeMesh(TEXT("Bottle"), Hull);
 	Beam = MakeMesh(TEXT("Beam"), Hull);
@@ -91,7 +98,7 @@ AAegisBoatScene::AAegisBoatScene()
 	PulseLight->SetCastShadows(false);
 	BowLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("BowLight"));
 	BowLight->SetupAttachment(Hull);
-	BowLight->SetRelativeLocationAndRotation(FVector(60.f, 0.f, 640.f), FRotator(-11.f, 6.f, 0.f));
+	BowLight->SetRelativeLocationAndRotation(FVector(92.f, 0.f, 421.f), FRotator(-7.f, 5.f, 0.f));
 	BowLight->SetIntensityUnits(ELightUnits::Candelas);
 	BowLight->SetIntensity(1100.f);
 	BowLight->SetAttenuationRadius(9000.f);
@@ -99,7 +106,14 @@ AAegisBoatScene::AAegisBoatScene()
 	BowLight->SetOuterConeAngle(12.f);
 	BowLight->SetLightColor(FLinearColor(0.85f, 0.93f, 1.f));
 	BowLight->SetVolumetricScatteringIntensity(0.9f);
-	for (ULightComponent* L : { (ULightComponent*)DeckLight, (ULightComponent*)CabinLight, (ULightComponent*)PulseLight, (ULightComponent*)BowLight }) { L->SetVisibility(false); }
+	HelmLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HelmLight"));
+	HelmLight->SetupAttachment(Hull);
+	HelmLight->SetRelativeLocation(FVector(236.f, 10.f, 286.f));
+	HelmLight->SetIntensityUnits(ELightUnits::Candelas);
+	HelmLight->SetIntensity(1.6f);
+	HelmLight->SetAttenuationRadius(420.f);
+	HelmLight->SetLightColor(FLinearColor(0.35f, 0.8f, 1.f));
+	for (ULightComponent* L : { (ULightComponent*)DeckLight, (ULightComponent*)CabinLight, (ULightComponent*)PulseLight, (ULightComponent*)BowLight, (ULightComponent*)HelmLight }) { L->SetVisibility(false); }
 
 	SeaAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("SeaAudio"));
 	SeaAudio->SetupAttachment(RootComponent);
@@ -117,6 +131,11 @@ void AAegisBoatScene::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	if (!Data) { return; }
 	Boat->SetStaticMesh(Data->BoatMesh);
+	for (int32 i = 0; i < Extras.Num(); ++i) { Extras[i]->SetStaticMesh(Data->ExtraMeshes.IsValidIndex(i) ? Data->ExtraMeshes[i] : nullptr); }
+	Dome->SetStaticMesh(Data->SkyMesh);
+	if (Data->SkyMaterial) { Dome->SetMaterial(0, Data->SkyMaterial); }
+	Spray->SetStaticMesh(Data->SprayMesh);
+	if (Data->SprayMaterial) { Spray->SetMaterial(0, Data->SprayMaterial); }
 	Sea->SetStaticMesh(Data->SeaMesh);
 	if (Data->SeaMaterial) { Sea->SetMaterial(0, Data->SeaMaterial); }
 	Gun->SetStaticMesh(Data->GunMesh);
@@ -148,8 +167,11 @@ void AAegisBoatScene::Night()
 {
 	bNight = true;
 	SetActorHiddenInGame(false);
-	for (ULightComponent* L : { (ULightComponent*)DeckLight, (ULightComponent*)CabinLight, (ULightComponent*)PulseLight, (ULightComponent*)BowLight }) { L->SetVisibility(true); }
+	for (ULightComponent* L : { (ULightComponent*)DeckLight, (ULightComponent*)CabinLight, (ULightComponent*)PulseLight, (ULightComponent*)BowLight, (ULightComponent*)HelmLight }) { L->SetVisibility(true); }
+	HelmLight->SetIntensity(Data->HelmLight);
 	if (Storm) { Storm->SetActorTickEnabled(false); }
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It) { It->SetActorHiddenInGame(true); }   // no desert on the horizon
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It) { It->SetActorHiddenInGame(true); }   // and no KOLOS
 	if (Sun)
 	{
 		Sun->SetActorRotation(Data->MoonAngle);
@@ -166,6 +188,7 @@ void AAegisBoatScene::Night()
 		F->SetDirectionalInscatteringColor(FLinearColor::Black);
 		F->SetSkyAtmosphereAmbientContributionColorScale(FLinearColor::Black);
 		F->SetStartDistance(0.f);
+		F->SetFogCutoffDistance(56000.f);   // the sky dome (650 m) stays clear, the end of the sea fades
 	}
 	if (UAegisAirComponent* Air = UAegisAirComponent::Get(this)) { Air->SetAmount(0.f, 0.1f); }
 	if (Data->Air)
@@ -173,13 +196,22 @@ void AAegisBoatScene::Night()
 		AAegisAirActor* A = GetWorld()->SpawnActorDeferred<AAegisAirActor>(AAegisAirActor::StaticClass(), GetActorTransform());
 		if (A) { A->Air->Tuning = Data->Air; A->FinishSpawning(GetActorTransform()); }
 	}
-	const TArray<FName> Slots = Boat->GetMaterialSlotNames();   // the lamps: bright enough to see, not white boxes
-	for (int32 i = 0; i < Slots.Num(); ++i)
+	TArray<UStaticMeshComponent*> Parts;   // the lamps: bright enough to see, not white boxes
+	Parts.Add(Boat);
+	for (UStaticMeshComponent* C : Extras) { Parts.Add(C); }
+	for (UStaticMeshComponent* Part : Parts)
 	{
-		if (!Slots[i].ToString().Contains(TEXT("Glow"))) { continue; }
-		if (UMaterialInstanceDynamic* M = Boat->CreateDynamicMaterialInstance(i)) { M->SetScalarParameterValue(TEXT("Glow"), Data->LampGlow); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.70f, 0.38f)); }
+		const TArray<FName> Slots = Part->GetMaterialSlotNames();
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			if (!Slots[i].ToString().Contains(TEXT("Glow"))) { continue; }
+			if (UMaterialInstanceDynamic* M = Part->CreateDynamicMaterialInstance(i)) { M->SetScalarParameterValue(TEXT("Glow"), Data->LampGlow); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.70f, 0.38f)); }
+		}
 	}
-	if (Data->SeaMaterial) { SeaMID = Sea->CreateDynamicMaterialInstance(0, Data->SeaMaterial); }
+	const FLinearColor ToMoon(-Data->MoonAngle.Vector());
+	if (Data->SkyMaterial) { SkyMID = Dome->CreateDynamicMaterialInstance(0, Data->SkyMaterial); SkyMID->SetVectorParameterValue(TEXT("Moon"), ToMoon); }
+	if (Data->SprayMaterial) { SprayMID = Spray->CreateDynamicMaterialInstance(0, Data->SprayMaterial); }
+	if (Data->SeaMaterial) { SeaMID = Sea->CreateDynamicMaterialInstance(0, Data->SeaMaterial); SeaMID->SetVectorParameterValue(TEXT("Moon"), ToMoon); }
 	if (Data->SeaSound) { SeaAudio->SetSound(Data->SeaSound); SeaAudio->FadeIn(1.5f, 0.8f); }
 	if (Data->EngineSound) { EngineAudio->SetSound(Data->EngineSound); EngineAudio->FadeIn(1.5f, 0.35f); }
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->SetViewTarget(this); }
@@ -259,6 +291,7 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 	Clock += DeltaSeconds;
 	if (Clock < 0.f) { return; }
 	if (!bNight) { Night(); }
+	if (SkipKey.Tick(UGameplayStatics::GetPlayerController(this, 0), DeltaSeconds)) { Skip(); }
 
 	// The boat climbs a swell and drops: slow big waves with a faster one on top.
 	Travel += Data->Speed * DeltaSeconds;
@@ -268,6 +301,11 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 	const float Up = Data->Heave * (0.8f * Swell + 0.2f * Chop);
 	Hull->SetRelativeLocationAndRotation(FVector(0.f, 0.f, Up), Roll);
 	PlaceCamera(Roll, Up);
+	// The bow falls into the water: that throws the spray.
+	const float Nose = Up + 9.f * Roll.Pitch * 1.7f, Fall = DeltaSeconds > KINDA_SMALL_NUMBER ? (LastNose - Nose) / DeltaSeconds : 0.f;
+	LastNose = Nose;
+	Burst = FMath::FInterpTo(Burst, FMath::Clamp((Fall - 25.f) / 95.f, 0.f, 1.f), DeltaSeconds, Fall > 0.f ? 6.f : 1.6f);
+	if (SprayMID) { SprayMID->SetScalarParameterValue(TEXT("Burst"), Burst); }
 
 	// Lightning.
 	while (Data->Lightning.IsValidIndex(NextFlash) && Clock >= Data->Lightning[NextFlash])
@@ -277,9 +315,10 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 		if (Data->ThunderSound) { UGameplayStatics::PlaySound2D(this, Data->ThunderSound, 0.8f, FMath::FRandRange(0.85f, 1.05f)); }
 	}
 	FlashLeft = FMath::Max(0.f, FlashLeft - DeltaSeconds);
+	const float F = FlashLeft > 0.f ? FMath::Square(FlashLeft / 0.42f) * (FMath::Fmod(FlashLeft, 0.16f) > 0.05f ? 1.f : 0.25f) : 0.f;
+	for (UMaterialInstanceDynamic* M : { SeaMID.Get(), SkyMID.Get(), SprayMID.Get() }) { if (M) { M->SetScalarParameterValue(TEXT("Flash"), F); } }
 	if (Sun)
 	{
-		const float F = FlashLeft > 0.f ? FMath::Square(FlashLeft / 0.42f) * (FMath::Fmod(FlashLeft, 0.16f) > 0.05f ? 1.f : 0.25f) : 0.f;
 		Sun->GetLightComponent()->SetIntensity(Data->MoonIntensity + Data->Flash * F);
 	}
 
@@ -331,6 +370,14 @@ void AAegisBoatScene::Tick(float DeltaSeconds)
 		else if (UAegisInGameUISubsystem* UI = UAegisInGameUISubsystem::Get(this)) { UI->ShowChapterReport(); }
 		UE_LOG(LogAegisUI, Log, TEXT("%s: boat scene done"), *GetName());
 	}
+}
+
+void AAegisBoatScene::Skip()
+{
+	if (!bRunning || bDone || !Data || Clock < 0.f) { return; }
+	if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { for (const FAegisBoatLine& L : Data->Lines) { Subs->StopVoice(L.Speaker); } }
+	NextLine = Data->Lines.Num();
+	Clock = FMath::Max(Clock, Data->End - 1.7f);
 }
 
 float AAegisBoatScene::GetBlack() const

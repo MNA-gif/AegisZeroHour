@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/AegisHoldSkip.h"
 #include "GameFramework/Actor.h"
 #include "AegisBossIntro.generated.h"
 
@@ -62,6 +63,7 @@ protected:
 
 	float Length = 4.5f;
 	float Elapsed = 0.f;
+	FAegisHoldSkip SkipKey;
 	float ReturnAt = -1.f;
 	float CardAt = -1.f;
 	float Trauma = 0.f;

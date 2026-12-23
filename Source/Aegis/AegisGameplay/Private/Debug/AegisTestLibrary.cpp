@@ -3,6 +3,8 @@
 #include "Debug/AegisTestLibrary.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 
 AActor* UAegisTestLibrary::SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> ActorClass, FVector Location, FRotator Rotation)
 {
@@ -14,4 +16,9 @@ AActor* UAegisTestLibrary::SpawnActorForTest(UObject* WorldContext, TSubclassOf<
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	return World->SpawnActor<AActor>(ActorClass, Location, Rotation, Params);
+}
+
+void UAegisTestLibrary::HoldKeyForTest(APlayerController* PC, FKey Key, bool bDown)
+{
+	if (PC) { PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f)); }
 }

@@ -276,6 +276,14 @@ void AAegisHelipadScene::Tick(float DeltaSeconds)
 
 	TickFlight(DeltaSeconds, T);
 	TickWind(DeltaSeconds);
+	if (bOnBoard && Phase != EAegisHelipadPhase::Done && SkipKey.Tick(UGameplayStatics::GetPlayerController(this, 0), DeltaSeconds))
+	{
+		// On board: straight to Vural's message. There: to the report.
+		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { for (const FAegisStoryLine& L : Data->Lines) { Subs->StopVoice(L.Speaker); } }
+		if (Phase == EAegisHelipadPhase::Cut) { PhaseStart = GetWorld()->GetTimeSeconds() - Data->CutDuration - Data->ReportDelay; }
+		else { NextLine = Data->Lines.Num(); BeginCut(); }
+		return;
+	}
 	switch (Phase)
 	{
 	case EAegisHelipadPhase::Boarding: TickBoarding(); break;
@@ -604,12 +612,17 @@ void AAegisHelipadScene::TickLines(double T)
 	}
 	if (NextLine >= Data->Lines.Num() && Now >= NextLineAt + Data->CutDelay)
 	{
-		SetPhase(EAegisHelipadPhase::Cut);
-		CutStart = Now;
-		TypedChars = 0;
-		if (RotorAudio->IsPlaying()) { RotorAudio->AdjustVolume(Data->CutFadeTime, Data->RotorVolumeInCut); }
-		UE_LOG(LogTemp, Log, TEXT("%s: cut to Vural"), *GetName());
+		BeginCut();
 	}
+}
+
+void AAegisHelipadScene::BeginCut()
+{
+	SetPhase(EAegisHelipadPhase::Cut);
+	CutStart = GetWorld()->GetTimeSeconds();
+	TypedChars = 0;
+	if (RotorAudio->IsPlaying()) { RotorAudio->AdjustVolume(Data->CutFadeTime, Data->RotorVolumeInCut); }
+	UE_LOG(LogTemp, Log, TEXT("%s: cut to Vural"), *GetName());
 }
 
 void AAegisHelipadScene::TickCut(double T)

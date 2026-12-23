@@ -82,6 +82,8 @@ protected:
 	bool DrawBoatScene();
 	/** Bars, cards, black and subtitles of a cutscene from data (AAegisStoryScene). */
 	bool DrawStoryScene();
+	/** "Hold to skip" of the running scene (FAegisHoldSkip). */
+	void DrawSkipHint();
 	/** GDD §7.2: frost on the visor edges and the breath fogging it in the cold (AAegisSnowfall). */
 	void DrawVisorCold();
 	/** GDD §18.1: downed screen (bleed-out ring, Emre coming / reviving), supply lock edge glow, Emre's revive status. */

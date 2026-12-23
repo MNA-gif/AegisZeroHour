@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/AegisHoldSkip.h"
 #include "GameFramework/Actor.h"
 #include "AegisBoatScene.generated.h"
 
@@ -48,6 +49,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<USceneComponent> Hull;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Boat;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Sea;
+	/** Wheelhouse and deck gear. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TArray<TObjectPtr<UStaticMeshComponent>> Extras;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Dome;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Spray;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Gun;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Bottle;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aegis|Story") TObjectPtr<UStaticMeshComponent> Beam;
@@ -60,6 +65,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") bool IsDone() const { return bDone; }
 	/** Tests and pictures: go to this second. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void SetSceneTime(float Seconds) { Clock = Seconds; }
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void Skip();
 	/** HUD: 1 = black. */
 	float GetBlack() const;
 	static const AAegisBoatScene* FindActive(const UObject* WorldContext);
@@ -77,9 +83,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<UPointLightComponent> CabinLight;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<UPointLightComponent> PulseLight;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<USpotLightComponent> BowLight;
+	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<UPointLightComponent> HelmLight;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<UAudioComponent> SeaAudio;
 	UPROPERTY(VisibleAnywhere, Category = "Aegis|Story") TObjectPtr<UAudioComponent> EngineAudio;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SeaMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SkyMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SprayMID;
 	UPROPERTY(Transient) TObjectPtr<AAegisCompanion> Emre;
 	float Waited = 0.f;
 	float Clock = -100.f;
@@ -87,6 +96,7 @@ private:
 	int32 NextLine = 0;
 	int32 NextFlash = 0;
 	int32 Ticked = 0;
-	float FlashLeft = 0.f;
+	float FlashLeft = 0.f, LastNose = 0.f, Burst = 0.f;
+	FAegisHoldSkip SkipKey;
 	bool bRunning = false, bNight = false, bDone = false, bPulse = false;
 };

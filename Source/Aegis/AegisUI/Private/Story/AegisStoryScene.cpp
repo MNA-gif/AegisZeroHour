@@ -279,10 +279,7 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 	if (Clock < 0.f) { return; }
 	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 	{
-		const bool bHeld = PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
-		SkipHint = bHeld || PC->IsInputKeyDown(EKeys::AnyKey) ? 2.5f : FMath::Max(0.f, SkipHint - DeltaSeconds);
-		SkipHeld = bHeld ? SkipHeld + DeltaSeconds : 0.f;
-		if (SkipHeld >= 0.9f) { Skip(); }
+		if (SkipKey.Tick(PC, DeltaSeconds)) { Skip(); }
 	}
 	if (!bOnStage) { BuildCast(); }
 	while (Data->Beats.IsValidIndex(NextBeat) && Clock >= Data->Beats[NextBeat].At) { DoBeat(Data->Beats[NextBeat++]); }
@@ -313,7 +310,7 @@ void AAegisStoryScene::Skip()
 	NextBeat = Data->Beats.Num();
 	NextLine = Data->Lines.Num();
 	Clock = FMath::Max(Clock, Data->End - FMath::Max(Data->EndFade, 0.05f));
-	SkipHeld = SkipHint = 0.f;
+	SkipKey.Reset();
 }
 
 void AAegisStoryScene::Finish()

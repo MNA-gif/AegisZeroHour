@@ -290,6 +290,6 @@ void AAegisBossIntro::Tick(float DeltaSeconds)
 	UpdateDrop();
 	UpdateBeats();
 	UpdateCamera(DeltaSeconds);
-	if (ReturnAt < 0.f && (Elapsed >= Length - 0.5f || WantsSkip())) { BeginReturn(); }
+	if (ReturnAt < 0.f && (Elapsed >= Length - 0.5f || WantsSkip() || SkipKey.Tick(Cast<APlayerController>(Player->GetController()), DeltaSeconds))) { BeginReturn(); }
 	if (ReturnAt >= 0.f && Elapsed >= ReturnAt + 0.5f) { Finish(); }
 }
