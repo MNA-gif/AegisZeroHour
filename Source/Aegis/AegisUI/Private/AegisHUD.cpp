@@ -1037,14 +1037,6 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
 	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
 	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
-	if (Weapon->IsMelee())
-	{
-		// A blade: only the point.
-		const float R = FMath::Max(1.5f, HUDData->CrosshairThickness * S);
-		LastCrosshairGap = Gap;
-		DrawRect(HUDData->CrosshairColor, Centre.X - R, Centre.Y - R, 2.f * R, 2.f * R);
-		return;
-	}
 	const float Len = HUDData->CrosshairLength * S;
 	const float Thick = FMath::Max(1.f, HUDData->CrosshairThickness * S);
 	LastCrosshairGap = Gap;
@@ -1326,12 +1318,10 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 	const UAegisWeaponData* Data = Weapon->GetWeaponData();
 	const int32 Mag = Weapon->GetAmmoInMagazine();
 	const int32 Pool = Inventory->GetReserve(Data->AmmoPool);
-	const bool bBlade = Weapon->IsMelee();
-	const bool bLow = !bBlade && Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
+	const bool bLow = Mag <= FMath::FloorToInt(Data->MagazineSize * D.AmmoLowFraction);
 	// Player-facing weapon names will come from ST_UI (GDD §16.1.8); the dev id stands in until then.
 	const FString Name = Data->GetHUDName() + (Weapon->IsReloading() ? FString(TEXT("  ")) + D.ReloadingText.ToString() : FString());
-	// A knife has no count; the pistol has spare magazines without end (infinity sign).
-	const FString Count = bBlade ? FString() : (Data->bInfiniteReserve ? FString::Printf(TEXT("%d / %c"), Mag, static_cast<TCHAR>(0x221E)) : FString::Printf(TEXT("%d / %d"), Mag, Pool));
+	const FString Count = FString::Printf(TEXT("%d / %d"), Mag, Pool);
 	LastAmmoText = Name + TEXT(" | ") + Count;
 
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
@@ -1353,9 +1343,9 @@ void AAegisHUD::DrawAmmo(const AAegisWeaponBase* Weapon, const UAegisWeaponInven
 		const float A = FMath::Clamp((D.SlotListTime - Age) / FMath::Max(0.01f, D.SlotListFade), 0.f, 1.f);
 		const float ListScale = Scale * D.SlotListScale;
 		float RowY = Y - H - NH - 14.f * S;
-		for (int32 Key = Inventory->GetWeaponCount() + Inventory->GetSidearmCount(); Key >= 1; --Key)
+		for (int32 Key = Inventory->GetWeaponCount(); Key >= 1; --Key)
 		{
-			const int32 Slot = Inventory->KeyToSlot(Key);
+			const int32 Slot = Key - 1;
 			const AAegisWeaponBase* W2 = Inventory->GetWeaponInSlot(Slot);
 			if (!W2 || !W2->GetWeaponData()) { continue; }
 			const bool bHeld = Slot == Inventory->GetCurrentSlot();

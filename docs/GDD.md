@@ -1662,6 +1662,11 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, y
 
 ### 21.12 Arayüz ve sunum [ZORUNLU]
 - Düz yazı hâlindeki bütün arayüz öğeleri ortak bir dile geçer (kesik köşeli panel, ikon, ince ışık çizgisi, giriş/çıkış hareketi).
+- **HUD (Karahan, 23.12.2026 ek isteği) [ZORUNLU]:** can, zırh, mermi, Chrono/dash, nişangâh, boss barı, görev ve altyazı baştan tasarlanır; Crysis tarzı, kaskın içinde duran bir görüntü.
+  - *Perspektif:* sol alt grup sola, sağ alt grup sağa doğru derinliğe eğik panellerdir (yaklaşık 20–25°); gerçek perspektif izdüşümü, düz yazı kaydırması değil. Paneller hafif bir kavis üstünde durur.
+  - *Hareket:* kamera dönünce HUD yaylı bir gecikmeyle geriden gelir ve yerine oturur; zıplama/iniş, koşma, dash ve ateş geri tepmesi de iter; hasar alınca kısa titreme ve renk kayması olur. Nişangâh her zaman ekranın ortasında sabittir. "Kamera sarsıntısı" erişilebilirlik ayarı hareketi de kısar.
+  - *Dil:* parçalı (segmentli) can ve zırh göstergeleri, kaybın arkada kısa süre kalan izi, büyük mermi rakamı + şarjör şeridi + silah silueti, düşük can/mermide nabız atan uyarı; hologram ışıması, ince tarama çizgisi; açılış ve silah değişiminde giriş hareketi.
+  - *Ölçüt:* 1080p ve 1440p'de keskin yazı, 16:9 ve 21:9'da taşma yok, HUD maliyeti 0,5 ms altında.
 - **Ganimet bildirimi:** kutu açılınca ne kazanıldığı ikon, ad ve miktarla ekranda görünür.
 - **Yükleme ekranı:** bölüm görseli, bölüm adı, ipucu, gerçek ilerleme.
 - **Ana menü:** Kaelen boş durmaz; arka planda sırayla acımasız infaz pozları görülür (kafa ezme, kol koparma, bıçak).

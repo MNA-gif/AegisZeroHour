@@ -89,6 +89,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "cm"))
 	float SightTestHeight = 120.f;
 
+	/** GDD §21.2: a point in view may only be used from this far away. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "cm"))
+	float VisibleSpawnDistance = 2500.f;
+
+	/** GDD §21.2: with every point in view or cut off, wait this long for the player to look away; then the enemy jumps in from above. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
+	float HiddenSpawnWait = 3.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "cm"))
+	float DropInHeight = 900.f;
+
+	/** GDD §21.2: an enemy that neither sees nor reaches the player for this long comes in again somewhere else. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn", meta = (ClampMin = "0", Units = "s"))
+	float LostEnemySeconds = 14.f;
+
 	/** Door open / close time. Not in GDD. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Doors", meta = (ClampMin = "0", Units = "s"))
 	float DoorMoveTime = 0.6f;

@@ -101,11 +101,9 @@ void UGA_StealthTakedown::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	UAegisFPRigComponent* Rig = Player->GetFPRig();
 	const UAegisFPRigData* RigData = Rig && Rig->IsRigReady() ? Rig->GetRigData() : nullptr;
 	const FAegisFPMove* Move = nullptr;
-	const AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr;
-	const bool bBlade = Held && Held->IsMelee() && Held->GetWeaponData()->Takedowns.Num() > 0;   // Not in GDD (Emrecan 22.12.2026)
-	if (RigData && (bBlade || RigData->Takedowns.Num() > 0))
+	if (RigData && RigData->Takedowns.Num() > 0)
 	{
-		const TArray<FAegisFPMove>& Moves = bBlade ? Held->GetWeaponData()->Takedowns : RigData->Takedowns;
+		const TArray<FAegisFPMove>& Moves = RigData->Takedowns;
 		const int32 Forced = CVarAegisTakedownForce.GetValueOnGameThread();
 		int32 Index = Moves.IsValidIndex(Forced) ? Forced : FMath::RandRange(0, Moves.Num() - 1);
 		if (Index == LastMove && Forced < 0) { Index = (Index + 1) % Moves.Num(); }

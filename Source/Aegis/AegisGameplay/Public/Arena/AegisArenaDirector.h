@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Data/AegisArenaData.h"
+#include "Data/AegisProgress.h"
 #include "AegisArenaDirector.generated.h"
 
 class UBoxComponent;
@@ -42,11 +43,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FAegisArenaEventSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisArenaWaveSignature, int32, WaveIndex);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisArenaDirector : public AActor
+class AEGISGAMEPLAY_API AAegisArenaDirector : public AActor, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return State == EAegisArenaState::Cleared ? 1 : State == EAegisArenaState::Active ? 10 + FMath::Max(0, WaveIndex) : 0; }
+	virtual void RestoreProgressState(int32 NewState) override;
+
 	AAegisArenaDirector();
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -76,6 +80,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Arena") const UAegisArenaData* GetArenaData() const { return ArenaData; }
 	/** Is this point inside the local player's view cone with a clear line of sight? */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Arena") bool IsPointVisibleToPlayer(FVector FloorLocation) const;
+	/** Enemies taken out of a dead end (GDD §21.2). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Arena") int32 GetRescuedCount() const { return Rescued; }
 
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Arena") FAegisArenaEventSignature OnArenaStarted;
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Arena") FAegisArenaWaveSignature OnWaveStarted;
@@ -97,7 +103,11 @@ protected:
 	void RemoveAliveEnemies();
 	void PruneDead();
 	bool TrySpawnOne();
-	int32 PickSpawnPoint(bool& bOutVisible, float& OutDistance) const;
+	/** GDD §21.2: a place on the floor out of the player's sight from which he can be reached. Index = spawn point, -1 = a free place nearby. */
+	bool FindSpawnSpot(const AAegisEnemyBase* Kind, FVector& OutFloor, int32& OutIndex, bool& bOutVisible, float& OutDistance, bool& bOutDrop);
+	bool CanReachPlayer(const FVector& Floor) const;
+	bool HasRoom(const AAegisEnemyBase* Kind, const FVector& Floor) const;
+	void RescueLostEnemies();
 	bool GetPlayerView(FVector& OutLocation, FRotator& OutRotation) const;
 	const struct FAegisArenaWave* GetWave() const;
 
@@ -117,6 +127,11 @@ private:
 	bool bSendingGroup = false;
 	double NextSpawnTime = 0.0;
 	double NextGroupTime = 0.0;
+	double NoSpotSince = -1.0;
+	double NextLostCheck = 0.0;
+	struct FLost { FVector At = FVector::ZeroVector; float Seconds = 0.f; };
+	TMap<TWeakObjectPtr<AAegisEnemyBase>, FLost> Lost;
+	int32 Rescued = 0;
 	bool IsPlayerInReach() const;
 	bool IsOvertaken() const;
 	double ActivatedTime = 0.0;

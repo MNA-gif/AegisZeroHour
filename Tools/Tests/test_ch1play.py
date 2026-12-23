@@ -354,7 +354,7 @@ def fight(c, d, name):
         if mag + res == 0:
             # Dry: switch to the next weapon that has ammo, like a player would (GDD §4.6 weapon wheel / number keys).
             inv = c.pawn.get_weapon_inventory()
-            for slot in (1, 4, 5, 6, 7, 2):   # number keys; 2 = the pistol, never out of ammo
+            for slot in (1, 2, 3, 4, 5):   # number keys
                 IS.inject_action(I + "IA_WeaponSlot", float(slot))
                 if sum(ammo(c)) > 0:
                     break

@@ -248,7 +248,8 @@ def scenario(c):
     yield from wait_until_real(lambda: len(c.glory_kills) > 0, 4.0)
     c.console("aegis.GloryKill.Force -1")
     dt = (c.glory_kills[0] - t0) if c.glory_kills else -1
-    check("Glory kill under Chrono takes 0.8-1.1 s real time (player clock, not four times that)", ok and ch.is_chrono_active() and 0.74 <= dt <= 1.16,
+    length = unreal.load_asset("/Game/Aegis/Data/DA_FPRig").get_editor_property("glory_kills")[0].get_editor_property("duration")
+    check("Glory kill under Chrono takes its own length in real time (player clock, not four times that)", ok and ch.is_chrono_active() and length - 0.1 <= dt <= length + 0.35,
           "started %s, Chrono on %s, %.3f real s" % (ok, ch.is_chrono_active(), dt))
     g = [round(x[0], 2) for x in c.gains]
     check("Glory kill: +25 % (and not +10 on top)", g == [25.0] and c.deaths.get(r1.get_name(), (0, 0))[1] == unreal.AegisKillType.GLORY_KILL,

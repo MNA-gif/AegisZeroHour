@@ -26,6 +26,8 @@ LEVELS["edges"] = LEVELS["ch1"]
 STARTS["edges"] = STARTS["ch1"]
 LEVELS["air"] = LEVELS["ch1"]
 STARTS["air"] = STARTS["ch1"]
+LEVELS["checkpoint"] = LEVELS["ch1"]
+STARTS["checkpoint"] = None
 LEVELS["edges2"] = LEVELS["ch2"]
 STARTS["ch2"] = {"location": {"x": -5700, "y": 0, "z": 200}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}, "scale": {"x": 1, "y": 1, "z": 1}}
 STARTS["ch2play"] = STARTS["edges2"] = STARTS["ch2"]
@@ -34,6 +36,10 @@ STARTS["ch3"] = STARTS["ch3play"] = STARTS["edges3"] = None   # None = the Playe
 
 LEVELS["ch4play"] = LEVELS["ch4end"] = LEVELS["edges4"] = "/Game/Aegis/Levels/L_Ch4_NeonAbattoir/L_Ch4_NeonAbattoir"
 STARTS["ch4play"] = STARTS["ch4end"] = STARTS["edges4"] = None
+FILES = {}                                                     # suites that share one test file
+for _k, _l in (("1", "ch1"), ("2", "ch2"), ("3", "ch3"), ("4", "ch4play")):
+    LEVELS["spawns" + _k], STARTS["spawns" + _k], FILES["spawns" + _k] = LEVELS[_l], None, "spawns"
+
 
 def player_start():
     a = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if isinstance(a, unreal.PlayerStart))
@@ -71,6 +77,7 @@ def step():
     try:
         if st["i"] >= len(SUITES):
             unreal.SystemLibrary.execute_console_command(None, "aegis.Test.NoPlayground 0")
+            unreal.SystemLibrary.execute_console_command(None, "aegis.Save.ReloadOnDeath 1")
             unreal.SystemLibrary.execute_console_command(None, "aegis.Boss.Intro 1")
             unreal.SystemLibrary.execute_console_command(None, "aegis.Boss.DeathScene 1")
             log("ALL DONE")
@@ -112,7 +119,7 @@ def step():
             if os.path.exists(out(name)):
                 os.remove(out(name))
             unreal.PerformanceService.set_background_throttling(False)   # each test turns it back on when it finishes
-            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play", "ch4play", "ch4end") else 0),
+            for cmd in ("aegis.AI.Freeze 0", "aegis.God 0", "aegis.Save.ReloadOnDeath %d" % (1 if name == "checkpoint" else 0), "aegis.Boss.Intro %d" % (1 if name in ("bossintro", "ch1play", "ch2play", "ch3play", "ch4play", "ch4end") else 0),
                         "aegis.Boss.DeathScene %d" % (1 if name in ("bossdeath", "ch1play", "ch4play", "ch4end") else 0)):   # cvars outlive PIE: never inherit one from a hand-run script
                 unreal.SystemLibrary.execute_console_command(None, cmd)
             if name in STARTS:
@@ -123,7 +130,7 @@ def step():
             st["phase"], st["t"] = "wait_pie", now
         elif st["phase"] == "wait_pie":
             if pie and now - st["t"] > 3.0:
-                exec(open(os.path.join(PROJECT, "Tools", "Tests", "test_%s.py" % name), encoding="utf-8").read(), {"__name__": "suite"})
+                exec(open(os.path.join(PROJECT, "Tools", "Tests", "test_%s.py" % FILES.get(name, name)), encoding="utf-8").read(), {"__name__": "suite", "SUITE": name})
                 st["phase"], st["t"] = "run", now
             elif now - st["t"] > 30:
                 log("%s: PIE did not start" % name); st["phase"] = "stop"

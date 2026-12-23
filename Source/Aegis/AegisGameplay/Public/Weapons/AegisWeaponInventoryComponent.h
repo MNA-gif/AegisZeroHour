@@ -36,18 +36,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons")
 	void GiveAllWeapons();
 
-	/** The always carried pistol and knife (UAegisWeaponRules::Sidearms) sit in slots SidearmSlot, SidearmSlot + 1, ...: outside the
-	 *  collected weapons, so saves, the workbench and the slot order know nothing about them. */
-	static constexpr int32 SidearmSlot = 100;
-
-	/** Slot index is 0-based (collected weapons 0.., pistol and knife from SidearmSlot). Takes SwitchTime. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons")
-	bool EquipSlot(int32 SlotIndex);
-	/** Number key: 1 = first weapon, 2 = pistol, 3 = knife, 4.. = the other collected weapons. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons") bool EquipKey(int32 Key) { return EquipSlot(KeyToSlot(Key)); }
-	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") int32 KeyToSlot(int32 Key) const;
-	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") int32 SlotToKey(int32 SlotIndex) const;
-	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") int32 GetSidearmCount() const { return SidearmWeapons.Num(); }
+	/** Slot index is 0-based. Takes SwitchTime. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Weapons") bool EquipSlot(int32 SlotIndex);
 
 	// Input entry points (called by the owner).
 	void StartFire();
@@ -107,12 +97,6 @@ protected:
 private:
 	void FinishSwitch();
 	AAegisWeaponBase* SpawnWeapon(const UAegisWeaponData* WeaponData);
-	/** The weapon whose ammo matters: the one in hand, or the last collected one while the pistol or the knife is out. */
-	AAegisWeaponBase* GetAmmoWeapon() const;
-
-	UPROPERTY(Transient) TArray<TObjectPtr<AAegisWeaponBase>> Weapons;
-	UPROPERTY(Transient) TArray<TObjectPtr<AAegisWeaponBase>> SidearmWeapons;
-	int32 LastMainIndex = INDEX_NONE;
 	TMap<EAegisAmmoPool, int32> Reserve;
 
 	int32 CurrentIndex = INDEX_NONE;
@@ -121,4 +105,6 @@ private:
 	bool bFireHeld = false;
 	double LocalTime = 0.0;
 	double SwitchEndTime = 0.0;
+
+	UPROPERTY(Transient) TArray<TObjectPtr<AAegisWeaponBase>> Weapons;
 };

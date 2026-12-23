@@ -20,11 +20,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "1"))
 	int32 MaxWeapons = 5;
 
-	/** Not in GDD (Emrecan 22.12.2026): always carried next to the collected weapons, on keys 2, 3, ... (pistol, knife). The
-	 *  first collected weapon stays on key 1, the others follow after these. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules")
-	TArray<TObjectPtr<class UAegisWeaponData>> Sidearms;
-
 	/** Universal magazine pickup: share that goes to the held weapon's pool (the rest to the other pool). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rules", meta = (ClampMin = "0", ClampMax = "1"))
 	float UniversalAmmoHeldPoolShare = 0.6f;

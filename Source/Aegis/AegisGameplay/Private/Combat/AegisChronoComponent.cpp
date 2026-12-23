@@ -196,16 +196,7 @@ void UAegisChronoComponent::ApplyTimeDilation(bool bOn)
 	UAegisAccessibilityLibrary::SetWorldTimeScale(this, Scale);   // game speed x Chrono, back to game speed when off
 
 	// The player and what it owns (weapons) run at game speed.
-	AActor* Owner = GetOwner();
-	const float Compensation = 1.f / Scale;
-	Owner->CustomTimeDilation = Compensation;
-	for (AActor* Child : Owner->Children)
-	{
-		if (Child)
-		{
-			Child->CustomTimeDilation = Compensation;
-		}
-	}
+	if (AAegisPlayerCharacter* Owner = Cast<AAegisPlayerCharacter>(GetOwner())) { Owner->SetOwnTimeScale(1.f / Scale); }
 }
 
 void UAegisChronoComponent::SetSoundMix(bool bOn)

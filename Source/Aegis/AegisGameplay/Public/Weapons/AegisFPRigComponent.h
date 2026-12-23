@@ -108,8 +108,6 @@ private:
 	void UpdateMotion(float DeltaTime);
 	void UpdateMove(float DeltaTime);
 	void UpdateArms();
-	/** Tells the plasma blade how much of it is still outside the target (Move.Bury). */
-	void UpdateBury();
 	void UpdateHeldPiece(float DeltaTime);
 	/** Pitch that keeps the target bone where the move wants it (Move.LookPitch below / above it). */
 	void TrackTarget(float DeltaTime);

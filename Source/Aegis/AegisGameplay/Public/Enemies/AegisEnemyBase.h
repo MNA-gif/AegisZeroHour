@@ -12,6 +12,7 @@
 #include "GAS/AegisCombatant.h"
 #include "Enemies/AegisDetectionComponent.h"
 #include "Combat/AegisFootsteps.h"
+#include "Data/AegisProgress.h"
 #include "AegisEnemyBase.generated.h"
 
 class UStaticMeshComponent;
@@ -64,11 +65,14 @@ enum class EAegisChainPhase : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAegisEnemyAlertSignature, AActor*, AlertTarget);
 
 UCLASS()
-class AEGISGAMEPLAY_API AAegisEnemyBase : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant
+class AEGISGAMEPLAY_API AAegisEnemyBase : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant, public IAegisProgress
 {
 	GENERATED_BODY()
 
 public:
+	virtual int32 GetProgressState() const override { return GetStoryState(); }
+	virtual void RestoreProgressState(int32 State) override;
+
 	AAegisEnemyBase();
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -108,11 +112,6 @@ public:
 	bool ApplyBlast(AActor* Source, const FVector& Centre, float Damage, const class UAegisExplosiveData* Blast);
 	/** Which gib bone a hit belongs to (NAME_None = torso / no piece). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") FName GetLimbForHit(const FHitResult& Hit) const;
-	/** Not in GDD (Karahan 13.12.2026): the limb at Bone (or the nearest limb above it) comes off and flies along Dir
-	 *  with a wound burst. False when gore is off (aegis.Gore 0 / violence filter), there is no piece or it is gone. */
-	/** A blade goes through along a line (Slash = its direction, Spread = half its length in degrees seen from From): the limbs on it come off if
-	 *  this blow kills. Call it before the damage. */
-	void NoteBladeCut(const FVector& From, const FVector& Dir, const FVector& Slash, float Spread, int32 MaxLimbs, float Reach);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") bool SeverLimb(FName Bone, FVector Dir, float SpeedScale = 1.f);
 	/** Blood + cybernetic fluid + sparks burst at Location, spraying along Dir (gore subsystem; sparks only with the
 	 *  violence filter / aegis.Gore 0). */
@@ -282,6 +281,8 @@ public:
 	/** Boss intro (GDD §18.2): no AI decisions, no walking, no attacks; the animation keeps breathing. */
 	void SetCinematicHold(bool bHold);
 	/** Not there yet: invisible, no collision, does nothing until it is switched off (ambush, story scene). */
+	/** GDD §21.1: 1 = dead, 10 + phase for a boss in a later phase. */
+	int32 GetStoryState() const;
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Enemy") void SetStandby(bool bStandby);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Enemy") bool IsCinematicHold() const { return bCinematicHold; }
 	UPROPERTY(BlueprintAssignable, Category = "Aegis|Enemy") FAegisEnemyEventSignature OnRevived;

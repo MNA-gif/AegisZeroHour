@@ -18,6 +18,9 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 
 int32 UAegisArenaData::GetPointsFor(TSubclassOf<AAegisEnemyBase> EnemyClass) const
 {
@@ -261,6 +264,7 @@ void AAegisArenaDirector::Tick(float DeltaSeconds)
 
 	PruneDead();
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now >= NextLostCheck) { NextLostCheck = Now + 1.0; RescueLostEnemies(); }
 	const FAegisArenaWave* Wave = GetWave();
 	if (!Wave || Now < WaveStartTime)
 	{
@@ -381,21 +385,21 @@ bool AAegisArenaDirector::TrySpawnOne()
 		return false;
 	}
 
-	bool bVisible = false;
+	bool bVisible = false, bDrop = false;
 	float Distance = 0.f;
-	const int32 PointIndex = PickSpawnPoint(bVisible, Distance);
-	if (PointIndex == INDEX_NONE)
+	int32 PointIndex = INDEX_NONE;
+	FVector Floor;
+	const AAegisEnemyBase* CDO = EnemyClass->GetDefaultObject<AAegisEnemyBase>();
+	if (!FindSpawnSpot(CDO, Floor, PointIndex, bVisible, Distance, bDrop))
 	{
 		return false;
 	}
-
-	const AAegisEnemyBase* CDO = EnemyClass->GetDefaultObject<AAegisEnemyBase>();
 	const float HalfHeight = CDO && CDO->GetCapsuleComponent() ? CDO->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
-	const FVector Location = SpawnPoints[PointIndex]->GetSpawnLocation() + FVector(0.f, 0.f, HalfHeight + 2.f);
+	const FVector Location = Floor + FVector(0.f, 0.f, HalfHeight + 2.f + (bDrop ? ArenaData->DropInHeight : 0.f));
 
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	APawn* Player = PC ? PC->GetPawn() : nullptr;
-	const FRotator Facing = Player ? FRotator(0.f, (Player->GetActorLocation() - Location).Rotation().Yaw, 0.f) : SpawnPoints[PointIndex]->GetActorRotation();
+	const FRotator Facing = Player ? FRotator(0.f, (Player->GetActorLocation() - Location).Rotation().Yaw, 0.f) : GetActorRotation();
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
@@ -480,56 +484,131 @@ bool AAegisArenaDirector::IsPointVisibleToPlayer(FVector FloorLocation) const
 	return !GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, Target, ECC_Visibility, Query);
 }
 
-int32 AAegisArenaDirector::PickSpawnPoint(bool& bOutVisible, float& OutDistance) const
+bool AAegisArenaDirector::CanReachPlayer(const FVector& Floor) const
 {
-	FVector ViewLocation;
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Player || !Nav) { return true; }
+	FNavLocation From, To;
+	if (!Nav->ProjectPointToNavigation(Floor, From, FVector(120.f, 120.f, 200.f))) { return false; }
+	// The player may be in the air or on a crate: the floor under him counts.
+	if (!Nav->ProjectPointToNavigation(Player->GetActorLocation(), To, FVector(350.f, 350.f, 900.f))) { return true; }
+	const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), From.Location, To.Location);
+	return Path && Path->IsValid() && !Path->IsPartial();
+}
+
+bool AAegisArenaDirector::HasRoom(const AAegisEnemyBase* Kind, const FVector& Floor) const
+{
+	const UCapsuleComponent* Cap = Kind ? Kind->GetCapsuleComponent() : nullptr;
+	const float R = Cap ? Cap->GetScaledCapsuleRadius() : 40.f, H = Cap ? Cap->GetScaledCapsuleHalfHeight() : 90.f;
+	return !GetWorld()->OverlapBlockingTestByChannel(Floor + FVector(0.f, 0.f, H + 12.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(R, H));
+}
+
+bool AAegisArenaDirector::FindSpawnSpot(const AAegisEnemyBase* Kind, FVector& OutFloor, int32& OutIndex, bool& bOutVisible, float& OutDistance, bool& bOutDrop)
+{
+	FVector View;
 	FRotator ViewRotation;
-	const bool bHasPlayer = GetPlayerView(ViewLocation, ViewRotation);
+	const bool bHasPlayer = GetPlayerView(View, ViewRotation);
+	const double Now = GetWorld()->GetTimeSeconds();
+	bOutDrop = false;
+	auto Take = [&](const FVector& Floor, int32 Index, bool bVisible)
+	{
+		OutFloor = Floor; OutIndex = Index; bOutVisible = bVisible;
+		OutDistance = bHasPlayer ? FVector::Dist2D(Floor, View) : 0.f;
+		NoSpotSince = -1.0;
+		return true;
+	};
 
-	TArray<int32> Good;          // hidden and far enough
-	int32 BestHidden = INDEX_NONE;   // hidden, farthest (when every hidden point is too close)
-	int32 Farthest = INDEX_NONE;     // last resort
-	float BestHiddenDist = -1.f, FarthestDist = -1.f;
-
+	// 1. The designer's points: out of sight, far enough, with a way to the player.
+	TArray<int32> Good, FarSeen;
+	bool bAnyReach = false;
+	int32 Farthest = INDEX_NONE;
+	float FarthestDist = -1.f;
 	for (int32 i = 0; i < SpawnPoints.Num(); ++i)
 	{
-		if (!SpawnPoints[i])
-		{
-			continue;
-		}
+		if (!SpawnPoints[i]) { continue; }
 		const FVector Loc = SpawnPoints[i]->GetSpawnLocation();
-		const float Dist = bHasPlayer ? FVector::Dist2D(Loc, ViewLocation) : 0.f;
+		const float Dist = bHasPlayer ? FVector::Dist2D(Loc, View) : 0.f;
+		if (Dist > FarthestDist) { Farthest = i; FarthestDist = Dist; }
+		if (!CanReachPlayer(Loc)) { continue; }
+		bAnyReach = true;
+		if (!HasRoom(Kind, Loc)) { continue; }
 		const bool bVisible = bHasPlayer && IsPointVisibleToPlayer(Loc);
-		if (!bVisible && Dist >= ArenaData->MinSpawnDistance)
+		if (!bVisible && Dist >= ArenaData->MinSpawnDistance) { Good.Add(i); }
+		else if (bVisible && Dist >= ArenaData->VisibleSpawnDistance) { FarSeen.Add(i); }
+	}
+	if (Good.Num() > 0) { const int32 i = Good[Stream.RandHelper(Good.Num())]; return Take(SpawnPoints[i]->GetSpawnLocation(), i, false); }
+
+	// 2. A free place behind something, a short run away.
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (bHasPlayer && Nav && Player)
+	{
+		const float Near = FMath::Max(ArenaData->MinSpawnDistance, 1200.f);
+		for (int32 Try = 0; Try < 10; ++Try)
 		{
-			Good.Add(i);
-		}
-		if (!bVisible && Dist > BestHiddenDist)
-		{
-			BestHidden = i;
-			BestHiddenDist = Dist;
-		}
-		if (Dist > FarthestDist)
-		{
-			Farthest = i;
-			FarthestDist = Dist;
+			const FVector At = Player->GetActorLocation() + FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f).Vector() * Stream.FRandRange(Near, Near + 2600.f);
+			FNavLocation L;
+			if (!Nav->ProjectPointToNavigation(At, L, FVector(200.f, 200.f, 350.f))) { continue; }
+			if (FVector::Dist2D(L.Location, View) < Near || IsPointVisibleToPlayer(L.Location) || !HasRoom(Kind, L.Location) || !CanReachPlayer(L.Location)) { continue; }
+			return Take(L.Location, INDEX_NONE, false);
 		}
 	}
 
-	int32 Pick = INDEX_NONE;
-	if (Good.Num() > 0)
+	// 3. Everything is in view: give the player a moment to look away.
+	if (NoSpotSince < 0.0) { NoSpotSince = Now; }
+	if (bHasPlayer && Now - NoSpotSince < ArenaData->HiddenSpawnWait) { return false; }
+	if (FarSeen.Num() > 0) { const int32 i = FarSeen[Stream.RandHelper(FarSeen.Num())]; bOutDrop = false; return Take(SpawnPoints[i]->GetSpawnLocation(), i, true); }
+
+	// 4. Last resort: it jumps down into the arena from above the picture, it never just appears.
+	if (Farthest == INDEX_NONE) { return false; }
+	const FVector Loc = SpawnPoints[Farthest]->GetSpawnLocation();
+	FHitResult Roof;
+	bOutDrop = bAnyReach && !GetWorld()->LineTraceSingleByChannel(Roof, Loc + FVector(0.f, 0.f, 100.f), Loc + FVector(0.f, 0.f, ArenaData->DropInHeight + 300.f), ECC_Visibility);
+	return Take(Loc, Farthest, IsPointVisibleToPlayer(Loc));
+}
+
+void AAegisArenaDirector::RescueLostEnemies()
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player || ArenaData->LostEnemySeconds <= 0.f) { return; }
+	for (const TWeakObjectPtr<AAegisEnemyBase>& W : Alive)
 	{
-		Pick = Good[Stream.RandHelper(Good.Num())];
+		AAegisEnemyBase* E = W.Get();
+		if (!E || E->IsDead() || E->IsBuried() || E->GetBoss()) { Lost.Remove(W); continue; }
+		FLost& L = Lost.FindOrAdd(W);
+		const FVector At = E->GetActorLocation(), Floor = At - FVector(0.f, 0.f, E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AegisLostEnemy), false, E);
+		Q.AddIgnoredActor(Player);
+		FHitResult Hit;
+		const bool bSees = !GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 60.f), Player->GetActorLocation() + FVector(0.f, 0.f, 50.f), ECC_Visibility, Q);
+		const bool bMoved = FVector::Dist(At, L.At) > 60.f;
+		if (bMoved) { L.At = At; }
+		if (bSees || (bMoved && CanReachPlayer(Floor))) { L.Seconds = 0.f; continue; }
+		L.Seconds += 1.f;
+		if (L.Seconds < ArenaData->LostEnemySeconds || IsPointVisibleToPlayer(Floor)) { continue; }
+		FVector To; int32 Index; bool bVisible, bDrop; float Dist;
+		const double Keep = NoSpotSince;
+		const bool bFound = FindSpawnSpot(E, To, Index, bVisible, Dist, bDrop) && !bVisible;
+		NoSpotSince = Keep;
+		if (!bFound) { continue; }
+		E->TeleportTo(To + FVector(0.f, 0.f, E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f), (Player->GetActorLocation() - To).Rotation(), false, true);
+		E->GetCharacterMovement()->StopMovementImmediately();
+		E->Alert(const_cast<APawn*>(Player));
+		L = FLost();
+		++Rescued;
+		UE_LOG(LogAegisGameplay, Log, TEXT("[Arena] %s was cut off for %.0f s: it comes in again %.0f cm away"), *E->GetName(), ArenaData->LostEnemySeconds, Dist);
 	}
-	else
+}
+
+void AAegisArenaDirector::RestoreProgressState(int32 NewState)
+{
+	if (NewState >= 10)   // the checkpoint lay inside a running arena: that wave starts again
 	{
-		Pick = BestHidden != INDEX_NONE ? BestHidden : Farthest;
+		StartArena();
+		if (State == EAegisArenaState::Active && NewState > 10 && ArenaData->Waves.IsValidIndex(NewState - 10)) { BeginWave(NewState - 10); }
+		return;
 	}
-	if (Pick != INDEX_NONE)
-	{
-		const FVector Loc = SpawnPoints[Pick]->GetSpawnLocation();
-		OutDistance = bHasPlayer ? FVector::Dist2D(Loc, ViewLocation) : 0.f;
-		bOutVisible = bHasPlayer && IsPointVisibleToPlayer(Loc);
-	}
-	return Pick;
+	State = EAegisArenaState::Cleared;
+	for (AAegisArenaDoor* Door : Doors) { if (Door) { Door->SetOpen(true, true); } }
 }

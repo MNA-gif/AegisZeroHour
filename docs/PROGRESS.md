@@ -6,8 +6,8 @@ Format per entry: date · name · Done / Next / Problems.
 
 ## OPEN LIST (Karahan, 23.12.2026 request, GDD §21) — work top to bottom, one commit + push each, no questions to the user
 
-1. [open] Checkpoint brings the chapter back to that moment, death stops the world (§21.1)
-2. [open] Shotgun recoil teleport, spawns in sight / in dead ends, pistol + sword + ammo crates removed (§21.2)
+1. [done] Checkpoint brings the chapter back to that moment, death stops the world (§21.1)
+2. [done] Shotgun recoil teleport, spawns in sight / in dead ends, pistol + sword + ammo crates removed (§21.2)
 3. [open] First-person hands: new armoured arms, new hold (§21.3)
 4. [open] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
 5. [open] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
@@ -18,12 +18,26 @@ Format per entry: date · name · Done / Next / Problems.
 10. [open] Chapter 1 rebuilt surroundings, helipad container (§21.11)
 11. [open] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [open] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
-13. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
-14. [open] All suites, play every chapter, final pass
+13. [open] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
+14. [open] UI language, loot message, loading screen, main menu poses, intro sounds, effects (§21.12)
+15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (3) · Karahan · Checkpoints, death, shotgun recoil, spawns, sidearms removed (GDD §21.1, §21.2)
+
+**Done:**
+- **Checkpoint = the chapter at that moment.** The save holds the state of every arena, door, trigger, vault, terminal, fuse box, pickup, puzzle and placed enemy (`IAegisProgress`). After death the level is loaded again and put back into that state: enemies killed after the checkpoint live again, the ones killed before it stay dead. Pause menu: RESTART FROM CHECKPOINT.
+- **Death stops the world:** slow motion, then pause behind the death screen.
+- **Shotgun teleport:** hit stop changed the player's own time scale in the middle of a frame, so one movement step counted 20 times. Time scales now change between frames only (`AAegisPlayerCharacter::SetOwnTimeScale`).
+- **Spawns:** out of sight, far enough, with room and a way to the player; else a free place behind cover; else wait; last resort a jump down from above. Enemies that are stuck out of reach and sight are moved.
+- **Removed:** pistol, sword, ammo crates (24 / 23 / 20 in Ch1 / Ch2 / Ch3). Emre's ammo throws and enemy drops cover running dry. Emrecan's work stays in the git history.
+
+**Tested (PIE suites):** checkpoint 14/14, death 8/8 (second run, first run 6/8 before the clock fix), recoil 8/8, spawns1 10/10, spawns2 10/10, spawns3 8/8, spawns4 8/8, weapons 24/24 (one earlier run 23/24, effect count, did not come back), hud 20, loot 22, glory 106, chrono 19, arena 21.
+**Not tested:** CONTINUE from the main menu, a packaged build.
+**Problems:** six spawn points have no way into their arena and are skipped now (Ch1 `B1_Yard_Storm_Spawn_05`, `C2_Plaza_Arena_Spawn_05`; Ch2 `Z1_ShaftAmbush_Spawn_03`, `Z3_PodHall_Spawn_03` to `05`).
 
 ## 23.12.2026 (2) · Nebil · Merge with Emrecan's work of 22.12
 

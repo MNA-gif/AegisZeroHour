@@ -29,24 +29,12 @@ void UAegisWeaponInventoryComponent::BeginPlay()
 	{
 		AddWeapon(WeaponData);
 	}
-	for (const UAegisWeaponData* WeaponData : (Rules ? Rules.Get() : GetDefault<UAegisWeaponRules>())->Sidearms)
-	{
-		if (AAegisWeaponBase* Weapon = WeaponData ? SpawnWeapon(WeaponData) : nullptr) { SidearmWeapons.Add(Weapon); }
-	}
-	if (CurrentIndex == INDEX_NONE && SidearmWeapons.Num() > 0) { EquipSlot(SidearmSlot); }
 }
 
 void UAegisWeaponInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	for (const TArray<TObjectPtr<AAegisWeaponBase>>* List : { &Weapons, &SidearmWeapons })
-	{
-		for (AAegisWeaponBase* Weapon : *List)
-		{
-			if (IsValid(Weapon)) { Weapon->Destroy(); }
-		}
-	}
+	for (AAegisWeaponBase* Weapon : Weapons) { if (IsValid(Weapon)) { Weapon->Destroy(); } }
 	Weapons.Reset();
-	SidearmWeapons.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -67,24 +55,6 @@ AAegisWeaponBase* UAegisWeaponInventoryComponent::SpawnWeapon(const UAegisWeapon
 		Weapon->SetEquipped(false);
 	}
 	return Weapon;
-}
-
-AAegisWeaponBase* UAegisWeaponInventoryComponent::GetAmmoWeapon() const
-{
-	return CurrentIndex >= SidearmSlot && Weapons.IsValidIndex(LastMainIndex) ? Weapons[LastMainIndex].Get() : GetCurrentWeapon();
-}
-
-int32 UAegisWeaponInventoryComponent::KeyToSlot(int32 Key) const
-{
-	const int32 Side = SidearmWeapons.Num();
-	if (Key <= 1) { return Key - 1; }
-	return Key <= 1 + Side ? SidearmSlot + Key - 2 : Key - 1 - Side;
-}
-
-int32 UAegisWeaponInventoryComponent::SlotToKey(int32 SlotIndex) const
-{
-	if (SlotIndex >= SidearmSlot) { return SlotIndex - SidearmSlot + 2; }
-	return SlotIndex <= 0 ? SlotIndex + 1 : SlotIndex + 1 + SidearmWeapons.Num();
 }
 
 AAegisWeaponBase* UAegisWeaponInventoryComponent::AddWeapon(const UAegisWeaponData* WeaponData)
@@ -122,8 +92,7 @@ AAegisWeaponBase* UAegisWeaponInventoryComponent::AddWeapon(const UAegisWeaponDa
 	UE_LOG(LogAegisGameplay, Log, TEXT("Weapon %s in slot %d (mag %d, pool %d/%d)"), *WeaponData->WeaponId.ToString(), Weapons.Num(),
 		Weapon->GetAmmoInMagazine(), GetReserve(WeaponData->AmmoPool), GetReserveCap(WeaponData->AmmoPool));
 
-	// The first real weapon goes into the hands, also over the pistol.
-	if (CurrentIndex == INDEX_NONE || (CurrentIndex >= SidearmSlot && Weapons.Num() == 1))
+	if (CurrentIndex == INDEX_NONE)
 	{
 		EquipSlot(Weapons.Num() - 1);
 	}
@@ -173,10 +142,6 @@ AAegisWeaponBase* UAegisWeaponInventoryComponent::GetCurrentWeapon() const
 
 AAegisWeaponBase* UAegisWeaponInventoryComponent::GetWeaponInSlot(int32 SlotIndex) const
 {
-	if (SlotIndex >= SidearmSlot)
-	{
-		return SidearmWeapons.IsValidIndex(SlotIndex - SidearmSlot) ? SidearmWeapons[SlotIndex - SidearmSlot].Get() : nullptr;
-	}
 	return Weapons.IsValidIndex(SlotIndex) ? Weapons[SlotIndex].Get() : nullptr;
 }
 
@@ -217,7 +182,6 @@ void UAegisWeaponInventoryComponent::FinishSwitch()
 	if (AAegisWeaponBase* Old = GetCurrentWeapon()) { Old->SetEquipped(false); }
 	CurrentIndex = PendingIndex;
 	PendingIndex = INDEX_NONE;
-	if (Weapons.IsValidIndex(CurrentIndex)) { LastMainIndex = CurrentIndex; }
 
 	AAegisWeaponBase* Weapon = GetCurrentWeapon();
 	if (Weapon)
@@ -311,7 +275,7 @@ int32 UAegisWeaponInventoryComponent::AddAmmo(EAegisAmmoPool Pool, int32 Amount)
 void UAegisWeaponInventoryComponent::AddUniversalAmmo(int32 Amount)
 {
 	const UAegisWeaponRules* R = Rules ? Rules.Get() : GetDefault<UAegisWeaponRules>();
-	const AAegisWeaponBase* Weapon = GetAmmoWeapon();
+	const AAegisWeaponBase* Weapon = GetCurrentWeapon();
 	const EAegisAmmoPool HeldPool = (Weapon && Weapon->GetWeaponData()) ? Weapon->GetWeaponData()->AmmoPool : EAegisAmmoPool::Kinetic;
 	const EAegisAmmoPool OtherPool = HeldPool == EAegisAmmoPool::Kinetic ? EAegisAmmoPool::Energy : EAegisAmmoPool::Kinetic;
 
@@ -343,26 +307,16 @@ void UAegisWeaponInventoryComponent::HandleOutOfAmmo(AAegisWeaponBase* Weapon)
 			return;
 		}
 	}
-	// Everything is empty: the pistol (it has always got a magazine).
-	for (int32 i = 0; i < SidearmWeapons.Num(); ++i)
-	{
-		if (SidearmWeapons[i] && SidearmWeapons[i] != Weapon && SidearmWeapons[i]->GetWeaponData()->bInfiniteReserve)
-		{
-			EquipSlot(SidearmSlot + i);
-			return;
-		}
-	}
 }
 
 float UAegisWeaponInventoryComponent::GetCurrentAmmoFraction() const
 {
-	const AAegisWeaponBase* Weapon = GetAmmoWeapon();
+	const AAegisWeaponBase* Weapon = GetCurrentWeapon();
 	const UAegisWeaponData* WeaponData = Weapon ? Weapon->GetWeaponData() : nullptr;
 	if (!WeaponData)
 	{
 		return 1.f;
 	}
-	if (WeaponData->bInfiniteReserve || WeaponData->Kind == EAegisWeaponKind::Melee) { return 1.f; }
 	const float Max = static_cast<float>(WeaponData->MagazineSize + GetReserveCap(WeaponData->AmmoPool));
 	return Max > 0.f ? (Weapon->GetAmmoInMagazine() + GetReserve(WeaponData->AmmoPool)) / Max : 1.f;
 }

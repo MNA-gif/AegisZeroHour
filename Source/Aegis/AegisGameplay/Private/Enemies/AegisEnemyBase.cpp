@@ -13,6 +13,7 @@
 #include "Data/AegisAccessibilitySettings.h"
 #include "Data/AegisDifficultySubsystem.h"
 #include "Data/AegisEnemyData.h"
+#include "Data/AegisSaveSubsystem.h"
 #include "Data/AegisCombatTuning.h"
 #include "Data/AegisVitalsTuning.h"
 #include "GAS/AegisAttributeSet_Vitals.h"
@@ -2228,24 +2229,6 @@ void AAegisEnemyBase::NoteBulletHit(const FHitResult& Hit, const FVector& ShotDi
 	ShotLimbs.Add(GetLimbForHit(Hit));
 }
 
-void AAegisEnemyBase::NoteBladeCut(const FVector& From, const FVector& Dir, const FVector& Slash, float Spread, int32 MaxLimbs, float Reach)
-{
-	constexpr int32 Steps = 4;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisBladeCut), false, GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
-	auto Limbs = [this]() { int32 N = 0; for (const FName L : ShotLimbs) { N += L != NAME_None; } return N; };
-	if (ShotHitsFrame != GFrameCounter) { ShotHits.Reset(); ShotLimbs.Reset(); }
-	for (int32 I = 0; I <= Steps * 2 && Limbs() < MaxLimbs; ++I)
-	{
-		// From the middle outward, both sides in turn.
-		const float At = static_cast<float>((I + 1) / 2) / Steps * (I % 2 ? 1.f : -1.f);
-		const FVector Ray = (Dir + Slash * FMath::Tan(FMath::DegreesToRadians(Spread * At))).GetSafeNormal();
-		FHitResult Hit;
-		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From + Ray * Reach, ECC_Visibility, Params) || Hit.GetActor() != this) { continue; }
-		const FName Limb = GetLimbForHit(Hit);
-		if (Limb != NAME_None && !(ShotHitsFrame == GFrameCounter && ShotLimbs.Contains(Limb))) { NoteBulletHit(Hit, (Dir + Slash * 0.5f).GetSafeNormal()); }
-	}
-}
-
 FName AAegisEnemyBase::GetLimbForHit(const FHitResult& Hit) const
 {
 	if (!EnemyData || !bUsesCharacterMesh)
@@ -2491,6 +2474,7 @@ void AAegisEnemyBase::Die(AActor* Killer, EAegisKillType KillType, bool bHeadsho
 	}
 	bDead = true;
 	bKilledByHeadshot = bHeadshot;
+	if (UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this)) { Save->NoteEnemyDead(this); }   // GDD §21.1: the body is gone from the level long before the next checkpoint
 	if (EnemyData && !bHeadshot) { PlayVoice(EnemyData->DeathSound, true); }
 	else if (VoiceAudio) { VoiceAudio->Stop(); }
 	bKilledByWeakPoint = PendingHitKind == EAegisHitKind::WeakPoint;
@@ -3071,4 +3055,32 @@ void AAegisEnemyBase::UpdateLook()
 			RefreshOverlay();
 		}
 	}
+}
+
+int32 AAegisEnemyBase::GetStoryState() const
+{
+	if (bDead && !bRevivePending) { return 1; }
+	const UAegisBossComponent* B = GetBoss();
+	return B && B->GetPhaseIndex() > 0 ? 10 + B->GetPhaseIndex() : 0;
+}
+
+void AAegisEnemyBase::RestoreProgressState(int32 State)
+{
+	if (State >= 10)
+	{
+		if (const UAegisBossComponent* B = GetBoss()) { AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), GetMaxHealth() * B->GetPhaseThreshold(State - 10)); }
+		return;
+	}
+	// Killed before the checkpoint: it stays in the level as "dead" (gates and story triggers ask it), but nothing of it is seen or heard.
+	bDead = true;
+	CancelAttack();
+	AbilitySystem->SetNumericAttributeBase(UAegisAttributeSet_Vitals::GetHealthAttribute(), 0.f);
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	GetCharacterMovement()->DisableMovement();
+	if (HeadActor) { HeadActor->SetActorHiddenInGame(true); }
+	DetachFromControllerPendingDestroy();
+	SetActorTickEnabled(false);
+	GetMesh()->SetComponentTickEnabled(false);
+	GetMesh()->bPauseAnims = true;
 }

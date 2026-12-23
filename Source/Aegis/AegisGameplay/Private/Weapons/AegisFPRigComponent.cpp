@@ -1039,37 +1039,11 @@ void UAegisFPRigComponent::UpdateMotion(float DeltaTime)
 	{
 		Weapon->SetProceduralOffset(WeaponLoc, WeaponRot);
 		Weapon->ApplyViewTransform();
-		UpdateBury();
 	}
 
 	// camera: tiny bob, strafe roll, landing dip, + the move's camera keys
 	CameraLoc += FVector(0.f, 0.f, -D.CameraBobZ * Dip * BobWeight + CamSpringPos);
 	CameraRot += FRotator(0.f, 0.f, D.CameraBobRoll * S1 * BobWeight + StrafeRollNow * D.CameraStrafeRoll + FMath::Sin(GlideClock * 0.5f) * D.GlideCameraRoll * GlideAlpha);
-}
-
-void UAegisFPRigComponent::UpdateBury()
-{
-	AAegisWeaponBase* Weapon = GetWeapon();
-	const UAegisWeaponData* W = Weapon ? Weapon->GetWeaponData() : nullptr;
-	if (!W || !W->BeamMesh) { return; }
-	float Keep = 1.f;
-	const ACharacter* Char = Cast<ACharacter>(MoveTarget.Get());
-	const USkeletalMeshComponent* Body = Char ? Char->GetMesh() : nullptr;
-	if (bMoveActive && Move.Bury.Num() > 0 && Body && Camera && Body->GetBoneIndex(Move.TargetBone) != INDEX_NONE)
-	{
-		int32 A, B;
-		float Alpha;
-		FindKeys(Move.Bury, MoveTime, A, B, Alpha);
-		const float In = FMath::Lerp(Move.Bury[A].Value, Move.Bury[B].Value, Alpha);
-		FTransform Cam = Camera->GetComponentTransform();
-		Cam.SetScale3D(FVector::OneVector);
-		const FTransform View = Weapon->GetViewMesh()->GetComponentTransform();
-		const double Root = Cam.InverseTransformPosition(View.TransformPosition(W->BeamRoot)).X;
-		const double Tip = Cam.InverseTransformPosition(View.TransformPosition(W->BeamTip)).X;
-		const double Skin = Cam.InverseTransformPosition(Body->GetBoneLocation(Move.TargetBone)).X - RigData->BurySkinDepth;
-		if (Tip > Root + 5.0) { Keep = FMath::Lerp(1.f, FMath::Clamp(static_cast<float>((Skin - Root) / (Tip - Root)), 0.05f, 1.f), In); }
-	}
-	Weapon->SetBeamKeep(Keep);
 }
 
 FTransform UAegisFPRigComponent::GripInCamera(bool bRight, bool bMagazine) const

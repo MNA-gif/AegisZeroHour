@@ -207,7 +207,7 @@ def scenario(c):
           and str(c.inv.get_weapon_in_slot(1).get_weapon_data().get_editor_property("weapon_id")) == "Breacher",
           "count %d pool %d" % (c.inv.get_weapon_count(), c.inv.get_reserve(KIN)))
 
-    IS.inject_action(I + "IA_WeaponSlot", 4.0)   # 2 and 3 are the pistol and the knife (22.12.2026)
+    IS.inject_action(I + "IA_WeaponSlot", 2.0)
     yield
     t0 = c.now()
     switching = c.inv.is_switching()

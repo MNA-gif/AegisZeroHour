@@ -1,7 +1,6 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
-#include "Weapons/AegisBladeWave.h"
 #include "Environment/AegisBreakableProp.h"
 #include "Data/AegisBreakableData.h"
 #include "Kismet/GameplayStatics.h"
@@ -80,7 +79,6 @@ void AAegisWeaponBase::InitView()
 	ViewMesh->SetRelativeTransform(FTransform(Data->ViewRotation, Data->ViewOffset, Data->ViewScale));
 	if (Data->SlideMesh && !SlidePart) { SlidePart = MakePart(Data->SlideMesh); }
 	if (Data->MagazineMesh && !MagazinePart) { MagazinePart = MakePart(Data->MagazineMesh); }
-	if (Data->BeamMesh && !BeamPart) { InitBeam(); }
 	MuzzleLight->SetRelativeLocation(Data->MuzzleOffset);
 	MuzzleLight->SetLightColor(Data->MuzzleLightColor);
 	MuzzleLight->SetIntensity(Data->MuzzleLightIntensity);
@@ -112,21 +110,15 @@ UStaticMeshComponent* AAegisWeaponBase::MakePart(UStaticMesh* Mesh)
 	return Part;
 }
 
-bool AAegisWeaponBase::IsMelee() const
-{
-	return Data && Data->Kind == EAegisWeaponKind::Melee;
-}
-
 int32 AAegisWeaponBase::GetSpareAmmo() const
 {
 	if (!Data || !Inventory) { return 0; }
-	return Data->bInfiniteReserve ? MAX_int32 : Inventory->GetReserve(Data->AmmoPool);
+	return Inventory->GetReserve(Data->AmmoPool);
 }
 
 void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld)
 {
 	if (!Data) { return; }
-	if (BeamPart) { UpdateBeam(DeltaSeconds); }
 	if (SlidePart)
 	{
 		// A shot throws it back at once, the spring brings it home; an empty magazine holds it back until a fresh one is in
@@ -155,171 +147,6 @@ void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 Ma
 			MagazinePart->SetRelativeLocationAndRotation(MagazineState == 1 ? Out + Down * 490.f * FMath::Square(FMath::Max(0.f, Fall - 0.06f)) : FVector::ZeroVector,
 				MagazineState == 1 ? FRotator(0.f, 0.f, FMath::Max(0.f, Fall - 0.06f) * 160.f) : FRotator::ZeroRotator);
 		}
-	}
-}
-
-void AAegisWeaponBase::InitBeam()
-{
-	BeamPart = MakePart(Data->BeamMesh);
-	BeamPart->SetHiddenInGame(true);
-	BeamLight = NewObject<UPointLightComponent>(this);
-	BeamLight->SetupAttachment(ViewMesh);
-	BeamLight->SetRelativeLocation(FMath::Lerp(Data->BeamRoot, Data->BeamTip, 0.45f));
-	BeamLight->SetCastShadows(false);
-	BeamLight->SetLightColor(Data->BeamLightColor);
-	BeamLight->SetAttenuationRadius(Data->BeamLightRadius);
-	BeamLight->SetIntensity(0.f);
-	BeamLight->RegisterComponent();
-	if (Data->BeamHum)
-	{
-		BeamAudio = NewObject<UAudioComponent>(this);
-		BeamAudio->SetupAttachment(RootComponent);
-		BeamAudio->bAutoActivate = false;
-		BeamAudio->bAllowSpatialization = false;
-		BeamAudio->SetSound(Data->BeamHum);
-		BeamAudio->RegisterComponent();
-	}
-	if (Data->BeamTrailMaterial)
-	{
-		BeamTrail = NewObject<UProceduralMeshComponent>(this);
-		BeamTrail->SetupAttachment(RootComponent);
-		BeamTrail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		BeamTrail->SetCastShadow(false);
-		BeamTrail->SetReceivesDecals(false);
-		BeamTrail->SetCanEverAffectNavigation(false);
-		BeamTrail->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-		BeamTrail->RegisterComponent();
-		BeamTrail->SetVisibility(false);
-	}
-}
-
-void AAegisWeaponBase::FlashBeam()
-{
-	if (BeamPart) { BeamFlashNow = 1.f; }
-}
-
-void AAegisWeaponBase::LaunchBladeWave(const FVector& From, const FRotator& Aim, float CutAngle)
-{
-	if (!Data || !Data->HeavyWave.Mesh || !GetWorld()) { return; }
-	FActorSpawnParameters Params;
-	Params.Owner = this;
-	Params.Instigator = Cast<APawn>(GetOwner());
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FRotator Rot = (Aim.Quaternion() * FRotator(0.f, 0.f, 90.f - CutAngle).Quaternion()).Rotator();
-	if (AAegisBladeWave* Wave = GetWorld()->SpawnActor<AAegisBladeWave>(From + Aim.Vector() * Data->HeavyWave.StartDistance, Rot, Params))
-	{
-		Wave->Launch(this, Data->HeavyWave, Data->BeamLightColor);
-		++EffectsSpawned;
-	}
-}
-
-void AAegisWeaponBase::UpdateBeam(float DeltaSeconds)
-{
-	const bool bShown = bEquipped && ViewMesh->IsVisible() && !ViewMesh->bHiddenInGame;
-	BeamClock = bShown ? BeamClock + DeltaSeconds : 0.f;
-	BeamLit = FMath::Clamp((BeamClock - Data->BeamIgniteDelay) / Data->BeamIgniteTime, 0.f, 1.f);
-	BeamFlashNow = FMath::Max(0.f, BeamFlashNow - DeltaSeconds / Data->BeamFlashTime);
-
-	// Speed of the tip as the eye sees it (camera space), so turning the head draws no trail.
-	const FTransform View = ViewMesh->GetRelativeTransform();
-	const float Speed = bHasBeamView && DeltaSeconds > KINDA_SMALL_NUMBER
-		? static_cast<float>(FVector::Dist(View.TransformPosition(Data->BeamTip), LastBeamView.TransformPosition(Data->BeamTip))) / DeltaSeconds : 0.f;
-	const float Fast = FMath::SmoothStep(Data->BeamTrailMinSpeed, FMath::Max(Data->BeamTrailMinSpeed + 1.f, Data->BeamTrailFullSpeed), Speed) * BeamLit;
-	BeamSwing = FMath::FInterpTo(BeamSwing, Fast, DeltaSeconds, Fast > BeamSwing ? 30.f : 9.f);
-
-	BeamPart->SetHiddenInGame(BeamLit <= 0.f || !bShown);
-	BeamPart->SetScalarParameterValueOnMaterials(TEXT("Ignite"), FMath::Min(BeamLit, BeamKeep >= 0.999f ? 1.f : BeamKeep / 1.1f));
-	BeamPart->SetScalarParameterValueOnMaterials(TEXT("Swing"), FMath::Max(BeamSwing, BeamFlashNow));
-	const float Flicker = 0.9f + 0.1f * FMath::PerlinNoise1D(BeamClock * 17.f);
-	BeamLight->SetIntensity(Data->BeamLightIntensity * BeamLit * Flicker * (1.f + 0.6f * BeamSwing + (Data->BeamFlash - 1.f) * FMath::Square(BeamFlashNow)));
-	if (BeamAudio)
-	{
-		if (BeamLit > 0.f && !BeamAudio->IsPlaying()) { BeamAudio->Play(); }
-		else if (BeamLit <= 0.f && BeamAudio->IsPlaying()) { BeamAudio->Stop(); }
-		BeamAudio->SetVolumeMultiplier(FMath::Max(0.001f, Data->BeamHumVolume * BeamLit * (1.f + Data->BeamHumSwingVolume * BeamSwing)));
-		BeamAudio->SetPitchMultiplier(1.f + Data->BeamHumSwingPitch * BeamSwing);
-	}
-	if (BeamTrail) { UpdateBeamTrail(DeltaSeconds, View, bShown ? Fast : 0.f); }
-	LastBeamView = View;
-	bHasBeamView = bShown;
-}
-
-void AAegisWeaponBase::UpdateBeamTrail(float DeltaSeconds, const FTransform& View, float Strength)
-{
-	constexpr int32 Rows = 40, Sub = 5;
-	BeamTrailNow = Strength;
-	for (FBeamSample& S : BeamSamples) { S.Age += DeltaSeconds; }
-	BeamSamples.RemoveAll([this](const FBeamSample& S) { return S.Age >= Data->BeamTrailTime; });
-	if (Strength > 0.f || BeamSamples.Num() > 0)
-	{
-		// Steps in between, turned and not only moved, so a fast swing draws an arc.
-		const float From = BeamSamples.Num() > 0 ? BeamSamples[0].Strength : 0.f;
-		for (int32 I = 1; I <= Sub; ++I)
-		{
-			const float A = static_cast<float>(I) / Sub;
-			FTransform Mid = View;
-			if (bHasBeamView) { Mid.Blend(LastBeamView, View, A); }
-			BeamSamples.Insert({ Mid.TransformPosition(Data->BeamRoot), Mid.TransformPosition(Data->BeamTip), DeltaSeconds * (1.f - A), FMath::Lerp(From, Strength, A) }, 0);
-		}
-	}
-	if (BeamSamples.Num() > 600) { BeamSamples.SetNum(600); }
-	const bool bDraw = BeamSamples.Num() >= 2;
-	if (BeamTrail->IsVisible() != bDraw) { BeamTrail->SetVisibility(bDraw); }
-	if (!bDraw) { return; }
-
-	TArray<FVector> Points, Normals;
-	TArray<FVector2D> UVs;
-	TArray<FLinearColor> Colors;
-	int32 At = 0;
-	for (int32 I = 0; I < Rows; ++I)
-	{
-		// Rows at even ages, so the trail is as long at 30 as at 240 frames per second.
-		const float Age = Data->BeamTrailTime * I / (Rows - 1);
-		while (At < BeamSamples.Num() - 2 && BeamSamples[At + 1].Age < Age) { ++At; }
-		const FBeamSample& A = BeamSamples[At];
-		const FBeamSample& B = BeamSamples[At + 1];
-		const float K = B.Age > A.Age ? FMath::Clamp((Age - A.Age) / (B.Age - A.Age), 0.f, 1.f) : 1.f;
-		const FBeamSample S{ FMath::Lerp(A.Root, B.Root, K), FMath::Lerp(A.Tip, B.Tip, K), FMath::Lerp(A.Age, B.Age, K), FMath::Lerp(A.Strength, B.Strength, K) };
-		const float U = FMath::Clamp(S.Age / Data->BeamTrailTime, 0.f, 1.f);
-		for (int32 J = 0; J < 2; ++J)
-		{
-			Points.Add(J == 0 ? S.Root : S.Tip);
-			Normals.Add(FVector::BackwardVector);
-			UVs.Add(FVector2D(U, J));
-			Colors.Add(FLinearColor(S.Strength, S.Strength, S.Strength, S.Strength));
-		}
-	}
-	if (BeamTrail->GetNumSections() == 0)
-	{
-		TArray<int32> Tris;
-		for (int32 I = 0; I < Rows - 1; ++I)
-		{
-			const int32 K = I * 2;
-			Tris.Append({ K, K + 1, K + 2, K + 1, K + 3, K + 2 });
-		}
-		BeamTrail->CreateMeshSection_LinearColor(0, Points, Tris, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
-		BeamTrail->SetMaterial(0, Data->BeamTrailMaterial);
-	}
-	else
-	{
-		BeamTrail->UpdateMeshSection_LinearColor(0, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
-	}
-}
-
-void AAegisWeaponBase::PlayStrikeImpact(const FHitResult& Hit)
-{
-	FlashBeam();
-	// A body gets the effect for characters (or none, the wound does the rest): the one for walls is a cloud of concrete dust.
-	UNiagaraSystem* System = !Data ? nullptr : Cast<APawn>(Hit.GetActor()) ? Data->CharacterImpactFX.Get() : Data->ImpactFX.Get();
-	if (!System) { return; }
-	if (UNiagaraComponent* Impact = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Hit.ImpactPoint, Hit.ImpactNormal.Rotation(), FVector(1.f), true, false))
-	{
-		UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(Impact, TEXT("User.ImpactPositions"), { FVector(Hit.ImpactPoint) });
-		UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector(Impact, TEXT("User.ImpactNormals"), { FVector(Hit.ImpactNormal) });
-		Impact->SetVariableInt(TEXT("User.NumberOfHits"), 1);
-		Impact->SetVariablePosition(TEXT("User.MuzzlePosition"), GetMuzzleLocation());
-		Impact->Activate(true);
-		++EffectsSpawned;
 	}
 }
 
@@ -658,14 +485,7 @@ void AAegisWeaponBase::SetEquipped(bool bInEquipped, bool bKeepVisible)
 	SetActorTickEnabled(bEquipped);
 	SetActorHiddenInGame(!bEquipped && !bKeepVisible);
 	if (!bEquipped) { MuzzleLight->SetVisibility(false); }
-	if (BeamPart)
-	{
-		// The edge goes out with the grip and burns up again on the next draw.
-		BeamClock = 0.f;
-		BeamSamples.Reset();
-		bHasBeamView = false;
-		UpdateBeam(0.f);
-	}
+
 	if (!bEquipped)
 	{
 		bTriggerHeld = false;
@@ -705,7 +525,7 @@ float AAegisWeaponBase::CurrentRPM() const
 
 bool AAegisWeaponBase::HasAnyAmmo() const
 {
-	return !IsMelee() && (AmmoInMagazine > 0 || GetSpareAmmo() > 0);
+	return (AmmoInMagazine > 0 || GetSpareAmmo() > 0);
 }
 
 void AAegisWeaponBase::ResyncFireClock()
@@ -766,9 +586,6 @@ void AAegisWeaponBase::AltFirePressed()
 	case EAegisAltFire::Singularity:
 		LaunchSingularity();
 		break;
-	case EAegisAltFire::HeavyMelee:
-		if (AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(GetOwner())) { Shooter->SwingWeapon(true); }
-		break;
 	default:
 		break;
 	}
@@ -797,7 +614,7 @@ void AAegisWeaponBase::AltFireReleased()
 
 void AAegisWeaponBase::StartReload()
 {
-	if (!Data || !Inventory || bReloading || IsMelee() || AmmoInMagazine >= GetMagazineSize() || GetSpareAmmo() <= 0)
+	if (!Data || !Inventory || bReloading || AmmoInMagazine >= GetMagazineSize() || GetSpareAmmo() <= 0)
 	{
 		return;
 	}
@@ -839,7 +656,7 @@ void AAegisWeaponBase::FinishReload()
 	++ReloadsDone;
 	if (Data->ReloadInSound && Data->ReloadMove.Events.IsEmpty()) { UGameplayStatics::PlaySound2D(this, Data->ReloadInSound); }
 	const int32 Missing = GetMagazineSize() - AmmoInMagazine;
-	AmmoInMagazine += Data->bInfiniteReserve ? Missing : Inventory->ConsumeReserve(Data->AmmoPool, Missing);
+	AmmoInMagazine += Inventory->ConsumeReserve(Data->AmmoPool, Missing);
 	ResyncFireClock();
 }
 
@@ -991,11 +808,7 @@ bool AAegisWeaponBase::FireSceneShot()
 
 bool AAegisWeaponBase::FireShot()
 {
-	if (IsMelee())
-	{
-		AAegisPlayerCharacter* Fighter = Cast<AAegisPlayerCharacter>(GetOwner());
-		return Fighter && Fighter->SwingWeapon(false);
-	}
+
 	if (AmmoInMagazine <= 0)
 	{
 		bTriggerHeld = false;

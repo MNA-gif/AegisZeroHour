@@ -68,8 +68,6 @@ bool UGA_GloryKill::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 
 namespace
 {
-	// The memory of the last kill is one number: those of a blade in the hands count from here.
-	constexpr int32 BladeKills = 100;
 
 	int32 MoveDirection(const TArray<FAegisFPMove>& Kills, int32 Index)
 	{
@@ -143,11 +141,7 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 	int32 Index = INDEX_NONE;
 	if (RigData && Rig->IsRigReady())
 	{
-		// Not in GDD (Emrecan 22.12.2026): the greatsword has its own executions.
-		const AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr;
-		const bool bBlade = Held && Held->IsMelee() && Held->GetWeaponData()->GloryKills.Num() > 0;
-		const TArray<FAegisFPMove>& Kills = bBlade ? Held->GetWeaponData()->GloryKills : RigData->GloryKills;
-		const int32 First = bBlade ? BladeKills : 0;
+		const TArray<FAegisFPMove>& Kills = RigData->GloryKills;
 		const int32 Forced = CVarAegisGloryForce.GetValueOnGameThread();
 		if (Kills.IsValidIndex(Forced))
 		{
@@ -159,7 +153,7 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 			TArray<int32> Options;
 			for (int32 I = 0; I < Kills.Num(); ++I)
 			{
-				if (I + First != Player->GetLastExecutionVariant() && MoveDirection(Kills, I) == Dir && CanPlay(Kills[I], *Enemy, BlowDir))
+				if (I != Player->GetLastExecutionVariant() && MoveDirection(Kills, I) == Dir && CanPlay(Kills[I], *Enemy, BlowDir))
 				{
 					Options.Add(I);
 				}
@@ -167,7 +161,6 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 			Index = Options.Num() > 0 ? Options[FMath::RandRange(0, Options.Num() - 1)] : INDEX_NONE;
 		}
 		Move = Kills.IsValidIndex(Index) ? &Kills[Index] : nullptr;
-		Index += Move ? First : 0;
 	}
 	Enemy->SetExecutionFacing(Dir == 1 ? -Away : Away);
 
@@ -255,10 +248,6 @@ void UGA_GloryKill::HandleRigEvent(EAegisFPEvent Event, FName Bone, float Streng
 	if (!Player.IsValid() || !Enemy)
 	{
 		return;
-	}
-	if (Event != EAegisFPEvent::Sound && Event != EAegisFPEvent::Throw)
-	{
-		if (AAegisWeaponBase* Held = Player->GetWeaponInventory() ? Player->GetWeaponInventory()->GetCurrentWeapon() : nullptr) { Held->FlashBeam(); }
 	}
 	switch (Event)
 	{

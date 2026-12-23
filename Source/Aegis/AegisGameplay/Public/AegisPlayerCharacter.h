@@ -95,11 +95,7 @@ public:
 	bool TryGloryKill();
 	/** Stock bash (F with nothing to execute). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryMelee();
-	/** Not in GDD (Emrecan 22.12.2026): a swing (or the heavy stab) of the knife in hand. */
-	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool SwingWeapon(bool bHeavy);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetMeleeHits() const { return MeleeHits; }
-	/** Swings of the knife so far (tests). */
-	UFUNCTION(BlueprintPure, Category = "Aegis|Combat") int32 GetSwingCount() const { return SwingCount; }
 
 	/** GDD §4.9: F behind an unalerted enemy runs UGA_StealthTakedown. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Combat") bool TryStealthTakedown();
@@ -131,6 +127,9 @@ public:
 	/** GDD §4.12 armor mods: raises max armor (Extra Plate I / II). Called at start and when a mod is bought. */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Mods") void ApplyArmorMods();
 	UFUNCTION() void HandleModBought(const class UAegisModData* Mod);
+	/** Player and weapons run at Scale x the world's speed, from the NEXT frame on: the world's own dilation also changes then. Set at once, the
+	 *  movement of the running frame ran 20 frames long and threw the player metres in his walking direction (Karahan 23.12.2026, shotgun). */
+	void SetOwnTimeScale(float Scale);
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Feel") void StartHitStop(float Seconds);
 	/** Not in GDD (Karahan 22.12.2026): a hit-stop at least this long (heavy weapons on top of the normal one). */
 	void ExtendHitStop(float Seconds);
@@ -381,10 +380,7 @@ protected:
 
 	UFUNCTION() void HandleDashStarted();
 	UFUNCTION() void HandleRigEvent(EAegisFPEvent Event, FName Bone, float Strength, AActor* Target);
-	void DoMeleeHit(const struct FAegisMeleeStrike& Strike, class AAegisWeaponBase* BladeWeapon);
-	bool bHeavySwing = false;
-	int32 SwingCount = 0;
-	double LastSwingTime = -100.0;
+	void DoMeleeHit(const struct FAegisMeleeStrike& Strike);
 	double MeleeReadyTime = 0.0;
 	int32 MeleeHits = 0;
 	UFUNCTION() void HandleSlideStarted();
@@ -468,6 +464,8 @@ private:
 	float AppliedExtraArmor = 0.f;
 	double OverdriveEndedTime = -100.0;
 	float HitStopRemaining = 0.f;
+	float OwnTimeScale = 1.f;
+	bool bOwnTimePending = false;
 	TSet<TWeakObjectPtr<AActor>> SlideKickedThisSlide;
 	float BaseFieldOfView = 90.f;
 	bool bDiedBroadcast = false;
