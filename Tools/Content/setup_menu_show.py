@@ -219,7 +219,7 @@ def data():
     d.set_editor_property("alone", exe("Alone", sec=99.0, prop=("/Game/Aegis/Weapons/Breacher/SM_Breacher_World", "hand_r", gun)))
     d.set_editor_property("executions", [exe("Crush", FEDAI, ST_CRUSH, crush), exe("Tear", FEDAI, ST_TEAR, tear), exe("Blade", FEDAI, ST_BLADE, blade, yaw=98.0, prop=("/Game/Aegis/Meshes/Props/SM_WristBlade", "hand_l", T((0, 4.0, 1.6), (0, 0, -90), 0.62))), exe("Trophy", LOOKOUT, ST_TROPHY, trophy)])
     d.set_editor_property("gore", L("/Game/Aegis/Data/DA_Gore"))
-    d.set_editor_property("thunder_sound", L("/Game/Aegis/Audio/SFX/Ch3/SFX_Thunder"))
+    d.set_editor_property("thunder_sound", L("/Game/Aegis/Audio/UI/SFX_Menu_Thunder")); d.set_editor_property("lamp_fail_sound", L("/Game/Aegis/Audio/UI/SFX_Menu_LampFail"))
     print("DATA", EAL.save_loaded_asset(d, False))
 
 

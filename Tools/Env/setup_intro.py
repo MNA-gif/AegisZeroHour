@@ -18,13 +18,15 @@ SHOTS = {
 
 
 def sound():
-    t = unreal.AssetImportTask()
-    t.filename = ROOT + "Tools/Content/Audio/UI/SFX_Intro_Opening.wav"; t.destination_path = "/Game/Aegis/Audio/UI"; t.destination_name = "SFX_Intro_Opening"
-    t.replace_existing = True; t.automated = True; t.save = False
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
-    w = unreal.load_asset("/Game/Aegis/Audio/UI/SFX_Intro_Opening")
-    w.set_editor_property("sound_class_object", unreal.load_asset("/Game/Aegis/Audio/Mix/SC_UI"))
-    print("SOUND", round(w.get_editor_property("duration"), 1), EAL.save_loaded_asset(w))
+    """Mixed by Tools/Content/make_intro_mix.py: the opening, and the lamps / thunder between two executions in the menu."""
+    for name, cls in (("SFX_Intro_Opening", "SC_UI"), ("SFX_Menu_LampFail", "SC_UI"), ("SFX_Menu_Thunder", "SC_UI")):
+        t = unreal.AssetImportTask()
+        t.filename = ROOT + "Tools/Content/Audio/UI/%s.wav" % name; t.destination_path = "/Game/Aegis/Audio/UI"; t.destination_name = name
+        t.replace_existing = True; t.automated = True; t.save = False
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+        w = unreal.load_asset("/Game/Aegis/Audio/UI/" + name)
+        w.set_editor_property("sound_class_object", unreal.load_asset("/Game/Aegis/Audio/Mix/" + cls))
+        print("SOUND", name, round(w.get_editor_property("duration"), 1), EAL.save_loaded_asset(w, False))
 
 
 def cameras():

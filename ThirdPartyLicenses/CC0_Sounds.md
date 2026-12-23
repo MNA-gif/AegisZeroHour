@@ -120,3 +120,17 @@ Layered, pitched down and filtered by `Tools/Content/make_kolos_sfx.py` into `To
 | Chunky explosion | Joth | https://opengameart.org/content/chunky-explosion |
 
 The bosses of Chapters 1, 2 and 4 (`make_boss_sfx.py`) and SERAPHIM (`make_seraphim_sfx.py`, `Tools/Content/Audio/Seraphim/SFX_Seraph_*`) are mixed from the same packs.
+
+## Opening sequence and main menu (CC0 1.0, OpenGameArt), downloaded 23.12.2026
+
+Mixed by `Tools/Content/make_intro_mix.py` into `Tools/Content/Audio/UI/SFX_Intro_Opening.wav`, `SFX_Menu_LampFail.wav` and `SFX_Menu_Thunder.wav`
+(imported by `Tools/Env/setup_intro.py`). Only recordings: rain, thunder, a heart, a clock, steel. The steel, bangs and doors come from the rubberduck packs above.
+
+| Recording | Author | Page |
+|---|---|---|
+| Rain + Long Thunder | WuxiaScrub | https://opengameart.org/content/rain-long-thunder |
+| AMB Rain Loop 1 | Kresiek The Furry | https://opengameart.org/content/amb-rain-loop-1 |
+| Rain in the Gutter Loop | Ogrebane | https://opengameart.org/content/rain-gutter-loop |
+| Storm Arwen 2022 | Tsorthan Grove | https://opengameart.org/content/storm-arwen-2022 |
+| Heartbeat (single sound) | Independent.nu, submitted by qubodup | https://opengameart.org/content/heartbeat-single-sound |
+| Ticking clock | bart | https://opengameart.org/content/ticking-clock |
