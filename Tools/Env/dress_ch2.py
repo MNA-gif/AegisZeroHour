@@ -2,7 +2,7 @@
 # Own models SM_FW_* (Tools/Content/Models/Arctic/build_facility.py, setup_facility_kit.py). Tag "Ch2Dress" (+ _<zone>), folder Dress/<zone>.
 # builtins.dress_zone = "tunnels" | "pods" | "turbines" | "security" | "yard" | "control" (default: all). Safe to run again; prints what stands on a
 # spawn, patrol, checkpoint, tank or terminal. Afterwards: save and rebuild the navigation.
-import builtins, random, unreal
+import math, builtins, random, unreal
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); V = unreal.Vector; D = "/Game/Aegis/Environment/Arctic/Facility/SM_FW_"; Z = -2400.0
 ZONES = [getattr(builtins, "dress_zone", "")] if getattr(builtins, "dress_zone", "") else ["tunnels", "pods", "turbines", "security", "yard", "control"]
 ALL = eas.get_all_level_actors(); assert unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_name() == "L_Ch2_WhiteSilence"
@@ -82,6 +82,11 @@ def turbines():
     rnd = random.Random(4)
     for x, y, w in ((18600, 0, 800), (19700, 500, 400), (20800, -400, 400), (21900, 300, 400), (23000, 0, 400)): [put("Icicles", x, y + s * 392, 90, -14, (.8, w / 620, .8), False) for s in (-1, 1)]
     for k in range(12): put("Icicles", 18300 + k * 480, rnd.uniform(-1500, 1500), rnd.choice((0, 90)), 1390, rnd.uniform(1.4, 2.4), False)
+    # torn end of a gangway on platform 3: the gap from platform 2 was 9.3 m, the very limit of jump + dash (the bot fell in two of three runs)
+    for w, h, m in ((240, 12, "MI_ArcticW_Grate"), (18, 22, "MI_ArcticW_SteelYellow")):
+        for o in ((0,) if w > 100 else (-120, 120)):
+            t = math.radians(141); b = tagged(eas.spawn_actor_from_object(unreal.load_asset("/Engine/BasicShapes/Cube"), V(20600 + 70 * math.cos(t) - o * math.sin(t), -200 + 70 * math.sin(t) + o * math.cos(t), Z - 1 - h / 2 + (0 if w > 100 else 8)), unreal.Rotator(0, 0, 141)), "Gangway")
+            b.set_actor_scale3d(V(2.4, w / 100, h / 100)); mt = next((c.get_material(0) for q in ALL if isinstance(q, unreal.StaticMeshActor) for c in [q.static_mesh_component] if c.get_material(0) and c.get_material(0).get_name() == m), None); mt and b.static_mesh_component.set_material(0, mt)
     for x in (18700, 21700, 23300): lamp(x, 1350, P + 380, (.45, .8, 1), 14, 1100)
 
 

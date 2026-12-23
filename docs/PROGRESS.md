@@ -32,7 +32,7 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 - **Walls** wear a new material (`M_ColdWall`): panels with ribs and screws, kick plate, colour stripe, run-off marks, glazed ice, frost that climbs from the floor.
 - **Boat scene:** a new 20 m patrol boat with painted hull, real wheelhouse (screens, helm), radar arch and deck gear (`Models/Ocean/build_boat.py`), a new sea (waves, foam, wake, moon glitter), storm sky, bow spray, lightning that lights all of it. Shots look through the real windscreen.
 - **Hold SPACE to skip** works the same in every scene (`FAegisHoldSkip`): boat, helipad ride, KOLOS, story scenes. The name card of the bosses is new, without the wide dark band.
-- **Tested:** suites ch2 42/42, spawns2 10/10, edges2 4/4; boat scene filmed shot by shot; skip tried with a held key. `ch2play`: no stuck spot; in one of two runs the bot missed a jump in the turbine gallery.
+- **Tested:** suites ch2 42/42, spawns2 10/10, edges2 4/4; boat scene filmed shot by shot; skip tried with a held key. `ch2play`: no stuck spot; the longest jump of the turbine gallery (9.3 m, the limit of jump + dash) is a metre shorter now, because the bot fell there.
 
 ## 23.12.2026 (12) · Karahan · HUD made new, Crysis style (GDD §21.12)
 
