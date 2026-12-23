@@ -21,6 +21,17 @@ SOURCES = {
 TRIPO, TRIPO_MESH = "SK_Ch1_Fedai_Skeleton", E + "Ch1_Cartel/Fedai/SK_Ch1_Fedai"
 
 
+def raw_clips():
+    """The clips as Paragon made them (Tank, repair drone). Not in the public repository: init_unreal.py calls this on every computer."""
+    out = []
+    for hero, mesh, role, sides in SOURCES.values():
+        for side, (src, go, lies) in sides.items():
+            seq = "%s%s/Animations/A_%s_GloryFall_%s" % (E, role, role, side)
+            if role != "GlassCannon" and not EAL.does_asset_exist(seq) and EAL.duplicate_asset(src, seq):
+                clip(seq); out.append(seq)
+    return out
+
+
 def clip(path):
     seq = unreal.load_asset(path)
     seq.set_editor_property("enable_root_motion", False)
@@ -62,30 +73,35 @@ def retarget(hero, mesh, seq_path, folder):
     return out
 
 
-made = {}
-for skel, (hero, mesh, role, sides) in SOURCES.items():
-    for side, (src, go, lies) in sides.items():
-        folder, name = E + role + "/Animations", "%s_GloryFall_%s" % (role, side)
-        seq = folder + "/A_" + name
-        if not EAL.does_asset_exist(seq):
-            EAL.duplicate_asset(src, seq); print("CREATED:", seq)
-        clip(seq)
-        made[(skel, "", side)] = montage(seq, folder, "AM_" + name, go, lies)
-        tf = E + role + "/Tripo"
-        made[(TRIPO, role, side)] = montage(retarget(hero, mesh, seq, tf), tf, "AM_%s_Tripo" % name, go, lies)
+def run():
+    made = {}
+    for skel, (hero, mesh, role, sides) in SOURCES.items():
+        for side, (src, go, lies) in sides.items():
+            folder, name = E + role + "/Animations", "%s_GloryFall_%s" % (role, side)
+            seq = folder + "/A_" + name
+            if not EAL.does_asset_exist(seq):
+                EAL.duplicate_asset(src, seq); print("CREATED:", seq)
+            clip(seq)
+            made[(skel, "", side)] = montage(seq, folder, "AM_" + name, go, lies)
+            tf = E + role + "/Tripo"
+            made[(TRIPO, role, side)] = montage(retarget(hero, mesh, seq, tf), tf, "AM_%s_Tripo" % name, go, lies)
 
-n = 0
-for a in AR.get_assets(unreal.ARFilter(class_paths=[unreal.TopLevelAssetPath("/Script/AegisGameplay", "AegisEnemyData")], package_paths=["/Game/Aegis"], recursive_paths=True)):
-    d = a.get_asset(); stag = d.get_editor_property("stagger_montage")
-    if not stag or not stag.get_skeleton():
-        continue
-    skel, role = stag.get_skeleton().get_name(), ""
-    if skel == TRIPO:                                                     # the body language of its role
-        role = next((r for r in ("GlassCannon", "Support") if r in stag.get_name()), "Rusher")
-    back = made.get((skel, role, "Back"))
-    if not back:
-        continue
-    d.set_editor_property("glory_fall_back_montage", back)
-    d.set_editor_property("glory_fall_face_montage", made.get((skel, role, "Face")) or (made[(TRIPO, "Rusher", "Face")] if skel == TRIPO else None))
-    EAL.save_loaded_asset(d); n += 1
-print("enemy data updated:", n)
+    n = 0
+    for a in AR.get_assets(unreal.ARFilter(class_paths=[unreal.TopLevelAssetPath("/Script/AegisGameplay", "AegisEnemyData")], package_paths=["/Game/Aegis"], recursive_paths=True)):
+        d = a.get_asset(); stag = d.get_editor_property("stagger_montage")
+        if not stag or not stag.get_skeleton():
+            continue
+        skel, role = stag.get_skeleton().get_name(), ""
+        if skel == TRIPO:                                                     # the body language of its role
+            role = next((r for r in ("GlassCannon", "Support") if r in stag.get_name()), "Rusher")
+        back = made.get((skel, role, "Back"))
+        if not back:
+            continue
+        d.set_editor_property("glory_fall_back_montage", back)
+        d.set_editor_property("glory_fall_face_montage", made.get((skel, role, "Face")) or (made[(TRIPO, "Rusher", "Face")] if skel == TRIPO else None))
+        EAL.save_loaded_asset(d); n += 1
+    print("enemy data updated:", n)
+
+
+if not globals().get("CLIPS_ONLY"):
+    run()

@@ -39,7 +39,9 @@ const UAegisShotFXData* AegisShotFX::Data()
 AAegisPuffFX* AegisShotFX::Pool(UWorld* World)
 {
 	const UAegisShotFXData* D = Data();
-	return D ? AAegisPuffFX::Get(World, D->Puffs) : nullptr;
+	AAegisPuffFX* FX = D ? AAegisPuffFX::Get(World, D->Puffs) : nullptr;
+	if (FX) { FX->Looks = D; }   // the setting is a soft pointer: without a holder the package drops the looks at every garbage collection
+	return FX;
 }
 
 int32 AegisShotFX::Muzzle(UWorld* World, FName Id, const FVector& At, const FVector& Dir, USceneComponent* Follow, bool bSuppressed, float Scale)
@@ -50,11 +52,13 @@ int32 AegisShotFX::Muzzle(UWorld* World, FName Id, const FVector& At, const FVec
 	if (!FX || !L) { return 0; }
 	int32 Layers = 0;
 	const float K = Scale * (bSuppressed ? D->SuppressedFlash : 1.f);
+	// Chrono-Reflex: the player fires at normal speed in a slow world; the flash of the own weapon keeps the player's time.
+	const float Own = Follow && Follow->GetOwner() ? FMath::Max(1.f, Follow->GetOwner()->CustomTimeDilation) : 1.f;
 	const FTransform Space = Follow ? Follow->GetComponentTransform() : FTransform::Identity;
 	auto Add = [&](EAegisGlow Kind, const FVector& P, const FVector& Axis, float Size0, float Size1, float Length, float Life, const FLinearColor& C)
 	{
 		FAegisGlow G;
-		G.Kind = Kind; G.Size0 = Size0; G.Size1 = Size1; G.Length = Length; G.Life = Life; G.Color = C;
+		G.Kind = Kind; G.Size0 = Size0; G.Size1 = Size1; G.Length = Length; G.Life = Life / Own; G.Color = C;
 		G.Follow = Follow;
 		G.P = Follow ? Space.InverseTransformPosition(P) : P;
 		G.Axis = Follow ? Space.InverseTransformVectorNoScale(Axis) : Axis;
@@ -97,7 +101,22 @@ int32 AegisShotFX::Muzzle(UWorld* World, FName Id, const FVector& At, const FVec
 		FX->Puff(P);
 		++Layers;
 	}
-	if (L->Light > 0.f) { FX->Light(At + Dir * 20.f, L->Flame, L->Light * K, 900.f, 0.07f); }
+	if (L->Light > 0.f)
+	{
+		// In first person the left hand is a few centimetres from the muzzle and burnt white (seen in the package, 23.12.2026):
+		// the light goes ahead of the hands, and is weaker when a wall leaves no room for that.
+		float Ahead = 20.f, Share = 1.f;
+		if (Follow)
+		{
+			constexpr float Clear = 110.f;
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(AegisMuzzleLight), false, Follow->GetOwner());
+			const bool bWall = World->LineTraceSingleByChannel(Hit, At, At + Dir * (Clear + 15.f), ECC_Visibility, Params);
+			Ahead = bWall ? FMath::Max(10.f, Hit.Distance - 15.f) : Clear;
+			Share = FMath::Square(FMath::Clamp(Ahead / Clear, 0.15f, 1.f));
+		}
+		FX->Light(At + Dir * Ahead, L->Flame, L->Light * K * Share, 900.f, 0.07f / Own);
+	}
 	return Layers;
 }
 

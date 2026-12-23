@@ -84,3 +84,10 @@ Content/Aegis/Characters/MetaHumanCommon/Female/
 
 # Steps of Kastor and Vural, retargeted from Paragon: Kallari (Fab licence, public repository): Content/Python/init_unreal.py makes them on every computer
 Content/Aegis/Characters/Shared/Loco/Kallari/
+
+# Death clips taken as they are from the Paragon packs (public repository): Content/Python/init_unreal.py makes them on every computer
+Content/Aegis/Characters/Enemies/*/Animations/A_*_GloryFall_*.uasset
+
+# Local tools and retired assets
+Plugins/VibeUE/
+Content/Aegis/_to_delete/

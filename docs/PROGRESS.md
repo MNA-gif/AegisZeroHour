@@ -20,11 +20,27 @@ Format per entry: date · name · Done / Next / Problems.
 12. [done] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
 14. [done] §21.12: loot message, main menu executions, loading screen, intro sounds, last plain-text UI [done]; effects [done]
-15. [open] All suites, play every chapter, final pass
+15. [done] All suites, play every chapter, first package, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (18) · Karahan · Final pass: every suite, every chapter, first package (GDD §21)
+**Done**
+- First packaged game. It showed two things the editor hid: the muzzle light burnt the left arm white (the light now stands ahead of the hands), and the effect data was dropped from memory at every garbage collection (now held as long as the level runs).
+- Review of the effect code: the flash and the gravity beam keep the player's time in Chrono-Reflex, thermal view skips dead bodies and warms Malik's head.
+- Chapter 1: up to 32 shadowed lights per pixel (the engine warned about 16 on the screen); the frame time did not change.
+- Public repository: the raw Paragon death clips are out of the current tree and are made on each computer by `init_unreal.py`; `Plugins/VibeUE` and `_to_delete` are ignored.
+**Tested**
+- Every suite passes in its last run. The bot plays Chapters 1, 2, 3 and 4 from start to end with real input: every arena, every boss, no stuck spot. After that came the changes above; the 12 suites they touch were run again, the four bot runs were not.
+- Package: intro, menu, CONTINUE with an old save, NEW GAME, loading screens, all four chapters open and fire; HUD at 21:9 and 1440p.
+**Problems**
+- Lyra sound layers are still inside committed files (`SFX_Foot_*`, `SFX_Gore_*`, slam, chain, glory, see `CC0_Sounds.md`), and older commits still hold the Paragon clips. A public repository should not have them: replace the sounds, decide about the history.
+- Source and licence of the three music files are not written down (`CC0_Sounds.md`).
+- Not tested: gamepad, DLSS (licence), sound judged by ear, a whole play-through inside the package.
+**Next**
+- Karahan plays and writes down what feels wrong.
 
 ## 23.12.2026 (17) · Karahan · Effects made new (GDD §21.12)
 **Done**

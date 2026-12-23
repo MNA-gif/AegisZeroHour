@@ -94,6 +94,9 @@ public:
 	/** The pool of this level (made on the first call). */
 	static AAegisPuffFX* Get(UWorld* World, const UAegisPuffData* Data);
 
+	/** DA_ShotFX, kept in memory as long as the level runs. */
+	UPROPERTY(Transient) TObjectPtr<const UObject> Looks;
+
 	void Puff(const FAegisPuff& In);
 	/** Clouds that roll away from At over the ground and rise a little. */
 	void Burst(const FVector& At, int32 Count, float Radius, float Out, float Up, float Size0, float Size1, float Life, const FLinearColor& Color, float Opacity = 0.6f);

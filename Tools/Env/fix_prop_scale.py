@@ -49,7 +49,7 @@ def benches(world):
             l.set_actor_label(b.get_actor_label() + "_Light")
             l.set_folder_path("Gameplay")
             l.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-            l.light_component.set_intensity(120.0)
+            l.light_component.set_intensity(42.0)
             l.light_component.set_light_color(unreal.LinearColor(1.0, 0.72, 0.4, 1.0))
             l.light_component.set_attenuation_radius(400.0)
             l.light_component.set_cast_shadows(False)

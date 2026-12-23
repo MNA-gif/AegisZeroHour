@@ -8,7 +8,7 @@ import unreal
 
 BENCH_MESH = "/Game/Aegis/Environment/Shared/SM_Aegis_Workbench"
 BENCH_SCALE = 2.0          # 104 x 200 x 193 cm, worktop at 92 cm (GDD §18.9; fix_prop_scale.py)
-LAMP_INTENSITY, LAMP_RADIUS = 120.0, 400.0
+LAMP_INTENSITY, LAMP_RADIUS = 42.0, 400.0   # 120 cd burnt the held weapon white (23.12.2026)
 
 BENCHES = {
     "/Game/Aegis/Levels/L_Ch1_RustyRain/L_Ch1_RustyRain":

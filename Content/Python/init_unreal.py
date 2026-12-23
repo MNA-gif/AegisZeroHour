@@ -71,3 +71,38 @@ def _aegis_boss_clips():
 
 
 _aegis_boss_clips()
+
+
+def _aegis_glory_clips():
+    """The Tank and the repair drone fall with death clips taken as they are from the Paragon packs; the same rule: made here once."""
+    import os
+    import unreal
+    content = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+    clips = [("Rusher", "Back"), ("Rusher", "Face"), ("Support", "Back")]
+    if all(os.path.exists(content + "Aegis/Characters/Enemies/%s/Animations/A_%s_GloryFall_%s.uasset" % (r, r, s)) for r, s in clips):
+        return
+    if not (os.path.isdir(content + "ParagonKallari") and os.path.isdir(content + "ParagonLtBelica")):
+        unreal.log_warning("AEGIS: the Paragon packs are missing (see README): the Tank and the repair drone have no execution falls")
+        return
+
+    def make():
+        ns = {"__name__": "glory_clips", "CLIPS_ONLY": True}
+        exec(open(content + "../Tools/Content/setup_glory_falls.py", encoding="utf-8").read(), ns)
+        ns["raw_clips"]()
+        # Montages that were loaded with empty clips: load them again (nothing is saved into them).
+        unreal.EditorLoadingAndSavingUtils.reload_packages([unreal.load_asset("/Game/Aegis/Characters/Enemies/%s/Animations/AM_%s_GloryFall_%s" % (r, r, s)).get_outermost() for r, s in clips])
+        unreal.log("AEGIS: the execution falls were made from the Paragon packs")
+
+    state = {"frames": 0}
+
+    def tick(_dt):
+        state["frames"] += 1
+        if state["frames"] < 120 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+            return
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        make()
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+
+
+_aegis_glory_clips()

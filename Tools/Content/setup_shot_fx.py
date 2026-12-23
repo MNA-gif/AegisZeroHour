@@ -135,13 +135,13 @@ def data():
     M, G, Q = unreal.AegisMuzzleLook, unreal.AegisSurfaceLook, unreal.AegisBurstLook
     fire, white = (10., 3.7, .7), (16., 10., 4.6)
     muzzles = [
-        sfx_struct(M, id="Wraith", core=white, flame=fire, size=34., life=.042, tongue=44., side_jets=0, sparks=2, smoke=1, smoke_size=26., smoke_opacity=.12),
-        sfx_struct(M, id="Breacher", core=(20., 12., 5.), flame=(12., 4., .7), size=66., life=.075, tongue=120., side_jets=5, side_jet=48., ring=60., sparks=16, spark_speed=1500., spark_cone=17., smoke=4, smoke_size=58., smoke_opacity=.24,
+        sfx_struct(M, id="Wraith", light=55., core=white, flame=fire, size=34., life=.042, tongue=44., side_jets=0, sparks=2, smoke=1, smoke_size=26., smoke_opacity=.12),
+        sfx_struct(M, id="Breacher", light=120., core=(20., 12., 5.), flame=(12., 4., .7), size=66., life=.075, tongue=120., side_jets=5, side_jet=48., ring=60., sparks=16, spark_speed=1500., spark_cone=17., smoke=4, smoke_size=58., smoke_opacity=.24,
                    tracer_length=260., tracer_width=1.5, tracer_speed=21000.),
-        sfx_struct(M, id="Kodiak", core=white, flame=fire, size=48., life=.052, tongue=74., side_jets=3, side_jet=46., sparks=5, spark_speed=1200., smoke=2, smoke_size=36., smoke_opacity=.17, tracer_width=2.6),
-        sfx_struct(M, id="Vektor", core=(9., 7., 17.), flame=(4.2, 2.1, 12.), size=36., life=.06, tongue=58., arcs=52., ring=34., sparks=2, smoke=1, smoke_size=24., smoke_opacity=.08, smoke_color=(.36, .34, .5),
+        sfx_struct(M, id="Kodiak", light=75., core=white, flame=fire, size=48., life=.052, tongue=74., side_jets=3, side_jet=46., sparks=5, spark_speed=1200., smoke=2, smoke_size=36., smoke_opacity=.17, tracer_width=2.6),
+        sfx_struct(M, id="Vektor", light=70., core=(9., 7., 17.), flame=(4.2, 2.1, 12.), size=36., life=.06, tongue=58., arcs=52., ring=34., sparks=2, smoke=1, smoke_size=24., smoke_opacity=.08, smoke_color=(.36, .34, .5),
                    tracer_color=(3.6, 2.2, 10.), tracer_length=640., tracer_width=2.8, hit_glow=30.),
-        sfx_struct(M, id="ARC9", core=(5., 11., 20.), flame=(1., 4.6, 14.), size=46., life=.08, tongue=40., arcs=84., ring=52., sparks=6, spark_speed=700., spark_cone=50., smoke=1, smoke_size=30., smoke_opacity=.08, smoke_color=(.32, .42, .52),
+        sfx_struct(M, id="ARC9", light=90., core=(5., 11., 20.), flame=(1., 4.6, 14.), size=46., life=.08, tongue=40., arcs=84., ring=52., sparks=6, spark_speed=700., spark_cone=50., smoke=1, smoke_size=30., smoke_opacity=.08, smoke_color=(.32, .42, .52),
                    tracer_speed=0., hit_glow=58.),
         sfx_struct(M, id="Companion", core=white, flame=fire, size=44., tongue=60., side_jets=2, side_jet=36., sparks=3, smoke=1, light=70., tracer_color=(2.2, 6.5, 9.)),
         sfx_struct(M, id="Enemy", core=white, flame=(12., 3., .5), size=58., life=.07, tongue=70., side_jets=3, side_jet=48., sparks=4, smoke=1, smoke_size=44., light=90., tracer_color=(13., 3.2, .7), tracer_width=4., tracer_length=560., tracer_speed=17000.),

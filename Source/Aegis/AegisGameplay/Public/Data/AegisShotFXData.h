@@ -43,7 +43,7 @@ struct FAegisMuzzleLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tracer") FLinearColor TracerColor = FLinearColor(9.f, 4.4f, 1.3f);
 	/** Energy that stays at the hit point for a moment (cm, 0 = none). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact") float HitGlow = 0.f;
-	/** Light of its own in candela (others than the player: his weapon has a light). */
+	/** Light of its own in candela (the player's stands ahead of the hands). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle") float Light = 0.f;
 };
 

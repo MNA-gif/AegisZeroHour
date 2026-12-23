@@ -359,7 +359,8 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	ShotGlow = 1.f;
 	++CasingsDue;
 	PlayFireSound(Power);
-	if (Data->MuzzleLightIntensity > 0.f)
+	// GDD §21.12: DA_ShotFX brings its own light; the one on the muzzle is only the way back without it (it burns the hand).
+	if (Data->MuzzleLightIntensity > 0.f && !AegisShotFX::Pool(GetWorld()))
 	{
 		MuzzleLight->SetIntensity(Data->MuzzleLightIntensity * (1.f + (PowerFeel ? PowerFeel->UpgradeMuzzleLightPerLevel * Power : 0.f)));
 		MuzzleLight->SetVisibility(true);

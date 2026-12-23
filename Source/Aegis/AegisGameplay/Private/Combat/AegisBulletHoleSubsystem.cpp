@@ -1,6 +1,7 @@
 // GDD §19.4 Bullet holes with depth (see AegisBulletHoleSubsystem.h)
 
 #include "Combat/AegisBulletHoleSubsystem.h"
+#include "Environment/AegisShotFX.h"
 #include "Combat/AegisGoreSubsystem.h"
 #include "Components/DecalComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -21,6 +22,12 @@ UAegisBulletHoleSubsystem* UAegisBulletHoleSubsystem::Get(const UObject* WorldCo
 		Sub->Settings = InSettings;
 	}
 	return Sub && Sub->Settings ? Sub : nullptr;
+}
+
+void UAegisBulletHoleSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	AegisShotFX::Pool(&InWorld);
 }
 
 bool UAegisBulletHoleSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const

@@ -32,7 +32,9 @@ TStatId UAegisThermalSubsystem::GetStatId() const
 
 void UAegisThermalSubsystem::SetWarm(AAegisEnemyBase* Enemy, bool bOn)
 {
-	Enemy->ForEachComponent<UMeshComponent>(true, [bOn](UMeshComponent* M) { if (M->bRenderCustomDepth != bOn) { M->SetRenderCustomDepth(bOn); } });
+	auto Set = [bOn](UMeshComponent* M) { if (M->bRenderCustomDepth != bOn) { M->SetRenderCustomDepth(bOn); } };
+	Enemy->ForEachComponent<UMeshComponent>(true, Set);
+	if (AActor* Head = Enemy->GetHeadActor()) { Head->ForEachComponent<UMeshComponent>(true, Set); }   // Malik's head is an actor of its own
 }
 
 void UAegisThermalSubsystem::Tick(float DeltaTime)
@@ -68,7 +70,7 @@ void UAegisThermalSubsystem::Tick(float DeltaTime)
 		for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 		{
 			// New gear (helmets, shields) can come on at any time: every body is looked at again; that is only a flag test per mesh.
-			const bool bWarm = !It->IsBuried() && !It->IsHidden();
+			const bool bWarm = !It->IsDead() && !It->IsBuried() && !It->IsHidden();
 			if (bWarm) { SetWarm(*It, true); Warm.Add(*It); }
 			else if (Warm.Remove(*It) > 0) { SetWarm(*It, false); }
 		}

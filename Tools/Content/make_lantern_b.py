@@ -1,4 +1,4 @@
-# The last picture of the game: LANTERN with the corners of the mouth pulled up (SK_Lantern_B). Moves vertices of a copy, keeps skin and materials. Re-runnable.
+# LANTERN, second face shape (SK_Lantern_B, GDD 3.2). Moves vertices of a copy, keeps skin and materials. Re-runnable.
 import unreal, math
 EAL, L = unreal.EditorAssetLibrary, unreal.load_asset
 A = "/Game/Aegis/Characters/Story/Lantern/SK_Lantern"; B = A + "_B"

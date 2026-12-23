@@ -35,6 +35,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	/** Loads the looks of shots and impacts behind the loading screen, not at the first shot. */
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
 private:
 	struct FHot { TWeakObjectPtr<UDecalComponent> Decal; FLinearColor Axis; float Left; float Total; };

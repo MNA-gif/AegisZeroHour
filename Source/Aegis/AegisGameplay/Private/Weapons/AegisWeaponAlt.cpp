@@ -401,7 +401,7 @@ void AAegisWeaponBase::UpdateAlt(float DeltaSeconds)
 		AegisShotFX::Bolt(GetWorld(), Muzzle, At + FMath::VRand() * Size * 0.6f, Violet, 1.4f, 0.05f);
 		AegisShotFX::Burst(GetWorld(), bTethered ? FName(TEXT("GravityHold")) : FName(TEXT("GravityGrab")), At, FVector::UpVector, Size);
 		bTethered = true;
-		NextTetherTime = LocalTime + 0.07;
+		NextTetherTime = LocalTime + 0.07 * FMath::Max(1.f, OwnerPawn->CustomTimeDilation);   // the bolts live in world time
 	}
 	if (!bHolding) { bTethered = false; }
 	if (bHolding)

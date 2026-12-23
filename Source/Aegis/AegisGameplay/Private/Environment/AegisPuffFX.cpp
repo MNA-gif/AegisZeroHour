@@ -336,7 +336,7 @@ void AAegisPuffFX::DrawGlows(const FVector& Eye)
 	Custom.Reserve(Glows.Num() * 7);
 	for (const FAegisGlow& G : Glows)
 	{
-		if (G.Delay > 0.f) { continue; }
+		if (G.Delay > 0.f || (G.bFollows && !G.Follow.IsValid())) { continue; }
 		const float A = FMath::Clamp(G.Age / G.Life, 0.f, 1.f);
 		const float Size = FMath::Lerp(G.Size0, G.Size1, 1.f - FMath::Square(1.f - A));
 		const USceneComponent* Base = G.Follow.Get();

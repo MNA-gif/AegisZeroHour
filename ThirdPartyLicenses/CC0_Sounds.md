@@ -138,3 +138,8 @@ Mixed by `Tools/Content/make_intro_mix.py` into `Tools/Content/Audio/UI/SFX_Intr
 ## Bullet impacts and weapon blasts, 23.12.2026
 
 `Tools/Content/make_impact_sfx.py` mixes `Tools/Content/Audio/Impacts/*` only from the rubberduck packs listed above (100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 75 CC0 breaking / falling / hit SFX, 25 CC0 bang / firework SFX, 50 CC0 sci-fi SFX). No new download.
+
+## Music brought by Karahan, 23.12.2026
+
+`MUS_Heatwave_Front` (Heatwave_Front.mp3), `MUS_Kolos_Awakening` (Colossal War Horn.mp3) and `MUS_Kolos_Battle` (BOSS3SONG.mp3) are files of the team. The war horn was made by
+Karahan with a music generator from an own prompt. Generator and licence terms of the three files: not recorded yet, Karahan has to add them.

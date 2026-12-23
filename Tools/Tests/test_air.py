@@ -48,7 +48,7 @@ def scenario(c):
     while c.now() - t0 < 15 and not ui.get_control_rows():
         yield
     rows = [r.split(" = ") for r in ui.get_control_rows()]
-    check("The controls card of Chapter 1 shows a key for every action", len(rows) == 12 and all(len(r) == 2 and r[1].strip() for r in rows), str(rows))
+    check("The controls card of Chapter 1 shows a key for every action", len(rows) == 14 and all(len(r) == 2 and r[1].strip() for r in rows), str(rows))
     ui.show_controls(False)
 
     air = unreal.AegisAirComponent.get(c.world)

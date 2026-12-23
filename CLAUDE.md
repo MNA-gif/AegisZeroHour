@@ -816,3 +816,6 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **`run_suites.py` turns the background throttling on again at its end:** switch it off before filming or measuring, or every frame takes 333 ms.
 - **Translucent overlays on the weapon** (rain): a dark base colour with high opacity reads as holes on light paint. Keep the opacity low and give the drop its own glint.
 - **A lamp of 100 cd or more within 3 m of the player** burns the light weapons white in the night levels (benches: 42 cd).
+- **A light at the muzzle burns the left hand white** (inverse square, a few cm away): in first person it stands 110 cm ahead (`AegisShotFX::Muzzle`). The slow-motion films in the editor did not show it, the package did: photograph fast fire at normal speed.
+- **A data asset that only a soft pointer in the settings names is garbage collected in a package** (the editor keeps it, so PIE hides it): something alive must hold it in a UPROPERTY (`AAegisPuffFX::Looks`).
+- **Package:** `RunUAT BuildCookRun ... -cook -stage -pak -archive`; the first one takes about 30 minutes (shaders), later ones with `-iterate` under 3. Keys can be sent to its window with `PostMessage`, pictures taken with `PrintWindow(h, dc, 3)`, both without focus. The save lives in `<package>/AegisZeroHour/Saved/SaveGames`.
