@@ -20,7 +20,8 @@
 namespace
 {
 	const FLinearColor DustColor(0.75f, 0.72f, 0.66f);
-	float Ease(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
+	// Own name: AegisSeraphim.cpp has an Ease() too, and a unity build puts both files into one.
+	float MoveEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 
 	UStaticMeshComponent* Glow(AActor* A, UStaticMesh* M, UMaterialInterface* Mat)
 	{
@@ -145,8 +146,8 @@ void AAegisSeraphDive::Step(float Dt)
 		}
 		Spot.Set(K, K > 0.62f);
 		Face(Goal, Dt, 500.f);
-		R->Steer(FVector(0, 0, 40.f * FMath::Sin(Clock * 5.f)) - (Goal - Loc).GetSafeNormal2D() * 160.f * Ease((K - 0.6f) * 2.5f));
-		R->SetAlong((Goal - Loc).GetSafeNormal(), Ease((K - 0.55f) * 3.f));
+		R->Steer(FVector(0, 0, 40.f * FMath::Sin(Clock * 5.f)) - (Goal - Loc).GetSafeNormal2D() * 160.f * MoveEase((K - 0.6f) * 2.5f));
+		R->SetAlong((Goal - Loc).GetSafeNormal(), MoveEase((K - 0.55f) * 3.f));
 		if (K >= 1.f)
 		{
 			Start = Loc;
@@ -304,7 +305,7 @@ void AAegisSeraphCrescent::Tick(float Dt)
 	const float Step = Dying < 0.f ? Speed * Dt : Speed * 0.35f * Dt;
 	const FVector Old = GetActorLocation();
 	Run += Step;
-	const float Z = FMath::Lerp(StartZ, FloorZ + 74.f, Ease(Run / DropOver)), Grow = Ease(Age / 0.22f);
+	const float Z = FMath::Lerp(StartZ, FloorZ + 74.f, MoveEase(Run / DropOver)), Grow = MoveEase(Age / 0.22f);
 	const FVector New(Old.X + Dir.X * Step, Old.Y + Dir.Y * Step, Z);
 	const FVector Along = (New - Old).GetSafeNormal(UE_SMALL_NUMBER, Dir);
 	SetActorLocationAndRotation(New, FRotationMatrix::MakeFromXZ(Along, FVector::UpVector).ToQuat() * FQuat(FRotator(0.f, 0.f, Roll)));
@@ -348,7 +349,7 @@ void AAegisSeraphCrescent::Tick(float Dt)
 		}
 	}
 	else { Dying += Dt; if (Dying > 0.4f) { Destroy(); return; } }
-	const float A = Grow * (Dying < 0.f ? 1.f : 1.f - Ease(Dying / 0.4f));
+	const float A = Grow * (Dying < 0.f ? 1.f : 1.f - MoveEase(Dying / 0.4f));
 	if (Mat) { Mat->SetScalarParameterValue(TEXT("Power"), A); }
 	Light->SetIntensity(130.f * A);
 }
@@ -390,7 +391,7 @@ void AAegisSeraphPalm::Step(float Dt)
 	Face(P->GetActorLocation(), Dt, 380.f);
 	const FVector At = Palm();
 	Kick = FMath::FInterpTo(Kick, 0.f, Dt, 14.f);
-	const float K = Shots < Attack.Count ? Ease(Clock / Attack.Telegraph) : FMath::Max(0.f, 1.f - Since() * 5.f), Pulse = 1.f + 0.12f * FMath::Sin(Clock * 50.f);
+	const float K = Shots < Attack.Count ? MoveEase(Clock / Attack.Telegraph) : FMath::Max(0.f, 1.f - Since() * 5.f), Pulse = 1.f + 0.12f * FMath::Sin(Clock * 50.f);
 	Core->SetWorldTransform(FTransform(FQuat::Identity, At, FVector(FMath::Max(0.001f, (0.10f + 0.05f * Kick) * K))));
 	Aura->SetWorldTransform(FTransform(FQuat::Identity, At, FVector(FMath::Max(0.001f, (0.34f + 0.5f * Kick) * K * Pulse))));
 	Light->SetWorldLocation(At);
@@ -682,12 +683,12 @@ void AAegisSeraphRain::Draw()
 		const float Age = Clock - S.Born, Hang = S.Fall - S.Born;
 		FVector P = S.At; float Show = 1.f, Hot = 0.f, Grow = 1.f;
 		const FVector Up = (FVector::UpVector + S.Lean).GetSafeNormal();
-		if (S.Hit >= 0.f) { Show = 1.f - Ease((Clock - S.Hit - 1.1f) / 0.6f); Hot = FMath::Max(0.f, 1.f - (Clock - S.Hit) * 3.f); P -= Up * 55.f; }
+		if (S.Hit >= 0.f) { Show = 1.f - MoveEase((Clock - S.Hit - 1.1f) / 0.6f); Hot = FMath::Max(0.f, 1.f - (Clock - S.Hit) * 3.f); P -= Up * 55.f; }
 		else
 		{
 			const float T = Clock - S.Fall;
-			Grow = Ease(Age / 0.35f); Show = Ease(Age / 0.2f); Hot = 0.4f * (1.f - Age / FMath::Max(0.1f, Hang)) + (T > -0.12f ? 1.f : 0.f);
-			P += Up * (T < 0.f ? 900.f + 60.f * Ease((T + 0.2f) / 0.2f) : FMath::Max(0.f, 960.f - 5200.f * T * (0.6f + 2.f * T)));
+			Grow = MoveEase(Age / 0.35f); Show = MoveEase(Age / 0.2f); Hot = 0.4f * (1.f - Age / FMath::Max(0.1f, Hang)) + (T > -0.12f ? 1.f : 0.f);
+			P += Up * (T < 0.f ? 900.f + 60.f * MoveEase((T + 0.2f) / 0.2f) : FMath::Max(0.f, 960.f - 5200.f * T * (0.6f + 2.f * T)));
 		}
 		Xf.Emplace(FRotationMatrix::MakeFromXZ(Up, FVector::ForwardVector.RotateAngleAxis(S.Born * 977.f, FVector::UpVector)).ToQuat(), P, FVector(2.7f * Grow, 3.0f, 2.6f));
 		Cd.Append({ Show, 1.f + 2.5f * Hot });

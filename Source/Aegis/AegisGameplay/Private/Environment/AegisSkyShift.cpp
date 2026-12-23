@@ -57,8 +57,9 @@ void AAegisSkyShift::Apply(float Alpha)
 	if (Sun)
 	{
 		Sun->SetActorRotation(K < 0.5f ? Low.SunAngle : High.SunAngle);
-		Sun->GetComponent()->SetIntensity(Mix(Low.SunIntensity, High.SunIntensity) * (1.f - 0.9f * Cloud));
-		Sun->GetComponent()->SetLightColor(MixC(Low.SunColor, High.SunColor));
+		// GetLightComponent: ADirectionalLight::GetComponent exists only in editor builds, a package would not compile.
+		Sun->GetLightComponent()->SetIntensity(Mix(Low.SunIntensity, High.SunIntensity) * (1.f - 0.9f * Cloud));
+		Sun->GetLightComponent()->SetLightColor(MixC(Low.SunColor, High.SunColor));
 	}
 	if (Sky)
 	{

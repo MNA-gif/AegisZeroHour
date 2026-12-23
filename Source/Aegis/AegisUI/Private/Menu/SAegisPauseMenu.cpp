@@ -26,7 +26,7 @@ using namespace AegisUI;
 
 namespace
 {
-	const float LeftPad = 110.f;
+	const float PausePad = 110.f;
 
 	TSharedRef<SWidget> Header(const FText& Kicker, const FText& TitleText)
 	{
@@ -216,7 +216,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 		: LOCTEXT("PauseKicker", "OPERATION PAUSED");
 
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Header(Kicker, LOCTEXT("PausedTitle", "PAUSED"))]
@@ -265,7 +265,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSave()
 			TAttribute<FText>::CreateLambda([this, Slot]() { return SlotRight(Slot); }));
 	}
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("SaveKicker", "MISSION ARCHIVE"), LOCTEXT("SaveTitle", "SAVE GAME"))]
@@ -283,7 +283,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSave()
 TSharedRef<SWidget> SAegisPauseMenu::BuildSettings()
 {
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("SetKicker", "SUIT CONFIGURATION"), LOCTEXT("SetTitle", "SETTINGS"))]
@@ -299,7 +299,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildControls()
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	AddEntry(EScreen::Controls, List, LOCTEXT("ControlsBack", "BACK"), LOCTEXT("ControlsBackD", "Back to the pause menu."), [this]() { Back(); });
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("CtlKicker", "MOTOR CONTROL"), LOCTEXT("CtlTitle", "CONTROLS"))]

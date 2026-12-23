@@ -1,5 +1,13 @@
 # Debug log (newest on top)
 
+## 23.12.2026 · Emrecan · main does not compile after a pull, and no package could be made
+- **When I:** pulled `d894f97` and built the editor, then the Shipping game target.
+- **I expected:** `Result: Succeeded` for both.
+- **But:** the editor stopped with C2084 (`Ease` already has a body, `AegisSeraphimMoves.cpp`), the game target with C2039 (`GetComponent` is not a member of `ADirectionalLight`, `AegisSkyShift.cpp`).
+- **Cause:** (1) `AegisSeraphim.cpp` and `AegisSeraphimMoves.cpp` both had an `Ease(float)` in their anonymous namespace. A unity build puts them into one file. Files that git sees as changed are compiled alone, so it worked on the computer they were written on. (2) `ADirectionalLight::GetComponent` exists only with editor data.
+- **The fix:** `MoveEase` in the moves file, `GetLightComponent()` in the sky shift. `LeftPad` of the two menu files had the same risk: now `PausePad`.
+- **Did it work?** Yes: editor (Development) and game (Shipping) both build; `bosses` 34/34.
+
 ## 23.12.2026 · Emrecan · Emre stands next to the downed player and does not revive
 - **When I:** ran the `ch3` suite after the greatsword work.
 - **I expected:** Emre at the server terminal within 12 s.
