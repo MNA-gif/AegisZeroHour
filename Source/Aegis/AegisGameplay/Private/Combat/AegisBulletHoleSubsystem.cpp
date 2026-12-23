@@ -62,6 +62,16 @@ const FAegisBulletHoleSet* UAegisBulletHoleSubsystem::FindSet(const FHitResult& 
 	return Settings->Sets.Num() > 0 ? &Settings->Sets[0] : nullptr;
 }
 
+FName UAegisBulletHoleSubsystem::SurfaceOf(const FHitResult& Hit) const
+{
+	static const FName Glass(TEXT("Glass"));
+	if (Hit.PhysMaterial.IsValid() && Hit.PhysMaterial->SurfaceType == SurfaceType5) { return Glass; }
+	const UPrimitiveComponent* Comp = Hit.GetComponent();
+	if (Comp && GetNameSafe(Comp->GetMaterial(0)).Contains(TEXT("Glass"), ESearchCase::CaseSensitive)) { return Glass; }
+	const FAegisBulletHoleSet* Set = Settings ? FindSet(Hit) : nullptr;
+	return Set ? Set->Name : NAME_None;
+}
+
 bool UAegisBulletHoleSubsystem::AddHole(const FHitResult& Hit, const FVector& ShotDir, float Scale)
 {
 	UPrimitiveComponent* Comp = Hit.GetComponent();

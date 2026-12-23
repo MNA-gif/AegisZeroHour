@@ -488,7 +488,6 @@ void AAegisHUD::DrawHUD()
 		DrawCrosshair(Weapon);
 		DrawHitMarker();
 		DrawAmmo(Weapon, Inventory);
-		DrawThermal(Weapon);
 	}
 	else
 	{
@@ -973,26 +972,3 @@ bool AAegisHUD::DrawBossIntro()
 	}
 	return true;
 }
-
-void AAegisHUD::DrawThermal(const AAegisWeaponBase* Weapon)
-{
-	// GDD §6.2 Kodiak thermal scope mod: aiming shows warm bodies through walls and dust.
-	if (!Weapon->IsThermalActive() || !Canvas) { return; }
-	DrawRect(FLinearColor(0.02f, 0.08f, 0.25f, 0.32f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
-	APlayerController* PC = GetOwningPlayerController();
-	if (!PC) { return; }
-	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
-	{
-		const AAegisEnemyBase* E = *It;
-		if (E->IsDead() || E->IsBuried()) { continue; }
-		const UCapsuleComponent* Cap = E->GetCapsuleComponent();
-		const float HH = Cap->GetScaledCapsuleHalfHeight();
-		FVector2D Top, Bottom;
-		if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation() + FVector(0, 0, HH), Top) || !PC->ProjectWorldLocationToScreen(E->GetActorLocation() - FVector(0, 0, HH), Bottom)) { continue; }
-		const float Hgt = FMath::Abs(Bottom.Y - Top.Y);
-		const float Wd = Hgt * 0.38f;
-		DrawRect(FLinearColor(1.f, 0.55f, 0.1f, 0.55f), Top.X - Wd * 0.5f, FMath::Min(Top.Y, Bottom.Y), Wd, Hgt);
-		DrawRect(FLinearColor(1.f, 0.95f, 0.6f, 0.65f), Top.X - Wd * 0.25f, FMath::Min(Top.Y, Bottom.Y), Wd * 0.5f, Hgt * 0.35f);
-	}
-}
-

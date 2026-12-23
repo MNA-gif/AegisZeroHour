@@ -12,6 +12,7 @@
 #include "Environment/AegisFireballFX.h"
 #include "Environment/AegisFireFX.h"
 #include "Environment/AegisShockwaveFX.h"
+#include "Environment/AegisShotFX.h"
 #include "GAS/AegisDamageLibrary.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
@@ -170,7 +171,7 @@ void AAegisExplosiveBarrel::StartLook(const FVector& Centre)
 {
 	const UAegisExplosiveData* D = Explosive;
 	SetActorTickEnabled(false);
-	if (D->ExplosionFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D->ExplosionFX, Centre, FRotator::ZeroRotator, FVector(D->ExplosionFXScale)); }
+	if (D->ExplosionFX && !AegisShotFX::Pool(GetWorld())) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D->ExplosionFX, Centre, FRotator::ZeroRotator, FVector(D->ExplosionFXScale)); }
 	if (D->ExplosionSound) { UGameplayStatics::PlaySoundAtLocation(this, D->ExplosionSound, Centre, 1.f, FMath::FRandRange(0.92f, 1.06f)); }
 	if (D->MetalSound) { UGameplayStatics::PlaySoundAtLocation(this, D->MetalSound, Centre, 0.9f, FMath::FRandRange(0.7f, 0.85f)); }
 

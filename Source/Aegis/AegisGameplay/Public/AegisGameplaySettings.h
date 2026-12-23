@@ -34,6 +34,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Voice")
 	TSoftObjectPtr<class UAegisVoiceTable> VoiceTable = TSoftObjectPtr<UAegisVoiceTable>(FSoftObjectPath(TEXT("/Game/Aegis/Audio/VO/DA_VoiceTable.DA_VoiceTable")));
 
+	/** GDD §21.12: muzzle flashes, impacts and bursts (AegisShotFX). */
+	UPROPERTY(Config, EditAnywhere, Category = "Effects")
+	TSoftObjectPtr<class UAegisShotFXData> ShotFX = TSoftObjectPtr<UAegisShotFXData>(FSoftObjectPath(TEXT("/Game/Aegis/Data/DA_ShotFX.DA_ShotFX")));
+
 	/** GDD §4.15: the four difficulty assets (Novice, Operator, Valkyrie, Zero Hour) in this order. */
 	UPROPERTY(Config, EditAnywhere, Category = "Difficulty")
 	TArray<TSoftObjectPtr<UAegisDifficultyData>> Difficulties = {

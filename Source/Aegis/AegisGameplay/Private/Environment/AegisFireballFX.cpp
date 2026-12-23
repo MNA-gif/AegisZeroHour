@@ -1,6 +1,7 @@
 // GDD §18.5 Explosive red barrels · AAegisFireballFX
 
 #include "Environment/AegisFireballFX.h"
+#include "Environment/AegisShotFX.h"
 #include "Data/AegisExplosiveData.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
@@ -24,6 +25,8 @@ AAegisFireballFX* AAegisFireballFX::SpawnFireball(UWorld* World, const UAegisExp
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AAegisFireballFX* F = World->SpawnActor<AAegisFireballFX>(StaticClass(), FTransform(Centre), P);
 	if (F) { F->Start(Look, FMath::Max(0.05f, Scale), Tint); }
+	// GDD §21.0: flash, sparks, rolling dust, smoke that stays and glowing scraps around the fire itself.
+	AegisShotFX::Burst(World, TEXT("Fire"), Centre, FVector::UpVector, Look->Radius * 0.55f * FMath::Sqrt(FMath::Max(0.05f, Scale)), Tint);
 	return F;
 }
 

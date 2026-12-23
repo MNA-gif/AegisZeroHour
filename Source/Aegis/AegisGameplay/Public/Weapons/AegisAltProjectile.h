@@ -48,6 +48,10 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Collision;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProjectileMovementComponent> Movement;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UPointLightComponent> Glow;
+	void UpdateLook(float DeltaSeconds);
+	float NextTrail = 0.f;
+	float NextArc = 0.f;
 	UPROPERTY(Transient) TObjectPtr<const UAegisWeaponData> Data;
 	TWeakObjectPtr<AActor> Shooter;
 	EAegisAltProjectileKind Kind = EAegisAltProjectileKind::ShockGrenade;

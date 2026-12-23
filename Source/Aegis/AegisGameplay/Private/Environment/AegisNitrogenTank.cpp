@@ -1,6 +1,7 @@
 // GDD §7.2 Kriyojenik Kapsül Salonu · AAegisNitrogenTank
 
 #include "Environment/AegisNitrogenTank.h"
+#include "Environment/AegisShotFX.h"
 #include "AegisGameplay.h"
 #include "Environment/AegisFreezeComponent.h"
 #include "Components/PointLightComponent.h"
@@ -76,6 +77,7 @@ void AAegisNitrogenTank::Burst()
 	}
 	if (USoundBase* S = LoadObject<USoundBase>(nullptr, AegisNitrogen::BurstSound)) { UGameplayStatics::PlaySoundAtLocation(this, S, At); }
 	Cloud->SetWorldLocation(At);
+	AegisShotFX::Burst(GetWorld(), TEXT("Nitrogen"), At, FVector::UpVector, FreezeRadius * 0.6f);   // GDD §21.12: ring, shards, clouds along the floor
 	Cloud->SetVisibility(true);
 	Glow->SetIntensity(400.f);
 	BurstAt = GetWorld()->GetTimeSeconds();

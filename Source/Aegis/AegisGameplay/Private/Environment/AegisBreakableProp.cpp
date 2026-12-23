@@ -1,6 +1,7 @@
 // GDD §4.2 Movement system · AAegisBreakableProp
 
 #include "Environment/AegisBreakableProp.h"
+#include "Environment/AegisShotFX.h"
 #include "AegisGameplay.h"
 #include "Data/AegisBreakableData.h"
 #include "Enemies/AegisGib.h"
@@ -48,7 +49,10 @@ bool AAegisBreakableProp::ApplyBreakDamage(float Damage, FVector From, float For
 		if (Data && Data->HitFX)
 		{
 			const FVector At = Mesh->Bounds.Origin + (From - Mesh->Bounds.Origin).GetSafeNormal() * Mesh->Bounds.SphereRadius * 0.5f;
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->HitFX, At, (From - At).Rotation());
+			if (AegisShotFX::Burst(GetWorld(), TEXT("PropHit"), At, From - At, 40.f) == 0)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->HitFX, At, (From - At).Rotation());
+			}
 		}
 		return false;
 	}
@@ -130,7 +134,10 @@ void AAegisBreakableProp::Break(FVector From, float Force)
 		}
 		if (Data->BreakFX)
 		{
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->BreakFX, Centre, FRotator::ZeroRotator);
+			if (AegisShotFX::Burst(GetWorld(), TEXT("PropBreak"), Centre, FVector::UpVector, FMath::Clamp(Mesh->Bounds.SphereRadius, 40.f, 160.f)) == 0)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->BreakFX, Centre, FRotator::ZeroRotator);
+			}
 		}
 	}
 	UE_LOG(LogAegisGameplay, Log, TEXT("%s broke (%d pieces, force %.2f)"), *GetName(), PiecesSpawned, Force);

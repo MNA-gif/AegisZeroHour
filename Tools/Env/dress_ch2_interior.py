@@ -33,8 +33,8 @@ steam = unreal.load_asset(steam_path)
 if not steam:
     steam = AT.create_asset("MI_FrozenSteam", "/Game/Aegis/Materials/Ch2", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
 steam.set_editor_property("parent", unreal.load_asset("/Game/Aegis/Materials/Ch2/M_NitrogenCloud"))
-MEL.set_material_instance_scalar_parameter_value(steam, "Opacity", 0.35)
-MEL.set_material_instance_vector_parameter_value(steam, "Color", unreal.LinearColor(0.045, 0.06, 0.09, 1))   # unlit: near the dark exposure
+MEL.set_material_instance_scalar_parameter_value(steam, "Opacity", 0.6)
+MEL.set_material_instance_vector_parameter_value(steam, "Color", unreal.LinearColor(0.13, 0.19, 0.27, 1))   # unlit: near the dark exposure
 MEL.update_material_instance(steam)
 unreal.EditorAssetLibrary.save_loaded_asset(steam)
 

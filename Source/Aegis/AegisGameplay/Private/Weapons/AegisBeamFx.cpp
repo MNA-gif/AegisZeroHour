@@ -1,6 +1,7 @@
 // GDD §6.2 ARC-9 chain arc · AAegisBeamFx
 
 #include "Weapons/AegisBeamFx.h"
+#include "Environment/AegisShotFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -23,6 +24,15 @@ AAegisBeamFx::AAegisBeamFx()
 
 void AAegisBeamFx::Init(const FVector& A, const FVector& B, const FLinearColor& Color, float Width, float Life)
 {
+	if (AegisShotFX::Pool(GetWorld()))
+	{
+		// GDD §21.12: real lightning instead of a glowing stick; this actor has nothing left to do.
+		AegisShotFX::Bolt(GetWorld(), A, B, Color, Width, Life);
+		Mesh->SetVisibility(false);
+		SetActorTickEnabled(false);
+		SetLifeSpan(0.01f);
+		return;
+	}
 	const FVector Delta = B - A;
 	const float Length = FMath::Max(1.f, Delta.Size());
 	// The engine cylinder is 100 cm high along Z, 100 cm wide.

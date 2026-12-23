@@ -23,8 +23,8 @@ LOOKS = {
 SETS = [
     ("Concrete", [PS.SURFACE_TYPE2, PS.SURFACE_TYPE6], ["Concrete", "Asphalt", "Brick", "Stone"], 15, 23, 0.0, 0.0, False),
     ("Ice", [], ["Ice", "Glacier", "Icicle", "Frozen"], 19, 30, 0.0, 0.0, False),
-    ("Snow", [], ["Snow"], 16, 24, 0.0, 0.0, False),
-    ("Sand", [], ["Sand", "Dune", "Dirt", "Desert"], 16, 25, 0.0, 0.0, False),
+    ("Snow", [PS.SURFACE_TYPE7], ["Snow"], 16, 24, 0.0, 0.0, False),
+    ("Sand", [PS.SURFACE_TYPE8], ["Sand", "Dune", "Dirt", "Desert"], 16, 25, 0.0, 0.0, False),
     ("Metal", [PS.SURFACE_TYPE1], ["Metal", "Steel", "Rust", "Iron", "Container", "Pipe", "Tank", "Lab", "Server", "Drill", "Machine", "Walkway", "Rail", "Door", "Crane"], 8.5, 12, 1.3, 0.22, False),
     ("Wood", [PS.SURFACE_TYPE3], ["Wood", "Plank", "Crate", "Pallet"], 13, 19, 0.0, 0.0, True),
     ("Water", [PS.SURFACE_TYPE4, PS.SURFACE_TYPE5], ["Water", "Sea", "Glass"], 10, 10, 0.0, 0.0, False),

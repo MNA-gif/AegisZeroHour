@@ -134,3 +134,7 @@ Mixed by `Tools/Content/make_intro_mix.py` into `Tools/Content/Audio/UI/SFX_Intr
 | Storm Arwen 2022 | Tsorthan Grove | https://opengameart.org/content/storm-arwen-2022 |
 | Heartbeat (single sound) | Independent.nu, submitted by qubodup | https://opengameart.org/content/heartbeat-single-sound |
 | Ticking clock | bart | https://opengameart.org/content/ticking-clock |
+
+## Bullet impacts and weapon blasts, 23.12.2026
+
+`Tools/Content/make_impact_sfx.py` mixes `Tools/Content/Audio/Impacts/*` only from the rubberduck packs listed above (100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 75 CC0 breaking / falling / hit SFX, 25 CC0 bang / firework SFX, 50 CC0 sci-fi SFX). No new download.

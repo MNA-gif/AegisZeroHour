@@ -29,6 +29,9 @@ public:
 	/** The subsystem of a world (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Holes", meta = (WorldContext = "WorldContext")) static UAegisBulletHoleSubsystem* GetHoles(const UObject* WorldContext) { return Get(WorldContext); }
 
+	/** Name of the surface (a set of DA_BulletHoles, or Glass). */
+	FName SurfaceOf(const FHitResult& Hit) const;
+
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

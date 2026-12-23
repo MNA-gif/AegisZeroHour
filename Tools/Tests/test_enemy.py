@@ -193,7 +193,7 @@ def scenario(c):
           "healthy: %s, 4 m: %s, killable now %s (health %.1f)" % (ok_not_staggered, ok_far, r1.is_glory_killable(), r1.get_health()))
     c.put_player(0, -2220, r1)                          # 220 cm away
     rot_before = c.pc.get_control_rotation()
-    c.console("aegis.GloryKill.Force 0")                # head rip (1.1 s); without it the variation is random
+    c.console("aegis.GloryKill.Force 0")                # head rip; without it the variation is random
     t0 = unreal.GameplayStatics.get_real_time_seconds(c.world)   # player clock = real time (hit-stops slow only the world)
     ok = c.pawn.try_glory_kill()
     c.console("aegis.GloryKill.Force -1")
@@ -207,7 +207,7 @@ def scenario(c):
     deaths = c.t(r1).deaths
     yield from wait(c, 0.3)   # the look direction blends back in 0.15 s (GDD §4.8)
     rot_after = c.pc.get_control_rotation()
-    check("F at 2.2 m: glory kill (head rip) runs 1.1 s, player invulnerable", ok and blocked and inv and near(dt, 1.1, 0.15),   # + up to two polling frames
+    check("F at 2.2 m: glory kill (head rip) runs 2 - 2.9 s (slowed down in GDD 21.6), player invulnerable", ok and blocked and inv and 2.0 < dt < 2.9,   # + up to two polling frames
           "started %s, in progress %s, 30 dmg blocked %s, %.3f s" % (ok, blocked, inv, dt))
     check("Glory kill kills the enemy (kill type GloryKill), look direction restored",
           len(deaths) == 1 and deaths[0][1] == unreal.AegisKillType.GLORY_KILL and r1.is_dead()

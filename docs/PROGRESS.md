@@ -19,12 +19,28 @@ Format per entry: date · name · Done / Next / Problems.
 11. [done] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [done] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
-14. [open] §21.12: loot message, main menu executions, loading screen, intro sounds, last plain-text UI [done]; effects [open]
+14. [done] §21.12: loot message, main menu executions, loading screen, intro sounds, last plain-text UI [done]; effects [done]
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (17) · Karahan · Effects made new (GDD §21.12)
+**Done**
+- One place for every look: `DA_ShotFX` (11 muzzles, 8 surfaces, 17 named bursts), drawn by the puff pool (`AegisShotFX`). Every shot, hit and blast has light, glow, particles, dust or smoke and a sound.
+- Muzzle flash per weapon (star and side jets, violet and blue lightning, suppressed Wraith), for enemies by damage type and for Emre; tracers for all.
+- Bullet impacts per surface with their own sounds (they were silent): dust plume along the shot, chips, sparks, splash. CC0 recordings, `make_impact_sfx.py`.
+- Vektor: gravity wave as rings with lightning and torn-up dust, a beam while something is held, own sounds. ARC-9: real lightning, singularity with a disc and infalling light. Kodiak: modelled shock grenade.
+- Barrel fire with torn flames, nitrogen burst and frozen steam as real volumes (`setup_mist.py`), dash / slide / double jump / glide bursts, prop breaks, EMP sparks.
+- Thermal scope: the whole picture is a heat image (it was rectangles).
+- Chapter 1: rain on the weapon is clear water (it looked like black holes), bench lamps no longer burn the weapon white.
+**Tested**
+- weapons 24, breacher 41, arsenal 17, mods 24, barrel 12, recoil 8, variants 20, emre 36, slam 17, glide 10, movement 31, feel 11, damage 11, hud 20, chrono 19, glasscannon 20, gpu 4, fps 10: all passed. gore 24 of 25, then 25 of 25 in a second run (one arm shot missed). enemy 16 of 17: the glory kill check still expected the old 1.1 s; the check is updated, the suite is run again in the final pass.
+- Frame time with constant fire and three barrels at once: 16.7 to 17.2 ms on the test map, Chapter 1 and Chapter 2 (capped at 60 fps, so the headroom is not measured).
+- Seen in play: test map, Chapter 1, Chapter 2. Not yet seen: effects in Chapters 3 and 4, new sounds by ear.
+**Next**
+- Open list 15: all suites, the play bots through every chapter, the bosses in their arenas, clean build and Shipping build.
 
 ## 23.12.2026 (16) · Karahan · No plain-text screens left (GDD §21.12)
 

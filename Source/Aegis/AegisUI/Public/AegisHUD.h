@@ -101,7 +101,6 @@ protected:
 	bool DrawBossIntro();
 	/** GDD §7.1: cinema bars and the trigger prompt of the boss death scene. True while it runs. */
 	bool DrawBossDeath();
-	void DrawThermal(const class AAegisWeaponBase* Weapon);
 	void DrawObjectiveMarkers();
 	/** GDD §18.3: the laser grid objective (line, strip pips, what Emre does) and the ring over his terminal. */
 	void DrawHackObjective();

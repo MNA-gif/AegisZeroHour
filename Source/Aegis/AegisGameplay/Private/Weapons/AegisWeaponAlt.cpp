@@ -1,6 +1,7 @@
 // GDD §6.2 Weapon details · alt fire of Kodiak (shock grenade), Vektor (gravity wave, hold / throw, hook), ARC-9 (chain arc, singularity sphere)
 
 #include "Weapons/AegisWeaponBase.h"
+#include "Environment/AegisShotFX.h"
 #include "Weapons/AegisAltProjectile.h"
 #include "Weapons/AegisBeamFx.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
@@ -265,15 +266,9 @@ bool AAegisWeaponBase::FireGravityWave()
 			C->AddImpulse(To.GetSafeNormal() * 900.f, NAME_None, true);
 		}
 	}
-	// A cone of lines as feedback.
-	for (int32 i = 0; i < 8; ++i)
-	{
-		const FVector Edge = FMath::VRandCone(Aim, FMath::DegreesToRadians(Data->WaveHalfAngle));
-		if (AAegisBeamFx* Fx = GetWorld()->SpawnActor<AAegisBeamFx>(AAegisBeamFx::StaticClass(), Origin, FRotator::ZeroRotator))
-		{
-			Fx->Init(GetMuzzleLocation(), Origin + Edge * Data->WaveRange * 0.6f, FLinearColor(0.5f, 0.2f, 1.f), 3.f, 0.18f);
-		}
-	}
+	const FVector Muzzle = GetMuzzleLocation();
+	AegisShotFX::Wave(GetWorld(), Muzzle, Aim, Data->WaveRange, Data->WaveHalfAngle, FLinearColor(0.5f, 0.22f, 1.f));
+	AegisShotFX::Burst(GetWorld(), TEXT("GravityWave"), Muzzle + Aim * 25.f, Aim, 60.f);
 	if (AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(OwnerPawn)) { P->AddCameraShake(1.2f); P->AddFovPunch(2.f); }
 	UE_LOG(LogAegisGameplay, Log, TEXT("[Weapon] Gravity wave caught %d enemies"), Caught);
 	return true;
@@ -354,6 +349,7 @@ void AAegisWeaponBase::ReleaseGrab(bool bThrow)
 		if (bThrow && Data)
 		{
 			C->AddImpulse(GetAimDirection() * 2600.f, NAME_None, /*bVelChange*/ true);
+			AegisShotFX::Burst(GetWorld(), TEXT("GravityThrow"), C->Bounds.Origin, GetAimDirection(), FMath::Clamp(C->Bounds.SphereRadius, 30.f, 110.f));
 			ThrownComponent = C;
 			ThrownEnd = LocalTime + 2.5;
 			ThrownHit.Reset();
@@ -392,6 +388,22 @@ void AAegisWeaponBase::UpdateAlt(float DeltaSeconds)
 	}
 	const FVector Origin = OwnerPawn->GetPawnViewLocation();
 	const FVector Aim = GetAimDirection();
+	if (bHolding && LocalTime >= NextTetherTime)
+	{
+		// The beam that holds the thing: lightning from the muzzle, a restless glow round what hangs on it.
+		const FLinearColor Violet(0.5f, 0.22f, 1.f);
+		FVector At = Origin + Aim * 260.f;
+		float Size = 60.f;
+		if (const AAegisEnemyBase* Enemy = bHeldIsEnemy ? HeldEnemy.Get() : nullptr) { At = Enemy->GetActorLocation(); Size = 90.f; }
+		else if (const UPrimitiveComponent* C = HeldComponent.Get()) { At = C->Bounds.Origin; Size = FMath::Clamp(C->Bounds.SphereRadius, 25.f, 110.f); }
+		const FVector Muzzle = GetMuzzleLocation();
+		AegisShotFX::Bolt(GetWorld(), Muzzle, At, Violet, 2.2f, 0.07f);
+		AegisShotFX::Bolt(GetWorld(), Muzzle, At + FMath::VRand() * Size * 0.6f, Violet, 1.4f, 0.05f);
+		AegisShotFX::Burst(GetWorld(), bTethered ? FName(TEXT("GravityHold")) : FName(TEXT("GravityGrab")), At, FVector::UpVector, Size);
+		bTethered = true;
+		NextTetherTime = LocalTime + 0.07;
+	}
+	if (!bHolding) { bTethered = false; }
 	if (bHolding)
 	{
 		if (bHeldIsEnemy)

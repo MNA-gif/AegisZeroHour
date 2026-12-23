@@ -2,6 +2,7 @@
 // GDD §5.2 off-screen attack rule, GDD §5.3 Ch1 Elite chain pull
 
 #include "Enemies/AegisEnemyBase.h"
+#include "Environment/AegisShotFX.h"
 #include "Animation/AegisLocomotionAnim.h"
 #include "Bosses/AegisBossMove.h"
 #include "Combat/AegisPlayerFreezeComponent.h"
@@ -978,6 +979,7 @@ void AAegisEnemyBase::UpdateEmp()
 	static const FName Bones[] = { TEXT("head"), TEXT("spine_03"), TEXT("hand_l"), TEXT("hand_r"), TEXT("pelvis"), TEXT("calf_l"), TEXT("calf_r") };
 	const FName Bone = Bones[FMath::RandRange(0, UE_ARRAY_COUNT(Bones) - 1)];
 	const FVector At = GetMesh()->DoesSocketExist(Bone) ? GetMesh()->GetSocketLocation(Bone) : GetActorLocation();
+	if (AegisShotFX::Burst(GetWorld(), TEXT("EmpSpark"), At, FMath::VRand(), 34.f) > 0) { return; }
 	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, EmpSpark, At, FRotator(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(0.f, 360.f), 0.f),
 		FVector(0.5f), true, true, ENCPoolMethod::AutoRelease);
 }
@@ -1925,6 +1927,10 @@ void AAegisEnemyBase::FireRangedShot(AActor* Target, float DamageMultiplier)
 		OnAttackStrike.Broadcast(false);
 		return;
 	}
+	// GDD §21.12: flash, streak and impact in the colour of the damage (Enemy_Kinetic, Enemy_Energy, ...).
+	FString DamageLeaf = D->RangedDamageType.ToString();
+	DamageLeaf.Split(TEXT("."), nullptr, &DamageLeaf, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+	const FName FxId(*(TEXT("Enemy_") + DamageLeaf));
 	const FVector AimDir = (AimPoint - Muzzle).GetSafeNormal();
 	const FVector ShotDir = FMath::VRandCone(AimDir, FMath::DegreesToRadians(D->RangedSpreadDegrees));
 	FVector End;
@@ -1938,6 +1944,7 @@ void AAegisEnemyBase::FireRangedShot(AActor* Target, float DamageMultiplier)
 		if (GetWorld()->LineTraceSingleByChannel(Prop, End - ShotDir * 30.f, End + ShotDir * 10.f, ECC_Visibility, PropQ))
 		{
 			if (UAegisBulletHoleSubsystem* Holes = UAegisBulletHoleSubsystem::Get(this)) { Holes->AddHole(Prop, ShotDir); }
+			if (!Cast<APawn>(Prop.GetActor())) { AegisShotFX::Impact(GetWorld(), Prop, ShotDir, FxId); }
 			AAegisBreakableProp::HitByTrace(Prop, EnemyData->RangedDamage, ShotDir, true);
 		}
 	}
@@ -1952,7 +1959,11 @@ void AAegisEnemyBase::FireRangedShot(AActor* Target, float DamageMultiplier)
 		UGameplayStatics::PlaySoundAtLocation(this, D->ShotSound, Muzzle);
 	}
 
-	if (D->TracerFX)
+	if (AegisShotFX::Muzzle(GetWorld(), FxId, Muzzle, ShotDir) > 0)
+	{
+		AegisShotFX::Tracer(GetWorld(), FxId, Muzzle, End);
+	}
+	else if (D->TracerFX)
 	{
 		if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D->TracerFX, Muzzle, ShotDir.Rotation(),
 			FVector::OneVector, true, false, ENCPoolMethod::AutoRelease))

@@ -2,6 +2,7 @@
 // GDD §4.1 Controls, GDD §4.2 Movement system
 
 #include "AegisPlayerCharacter.h"
+#include "Environment/AegisShotFX.h"
 #include "Containers/Ticker.h"
 #include "Data/AegisSaveSubsystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
@@ -267,13 +268,13 @@ void AAegisPlayerCharacter::UpdateSlideSparks()
 	// GDD §4.2: sparks from the floor while sliding.
 	const UAegisCharacterMovementComponent* Move = GetAegisMovement();
 	const UAegisFeelTuning* Feel = GetFeelTuning();
-	if (!Move || !Move->IsSliding() || !Feel->SlideSparkFX || !GetWorld()) { return; }
+	if (!Move || !Move->IsSliding() || !GetWorld()) { return; }
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextSlideSpark) { return; }
 	NextSlideSpark = Now + Feel->SlideSparkInterval;
 	const FVector Vel = GetVelocity().GetSafeNormal2D();
 	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 2.f) + Vel * 40.f;
-	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideSparkFX, Feet, (-Vel + FVector(0, 0, 0.6f)).Rotation());
+	if (AegisShotFX::Burst(GetWorld(), TEXT("SlideTrail"), Feet, -Vel + FVector(0.f, 0.f, 0.55f), 40.f) == 0 && Feel->SlideSparkFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideSparkFX, Feet, (-Vel + FVector(0, 0, 0.6f)).Rotation()); }
 	++SlideSparksSpawned;
 }
 
@@ -288,10 +289,12 @@ void AAegisPlayerCharacter::HandleDashStarted()
 	DashStreakDir = Velocity.IsNearlyZero() ? GetActorForwardVector() : Velocity;
 	DashRollKick = FVector::DotProduct(DashStreakDir, GetActorRightVector()) * Feel->DashRoll;
 	if (Feel->DashSound) { UGameplayStatics::PlaySound2D(this, Feel->DashSound); }
-	if (Feel->DashFX)
 	{
 		// The burst sits at the feet and points against the dash (thruster flash).
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DashFX, GetActorLocation() - FVector(0.f, 0.f, 60.f), (-DashStreakDir).Rotation());
+		if (AegisShotFX::Burst(GetWorld(), TEXT("Dash"), GetActorLocation() - DashStreakDir * 40.f - FVector(0.f, 0.f, 50.f), -DashStreakDir, 90.f) == 0 && Feel->DashFX)
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DashFX, GetActorLocation() - FVector(0.f, 0.f, 60.f), (-DashStreakDir).Rotation());
+		}
 	}
 }
 
@@ -300,7 +303,7 @@ void AAegisPlayerCharacter::HandleSlideStarted()
 	const UAegisFeelTuning* Feel = GetFeelTuning();
 	AddFovPunch(Feel->SlideStartFov);
 	if (Feel->SlideSound) { UGameplayStatics::PlaySound2D(this, Feel->SlideSound); }
-	if (Feel->SlideFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), GetActorRotation()); }
+	if (AegisShotFX::Burst(GetWorld(), TEXT("Slide"), GetActorLocation() - FVector(0.f, 0.f, 80.f), GetActorForwardVector() + FVector(0.f, 0.f, 0.5f), 90.f) == 0 && Feel->SlideFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->SlideFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), GetActorRotation()); }
 }
 
 void AAegisPlayerCharacter::HandleJumped(int32 JumpIndex)
@@ -310,7 +313,7 @@ void AAegisPlayerCharacter::HandleJumped(int32 JumpIndex)
 		const UAegisFeelTuning* Feel = GetFeelTuning();
 		AddFovPunch(Feel->DoubleJumpFov);
 		if (Feel->DoubleJumpSound) { UGameplayStatics::PlaySound2D(this, Feel->DoubleJumpSound); }
-		if (Feel->DoubleJumpFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DoubleJumpFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), FRotator::ZeroRotator); }
+		if (AegisShotFX::Burst(GetWorld(), TEXT("DoubleJump"), GetActorLocation() - FVector(0.f, 0.f, 90.f), -FVector::UpVector, 90.f) == 0 && Feel->DoubleJumpFX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->DoubleJumpFX, GetActorLocation() - FVector(0.f, 0.f, 80.f), FRotator::ZeroRotator); }
 	}
 }
 
@@ -357,13 +360,16 @@ void AAegisPlayerCharacter::UpdateGlideFeel(float DeltaSeconds)
 		GlideAudio->SetPitchMultiplier(FMath::Lerp(0.94f, 1.08f, Speed));
 		if (GlideAlpha <= 0.f) { GlideAudio->Stop(); }
 	}
-	if (bGliding && Feel->GlideFX)
+	if (bGliding)
 	{
 		NextGlidePuff -= DeltaSeconds;
 		if (NextGlidePuff <= 0.f)
 		{
 			NextGlidePuff = Feel->GlideFXInterval;
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->GlideFX, GetActorLocation() - FVector(0.f, 0.f, 95.f), FRotator(-90.f, 0.f, 0.f));
+			if (AegisShotFX::Burst(GetWorld(), TEXT("Glide"), GetActorLocation() - FVector(0.f, 0.f, 95.f), -FVector::UpVector, 60.f) == 0 && Feel->GlideFX)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Feel->GlideFX, GetActorLocation() - FVector(0.f, 0.f, 95.f), FRotator(-90.f, 0.f, 0.f));
+			}
 		}
 	}
 }

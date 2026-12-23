@@ -60,27 +60,9 @@ def frozen_overlay():
 
 
 def nitrogen_cloud():
-    m = fresh_material("M_NitrogenCloud")
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    m.set_editor_property("two_sided", True)
-    col = vparam(m, "Color", (0.82, 0.92, 1.0), -800, -100)
-    op = sparam(m, "Opacity", 0.85, -800, 20)
-    fres = node(m, unreal.MaterialExpressionFresnel, -800, 140)
-    fres.set_editor_property("exponent", 1.3)   # a soft rim: with the default 5 the cloud sheets had hard edges
-    depth = node(m, unreal.MaterialExpressionDepthFade, -800, 260)
-    wp = node(m, unreal.MaterialExpressionWorldPosition, -800, 380)
-    tm = node(m, unreal.MaterialExpressionTime, -800, 480)
-    # Thick in the middle, soft at the rim, soft where it meets the floor; slow swirl from world noise.
-    o = custom(m, -400, 60, "float3 p = W.xyz / 90.0 + float3(0, 0, T * 0.6);"
-                            "float n = frac(sin(dot(floor(p), float3(12.9898, 78.233, 37.719))) * 43758.55);"
-                            "return saturate(O * (1.0 - F) * (0.7 + 0.3 * n)) * D;",
-               [("O", op), ("F", fres), ("D", depth), ("W", wp), ("T", tm)])
-    link(node(m, unreal.MaterialExpressionConstant, -1000, 260, r=120.0), depth, "FadeDistance")
-    to_prop(m, col, P.MP_EMISSIVE_COLOR)
-    to_prop(m, o, P.MP_OPACITY)
-    save_material(m)
-    return m
+    # the volume of 23.12.2026
+    exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "Tools/Content/setup_mist.py", encoding="utf-8").read(), {"__name__": "mist"})
+    return load("/Game/Aegis/Materials/Ch2/M_NitrogenCloud")
 
 
 def laser_beam():

@@ -18,6 +18,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> ActorClass, FVector Location, FRotator Rotation);
 
+	/** One effect of DA_ShotFX: Kind = Surface (Dir = normal), Burst or Muzzle; Name = the look. Returns the layers drawn. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|Test", meta = (WorldContext = "WorldContext"))
+	static int32 PlayShotFXForTest(UObject* WorldContext, FName Kind, FName Name, FVector At, FVector Dir, float Radius = 100.f);
+
 	/** Holds or lets go of a real key (scenes ask IsInputKeyDown; an injected action does not reach them). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Test") static void HoldKeyForTest(APlayerController* PC, FKey Key, bool bDown);
 };

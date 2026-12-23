@@ -63,34 +63,22 @@ struct FN { float h(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 
 FN fn;
 """
 
-FLAME_HLSL = NOISE + r"""
-float y = 1.0 - UV.y;                 // 0 bottom .. 1 top
-float x = (UV.x - 0.5) * 2.0;         // -1 .. 1
-float t = Time + Seed * 7.13;
-// Turbulence stretched upward (tongues), rushing up; the top sways more than the base.
-float n1 = fn.fbm(float2(x * 2.4 + Seed, y * 1.25 - t * 1.9));
-float n2 = fn.fbm(float2(x * 5.0 - Seed * 1.7, y * 2.6 - t * 3.3));
-float n = n1 * 0.6 + n2 * 0.4;
-float sway = (fn.fbm(float2(Seed, t * 0.6)) - 0.5) * 0.7 * y * y;
-float xs = x - sway - (n1 - 0.5) * 0.5 * y;
-// Body: widest just above the base, a narrowing tongue to the top.
-float width = 0.62 * pow(saturate(y * 5.0), 0.35) * pow(saturate(1.0 - y), 1.1) + 0.04;
-float body = saturate(1.0 - abs(xs) / width);
-body = body * body * (3.0 - 2.0 * body);
-// Heat: the noise tears the body into tongues; the top burns out into loose licks.
-float heat = body * 1.25 - y * 0.75 + (n - 0.5) * 1.7;
-float f = saturate(heat * 1.9);
-f *= saturate(y * 12.0);               // soft base
-f *= saturate((1.0 - y) * 5.0);        // never cut at the card top
-// Colour by heat: dark red licks -> orange body -> yellow core near the base.
-float3 deep = float3(0.5, 0.035, 0.002);
-float3 mid  = float3(1.0, 0.26, 0.02);
-float3 hot  = float3(1.0, 0.55, 0.12);
-float3 core = float3(1.0, 0.8, 0.45);
-float3 c = lerp(deep, mid, saturate(f * 2.5));
-c = lerp(c, hot, saturate(f * 2.0 - 1.0));
-c = lerp(c, core, saturate((f - 0.9) * 8.0) * saturate(1.0 - y * 3.0));
-return c * f * Intensity;
+FLAME_HLSL = r"""
+// 23.12.2026: tongues torn out of one body by three layers of T_PuffNoise that rush up at different speeds (it was a row of cones before).
+float y = 1.0 - UV.y; float x = (UV.x - 0.5) * 2.0; float t = Time + Seed * 7.13; float2 o = float2(Seed * 0.137, Seed * 0.071);
+float a = Texture2DSample(T, TSampler, float2(x * 0.16, y * 0.15 - t * 0.30) + o).r - 0.5;
+float b = Texture2DSample(T, TSampler, float2(x * 0.38, y * 0.30 - t * 0.62) + o * 3.0).g - 0.5;
+float c = Texture2DSample(T, TSampler, float2(x * 0.95, y * 0.70 - t * 1.15) + o * 5.0).r - 0.5;
+float xs = x + (a * 2.1 + b * 0.8) * y * (0.6 + 0.6 * y);
+float w = 0.66 * pow(saturate(y * 3.5 + 0.12), 0.45) * (1.0 - 0.55 * y);
+float d = 1.0 - abs(xs) / max(w, 0.02);
+float heat = saturate(d) * 1.05 - y * 0.62 + b * 2.0 * (0.25 + y) + c * 1.15 * (0.3 + y);
+float f = smoothstep(0.04, 0.80, heat) * saturate(y * 9.0) * saturate((1.0 - y) * 3.5) * saturate((1.0 - abs(x)) * 5.0);
+// Dark red licks -> orange body -> yellow heart near the fuel.
+float3 col = lerp(float3(0.42, 0.028, 0.002), float3(1.0, 0.22, 0.016), saturate(f * 2.2));
+col = lerp(col, float3(1.0, 0.50, 0.10), saturate(f * 2.0 - 0.9));
+col = lerp(col, float3(1.0, 0.80, 0.42), saturate((f - 0.78) * 5.0) * saturate(1.15 - y * 2.4));
+return col * f * Intensity;
 """
 
 SMOKE_HLSL = NOISE + r"""
@@ -114,8 +102,11 @@ def flame_material():
     tm = MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 0)
     seed = sparam(m, "Seed", 0.0, -900, 100)
     inten = sparam(m, "Intensity", 6.0, -900, 200)
-    c = custom(m, FLAME_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["UV", "Time", "Seed", "Intensity"], -500, 0, "Flame")
-    for src, pin in ((uv, "UV"), (tm, "Time"), (seed, "Seed"), (inten, "Intensity")):
+    c = custom(m, FLAME_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["UV", "Time", "Seed", "Intensity", "T"], -500, 0, "Flame")
+    tex = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -900, 300)
+    for k, v in (("parameter_name", "Noise"), ("texture", load("/Game/Aegis/Effects/Puffs/T_PuffNoise")), ("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)):
+        tex.set_editor_property(k, v)
+    for src, pin in ((tex, "T"), (uv, "UV"), (tm, "Time"), (seed, "Seed"), (inten, "Intensity")):
         MEL.connect_material_expressions(src, "", c, pin)
     # Soft where a card cuts into a wall or the barrel (no hard straight edges).
     df = MEL.create_material_expression(m, unreal.MaterialExpressionDepthFade, -500, 250)
@@ -190,6 +181,9 @@ def fire_data(name, values):
 
 
 def run():
+    if getattr(__import__("builtins"), "fire_flame_only", False):
+        flame_material()
+        return
     flame, smoke, ember = flame_material(), smoke_material(), ember_material()
     sphere = load("/Engine/BasicShapes/Sphere")
     common = {"flame_material": flame, "smoke_material": smoke, "ember_mesh": sphere, "ember_material": ember}

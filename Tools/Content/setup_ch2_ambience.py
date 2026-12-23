@@ -220,17 +220,10 @@ def run():
     sound("Amb_KeremPod_Refrigeration", (25000, 600, Z + 150), snd["SFX_Machine_Hum"], 400, 1200, 0.5)
     sound("Amb_Yard_Pods", (31000, 0, Z + 300), snd["SFX_Machine_Hum"], 3000, 2500, 0.4)
     # Frozen steam: an unlit cloud must sit near the scene's dark exposure, or it burns out to white discs.
-    cloud = load("/Game/Aegis/Materials/Ch2/M_NitrogenCloud")
-    if cloud:
-        for e in MEL.get_material_expressions(cloud):
-            if isinstance(e, unreal.MaterialExpressionFresnel):
-                e.set_editor_property("exponent", 1.3)   # soft rim (setup_ch2_mechanics.py sets it too now)
-                MEL.recompile_material(cloud)
-                print("MODIFIED: M_NitrogenCloud fresnel exponent 1.3, saved", EAL.save_loaded_asset(cloud))
     steam = load("/Game/Aegis/Materials/Ch2/MI_FrozenSteam")
     if steam:
-        MEL.set_material_instance_vector_parameter_value(steam, "Color", unreal.LinearColor(0.045, 0.06, 0.09, 1))
-        MEL.set_material_instance_scalar_parameter_value(steam, "Opacity", 0.35)
+        MEL.set_material_instance_vector_parameter_value(steam, "Color", unreal.LinearColor(0.13, 0.19, 0.27, 1))
+        MEL.set_material_instance_scalar_parameter_value(steam, "Opacity", 0.6)
         MEL.update_material_instance(steam)
         EAL.save_loaded_asset(steam)
     les.save_current_level()

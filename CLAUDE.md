@@ -812,3 +812,7 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - **`RequestAsyncLoad` with one large list reports no progress** for many seconds and then everything at once: ask for small groups, leaves first (`UAegisFrontEndSubsystem::TickLoad`).
 - `UTexture2D::GetSizeX` is the size of a stand-in while the editor compiles the texture: use `GetImportedSize` for brushes.
 - A gib is cut from the reference pose (straight limb): find its joints in the reference skeleton, not on the posed victim.
+- **A film or test plan that uses names inside a list comprehension** in `exec(code, globals, locals)` fails with "name is not defined": put them on `builtins` first.
+- **`run_suites.py` turns the background throttling on again at its end:** switch it off before filming or measuring, or every frame takes 333 ms.
+- **Translucent overlays on the weapon** (rain): a dark base colour with high opacity reads as holes on light paint. Keep the opacity low and give the drop its own glint.
+- **A lamp of 100 cd or more within 3 m of the player** burns the light weapons white in the night levels (benches: 42 cd).

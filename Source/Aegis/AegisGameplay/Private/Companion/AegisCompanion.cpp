@@ -1,6 +1,7 @@
 // GDD §4.13 / §18.1 Emre companion AI 2.0 · AAegisCompanion
 
 #include "Companion/AegisCompanion.h"
+#include "Environment/AegisShotFX.h"
 #include "Enemies/AegisBossComponent.h"
 #include "Environment/AegisBreakableProp.h"
 #include "Companion/AegisCompanionThrowable.h"
@@ -692,6 +693,7 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 	if (bHit)
 	{
 		if (UAegisBulletHoleSubsystem* Holes = UAegisBulletHoleSubsystem::Get(this)) { Holes->AddHole(Hit, ShotDir); }
+		if (!Cast<APawn>(Hit.GetActor())) { AegisShotFX::Impact(GetWorld(), Hit, ShotDir, TEXT("Companion")); }
 		AAegisBreakableProp::HitByTrace(Hit, T->DamagePerShot, Dir);
 		if (AAegisEnemyBase* E = Cast<AAegisEnemyBase>(Hit.GetActor()); E && !E->IsDead() && MayShoot(E))
 		{
@@ -709,7 +711,9 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 		}
 	}
 	if (T->ShotSound) { UGameplayStatics::PlaySoundAtLocation(this, T->ShotSound, Muzzle, 0.8f, FMath::FRandRange(0.95f, 1.06f)); }
-	if (T->TracerFX)
+	const bool bOwnFX = AegisShotFX::Muzzle(GetWorld(), TEXT("Companion"), Muzzle, Dir) > 0;
+	if (bOwnFX) { AegisShotFX::Tracer(GetWorld(), TEXT("Companion"), Muzzle, Impact); }
+	if (T->TracerFX && !bOwnFX)
 	{
 		if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, T->TracerFX, Muzzle, Dir.Rotation(),
 			FVector::OneVector, true, false, ENCPoolMethod::AutoRelease))
@@ -720,7 +724,7 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 			Tracer->Activate(true);
 		}
 	}
-	if (T->MuzzleFX && Weapon)
+	if (T->MuzzleFX && Weapon && !bOwnFX)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, T->MuzzleFX, Muzzle, Dir.Rotation(), FVector(0.6f), true, true, ENCPoolMethod::AutoRelease);
 	}

@@ -211,6 +211,9 @@ protected:
 	bool bAltHeld = false;
 	bool bHolding = false;
 	bool bHeldIsEnemy = false;
+	/** The holding beam is redrawn in steps; the first one has its own flash and sound. */
+	double NextTetherTime = 0.0;
+	bool bTethered = false;
 	TWeakObjectPtr<UPrimitiveComponent> HeldComponent;
 	TWeakObjectPtr<class AAegisEnemyBase> HeldEnemy;
 	float HeldMass = 0.f;

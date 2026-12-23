@@ -117,7 +117,7 @@ struct FBeads {
   float3 H(float3 p) { p = frac(p * float3(0.1031, 0.1030, 0.0973) + 0.37); p += dot(p, p.yxz + 33.33); return frac((p.xxy + p.yxx) * p.zyx); }
   float Cell(float3 p, float fill) { float3 i = floor(p), f = frac(p) - 0.5; float3 n = H(i); float r = 0.16 + 0.26 * n.x; float d = length(f - (n - 0.5) * 0.45); return n.y < fill ? sqrt(saturate(1 - d * d / (r * r))) * r : 0; }
 } D;
-float still = max(D.Cell(Pos * 0.70, Wet * 0.70), D.Cell(Pos * 1.5 + 7.1, Wet * 0.80) * 0.6);
+float still = max(D.Cell(Pos * 0.95, Wet * 0.42), D.Cell(Pos * 1.9 + 7.1, Wet * 0.80) * 0.6);
 float3 run = Pos * float3(0.8, 0.8, 0.34); float3 lane = D.H(float3(floor(run.xy), 3)); run.z += Clock * (0.35 + 0.9 * lane.x) + lane.y * 9;
 float r = D.Cell(run, Wet * 0.30) * 0.9;
 float h = max(still, r);
@@ -125,7 +125,10 @@ float3 dx = ddx(WP), dy = ddy(WP); float3 e1 = cross(dy, Nrm), e2 = cross(Nrm, d
 float3 grad = (e1 * ddx(h) + e2 * ddy(h)) / (abs(det) > 1e-8 ? det : 1e-8);
 Bump = normalize(Nrm - clamp(grad * 1.1, -1.6, 1.6));
 float film = 0.10 * Wet;
-return saturate(smoothstep(0.02, 0.12, h) * 0.80 + film);
+// 23.12.2026: water is clear. It was 80 % black, which showed as holes on the light weapons; now a thin dark rim and a glint on the side of the sky.
+float drop = smoothstep(0.02, 0.10, h), slope = saturate(1 - dot(Bump, Nrm)); float3 V = normalize(-WP);
+Shine = (pow(saturate(dot(reflect(-V, Bump), normalize(float3(0.25, -0.2, 1)))), 14) * 0.55 + slope * 0.035) * drop * View.OneOverPreExposure;
+return saturate(drop * (0.14 + 0.45 * saturate(slope * 1.6)) + film);
 """
 
 
@@ -247,6 +250,12 @@ def materials():
     c = g.code("float4 keep = Scene * 0;\n" + LENS.replace("return c;", "return c + keep.rgb;"), F3, dict(UV=g.uv(0), Wet=g.scalar("Wet", 0), Clock=g.scalar("Clock", 0), Scene=(st, "Color")))
     g.out(c, P.MP_EMISSIVE_COLOR); g.done()
     # --- beads on weapon and arms
+    body_rain()
+
+
+def body_rain():
+    """water on the weapon and the arms"""
+    T, LIT = unreal.BlendMode.BLEND_TRANSLUCENT, unreal.MaterialShadingModel.MSM_DEFAULT_LIT
     m = new("M_BodyRain", T, LIT); g = Graph(m)
     m.set_editor_property("two_sided", False)
     m.set_editor_property("used_with_skeletal_mesh", True)
@@ -256,8 +265,8 @@ def materials():
     pos = g.ex(unreal.MaterialExpressionPreSkinnedPosition)
     MEL.connect_material_expressions(pos, "", vi, "")
     wp = g.ex(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
-    b = g.code(BODY, F1, dict(Pos=(vi, ""), WP=(wp, ""), Nrm=(g.ex(unreal.MaterialExpressionVertexNormalWS), ""), Wet=g.scalar("Wet", 0), Clock=g.scalar("Clock", 0)), [("Bump", F3)])
-    g.out(b, P.MP_OPACITY, "return"); g.out(b, P.MP_NORMAL, "Bump")
+    b = g.code(BODY, F1, dict(Pos=(vi, ""), WP=(wp, ""), Nrm=(g.ex(unreal.MaterialExpressionVertexNormalWS), ""), Wet=g.scalar("Wet", 0), Clock=g.scalar("Clock", 0)), [("Bump", F3), ("Shine", F1)])
+    g.out(b, P.MP_OPACITY, "return"); g.out(b, P.MP_NORMAL, "Bump"); g.out(b, P.MP_EMISSIVE_COLOR, "Shine")
     for prop, v in ((P.MP_ROUGHNESS, 0.06), (P.MP_SPECULAR, 0.75)):
         e = g.ex(unreal.MaterialExpressionConstant, r=v); g.out(e, prop)
     g.out(g.vector("Color", (0.02, 0.024, 0.028, 1))[0], P.MP_BASE_COLOR); g.done()
@@ -327,6 +336,9 @@ MPC = str(unreal.load_asset("/Game/Aegis/Data/DA_WeatherTuning").get_editor_prop
 
 
 def run():
+    if getattr(__import__("builtins"), "air_body_only", False):
+        body_rain()
+        return
     if not EAL.does_asset_exist(HMAP):
         print("STOP: run Tools/Env/bake_rain_height.py on L_Ch1_RustyRain first")
         return

@@ -1,6 +1,8 @@
 // GDD §14.3 Core classes · AAegisWeaponBase, GDD §6 Weapons, GDD §4.10 Weapon system
 
 #include "Weapons/AegisWeaponBase.h"
+#include "Environment/AegisShotFX.h"
+#include "Data/AegisShotFXData.h"
 #include "Environment/AegisBreakableProp.h"
 #include "Data/AegisBreakableData.h"
 #include "Kismet/GameplayStatics.h"
@@ -365,7 +367,14 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	}
 
 	const FVector Muzzle = GetMuzzleLocation();
-	if (Data->MuzzleFlashFX)
+	// GDD §21.12: own flash, streak and impacts (DA_ShotFX); the Lyra systems below are only the way back without it.
+	const bool bOwnFX = AegisShotFX::Pool(GetWorld()) != nullptr;
+	if (bOwnFX)
+	{
+		EffectsSpawned += AegisShotFX::Muzzle(GetWorld(), Data->WeaponId, Muzzle, Aim, GetRootComponent() ? GetRootComponent()->GetAttachParent() : nullptr, IsSuppressed());
+		for (const FVector& End : TraceEnds) { EffectsSpawned += AegisShotFX::Tracer(GetWorld(), Data->WeaponId, Muzzle, End); }
+	}
+	if (Data->MuzzleFlashFX && !bOwnFX)
 	{
 		if (UNiagaraComponent* Flash = UNiagaraFunctionLibrary::SpawnSystemAttached(Data->MuzzleFlashFX, GetRootComponent(), NAME_None, Muzzle,
 			ViewMesh->GetComponentRotation(), EAttachLocation::KeepWorldPosition, /*bAutoDestroy*/ true, /*bAutoActivate*/ false))
@@ -376,7 +385,7 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 			++EffectsSpawned;
 		}
 	}
-	if (Data->TracerFX && TraceEnds.Num() > 0)
+	if (Data->TracerFX && TraceEnds.Num() > 0 && !bOwnFX)
 	{
 		if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->TracerFX, Muzzle, Aim.Rotation(),
 			FVector(1.f), /*bAutoDestroy*/ true, /*bAutoActivate*/ false))
@@ -397,6 +406,17 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 		{
 			Holes->AddHole(Hit, (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal(), Scale);
 		}
+	}
+
+	if (bOwnFX)
+	{
+		const float Share = Hits.Num() > 1 ? 0.42f : 1.f;
+		for (const FHitResult& Hit : Hits)
+		{
+			if (Hit.GetActor() && Hit.GetActor()->IsA<APawn>()) { continue; }   // bodies: gore subsystem
+			EffectsSpawned += AegisShotFX::Impact(GetWorld(), Hit, (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal(), Data->WeaponId, Share);
+		}
+		return;
 	}
 
 	// Impacts: one system for world hits, one for characters.
