@@ -14,7 +14,7 @@ SEA_Z, FIGHT_LIMIT = -1290.0, 130.0
 FIRST = None
 RESULTS, EVENTS = [], []
 ROUTE = [("walk", "Z1 stairs", -6000, 0), ("walk", "Z1 deck", -4700, 0), ("walk", "Z1 deck east", 1200, 0), ("walk", "Z2 reception", 2700, 0), ("walk", "Z2 bridges", 4100, 0), ("walk", "Z2 islands", 6100, 200),
-         ("walk", "Z2 plant door", 7700, 0), ("walk", "Z2 plant", 9100, 0), ("walk", "Z3 corridor", 12800, 0), ("walk", "Z3 theatre", 14250, 0), ("twins", "Z3 twins"),
+         ("walk", "Z2 plant door", 7700, 0), ("walk", "Z2 plant", 9100, 600), ("walk", "Z3 corridor", 12800, 0), ("walk", "Z3 theatre", 14250, 0), ("twins", "Z3 twins"),
          ("walk", "Z3 lift hall", 16900, 0), ("lift", "Z3 lift"), ("walk", "Z4 garden", 19400, 0), ("walk", "Z4 bench", 20650, 0), ("walk", "Z4 garden end", 22100, 0), ("walk", "Z5 gallery", 23850, 0),
          ("walk", "Z5 gallery end", 27200, 0), ("vural", "Z5 Vural"), ("walk", "Z6 stairs", 32600, 0), ("walk", "Z6 landing", 33800, 0), ("sterling", "Z6 Sterling"), ("ending", "Z6 ending")]
 ARENAS = ["Deck_Director", "Bridges_Director", "Plant_Director", "Gallery_Director"]

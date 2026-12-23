@@ -26,6 +26,18 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 
 ---
 
+## 23.12.2026 · Emrecan · Newest main checked from start to end
+
+**Fixed:** main did not compile after a clean pull, and the Shipping game target did not compile at all, so no package was possible (see debug.md). Tests of ch1story, ch2, loot and the Chapter 4 bot follow the new rules; the bot had a goal on top of the assembly line.
+
+**Tested:** the play bots finished all four chapters (ch1play 5/5, ch2play 8/8, ch3play 9/9, ch4play 18/18, ch4end 18/18); all 21 suites run pass (bosses 34, glory 143, emre 36, ch1 41, ch2 42, ch3 59, kolos 25, checkpoint 14 and the smaller ones). `death` and `weapons` each failed once in the first run after a fresh pull and passed when repeated, cause not proven.
+
+**Not tested:** a real package (only the Shipping compile), a playthrough by a person, sounds by ear.
+
+**For the package:** make it on a computer that has the Fab packs: without them the MH-6 helicopter of Chapter 1 and the fire effects (Vefects, CinematicIndoorExplosion) are missing.
+
+---
+
 ## 23.12.2026 (10) · Karahan · Chapter 1 stands in a working freight harbour (GDD §21.11)
 
 - **Own model kit** (`Tools/Content/Models/Port/build_port_world.py`, `Tools/Content/build_port.py`, 38 meshes `SM_PW_*`): loco, wagons, goods sheds with platforms, steel railway bridge, gantries, container stacks, quay, tugs, tanks, silos, signal box, trucks, stacker, cars, goods.
