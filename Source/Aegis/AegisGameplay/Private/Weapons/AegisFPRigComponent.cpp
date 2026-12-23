@@ -1322,7 +1322,9 @@ void UAegisFPRigComponent::SolveFreeArm(const FArm& Arm, const FTransform& HandC
 		Dir = FQuat(Axis, Limit).RotateVector(Straight);
 	}
 	const FVector Elbow = T + Dir * Arm.L2 * D.MeshScale;
-	FVector Up = (Root - Elbow).GetSafeNormal(1e-4, Dir);
+	// The shoulder is always further down, back and out than the elbow: its open end never turns into the view (glory kills, GDD 21.6).
+	const FVector Body = Root + FVector(-45.f, Side * 22.f, -60.f);
+	FVector Up = (Body - Elbow).GetSafeNormal(1e-4, Dir);
 	if (FVector::DotProduct(Up, Dir) < -0.6) { Up = Dir; }
 	const FVector Shoulder = Elbow + Up * Arm.L1 * D.MeshScale;
 	auto Frame = [](const FVector& X, const FVector& Z) { return FRotationMatrix::MakeFromXZ(X, Z).ToQuat(); };

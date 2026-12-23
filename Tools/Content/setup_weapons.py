@@ -38,6 +38,7 @@ def arms():
     L = []
     for b in BONES:
         p = unreal.AegisArmPart(); p.set_editor_property("bone", b); p.set_editor_property("mesh", mesh(ARMD, "SM_FPArm_" + b, SRC + "SM_FPArm_%s_r.fbx" % b, mats)); L.append(p)
+    p = unreal.AegisArmPart(); p.set_editor_property("bone", "upperarm"); p.set_editor_property("mesh", mesh(ARMD, "SM_FPArm_shoulder", SRC + "SM_FPArm_shoulder_r.fbx", mats)); L.append(p)
     r = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
     r.set_editor_property("arm_parts", L); r.set_editor_property("free_arms", True); r.set_editor_property("thumb_fold", [V(0, -30, -22), V(0, 0, -38), V(0, 0, -42)]); r.set_editor_property("left_arm_root", V(40, -10, -60))
     r.set_editor_property("hidden_material_slots", ["M00_upperbody", "M01_lowerbody", "M02_guns", "M03_facemask", "M04_arms"])

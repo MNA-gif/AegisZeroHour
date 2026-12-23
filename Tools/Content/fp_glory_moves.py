@@ -258,7 +258,7 @@ def build(s):
 
     # ---- 5 BACK / STOCK: butt to the back of the head, then a chop down onto the neck
     moves.append(move(
-        "GK_Back_Stock", "head", 54.0, -8.0,
+        "GK_Back_Stock", "head", 66.0, -8.0,
         weapon=[pk(0.0), pk(0.10, (-8, 8, -5), (-4, -22, 16)), pk(0.21, (18, 18, 14), (0, 52, 16)), pk(0.29, (14, 16, 12), (0, 48, 14)),
                 pk(0.37, (-6, 8, 14), (-20, -24, 26)), pk(0.47, (20, 18, 8), (12, 54, 14)), pk(0.56, (16, 18, 8), (8, 50, 14)), pk(D)],
         body=[pk(0.0), pk(0.16), pk(0.22, (8, 0, 0), (-10, -8, -5)), pk(0.36, (4, 0, -6), (-4, -4, -2)), pk(0.48, (10, 0, -16), (-22, 6, 6)), pk(0.8, (10, 0, -16), (-22, 6, 6))],
@@ -418,6 +418,103 @@ def build_floor(s):
     return out
 
 
+def build_new(s):
+    """GDD §21.6 (Karahan 23.12.2026): six more executions. Keys at a natural speed, weigh() and HEAVY add the weight."""
+    LOW_R, LOW_L = (30, 27, -27), (30, -27, -27)
+    REST = (-46, 15, 14)
+    out = []
+
+    # ---- 15 FRONT / SKULL CRUSH: both palms on the helmet, pressed together until it gives way
+    out.append(floor(move(
+        "GK_Front_SkullCrush", "head", 82.0, -3.0, duration=1.5,
+        weapon=hidden_weapon(0.12, 1.28, 1.5),
+        body=[pk(0.0), pk(0.24), pk(0.34, (-4, 0, 4), (-10, 0, 0)), pk(0.62, (-4, 0, 0), (-12, 0, 3)), pk(0.92, (-5, 0, -4), (-14, 0, -3)), pk(0.98, (4, 0, -9), (-20, 0, 2)), pk(1.5, (4, 0, -9), (-20, 0, 2))],
+        camera=[pk(0.0), pk(0.22, (-2, 0, 0), (1.0, 0, 1.0)), pk(0.36, (2, 0, 0), (-0.5, 0, -1.5)), pk(0.62, (4, 0, -3), (-1.0, 1.0, 1.5)), pk(0.92, (8, 0, -8), (-1.0, -1.0, -2.0)),
+                pk(0.97, (-6, 0, -3), (3.0, 0, 2.5)), pk(1.12, (-3, 0, 0), (1.0, 0, 1.0)), pk(1.5)],
+        left=[grip(0.0), cam("l", 0.18, (30, -30, 2), *HEAD_L, curl=0.2), tgt("l", 0.32, "head", (-3, -12, 5), *HEAD_L, curl=0.6), tgt("l", 0.62, "head", (-3, -11, 5), *HEAD_L, curl=0.7),
+              tgt("l", 0.92, "head", (-3, -8, 5), *HEAD_L, curl=0.8), tgt("l", 0.955, "head", (-4, -3, 3), *HEAD_L, curl=1.3), cam("l", 1.12, (42, -13, -9), *HEAD_L, curl=0.9), cam("l", 1.30, LOW_L, *OPEN_L, curl=0.6), grip(1.5)],
+        right=[grip(0.0), cam("r", 0.18, (30, 30, 2), *HEAD_R, curl=0.2), tgt("r", 0.32, "head", (-3, 12, 5), *HEAD_R, curl=0.6), tgt("r", 0.62, "head", (-3, 11, 5), *HEAD_R, curl=0.7),
+               tgt("r", 0.92, "head", (-3, 8, 5), *HEAD_R, curl=0.8), tgt("r", 0.955, "head", (-4, 3, 3), *HEAD_R, curl=1.3), cam("r", 1.12, (42, 13, -9), *HEAD_R, curl=0.9), cam("r", 1.30, LOW_R, *FIST_FWD_R, curl=0.9), grip(1.5)],
+        events=[ek(0.32, "Strike", "head", 0.8, s.get("punch")), ek(0.60, "Strike", "head", 0.4, s.get("crack")), ek(0.80, "Strike", "head", 0.5, s.get("crack")),
+                ek(0.95, "Gore", "head", 2.4, s.get("pop")), ek(0.97, "Kill", "head", 1.0)]), 0))
+
+    # ---- 16 FRONT / HEADBUTT: held by both shoulders, two blows with the helmet, the second one goes through
+    out.append(floor(move(
+        "GK_Front_Headbutt", "head", 70.0, -3.0, duration=1.5,
+        weapon=hidden_weapon(0.12, 1.28, 1.5),
+        body=[pk(0.0), pk(0.24), pk(0.34, (-5, 0, 3), (-4, 0, 0)), pk(0.50, (6, 0, 0), (-18, 0, 3)), pk(0.70, (-4, 0, 1), (-4, 0, -2)), pk(0.86, (-5, 0, 2), (-4, 0, -2)), pk(0.95, (8, 0, -2), (-15, 0, 2)), pk(1.5, (8, 0, -2), (-15, 0, 2))],
+        camera=[pk(0.0), pk(0.20, (-2, 0, 0), (1.0, 0, 0)), pk(0.38, (-9, 0, 3), (9.0, 0, 2.0)), pk(0.48, (20, 0, -1), (-9.0, 0, -2.0)), pk(0.60, (2, 0, 0), (2.0, 0, 1.0)), pk(0.84, (-15, 0, 5), (13.0, 0, -3.0)),
+                pk(0.94, (24, 0, -2), (-12.0, 0, 3.0)), pk(1.06, (4, 0, 0), (-2.0, 0, 1.0)), pk(1.20, (6, 0, 0), (-1.0, 0, -1.0)), pk(1.5)],
+        left=[grip(0.0), cam("l", 0.16, (34, -24, -10), *OPEN_L, curl=0.3), tgt("l", 0.30, "upperarm_r", (-8, -3, 7), *OPEN_L, curl=1.4), tgt("l", 0.96, "upperarm_r", (-8, -3, 7), *OPEN_L, curl=1.7),
+              cam("l", 1.08, (40, -18, -14), *OPEN_L, curl=0.6), cam("l", 1.18, (62, -12, -12), *OPEN_L, curl=0.3), cam("l", 1.34, LOW_L, *OPEN_L, curl=0.6), grip(1.5)],
+        right=[grip(0.0), cam("r", 0.16, (34, 24, -10), *PUSH_R, curl=0.3), tgt("r", 0.30, "upperarm_l", (-8, 3, 6), (1, -0.3, 0.1), (-0.2, -0.2, -1), curl=1.4), tgt("r", 0.96, "upperarm_l", (-8, 3, 6), (1, -0.3, 0.1), (-0.2, -0.2, -1), curl=1.7),
+               cam("r", 1.08, (40, 18, -14), *PUSH_R, curl=0.6), cam("r", 1.18, (62, 12, -12), *PUSH_R, curl=0.3), cam("r", 1.34, LOW_R, *FIST_FWD_R, curl=0.9), grip(1.5)],
+        events=[ek(0.30, "Strike", "spine_03", 0.3, s.get("grab")), ek(0.48, "Strike", "head", 1.5, s.get("stock")), ek(0.94, "Strike", "head", 1.7, s.get("stock")), ek(0.945, "Gore", "head", 2.2, s.get("pop")),
+                ek(1.18, "Kill", "spine_03", 1.6, s.get("punch"))]), 0))
+
+    # ---- 17 FRONT / UPPERCUT: held by the shoulder, two piston blows in the ribs, the third comes from below and takes the head with it
+    out.append(floor(move(
+        "GK_Front_Uppercut", "head", 60.0, -5.0, duration=1.6,
+        weapon=hidden_weapon(0.12, 1.36, 1.6),
+        body=[pk(0.0), pk(0.22), pk(0.30, (-5, 0, 0), (6, 0, 0)), pk(0.42, (5, 0, 2), (9, 0, -4)), pk(0.56, (-2, 0, 0), (6, 0, 0)), pk(0.68, (6, 0, 3), (12, 0, 4)), pk(0.92, (-2, 0, -4), (10, 0, 0)), pk(1.00, (3, 0, 9), (-16, 0, 2)), pk(1.6, (6, 0, 4), (-16, 0, 2))],
+        camera=[pk(0.0), pk(0.18, (0, 0, 0), (0, 1.0, 1.0)), pk(0.41, (5, 0, -1), (-3.0, -2.0, -3.0)), pk(0.55, (0, 0, 0), (0, 2.0, 1.0)), pk(0.67, (6, 0, -1), (-3.0, -2.0, -3.5)), pk(0.90, (-6, 2, -7), (-6.0, 4.0, 5.0)),
+                pk(1.00, (3, 0, 3), (7.0, -2.0, -5.0)), pk(1.14, (1, 0, 3), (12.0, -1.0, -2.0)), pk(1.34, (0, 0, 0), (3.0, 0, 0)), pk(1.6)],
+        left=[grip(0.0), cam("l", 0.14, (34, -18, -10), *OPEN_L, curl=0.3), tgt("l", 0.26, "clavicle_r", (-12, -3, 2), *OPEN_L, curl=1.4), tgt("l", 0.96, "clavicle_r", (-12, -3, 2), *OPEN_L, curl=1.7),
+              cam("l", 1.12, (36, -24, -20), *OPEN_L, curl=0.8), grip(1.6)],
+        right=[grip(0.0), cam("r", 0.20, (12, 25, -22), *FIST_FWD_R, curl=1.9), cam("r", 0.30, (8, 26, -22), *FIST_FWD_R, curl=2.0), tgt("r", 0.41, "spine_03", (-17, 5, -2), *FIST_FWD_R, curl=2.0), cam("r", 0.56, (8, 26, -22), *FIST_FWD_R, curl=2.0),
+               tgt("r", 0.67, "spine_03", (-17, 4, 0), *FIST_FWD_R, curl=2.0), cam("r", 0.90, (16, 20, -34), (0.75, -0.2, 0.6), (-0.6, -0.3, 0.75), curl=2.0), tgt("r", 0.99, "head", (-9, 0, -4), (0.25, -0.1, 1), (-1, -0.1, 0.25), curl=2.0),
+               cam("r", 1.08, (42, 6, 20), (0.2, -0.1, 1), (-1, -0.1, 0.2), curl=2.0), cam("r", 1.22, (38, 10, 8), (0.3, -0.1, 1), (-1, -0.1, 0.3), curl=1.8), cam("r", 1.38, LOW_R, *FIST_FWD_R, curl=1.4), grip(1.6)],
+        events=[ek(0.26, "Strike", "spine_03", 0.2, s.get("grab")), ek(0.41, "Strike", "spine_03", 1.2, s.get("punch")), ek(0.67, "Strike", "spine_03", 1.4, s.get("crack")), ek(0.74, "Sound", "None", 1.0, s.get("charge")),
+                ek(0.985, "Strike", "head", 1.8, s.get("punch")), ek(0.99, "Gore", "head", 2.8, s.get("pop")), ek(1.02, "Kill", "head", 1.0)]), 0))
+
+    # ---- 18 BACK / BACKBREAKER: a boot between the shoulder blades, both arms pulled back until the spine snaps, then kicked away
+    out.append(floor(move(
+        "GK_Back_Backbreaker", "head", 74.0, -27.0, duration=1.7,
+        weapon=hidden_weapon(0.12, 1.46, 1.7),
+        body=[pk(0.0), pk(0.24), pk(0.34, (-6, 0, 0), (8, 0, 0)), pk(0.46, (4, 0, 0), (-4, 0, 0)), pk(0.70, (0, 0, -1), (10, 0, 3)), pk(0.96, (-1, 0, -3), (16, 0, -3)), pk(1.02, (2, 0, -9), (24, 0, 5)), pk(1.18, (2, 0, -10), (22, 0, 6)), pk(1.7, (2, 0, -10), (22, 0, 6))],
+        camera=[pk(0.0), pk(0.20, (-3, 0, 0), (1.0, 0, 1.0)), pk(0.44, (-4, 0, 0), (1.0, 0, -1.0)), pk(0.70, (-9, 0, 0), (3.0, 0, 2.0)), pk(0.96, (-13, 0, 1), (5.0, 0, -2.5)), pk(1.02, (-17, 0, 1), (7.0, 0, 4.0)),
+                pk(1.16, (-10, 0, 0), (3.0, 0, 1.0)), pk(1.26, (4, 0, -1), (-3.0, 0, -3.0)), pk(1.42, (2, 0, 0)), pk(1.7)],
+        left=[grip(0.0), cam("l", 0.16, (34, -22, -8), *OPEN_L, curl=0.3), tgt("l", 0.32, "upperarm_l", (-9, -6, -6), *GRAB_ARM_L, curl=1.7), tgt("l", 1.12, "upperarm_l", (-11, -7, -7), *GRAB_ARM_L, curl=1.9),
+              cam("l", 1.26, (34, -28, -14), *OPEN_L, curl=0.5), cam("l", 1.46, LOW_L, *OPEN_L, curl=0.8), grip(1.7)],
+        right=[grip(0.0), cam("r", 0.16, (34, 22, -8), *PUSH_R, curl=0.3), tgt("r", 0.32, "upperarm_r", (-9, 6, -6), *HEAD_R, curl=1.6), tgt("r", 1.12, "upperarm_r", (-11, 7, -7), *HEAD_R, curl=1.9),
+               cam("r", 1.26, (34, 28, -14), *FIST_HOOK_R, curl=0.8), cam("r", 1.46, LOW_R, *FIST_FWD_R, curl=1.3), grip(1.7)],
+        events=[ek(0.32, "Strike", "spine_03", 0.3, s.get("grab")), ek(0.45, "Strike", "spine_03", 0.9, s.get("stock")), ek(0.72, "Strike", "spine_02", 0.6, s.get("crack")), ek(1.0, "Strike", "spine_02", 1.8, s.get("crack")),
+                ek(1.25, "Strike", "spine_03", 1.6, s.get("punch")), ek(1.255, "Kill", "spine_03", 2.0)]),
+        1, foot=[ft(0.20, REST), ft(0.35, (16, 8, 74)), ft(0.45, (-15, 1, -14), "spine_03", True), ft(1.08, (-14, 1, -14), "spine_03"), ft(1.17, (8, 8, 78)), ft(1.25, (-12, 0, -8), "spine_03", True), ft(1.34, (62, 4, 92)), ft(1.60, REST)]))
+
+    # ---- 19 BACK / BEHEAD: the head pulled back by the hair, the wrist blade sawn through the neck, the head stays in the hand
+    SAW = ((0.35, -1, 0.05), (0.55, 0.2, -0.8))
+    out.append(floor(move(
+        "GK_Back_Behead", "head", 78.0, -7.0, duration=1.6, hold=(3, 4, -12),
+        weapon=hidden_weapon(0.12, 1.38, 1.6),
+        body=[pk(0.0), pk(0.22), pk(0.32, (-4, 0, 0), (7, 0, 0)), pk(0.50, (-4, 1, 0), (7, -4, 4)), pk(0.66, (-4, -1, -1), (7, 5, -4)), pk(0.82, (-4, 1, -1), (8, -5, 4)), pk(0.96, (-4, 0, -2), (9, 4, -2)), pk(1.02, (6, 0, -6), (-6, 0, 0)),
+              pk(1.6, (10, 0, -8), (-9, 0, 0))],
+        camera=[pk(0.0), pk(0.20, (0, 0, 0), (0, 1.0, 1.0)), pk(0.34, (3, 0, 0), (0.5, -1.0, -1.5)), pk(0.50, (5, 1, 0), (-1.0, 1.5, 3.0)), pk(0.66, (5, -1, 0), (-1.0, -1.5, -3.0)), pk(0.82, (6, 1, 0), (-1.5, 1.5, 3.5)),
+                pk(0.98, (5, -1, 0), (-1.0, -2.0, -4.0)), pk(1.06, (-7, 0, 2), (3.0, 1.0, 3.0)), pk(1.24, (-2, 0, 0), (1.0, -1.5, 0)), pk(1.6)],
+        left=[grip(0.0), cam("l", 0.14, (34, -12, 4), *OPEN_L, curl=0.2), tgt("l", 0.28, "head", (-5, -11, 5), *HEAD_L, curl=1.2), tgt("l", 0.99, "head", (-6, -10, 5), *HEAD_L, curl=1.5),
+              cam("l", 1.08, (38, -9, 12), *CARRY_L, curl=1.8), cam("l", 1.26, (36, -8, 7), *CARRY_L, curl=1.8), cam("l", 1.38, (40, -30, 2), *CARRY_L, curl=0.6), grip(1.6)],
+        right=[grip(0.0), cam("r", 0.18, (22, 26, -8), *SAW, curl=1.8), tgt("r", 0.36, "neck_01", (-9, 20, 2), *SAW, curl=1.8), tgt("r", 0.50, "neck_01", (-9, 11, 2), *SAW, curl=1.8), tgt("r", 0.66, "neck_01", (-8, 19, 2), *SAW, curl=1.8),
+               tgt("r", 0.82, "neck_01", (-7, 10, 2), *SAW, curl=1.8), tgt("r", 0.98, "neck_01", (-5, 24, 3), *SAW, curl=1.8), cam("r", 1.08, (38, 34, -6), *SAW, curl=1.8), cam("r", 1.28, (26, 26, -20), *FIST_FWD_R, curl=1.5), grip(1.6)],
+        blade=[(0.0, 0.0), (0.18, 0.0), (0.28, 1.0), (1.20, 1.0), (1.36, 0.0)],
+        events=[ek(0.28, "Strike", "head", 0.2, s.get("grab")), ek(0.50, "Strike", "neck_01", 0.9, s.get("slice")), ek(0.66, "Strike", "neck_01", 0.5, s.get("slice")), ek(0.82, "Strike", "neck_01", 0.9, s.get("slice")),
+                ek(0.985, "Grab", "head", 1.8, s.get("rip")), ek(1.14, "Kill", "spine_03", 1.0), ek(1.38, "Throw")]), 1))
+
+    # ---- 20 AIR / HEAD RIP: comes down with both hands on the head, forces it down, tears it out upwards
+    AIR_CAM = [pk(0.0, (-6, 0, 30), (-10.0, 0, 0)), pk(0.20, (0, 0, -8), (4.0, 0, 0))]
+    out.append(floor(move(
+        "GK_Air_HeadRip", "head", 76.0, -6.0, duration=1.5, hold=(3, 4, -12),
+        weapon=hidden_weapon(0.08, 1.28, 1.5),
+        body=[pk(0.0), pk(0.20), pk(0.30, (2, 0, -20), (12, 0, 0)), pk(0.52, (0, 0, -24), (16, 0, 3)), pk(0.84, (0, 0, -16), (4, 0, -4)), pk(0.92, (4, 0, -26), (-6, 0, 0)), pk(1.10, (8, 0, -28), (-10, 0, 0)), pk(1.5, (8, 0, -28), (-10, 0, 0))],
+        camera=AIR_CAM + [pk(0.28, (6, 0, -12), (-7.0, 0, -2.0)), pk(0.52, (4, 0, -10), (-9.0, 0, 1.5)), pk(0.84, (6, 0, -6), (-7.0, 0, -2.0)), pk(0.92, (-7, 0, 3), (4.0, -2.0, 4.0)), pk(1.10, (-2, 0, 0), (1.0, -1.0, 1.0)), pk(1.5)],
+        left=[grip(0.0), cam("l", 0.12, (34, -20, 4), *HEAD_L, curl=0.2), tgt("l", 0.24, "head", (-3, -10, 8), *HEAD_L, curl=0.8), tgt("l", 0.52, "head", (-3, -10, 8), *HEAD_L, curl=1.0), tgt("l", 0.60, "head", (-7, -5, 14), *HAIR_L, curl=1.5),
+              tgt("l", 0.88, "head", (-8, -4, 15), *HAIR_L, curl=1.8), cam("l", 0.96, (38, -9, 13), *CARRY_L, curl=1.8), cam("l", 1.14, (36, -8, 7), *CARRY_L, curl=1.8), cam("l", 1.28, (40, -30, 2), *CARRY_L, curl=0.6), grip(1.5)],
+        right=[grip(0.0), cam("r", 0.12, (34, 20, 4), *HEAD_R, curl=0.2), tgt("r", 0.24, "head", (-3, 10, 8), *HEAD_R, curl=0.8), tgt("r", 0.52, "head", (-3, 10, 8), *HEAD_R, curl=1.0), tgt("r", 0.62, "clavicle_l", (-10, 4, 6), *PUSH_R, curl=0.6),
+               tgt("r", 0.88, "clavicle_l", (-10, 4, 6), *PUSH_R, curl=0.8), cam("r", 1.0, (34, 22, -20), *PUSH_R, curl=0.6), cam("r", 1.10, (52, 14, -20), *PUSH_R, curl=0.4), cam("r", 1.28, LOW_R, *FIST_FWD_R, curl=1.2), grip(1.5)],
+        events=[ek(0.24, "Strike", "head", 1.5, s.get("punch")), ek(0.52, "Strike", "neck_01", 0.6, s.get("crack")), ek(0.74, "Strike", "neck_01", 0.8, s.get("crack")), ek(0.90, "Grab", "head", 1.8, s.get("rip")),
+                ek(1.10, "Kill", "spine_03", 1.0, s.get("punch")), ek(1.28, "Throw")]), 2))
+    return out
+
+
 # ---------- Heavy finish (Nebil 22.12.2026) ----------
 # The moves above are keyed at their old speed; heavy() slows the end of each one down: the body resists (slow, trembling),
 # then gives way at the old speed, then the view stays on the result. Times are the old times of the move.
@@ -439,18 +536,66 @@ HEAVY = {
     "GK_Front_BothArms": dict(strain=(0.54, 0.68, 2.9), after=(0.755, 0.90, 1.8), tremble=1.0, sounds=[(0.54, "strain"), (0.735, "tear"), (1.05, "bone")]),
     "GK_Back_KneeStomp": dict(strain=(0.92, 1.05, 1.8), after=(1.135, 1.32, 2.0), tremble=0.0, sounds=[(0.26, "bone"), (1.13, "crush")]),
     "GK_Back_ArmRip": dict(strain=(0.46, 0.57, 3.2), after=(0.96, 1.10, 1.9), tremble=1.0, sounds=[(0.46, "strain"), (0.61, "tear"), (0.95, "crush")]),
+    "GK_Front_SkullCrush": dict(strain=(0.40, 0.92, 2.1), after=(0.96, 1.12, 2.2), tremble=1.0, sounds=[(0.42, "strain"), (0.80, "bone"), (0.95, "crush")]),
+    "GK_Front_Headbutt": dict(strain=(0.62, 0.86, 1.7), after=(0.95, 1.08, 2.2), tremble=0.3, sounds=[(0.48, "bone"), (0.94, "crush")]),
+    "GK_Front_Uppercut": dict(strain=(0.72, 0.91, 2.0), after=(1.00, 1.14, 2.4), tremble=0.4, sounds=[(0.67, "bone"), (0.985, "tear")]),
+    "GK_Back_Backbreaker": dict(strain=(0.50, 0.97, 2.3), after=(1.02, 1.14, 2.0), tremble=1.0, sounds=[(0.52, "strain"), (1.0, "bone")]),
+    "GK_Back_Behead": dict(strain=(0.84, 0.97, 2.4), after=(1.00, 1.14, 2.0), tremble=0.6, sounds=[(0.50, "bladerip"), (0.84, "strain"), (0.985, "tear")]),
+    "GK_Air_HeadRip": dict(strain=(0.58, 0.88, 2.4), after=(0.92, 1.08, 1.9), tremble=1.0, sounds=[(0.60, "strain"), (0.90, "tear")]),
     "GK_Air_Stomp": dict(strain=(0.62, 0.76, 1.8), after=(0.845, 1.05, 1.9), tremble=0.0, sounds=[(0.32, "bone"), (0.84, "crush")]),
 }
 TREMBLE_STEP = 0.034                 # s between two jerks
 TREMBLE_CAMERA, TREMBLE_BODY = (0.5, 0.9), (0.9, 2.6)      # (cm, degrees) at tremble 1, at the end of the strain
 
 
-def heavy_time(h, t):
+# GDD §21.6 (Karahan 23.12.2026): nothing moves faster than a heavy suit can. Average speeds between two keys (peaks are 1.5 x):
+REACH_SPEED, STRIKE_SPEED, FOOT_SPEED = 150.0, 330.0, 300.0      # cm/s: a hand that reaches / carries, a hand that hits or tears, the boot
+HAND_TURN, VIEW_TURN = 420.0, 85.0                                # degrees/s
+LONGEST = 2.8                                                     # s
+STRAIN_LONGER, MAX_SLOWER = 1.55, 2.6                             # the resistance before the tear; limit of one stretch
+# where the bones of the enemy are, seen from the eye (cm to the side, cm down from the target); only for the speeds
+BONE_AT = {"head": (0, 0), "neck_01": (0, -12), "spine_03": (0, -36), "spine_02": (0, -48), "spine_01": (0, -60), "clavicle_r": (-8, -18), "clavicle_l": (8, -18), "upperarm_r": (-19, -22), "upperarm_l": (19, -22), "pelvis": (0, -72), "calf_l": (10, -30), "foot_l": (12, -20), "calf_r": (-10, -110)}
+
+
+def _spot(m, k):
+    p = k.get_editor_property("location"); s = k.get_editor_property("space")
+    if s == unreal.AegisFPSpace.GRIP: return (28.0, 10.0, -20.0)
+    if s != unreal.AegisFPSpace.TARGET: return (p.x, p.y, p.z)
+    y, z = BONE_AT.get(str(k.get_editor_property("bone")), (0, 0)); return (m.get_editor_property("stand_off") + p.x, y + p.y, z + p.z)
+
+
+def weigh(m, h):
+    """Slowness of every stretch of the move, as [(from, to, factor)] in old times."""
+    hits = [e.get_editor_property("time") for e in m.get_editor_property("events") if e.get_editor_property("event") in (unreal.AegisFPEvent.STRIKE, unreal.AegisFPEvent.GORE, unreal.AegisFPEvent.GRAB, unreal.AegisFPEvent.KILL)
+            and e.get_editor_property("strength") > 0.75]
+    need, cuts = [], {0.0, m.get_editor_property("duration")}
+    for prop in ("right_hand", "left_hand", "foot"):
+        keys = list(m.get_editor_property(prop))
+        for a, b in zip(keys, keys[1:]):
+            ta, tb = a.get_editor_property("time"), b.get_editor_property("time")
+            if tb <= ta: continue
+            p, q = _spot(m, a), _spot(m, b); d = sum((x - y) ** 2 for x, y in zip(p, q)) ** 0.5
+            hit = any(-0.09 <= t - tb <= 0.03 or 0 <= t - ta <= 0.04 for t in hits); v = FOOT_SPEED if prop == "foot" else STRIKE_SPEED if hit else REACH_SPEED
+            grips = unreal.AegisFPSpace.GRIP in (a.get_editor_property("space"), b.get_editor_property("space"))
+            turn = 0.0 if prop == "foot" or grips else a.get_editor_property("rotation").quaternion().angular_distance(b.get_editor_property("rotation").quaternion()) * 57.3
+            need.append((ta, tb, max(d / v, turn / (HAND_TURN * (2 if hit else 1))) / (tb - ta))); cuts |= {ta, tb}
+    keys = list(m.get_editor_property("camera"))
+    for a, b in zip(keys, keys[1:]):
+        ta, tb = a.get_editor_property("time"), b.get_editor_property("time"); r, q = a.get_editor_property("rotation"), b.get_editor_property("rotation")
+        hit = any(ta - 0.01 <= t <= tb + 0.03 for t in hits)
+        if tb > ta: need.append((ta, tb, max(abs(r.pitch - q.pitch), abs(r.yaw - q.yaw), abs(r.roll - q.roll)) / (VIEW_TURN * (1.8 if hit else 1)) / (tb - ta))); cuts |= {ta, tb}
+    for a, b, k in ((h["strain"][0], h["strain"][1], h["strain"][2] * STRAIN_LONGER), h["after"]): need.append((a, b, k)); cuts |= {a, b}
+    cuts = sorted(cuts); out = []
+    for a, b in zip(cuts, cuts[1:]):
+        c = (a + b) / 2; strain = h["strain"][0] <= c <= h["strain"][1]
+        k = max([1.0] + [v if strain else min(v, MAX_SLOWER) for ta, tb, v in need if ta <= c <= tb]); out.append((a, b, k))
+    extra = sum((b - a) * (k - 1.0) for a, b, k in out); room = max(0.3, LONGEST - m.get_editor_property("duration"))      # a fight must not stand still
+    return [(a, b, 1.0 + (k - 1.0) * min(1.0, room / max(extra, 1e-6))) for a, b, k in out]
+
+
+def heavy_time(w, t):
     """Old time -> new time."""
-    out = t
-    for a, b, k in (h["strain"], h["after"]):
-        out += (min(max(t, a), b) - a) * (k - 1.0)
-    return out
+    return t + sum((min(max(t, a), b) - a) * (k - 1.0) for a, b, k in w)
 
 
 def _trembling(keys, t0, t1, amount):
@@ -485,22 +630,32 @@ def heavy(moves, s):
                 e.set_editor_property("time", h["kill"])
         ev += [ek(t, "Sound", "None", 1.0, s[key]) for t, key in h["sounds"] if s.get(key)]
         m.set_editor_property("events", ev)
+        name = str(m.get_editor_property("name")); d = 0 if "_Front_" in name else 1 if "_Back_" in name else 2
+        if "_Stock" not in name:          # GDD 21.6: room to see it (the new arms are thick, hoods and hats are wide)
+            m.set_editor_property("stand_off", max(m.get_editor_property("stand_off"), (76.0, 78.0, 72.0)[d]))
+        if d == 0:                        # the face stays up: a pull towards the player does not bow the head
+            body = [k.copy() for k in m.get_editor_property("body")]
+            for k in body:
+                r = k.get_editor_property("rotation")
+                if r.pitch > 0: k.set_editor_property("rotation", unreal.Rotator(pitch=r.pitch * -0.6, yaw=r.yaw, roll=r.roll))
+            m.set_editor_property("body", body)
+        w = weigh(m, h)
         for prop in ("weapon", "camera", "body", "right_hand", "left_hand", "events", "blade", "foot", "follow"):
             keys = [k.copy() for k in m.get_editor_property(prop)]
             for k in keys:
-                k.set_editor_property("time", heavy_time(h, k.get_editor_property("time")))
+                k.set_editor_property("time", heavy_time(w, k.get_editor_property("time")))
             if prop in ("camera", "body"):
                 cm, deg = TREMBLE_CAMERA if prop == "camera" else TREMBLE_BODY
-                a, b = heavy_time(h, h["strain"][0]), heavy_time(h, h["strain"][1])
+                a, b = heavy_time(w, h["strain"][0]), heavy_time(w, h["strain"][1])
                 keys = _trembling(keys, a, b, (cm * h["tremble"], deg * h["tremble"]))
             m.set_editor_property(prop, keys)
-        m.set_editor_property("duration", heavy_time(h, m.get_editor_property("duration")))
+        m.set_editor_property("duration", heavy_time(w, m.get_editor_property("duration")))
     return moves
 
 
 def build_all(s):
-    """The 15 glory kills as the game plays them."""
-    return heavy(build(s) + build_floor(s), s)
+    """The 21 glory kills as the game plays them."""
+    return heavy(build(s) + build_floor(s) + build_new(s), s)
 
 
 def build_takedowns(s):

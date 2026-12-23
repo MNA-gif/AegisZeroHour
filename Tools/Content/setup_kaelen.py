@@ -25,3 +25,8 @@ print("KAELEN", [str(x.material_slot_name) for x in m.materials], m.skeleton.get
 n = m.get_editor_property("nanite_settings"); n.set_editor_property("enabled", False); m.set_editor_property("nanite_settings", n)
 unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(m, 4, False, False)
 print("LODS", unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).get_lod_count(m), [unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).get_num_verts(m, i) for i in range(4)], EAL.save_loaded_asset(m, False))
+# the player's own leg for kicks and stomps (GDD 19.9), from the same model
+LEG = "/Game/Aegis/Characters/Player/Leg"; rig = unreal.load_asset("/Game/Aegis/Data/DA_FPRig")
+for f, l, n, size in (("thigh_mesh", "thigh_length", "SM_FP_Thigh", 44.55), ("shin_mesh", "shin_length", "SM_FP_Shin", 48.33)):
+    rig.set_editor_property(f, mesh(LEG, n, ROOT + "Saved/Models/Kaelen/" + n + ".fbx", MATS)); rig.set_editor_property(l, size)
+rig.set_editor_property("ankle_from_sole", unreal.Vector(-6, 0, 12.9)); print("LEG", EAL.save_loaded_asset(rig, False))

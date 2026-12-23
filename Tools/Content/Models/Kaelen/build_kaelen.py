@@ -228,7 +228,7 @@ with k.at((BL.x, BL.y, 0), (0, 0, yaw)):
 out(k, "ball_r", 2.0, both=("ball_r", "ball_r"))
 
 # ------------------------------------------------------------------------------------------------ arms: the pieces of the first-person view, laid on the bones
-with bpy.data.libraries.load(ARGS[1]) as (src, dst): dst.objects = [n for n in src.objects if n.startswith("SM_FPArm_")]
+with bpy.data.libraries.load(ARGS[1]) as (src, dst): dst.objects = [n for n in src.objects if n.startswith("SM_FPArm_") and "shoulder" not in n]
 CHILD = {"upperarm": "lowerarm", "lowerarm": "hand", "lowerarm_twist_01": "hand", "hand": "middle_01"}; LEN = {"upperarm": 26.6, "lowerarm": 24.68, "lowerarm_twist_01": 24.68, "hand": 10.5}
 FL = {"index": (4.32, 2.24, 2.15), "middle": (4.18, 2.88, 2.2), "ring": (3.66, 2.86, 2.1), "pinky": (2.58, 2.15, 1.85), "thumb": (4.25, 3.48, 2.35)}
 for o in dst.objects:
@@ -246,6 +246,19 @@ for o in dst.objects:
         if M.determinant() < 0: c.data.flip_normals()
         m = c.modifiers.new("d", "DECIMATE"); m.ratio = .42 if base in CHILD else .5; bpy.context.view_layer.objects.active = c; bpy.ops.object.modifier_apply(modifier="d")
         PARTS.append((c, b))
+
+# ------------------------------------------------------------------------------------------------ the player's own leg (GDD 19.9: kicks, stomps): two parts,
+# joint at the origin, +X along the bone, +Z to the front (UAegisFPRigComponent::UpdateLeg); python args: ... <views> <out folder>
+if len(ARGS) > 5:
+    for name, a, b, use, front in (("SM_FP_Thigh", B["thigh_r"], B["calf_r"], ("thigh_r",), Vector((1, 0, 0))), ("SM_FP_Shin", B["calf_r"], B["foot_r"], ("calf_r", "foot_r", "ball_r"), Vector((BL.x - FT.x, BL.y - FT.y, 0)).normalized())):
+        C = [o for o, w in PARTS if w in use and not o.name.startswith("holster")]; bpy.ops.object.select_all(action="DESELECT"); L = []
+        for o in C:
+            c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); c.select_set(True); L.append(c); idx = [MATS.index(c.data.materials[p.material_index].name.split(".")[0]) for p in c.data.polygons]; c.data.materials.clear()
+            for n in MATS: c.data.materials.append(material(n))
+            c.data.polygons.foreach_set("material_index", idx)
+        bpy.context.view_layer.objects.active = L[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name
+        X = (b - a).normalized(); Z = (front - X * front.dot(X)).normalized(); Y = Z.cross(X); IN = Matrix((X, Y, Z)).to_4x4() @ Matrix.Translation(-a)
+        F = Matrix.Diagonal((1, -1, 1, 1)); o.data.transform(Matrix.Scale(.01, 4) @ F @ IN @ F @ Matrix.Scale(100, 4)); print("LEG", name, "length %.2f" % (b - a).length); export(o, ARGS[5]); bpy.data.objects.remove(o)
 
 # ------------------------------------------------------------------------------------------------ skin weights, one mesh, old size (1 m tall, scaled 1.9 in the levels)
 for o in list(bpy.data.objects):

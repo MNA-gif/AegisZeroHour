@@ -10,7 +10,7 @@ Format per entry: date · name · Done / Next / Problems.
 2. [done] Shotgun recoil teleport, spawns in sight / in dead ends, pistol + sword + ammo crates removed (§21.2)
 3. [done] First-person hands: new armoured arms, new hold (§21.3)
 4. [done] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
-5. [open] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
+5. [done] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
 6. [open] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
 7. [open] Chapter 3 boss KOLOS (§21.9)
 8. [open] Signatures of Malik, Frost, the twins, Vural (§21.8)
@@ -25,6 +25,21 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (5) · Karahan · Kaelen's new armour, glory kills with weight (GDD §21.5, §21.6)
+
+**Done:**
+- **Kaelen:** the blurry AI model is replaced by real geometry built in Blender by script (`Tools/Content/Models/Kaelen`): about 200 plates over an undersuit, helmet with visor, pauldrons, knees, boots, holster. Same asset name and skeleton, so the menu, the helicopter and the Chapter 4 scenes use it at once. Arms and hands are the first-person pieces. `setup_kaelen.py` imports it, with 3 LODs.
+- **Leg** of the kicks and stomps: from the same model (was cloth trousers).
+- **Glory kills slower:** `weigh()` in `fp_glory_moves.py` measures how far each hand travels and limits its speed (reach 1.5 m/s, blow 3.3 m/s, view 85 deg/s); the strain before a tear is 1.55 x longer; at most 2.8 s. The camera stands further away, the enemy's face stays up.
+- **Six new ones** (21 in all): skull crush, headbutt, uppercut, backbreaker, behead, air head rip. The last two moves are out of the draw.
+- **Open arm end fixed:** the shoulder always points away from the view, and a shoulder piece continues the arm.
+- **Menu lights:** red and blue were swapped (`unreal.Color` is B, G, R by position); fixed.
+
+**Tested (PIE suites):** glory 143, fparms 27, takedown 10, gore 25, weapons 24; all 21 moves and Kaelen's 8 animations looked at in screenshots.
+**Not tested:** the Chapter 4 scenes and the helicopter ride with the new model in play.
+**Next:** Emre (§21.7).
+**Problems:** the menu pose is still plain (point 14).
 
 ## 23.12.2026 (4) · Karahan · New first-person arms, five new weapons, inspect moves (GDD §21.3, §21.4)
 

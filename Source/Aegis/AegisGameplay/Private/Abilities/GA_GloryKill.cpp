@@ -19,9 +19,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 
-// Testing / screenshots: always play this animation (0..8 = direction * 3 + variation), -1 = choose.
+// Testing / screenshots: always play this animation (index in DA_FPRig.GloryKills), -1 = choose.
 static TAutoConsoleVariable<int32> CVarAegisGloryForce(TEXT("aegis.GloryKill.Force"), -1,
-	TEXT("Glory kill animation to play: -1 = best for the approach, else the number in DA_FPRig.GloryKills (0..8 = direction * 3 + variation, 9.. = GDD 19.9: on the floor, limbs)."));
+	TEXT("Glory kill animation to play: -1 = best for the approach, else the number in DA_FPRig.GloryKills (0..8 = direction * 3 + variation, 9.. = GDD 19.9: on the floor, limbs; 15.. = GDD 21.6)."));
 
 UGA_GloryKill::UGA_GloryKill()
 {
@@ -153,14 +153,20 @@ void UGA_GloryKill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 			TArray<int32> Options;
 			for (int32 I = 0; I < Kills.Num(); ++I)
 			{
-				if (I != Player->GetLastExecutionVariant() && MoveDirection(Kills, I) == Dir && CanPlay(Kills[I], *Enemy, BlowDir))
-				{
-					Options.Add(I);
-				}
+				if (MoveDirection(Kills, I) == Dir && CanPlay(Kills[I], *Enemy, BlowDir)) { Options.Add(I); }
 			}
+			// GDD §21.6: the last two executions are out of the draw; the older one comes back if nothing else is possible here.
+			TArray<int32> Fresh = Options.FilterByPredicate([this](int32 I) { return !LastPlayed.Contains(I); });
+			if (Fresh.Num() == 0) { Fresh = Options.FilterByPredicate([this](int32 I) { return LastPlayed.Num() == 0 || I != LastPlayed.Last(); }); }
+			if (Fresh.Num() > 0) { Options = MoveTemp(Fresh); }
 			Index = Options.Num() > 0 ? Options[FMath::RandRange(0, Options.Num() - 1)] : INDEX_NONE;
 		}
 		Move = Kills.IsValidIndex(Index) ? &Kills[Index] : nullptr;
+		if (Move)
+		{
+			LastPlayed.Add(Index);
+			if (LastPlayed.Num() > 2) { LastPlayed.RemoveAt(0); }
+		}
 	}
 	Enemy->SetExecutionFacing(Dir == 1 ? -Away : Away);
 

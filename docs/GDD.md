@@ -1603,9 +1603,11 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, y
 
 ### 21.5 Ana karakter [ZORUNLU]
 - Kaelen'in bulanık modeli keskinleştirilir: dokular yükseltilir, zırh plakaları gerçek geometriyle yeniden yapılır, ellerin parmakları düzgün modellenir.
+- **Uygulama:** zırh Blender'da betikle yeniden modellendi (`Tools/Content/Models/Kaelen`): eski modelin ölçüleri ışınla alınır, üstüne yaklaşık 200 ayrı plaka, vizörlü kask, omuzluk, dizlik, bot ve kılıf gelir. İskelet aynıdır, bütün animasyonlar çalışır. Kollar ve eller birinci şahıstakiyle aynı parçalardır; tekme ve ezmede görünen bacak da bu modeldendir.
 
 ### 21.6 Glory Kill [ZORUNLU]
 - Hareketler yavaşlar: kol hızı insanüstü değil, ağır; kopma anından önce **direnç** görülür. Yeni infazlar eklenir ve aynı infaz **arka arkaya gelmez** (son iki infaz çekilişten çıkar).
+- **Uygulama:** hız ölçüyle sınırlıdır (uzanan el ort. 1,5 m/sn, vuran el 3,3 m/sn, bakış 85°/sn); direnç anı eskisinin 1,55 katıdır; bir infaz en çok 2,8 sn sürer. 21 infaz vardır. Yeniler: **kafatası ezme, kafa atma, aparkat** (ön), **bel kırma, bıçakla baş kesme** (arka), **düşerken kafa koparma** (hava).
 
 ### 21.7 Emre [ZORUNLU]
 - Durma, yürüme, koşma, dönme, siper, ateş, şarjör, zıplama ve yaralı kaldırma animasyonları vardır; ayakları kaymaz.

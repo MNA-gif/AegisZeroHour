@@ -48,6 +48,8 @@ private:
 	bool bInputLocked = false;
 	bool bKilled = false;
 	bool bRigBound = false;
+	/** The last two moves (index in DA_FPRig.GloryKills), newest last: they are out of the next draw (GDD 21.6). */
+	TArray<int32> LastPlayed;
 	/** Direction the blows travel (player -> enemy, flat). */
 	FVector BlowDir = FVector::ForwardVector;
 };

@@ -151,6 +151,13 @@ k.prism(rnd([(-5.8, -3.0), (-5.8, 3.0), (-8, 3.8), (-15.5, 3.4), (-17.8, 2.0), (
 k.rings([[(x, y, z) for y, z in sup(a, b, 2.6, 32, (0, -.8))] for x, a, b in ((5.5, 1.5, 1.5), (5.0, 4.6, 4.8), (2.5, 7.0, 7.4), (-2.5, 7.6, 8.0), (-6.0, 7.0, 7.4), (-6.0, 6.2, 6.6), (-1, 6.2, 6.6), (4, 3, 3))], "Shell", .10)
 PARTS.append(k.done(ao=2.5))
 
+# the way from the shoulder to the body: only seen when a hand reaches far out (glory kills); same bone as the upper arm
+k = Kit("SM_FPArm_shoulder_r", MATS, .10, 92)
+tube(k, [(3, 5.6, 5.8, 0, 0), (8, 6.6, 6.8, 0, 0), (20, 7.0, 7.2, 0, 0), (34, 7.6, 7.8, 0, 0), (56, 8.6, 8.8, 0, 0), (58, 6, 6, 0, 0)], "Rubber", 2.4, 28, bevel=0)
+for i in range(4): armour(k, [(6.4 + i * 1.5, 6.5 + i * .12, 6.7 + i * .12, 0, 0), (7.3 + i * 1.5, 6.55 + i * .12, 6.75 + i * .12, 0, 0)], .35, "Dark", bevel=.05)
+armour(k, [(13.0, 7.2, 7.4, 0, 0), (20, 7.5, 7.7, 0, 0), (28, 7.7, 7.9, 0, 0)], .7, "Shell"); armour(k, [(29.5, 7.8, 8.0, 0, 0), (54, 8.8, 9.0, 0, 0)], .6, "Shell")
+PARTS.append(k.done(ao=2.5))
+
 if ARGS[0] != "-":
     for o in PARTS: export(o, ARGS[0])
 if len(ARGS) > 1: bpy.ops.wm.save_as_mainfile(filepath=ARGS[1])
