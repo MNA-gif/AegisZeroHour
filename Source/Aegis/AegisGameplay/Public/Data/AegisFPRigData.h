@@ -25,6 +25,9 @@ enum class EAegisFPSpace : uint8
 	Camera,
 	/** At a bone of the move's target (an enemy): Location is an offset in camera axes; Rotation is camera space. */
 	Target,
+	/** On the weapon model: Bone = a hand spot of the weapon data (Bolt, Magazine ...; None = the grip). Location is an offset along the axes of
+	 *  the model (X left, Y barrel, Z up), Rotation a turn about them, so the hand works on the weapon however it is held. */
+	Weapon,
 };
 
 /** Events a move fires at its key times. */
@@ -131,6 +134,8 @@ struct FAegisFPMove
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move") TArray<FAegisFPEventKey> Events;
 	/** Not in GDD (Emrecan 22.12.2026): moving parts of the weapon. Slide: 0 = forward, 1 = pulled back. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") TArray<FAegisFPScalarKey> Slide;
+	/** Heat of the weapon in this move (0..1): opens flaps and jaws, spins rings, lights the lines. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") TArray<FAegisFPScalarKey> Heat;
 	/** The magazine falls out at X, the left hand brings a fresh one from Y, it is seated at Z (0 = it stays in). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Parts") FVector MagazineTimes = FVector::ZeroVector;
 	/** Weapon, camera and body run through their keys in one flowing curve instead of easing to a stop at each one (swings of a heavy blade). */
@@ -152,6 +157,17 @@ struct FAegisFPMove
 	/** The player's right boot, shown between the first and the last key. Location = the sole, X forward / Y right / Z up in the
 	 *  player's flat view direction: Space Target = from the bone, any other = from the player's feet. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Floor") TArray<FAegisFPHandKey> Foot;
+};
+
+/** GDD §21.3: one rigid piece of the armoured arm, modelled in the space of its bone (right side; the left arm mirrors it). */
+USTRUCT(BlueprintType)
+struct FAegisArmPart
+{
+	GENERATED_BODY()
+
+	/** Bone name without the side, e.g. index_01, hand, lowerarm_twist_01. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") FName Bone;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") TObjectPtr<class UStaticMesh> Mesh;
 };
 
 UCLASS(BlueprintType)
@@ -176,6 +192,21 @@ public:
 
 	/** Armored body whose arms are shown (head, legs and props are hidden by HiddenBones). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TObjectPtr<USkeletalMesh> ArmsMesh;
+	/** GDD §21.3: own armour pieces drawn instead of the skinned mesh (which then only gives the bones). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FAegisArmPart> ArmParts;
+	/** Free arms: the forearm always runs from the hand to this point below the screen (camera space, right / left arm), so no arm is ever
+	 *  too short, stretched or seen up to the shoulder. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") bool bFreeArms = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FVector RightArmRoot = FVector(22.f, 17.f, -46.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") FVector LeftArmRoot = FVector(45.f, -26.f, -50.f);
+	/** How far the elbow bends out of that line, and how far a wrist may bend (degrees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "0", ClampMax = "2")) float ElbowBend = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (ClampMin = "5", ClampMax = "90", Units = "deg")) float WristLimit = 58.f;
+	/** The thumb lies across the fingers when a hand closes: turn of its three bones (X, Y, Z of each bone, degrees) from finger curl 1 (grip) to 1.3. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TArray<FVector> ThumbFold;
+	/** GDD §21.4: focus blur while a weapon is looked over (distance as drawn, i.e. times the depth scale of the view model). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inspect", meta = (ClampMin = "1", Units = "cm")) float InspectFocus = 26.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inspect", meta = (ClampMin = "0.1", ClampMax = "32")) float InspectFstop = 2.0f;
 	/** Finger pose of a weapon grip (fingers are taken from it; curl 1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms") TObjectPtr<UAnimSequence> GripPoseAnim;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arms", meta = (Units = "s")) float GripPoseTime = 0.f;

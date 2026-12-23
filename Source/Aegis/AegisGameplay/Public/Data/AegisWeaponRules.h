@@ -47,6 +47,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float ViewModelAimDepthScale = 0.7f;
 
+	/** GDD §21.3: horizontal field of view the weapon and hands are drawn with (steady while the world's changes: sprint, zoom, settings).
+	 *  During a move on an enemy it eases to the world's, so the hands meet the body. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "30", ClampMax = "120", Units = "deg"))
+	float ViewModelFov = 74.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View", meta = (ClampMin = "30", ClampMax = "120", Units = "deg"))
+	float ViewModelAimFov = 60.f;
+
 	/** GDD §19.4: bullet holes per surface (DA_BulletHoles). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impacts") TObjectPtr<class UAegisBulletHoleSettings> BulletHoles;
 };

@@ -1,4 +1,4 @@
-# Run Tools/Content/setup_weapon_models.py (WEAPON_STEPS "data") after this script: it sets the hands, sights and muzzles of the own weapon models.
+# Run Tools/Content/setup_weapons.py (steps "data", "moves") after this script: it sets the hands, sights and muzzles of the own weapon models.
 import unreal, math
 # GDD §4.8 Glory Kill animations · first-person arms (Karahan 13.12.2026: the main character's arms must be visible,
 # the weapon must move, melee = stock bash). Builds /Game/Aegis/Data/DA_FPRig (UAegisFPRigData): arms, wrist blade,

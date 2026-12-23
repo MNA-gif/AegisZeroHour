@@ -54,7 +54,7 @@ def scenario(c):
     keys = dict(r.split(" = ") for r in rows)
     imc = unreal.load_asset("/Game/Aegis/Core/Input/IMC_Default").get_editor_property("default_key_mappings").get_editor_property("mappings")
     q = [m.key.export_text() for m in imc if m.action.get_name() == "IA_Chrono" and "Gamepad" not in m.key.export_text()]
-    check("The card names every action with a key", ui.is_controls_shown() and len(rows) == 12 and all(keys.values()), str(rows))
+    check("The card names every action with a key", ui.is_controls_shown() and len(rows) == 14 and all(keys.values()), str(rows))
     check("Chrono-Reflex shows the key of the mapping context", keys.get("CHRONO-REFLEX") == q[0].upper(), "%s / %s" % (keys.get("CHRONO-REFLEX"), q))
     press("R")
     yield from wait(c, 0.3)

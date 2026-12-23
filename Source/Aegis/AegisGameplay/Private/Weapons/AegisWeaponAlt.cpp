@@ -31,9 +31,31 @@ bool AAegisWeaponBase::UsesAimAlt() const
 	return Data && (Data->AltFire == EAegisAltFire::AimZoom || Data->AltFire == EAegisAltFire::AimGrenade);
 }
 
-bool AAegisWeaponBase::WouldDoubleTap() const
+bool AAegisWeaponBase::HasSpecial() const
 {
-	return Data && Data->AltFire == EAegisAltFire::AimGrenade && LocalTime - LastAltPressTime <= Data->AltDoubleTapWindow;
+	return Data && Data->AltFire != EAegisAltFire::None && Data->AltFire != EAegisAltFire::AimZoom;
+}
+
+void AAegisWeaponBase::AimPressed()
+{
+	if (Data && bEquipped) { bAiming = true; }
+}
+
+void AAegisWeaponBase::AimReleased()
+{
+	bAiming = false;
+}
+
+void AAegisWeaponBase::SpecialPressed()
+{
+	if (!HasSpecial() || !bEquipped) { return; }
+	if (Data->AltFire == EAegisAltFire::AimGrenade) { ThrowShockGrenade(); }
+	else { AltFirePressed(); }
+}
+
+void AAegisWeaponBase::SpecialReleased()
+{
+	if (HasSpecial() && !UsesAimAlt()) { AltFireReleased(); }
 }
 
 bool AAegisWeaponBase::IsAltReady() const

@@ -128,7 +128,7 @@ def scenario(c):
     d = w.get_muzzle_location() - cam.get_camera_location()
     fwd = d.dot(cam.get_actor_forward_vector())
     check("Weapon model on the camera, muzzle in front",
-          vm.static_mesh is not None and vm.static_mesh.get_name() == "SM_Wraith_View" and w.root_component.get_attach_parent().get_name() == "FirstPersonCamera"
+          vm.static_mesh is not None and vm.static_mesh.get_name() == "SM_Wraith_Body" and w.root_component.get_attach_parent().get_name() == "FirstPersonCamera"
           and 30.0 < fwd < 150.0 and vm.is_visible(),
           "mesh %s parent %s muzzle fwd %.1f cm" % (vm.static_mesh.get_name() if vm.static_mesh else None, w.root_component.get_attach_parent().get_name(), fwd))
     fx = w.get_effects_spawned()
@@ -244,7 +244,7 @@ def scenario(c):
           "%d shots, gaps %s s" % (n, ["%.3f" % g for g in gaps]))
 
     # Full auto toggle
-    yield from tap(c, "IA_AltFire")
+    yield from tap(c, "IA_Special")
     full = b.is_full_auto()
     yield from tap(c, "IA_Reload")
     while b.is_reloading():
@@ -254,9 +254,9 @@ def scenario(c):
     yield from wait(c, 0.1)
     n = len(c.shots)
     rpm = 60.0 * (n - 1) / (c.shots[-1][0] - c.shots[0][0]) if n > 1 else 0.0
-    check("Right click toggles Breacher full auto at 300 RPM", full and near(rpm, 300.0, 15.0) and n >= 5, "full=%s %d shots, %.0f RPM" % (full, n, rpm))
-    yield from tap(c, "IA_AltFire")
-    check("Right click again = semi auto", not b.is_full_auto(), "full=%s" % b.is_full_auto())
+    check("The weapon special key toggles Breacher full auto at 300 RPM", full and near(rpm, 300.0, 15.0) and n >= 5, "full=%s %d shots, %.0f RPM" % (full, n, rpm))
+    yield from tap(c, "IA_Special")
+    check("Special key again = semi auto", not b.is_full_auto(), "full=%s" % b.is_full_auto())
 
     # ---- Universal ammo 60 / 40 and pool cap ----
     k0 = c.inv.get_reserve(KIN)

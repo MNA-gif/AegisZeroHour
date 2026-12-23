@@ -20,6 +20,7 @@
 #include "Data/AegisWeaponData.h"
 #include "Loot/AegisLootSubsystem.h"
 #include "Weapons/AegisWeaponBase.h"
+#include "Weapons/AegisFPRigComponent.h"
 #include "Combat/AegisStyleSubsystem.h"
 #include "Combat/AegisSubtitleSubsystem.h"
 #include "Economy/AegisWorkbench.h"
@@ -1022,18 +1023,16 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 {
 	const float S = UIScale();
 	const FVector2D Centre(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
-	if (Weapon->GetAimAlpha() > 0.55f && !Weapon->GetWeaponData()->SightOffset.IsNearlyZero())
+	// GDD §21.4: through the sight only its own red dot is left (the cross would cover the target), and no cross while a weapon is looked at.
+	const AAegisPlayerCharacter* Holder = Cast<AAegisPlayerCharacter>(GetOwningPawn());
+	const UAegisFPRigComponent* Rig = Holder ? Holder->GetFPRig() : nullptr;
+	const float Fade = Rig && Rig->IsInspecting() ? 0.f : 1.f - FMath::SmoothStep(0.25f, 0.7f, Weapon->GetAimAlpha());
+	if (Fade <= 0.01f)
 	{
-		// GDD §19.1: through the sight only its red dot is left (the cross would cover the target).
-		const float A = FMath::Clamp((Weapon->GetAimAlpha() - 0.55f) / 0.3f, 0.f, 1.f);
 		LastCrosshairGap = HUDData->CrosshairBaseGap * S;
-		for (int32 i = 3; i >= 0; --i)
-		{
-			const float R = (1.3f + i * 1.1f) * S;
-			DrawRect(FLinearColor(1.f, 0.06f + (i == 0 ? 0.22f : 0.f), 0.04f, A * (i == 0 ? 1.f : 0.16f)), Centre.X - R, Centre.Y - R, 2.f * R, 2.f * R);
-		}
 		return;
 	}
+	const FLinearColor Color = HUDData->CrosshairColor.CopyWithNewOpacity(HUDData->CrosshairColor.A * Fade);
 	// Wider weapons (pellet cone) get a wider cross; aiming tightens it.
 	const float Spread = Weapon->GetWeaponData()->SpreadDegrees * (Weapon->IsAiming() ? HUDData->CrosshairAimSpreadScale : 1.f);
 	const float Gap = (HUDData->CrosshairBaseGap + HUDData->CrosshairGapPerDegree * Spread) * S;
@@ -1043,9 +1042,9 @@ void AAegisHUD::DrawCrosshair(const AAegisWeaponBase* Weapon)
 	const FVector2D Dirs[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
 	for (const FVector2D& D : Dirs)
 	{
-		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), HUDData->CrosshairColor, Thick);
+		DrawLine(Centre.X + D.X * Gap, Centre.Y + D.Y * Gap, Centre.X + D.X * (Gap + Len), Centre.Y + D.Y * (Gap + Len), Color, Thick);
 	}
-	DrawRect(HUDData->CrosshairColor, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
+	DrawRect(Color, Centre.X - Thick * 0.5f, Centre.Y - Thick * 0.5f, Thick, Thick);
 }
 
 void AAegisHUD::DrawSubtitles()

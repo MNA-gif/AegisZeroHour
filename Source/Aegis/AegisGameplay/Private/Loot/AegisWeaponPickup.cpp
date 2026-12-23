@@ -55,7 +55,7 @@ AAegisWeaponPickup::AAegisWeaponPickup()
 void AAegisWeaponPickup::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	if (Weapon && Weapon->ViewMesh) { Model->SetStaticMesh(Weapon->ViewMesh); }
+	if (Weapon && Weapon->GetWorldMesh()) { Model->SetStaticMesh(Weapon->GetWorldMesh()); }
 	Model->SetRelativeScale3D(FVector(1.6f));
 }
 
@@ -85,7 +85,7 @@ bool AAegisWeaponPickup::GiveTo(APawn* Pawn)
 	bTaken = true;
 	SetAvailable(false);
 	// A new weapon goes straight into the hands.
-	if (Mode != EAegisWeaponPickupMode::StartKit && !bHad) { Inv->EquipSlot(Inv->GetWeaponIds().Find(Weapon->WeaponId)); }
+	if (Mode != EAegisWeaponPickupMode::StartKit && !bHad) { W->RequestInspect(); Inv->EquipSlot(Inv->GetWeaponIds().Find(Weapon->WeaponId)); }
 	if (Mode != EAegisWeaponPickupMode::StartKit && !bHad && !Line.IsEmpty())
 	{
 		if (UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this)) { Subs->Push(LineSpeaker, Line, 4.f); }

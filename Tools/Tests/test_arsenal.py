@@ -96,20 +96,15 @@ def scenario(c):
     check("Kodiak: out of charges -> no grenade", not k.throw_shock_grenade() and k.get_alt_charges() == 0, "%d" % k.get_alt_charges())
     yield from wait(c, 2.0)
     park_all(c)
-    # double tap on IA_AltFire throws one (needs a charge back)
+    # the special key (IA_Special) throws one (needs a charge back)
     yield from wait(c, 8.5)
     n0 = k.get_alt_charges()
-    IS.inject_action(I + "IA_AltFire", 1.0)
+    IS.inject_action(I + "IA_Special", 1.0)
     yield
     yield
-    IS.inject_action(I + "IA_AltFire", 0.0)
+    IS.inject_action(I + "IA_Special", 0.0)
     yield
-    IS.inject_action(I + "IA_AltFire", 1.0)
-    yield
-    yield
-    IS.inject_action(I + "IA_AltFire", 0.0)
-    yield
-    check("Kodiak: double tap on alt fire throws the grenade", n0 >= 1 and k.get_alt_charges() < n0, "charges %d -> %d" % (n0, k.get_alt_charges()))
+    check("Kodiak: the special key throws the grenade", n0 >= 1 and k.get_alt_charges() < n0, "charges %d -> %d" % (n0, k.get_alt_charges()))
     yield from wait(c, 2.0)
     park_all(c)
 

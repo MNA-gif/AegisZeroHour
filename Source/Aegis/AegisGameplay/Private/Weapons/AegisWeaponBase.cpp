@@ -66,7 +66,24 @@ AAegisWeaponBase::AAegisWeaponBase()
 
 FVector AAegisWeaponBase::GetMuzzleLocation() const
 {
-	return ViewMesh->GetComponentTransform().TransformPosition(Data ? Data->MuzzleOffset : FVector::ZeroVector);
+	return SeenInWorld(ViewMesh->GetComponentTransform().TransformPosition(Data ? Data->MuzzleOffset : FVector::ZeroVector));
+}
+
+const UAegisWeaponRules* AAegisWeaponBase::GetRules() const
+{
+	return Inventory ? Inventory->GetRules() : nullptr;
+}
+
+FVector AAegisWeaponBase::SeenInWorld(const FVector& ModelWorld) const
+{
+	const UCameraComponent* Camera = Cast<UCameraComponent>(GetRootComponent() ? GetRootComponent()->GetAttachParent() : nullptr);
+	if (!Camera || !Camera->bEnableFirstPersonFieldOfView) { return ModelWorld; }
+	const FTransform Cam(Camera->GetComponentQuat(), Camera->GetComponentLocation());
+	FVector L = Cam.InverseTransformPosition(ModelWorld);
+	const float K = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5f)) / FMath::Max(0.05f, FMath::Tan(FMath::DegreesToRadians(Camera->FirstPersonFieldOfView * 0.5f)));
+	L.Y *= K;
+	L.Z *= K;
+	return Cam.TransformPosition(L);
 }
 
 void AAegisWeaponBase::InitView()
@@ -76,9 +93,20 @@ void AAegisWeaponBase::InitView()
 		return;
 	}
 	ViewMesh->SetStaticMesh(Data->ViewMesh);
+	ViewMesh->SetCustomPrimitiveDataFloat(1, 1.f);   // M_HardSurface: fill light in the hands
 	ViewMesh->SetRelativeTransform(FTransform(Data->ViewRotation, Data->ViewOffset, Data->ViewScale));
 	if (Data->SlideMesh && !SlidePart) { SlidePart = MakePart(Data->SlideMesh); }
 	if (Data->MagazineMesh && !MagazinePart) { MagazinePart = MakePart(Data->MagazineMesh); }
+	if (PartMeshes.Num() == 0)
+	{
+		for (const FAegisWeaponPart& Part : Data->Parts)
+		{
+			UStaticMeshComponent* C = Part.Mesh ? MakePart(Part.Mesh) : nullptr;
+			if (C) { C->SetRelativeTransform(Part.Rest); }
+			PartMeshes.Add(C);
+			PartAngles.Add(0.f);
+		}
+	}
 	MuzzleLight->SetRelativeLocation(Data->MuzzleOffset);
 	MuzzleLight->SetLightColor(Data->MuzzleLightColor);
 	MuzzleLight->SetIntensity(Data->MuzzleLightIntensity);
@@ -100,6 +128,7 @@ UStaticMeshComponent* AAegisWeaponBase::MakePart(UStaticMesh* Mesh)
 {
 	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 	Part->SetStaticMesh(Mesh);
+	Part->SetCustomPrimitiveDataFloat(1, 1.f);
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetCastShadow(false);
 	Part->SetReceivesDecals(false);
@@ -116,9 +145,17 @@ int32 AAegisWeaponBase::GetSpareAmmo() const
 	return Inventory->GetReserve(Data->AmmoPool);
 }
 
-void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld)
+void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld, float MoveHeat)
 {
 	if (!Data) { return; }
+	// An empty magazine holds the bolt back until a fresh one is in and the hand has pulled it (last key of the reload move that holds it open).
+	float Free = 0.5f;
+	for (const FAegisFPScalarKey& Key : Data->ReloadMove.Slide)
+	{
+		if (Key.Value >= 0.5f) { Free = FMath::Max(Free, Key.Time / FMath::Max(0.01f, Data->ReloadMove.Duration)); }
+	}
+	UpdateDrivenParts(DeltaSeconds, MoveSlide, AmmoInMagazine <= 0 && (!bReloading || MagazineState != 0 || GetReloadProgress() < Free), MoveHeat);
+	UpdateCasings(DeltaSeconds);
 	if (SlidePart)
 	{
 		// A shot throws it back at once, the spring brings it home; an empty magazine holds it back until a fresh one is in
@@ -134,7 +171,7 @@ void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 Ma
 	}
 	if (MagazinePart)
 	{
-		MagazinePart->SetHiddenInGame(MagazineState == 3 || ViewMesh->bHiddenInGame);
+		MagazinePart->SetHiddenInGame(MagazineState == 3 || (Data->bMagazineInHandOnly && MagazineState != 2) || ViewMesh->bHiddenInGame);
 		if (MagazineState == 2)
 		{
 			// Where the magazine sits when this hand holds it in the well, moved along with the hand.
@@ -147,6 +184,95 @@ void AAegisWeaponBase::UpdateParts(float DeltaSeconds, float MoveSlide, int32 Ma
 			MagazinePart->SetRelativeLocationAndRotation(MagazineState == 1 ? Out + Down * 490.f * FMath::Square(FMath::Max(0.f, Fall - 0.06f)) : FVector::ZeroVector,
 				MagazineState == 1 ? FRotator(0.f, 0.f, FMath::Max(0.f, Fall - 0.06f) * 160.f) : FRotator::ZeroRotator);
 		}
+	}
+}
+
+// GDD §21.4: bolts, pumps, flaps, rings, jaws.
+void AAegisWeaponBase::UpdateDrivenParts(float DeltaSeconds, float MoveSlide, bool bHeldBack, float MoveHeat)
+{
+	ShotClock += DeltaSeconds;
+	Heat = FMath::Max(0.f, Heat - DeltaSeconds / Data->HeatFadeTime);
+	HeatShown = FMath::FInterpTo(HeatShown, FMath::Max(MoveHeat, FMath::SmoothStep(0.f, 1.f, Heat)), DeltaSeconds, 9.f);
+	ShotGlow = FMath::FInterpTo(ShotGlow, 0.f, DeltaSeconds, 11.f);
+	TriggerAlpha = FMath::FInterpTo(TriggerAlpha, bTriggerHeld ? 1.f : 0.f, DeltaSeconds, 32.f);
+	HandFollow = FVector::ZeroVector;
+	const float Glow = HeatShown * Data->GlowHot + ShotGlow * Data->GlowShot;
+	ViewMesh->SetCustomPrimitiveDataFloat(0, Glow);
+	if (MagazinePart) { MagazinePart->SetCustomPrimitiveDataFloat(0, Glow); }
+	const bool bShow = ViewMesh->IsVisible() && !ViewMesh->bHiddenInGame;
+	for (int32 I = 0; I < PartMeshes.Num() && I < Data->Parts.Num(); ++I)
+	{
+		UStaticMeshComponent* C = PartMeshes[I];
+		if (!C) { continue; }
+		if (C->IsVisible() != bShow) { C->SetVisibility(bShow); }
+		const FAegisWeaponPart& P = Data->Parts[I];
+		float A = 0.f;
+		FQuat Turn = FQuat::Identity;
+		switch (P.Drive)
+		{
+		case EAegisPartDrive::Shot:
+		{
+			const float T = ShotClock - P.Delay;
+			if (T >= 0.f)
+			{
+				A = T < P.OutTime ? FMath::InterpEaseOut(0.f, 1.f, T / P.OutTime, 2.f)
+					: 1.f - FMath::SmoothStep(0.f, 1.f, FMath::Clamp((T - P.OutTime - P.HoldTime) / P.BackTime, 0.f, 1.f));
+			}
+			if (P.bHoldOnEmpty && bHeldBack) { A = FMath::Max(A, T < P.OutTime ? A : 1.f); }
+			if (P.bMoveDriven) { A = FMath::Max(A, MoveSlide); }
+			break;
+		}
+		case EAegisPartDrive::Heat: A = HeatShown; break;
+		case EAegisPartDrive::Trigger: A = TriggerAlpha; break;
+		case EAegisPartDrive::Spin:
+			PartAngles[I] = FMath::Fmod(PartAngles[I] + (P.SpinIdle + (P.SpinHot - P.SpinIdle) * HeatShown) * DeltaSeconds, 360.f);
+			Turn = FQuat(FVector::RightVector, FMath::DegreesToRadians(PartAngles[I]));
+			A = HeatShown;
+			break;
+		}
+		if (!P.Turn.IsNearlyZero()) { Turn = Turn * (P.Turn * A).Quaternion(); }
+		C->SetRelativeLocationAndRotation(P.Rest.GetLocation() + P.Travel * A, P.Rest.GetRotation() * Turn);
+		C->SetCustomPrimitiveDataFloat(0, Glow);
+		if (P.bHandFollows) { HandFollow = P.Travel * A; }
+	}
+}
+
+void AAegisWeaponBase::UpdateCasings(float DeltaSeconds)
+{
+	if (!Data->CasingMesh) { return; }
+	const FTransform View = ViewMesh->GetComponentTransform();
+	if (CasingsDue > 0 && ShotClock >= Data->CasingDelay)
+	{
+		CasingsDue = 0;
+		FCasing* Free = Casings.FindByPredicate([](const FCasing& C) { return C.Age > 0.9f; });
+		if (!Free && Casings.Num() < 10)
+		{
+			UStaticMeshComponent* C = MakePart(Data->CasingMesh);
+			C->SetUsingAbsoluteLocation(true);
+			C->SetUsingAbsoluteRotation(true);
+			C->SetUsingAbsoluteScale(true);
+			C->SetWorldScale3D(Data->CasingScale);
+			Free = &Casings.AddDefaulted_GetRef();
+			Free->Mesh = C;
+		}
+		if (Free && Free->Mesh.IsValid())
+		{
+			const APawn* Me = Cast<APawn>(GetOwner());
+			Free->Age = 0.f;
+			Free->Velocity = View.TransformVectorNoScale(Data->CasingVelocity * FMath::FRandRange(0.85f, 1.2f) + FMath::VRand() * 14.f) + (Me ? Me->GetVelocity() : FVector::ZeroVector);
+			Free->Spin = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.4f, 0.4f), FMath::FRandRange(0.6f, 1.f)).GetSafeNormal() * FMath::FRandRange(14.f, 26.f);
+			Free->Mesh->SetWorldLocationAndRotation(View.TransformPosition(Data->CasingPort), View.GetRotation());
+			Free->Mesh->SetVisibility(true);
+		}
+	}
+	for (FCasing& C : Casings)
+	{
+		if (C.Age > 0.9f || !C.Mesh.IsValid()) { continue; }
+		C.Age += DeltaSeconds;
+		C.Velocity.Z -= 980.f * DeltaSeconds;
+		const FQuat Q = FQuat(View.TransformVectorNoScale(C.Spin.GetSafeNormal()), C.Spin.Size() * DeltaSeconds) * C.Mesh->GetComponentQuat();
+		C.Mesh->SetWorldLocationAndRotation(C.Mesh->GetComponentLocation() + C.Velocity * DeltaSeconds, Q);
+		if (C.Age > 0.9f) { C.Mesh->SetVisibility(false); }
 	}
 }
 
@@ -226,6 +352,10 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	const float KickStep = 1.f + (PowerFeel ? PowerFeel->UpgradeViewKickPerLevel * Power : 0.f);
 	Kick = FMath::Min(Kick + KickStep, 2.f * KickStep);
 	SlideBack = 1.f;
+	ShotClock = 0.f;
+	Heat = FMath::Min(1.f, Heat + Data->HeatPerShot);
+	ShotGlow = 1.f;
+	++CasingsDue;
 	PlayFireSound(Power);
 	if (Data->MuzzleLightIntensity > 0.f)
 	{
@@ -237,8 +367,8 @@ void AAegisWeaponBase::PlayShotEffects(const FVector& Aim, const TArray<FHitResu
 	const FVector Muzzle = GetMuzzleLocation();
 	if (Data->MuzzleFlashFX)
 	{
-		if (UNiagaraComponent* Flash = UNiagaraFunctionLibrary::SpawnSystemAttached(Data->MuzzleFlashFX, ViewMesh, NAME_None, Data->MuzzleOffset,
-			FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ true, /*bAutoActivate*/ false))
+		if (UNiagaraComponent* Flash = UNiagaraFunctionLibrary::SpawnSystemAttached(Data->MuzzleFlashFX, GetRootComponent(), NAME_None, Muzzle,
+			ViewMesh->GetComponentRotation(), EAttachLocation::KeepWorldPosition, /*bAutoDestroy*/ true, /*bAutoActivate*/ false))
 		{
 			Flash->SetVariableVec3(TEXT("User.Direction"), Aim);
 			Flash->SetVariableBool(TEXT("User.Trigger"), true);
@@ -564,21 +694,8 @@ void AAegisWeaponBase::AltFirePressed()
 		UE_LOG(LogAegisGameplay, Log, TEXT("%s: %s"), *Data->WeaponId.ToString(), bFullAuto ? TEXT("full auto") : TEXT("semi auto"));
 		break;
 	case EAegisAltFire::AimGrenade:
-	{
-		// Hold = aim; a second tap right after the first throws the shock grenade (GDD §6.2, [ZORUNLU] double tap).
-		const bool bDoubleTap = LocalTime - LastAltPressTime <= Data->AltDoubleTapWindow;
-		bAiming = true;
-		if (bDoubleTap)
-		{
-			ThrowShockGrenade();
-			LastAltPressTime = -100.0;
-		}
-		else
-		{
-			LastAltPressTime = LocalTime;
-		}
+		bAiming = true;              // the shock grenade has its own key (GDD §21.4)
 		break;
-	}
 	case EAegisAltFire::GravityWave:
 		bAltHeld = true;
 		AltPressTime = LocalTime;
@@ -741,7 +858,7 @@ void AAegisWeaponBase::Tick(float DeltaSeconds)
 	LocalTime += DeltaSeconds;
 	if (Data)
 	{
-		const bool bSights = bAiming && !bReloading && (Data->AltFire == EAegisAltFire::AimZoom || Data->AltFire == EAegisAltFire::AimGrenade);
+		const bool bSights = bAiming && !bReloading;
 		AimAlpha = FMath::Clamp(AimAlpha + (bSights ? 1.f : -1.f) * DeltaSeconds * GetAimSpeedScale() / Data->AimRaiseTime, 0.f, 1.f);
 	}
 	UpdateRecoil(DeltaSeconds);

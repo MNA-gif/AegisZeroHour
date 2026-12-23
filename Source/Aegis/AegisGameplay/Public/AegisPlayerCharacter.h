@@ -47,7 +47,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FAegisHitConfirmSignature, const 
 
 /** GDD §19.6: what the controls card lists. */
 UENUM(BlueprintType)
-enum class EAegisControl : uint8 { Move, Jump, Slide, Dash, Fire, AltFire, Reload, Weapons, Interact, Execute, Chrono, Suppressor };
+enum class EAegisControl : uint8 { Move, Jump, Slide, Dash, Fire, AltFire, Reload, Weapons, Interact, Execute, Chrono, Suppressor, Special, Inspect };
 
 UCLASS()
 class AEGISGAMEPLAY_API AAegisPlayerCharacter : public ACharacter, public IAbilitySystemInterface, public IAegisCombatant
@@ -255,6 +255,9 @@ protected:
 	void Input_FireReleased();
 	void Input_AltFirePressed();
 	void Input_AltFireReleased();
+	void Input_SpecialPressed();
+	void Input_SpecialReleased();
+	void Input_Inspect();
 	void Input_Reload();
 	void Input_WeaponSlot(const FInputActionValue& Value);
 	void Input_ToggleSuppressor();
@@ -347,6 +350,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
 	TObjectPtr<UInputAction> AltFireAction;
+
+	/** GDD §21.4: the second function of the weapon (C / middle mouse), and looking the weapon over (T). */
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> SpecialAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
+	TObjectPtr<UInputAction> InspectAction;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Aegis|Input")
 	TObjectPtr<UInputAction> ReloadAction;

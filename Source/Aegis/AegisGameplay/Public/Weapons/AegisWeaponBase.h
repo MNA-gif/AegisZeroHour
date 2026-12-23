@@ -10,6 +10,7 @@
 #include "AegisWeaponBase.generated.h"
 
 class UAegisWeaponData;
+class UAegisWeaponRules;
 class UAegisWeaponInventoryComponent;
 struct FAegisModStats;
 class AAegisAltProjectile;
@@ -60,8 +61,25 @@ public:
 	void ApplyViewTransform();
 	/** Moving parts, driven by the rig after the hands are placed: slide 0..1 pulled back by a move; magazine 0 = in the weapon,
 	 *  1 = falling (Fall seconds), 2 = in the left hand (HandWorld), 3 = gone. */
-	void UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld);
+	void UpdateParts(float DeltaSeconds, float MoveSlide, int32 MagazineState, float Fall, const FTransform& HandWorld, float MoveHeat = 0.f);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetSlideBack() const { return SlideBack; }
+	/** GDD §21.4: 0 cold .. 1 hot, and how far the part in the left hand (pump) has moved (model space). */
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetHeat() const { return Heat; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") FVector GetHandFollow() const { return HandFollow; }
+	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") TArray<UStaticMeshComponent*> GetPartMeshes() const { return ObjectPtrDecay(PartMeshes); }
+	/** Where a point of the first-person model is seen in the world (the model is drawn with its own field of view). */
+	FVector SeenInWorld(const FVector& ModelWorld) const;
+	const UAegisWeaponRules* GetRules() const;
+	/** GDD §21.4: right mouse button = sights on every weapon. */
+	void AimPressed();
+	void AimReleased();
+	/** The second function (own key): shock grenade, full auto, gravity wave / grab, singularity. */
+	void SpecialPressed();
+	void SpecialReleased();
+	bool HasSpecial() const;
+	/** A new weapon: the rig plays its inspect move the first time it comes into the hands. */
+	void RequestInspect() { bInspectWanted = true; }
+	bool TakeInspectRequest() { const bool b = bInspectWanted; bInspectWanted = false; return b; }
 	/** 0..1 progress of the running reload (0 when not reloading). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") float GetReloadProgress() const;
 	/** Effects spawned so far (muzzle flash, tracer, impacts): for tests. */
@@ -100,8 +118,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsAltReady() const;
 	/** The alt fire is an aim (zoom / zoom + grenade): the toggle-aim option applies. */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool UsesAimAlt() const;
-	/** A press now would be the second tap of the shock grenade. */
-	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool WouldDoubleTap() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") bool IsHolding() const { return bHolding; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapon") AActor* GetHeldActor() const;
 	/** Under-barrel shock grenade (Kodiak). Used by the double tap; also for tests. */
@@ -145,6 +161,19 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> MagazinePart;
 	UStaticMeshComponent* MakePart(UStaticMesh* Mesh);
 	float SlideBack = 0.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PartMeshes;
+	TArray<float> PartAngles;
+	float ShotClock = 100.f;        // seconds since the last shot
+	float Heat = 0.f;
+	float HeatShown = 0.f;          // eased, moves the parts
+	float ShotGlow = 0.f;
+	float TriggerAlpha = 0.f;
+	FVector HandFollow = FVector::ZeroVector;
+	void UpdateDrivenParts(float DeltaSeconds, float MoveSlide, bool bHeldBack, float MoveHeat);
+	struct FCasing { TWeakObjectPtr<UStaticMeshComponent> Mesh; FVector Velocity; FVector Spin; float Age = 1000.f; };
+	TArray<FCasing> Casings;
+	int32 CasingsDue = 0;
+	void UpdateCasings(float DeltaSeconds);
 	float Kick = 0.f;
 	// Not in GDD (Karahan 21.12.2026): recoil / bloom / sights state.
 	FRotator KickRot = FRotator::ZeroRotator;       // random model roll / yaw of the last shot
@@ -178,7 +207,6 @@ protected:
 	// Alt fire state
 	float AltChargeCount = 0.f;
 	double AltReadyTime = 0.0;
-	double LastAltPressTime = -100.0;
 	double AltPressTime = 0.0;
 	bool bAltHeld = false;
 	bool bHolding = false;
@@ -208,4 +236,5 @@ protected:
 	bool bReloading = false;
 	bool bFullAuto = false;
 	bool bAiming = false;
+	bool bInspectWanted = false;
 };

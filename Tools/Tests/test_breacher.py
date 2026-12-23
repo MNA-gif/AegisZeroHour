@@ -160,7 +160,7 @@ def scenario(c):
           "cm %s, deg %s, %d samples" % (["%.2f" % x for x in s[:3]], ["%.2f" % x for x in s[3:]], len(rows)))
 
     # ---- Aiming: eye behind the sight, sight on the eye line ----
-    for name in ("Wraith", "Kodiak"):
+    for name in ("Wraith", "Breacher", "Kodiak", "Vektor", "ARC9"):
         c.equip(name)
         yield from wait(c, 1.0)
         w = c.inv.get_current_weapon()
@@ -171,9 +171,13 @@ def scenario(c):
         p = w.get_sight_in_camera()
         d = w.get_weapon_data()
         off = math.hypot(p.y, p.z)
-        # The eye (model space) must be behind the model or well above it, never inside the receiver.
-        so, box = d.get_editor_property("sight_offset"), d.get_editor_property("view_mesh").get_bounding_box()
-        clear = so.y - d.get_editor_property("aim_eye_distance") < box.min.y - 2.0 or so.z > box.max.z + 1.0
+        # The eye (model space) must be behind the model or at least 2 cm above what lies under it (the stock), never inside the receiver.
+        so, m = d.get_editor_property("sight_offset"), d.get_editor_property("view_mesh")
+        eye, top = so.y - d.get_editor_property("aim_eye_distance"), -99.0
+        for s in range(m.get_num_sections(0)):
+            for v in unreal.ProceduralMeshLibrary.get_section_from_static_mesh(m, 0, s)[0]:
+                if abs(v.y - eye) < 4.0 and abs(v.x) < 6.0: top = max(top, v.z)
+        clear = so.z > top + 2.0
         check("%s: aiming puts the sight on the eye line, %.0f cm in front" % (name, d.get_editor_property("aim_eye_distance")),
               w.get_aim_alpha() > 0.98 and off < 0.6 and p.x > 20.0 and clear, "aim %.2f, sight %.1f cm ahead, %.2f cm off, eye clear of the model %s" % (w.get_aim_alpha(), p.x, off, clear))
         IS.inject_action(I + "IA_AltFire", 0.0)

@@ -45,6 +45,10 @@ public:
 	void Reload();
 	void AltFirePressed();
 	void AltFireReleased();
+	void AimPressed();
+	void AimReleased();
+	void SpecialPressed();
+	void SpecialReleased();
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") AAegisWeaponBase* GetCurrentWeapon() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Weapons") int32 GetCurrentSlot() const { return CurrentIndex; }

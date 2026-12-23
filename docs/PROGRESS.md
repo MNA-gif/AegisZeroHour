@@ -8,8 +8,8 @@ Format per entry: date · name · Done / Next / Problems.
 
 1. [done] Checkpoint brings the chapter back to that moment, death stops the world (§21.1)
 2. [done] Shotgun recoil teleport, spawns in sight / in dead ends, pistol + sword + ammo crates removed (§21.2)
-3. [open] First-person hands: new armoured arms, new hold (§21.3)
-4. [open] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
+3. [done] First-person hands: new armoured arms, new hold (§21.3)
+4. [done] Five new weapon models with moving parts, red dots, right click aims everywhere, inspect moves (§21.4)
 5. [open] Kaelen's model sharpened (§21.5), glory kills slower + new ones + no repeats (§21.6)
 6. [open] Emre: locomotion animations, EMP rescue with the hand, enemy marker (§21.7)
 7. [open] Chapter 3 boss KOLOS (§21.9)
@@ -25,6 +25,21 @@ Format per entry: date · name · Done / Next / Problems.
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (4) · Karahan · New first-person arms, five new weapons, inspect moves (GDD §21.3, §21.4)
+
+**Done:**
+- **Arms:** modelled from zero in Blender by script (`Tools/Content/Models/Arms/build_fp_arms.py`): thick plated gloves, wrist seal, forearm and elbow armour. The pieces sit rigidly on the bones, so they do not stretch in glory kills. The weapon is held close, bottom right; hands and half a forearm are seen.
+- **Weapons:** Breacher, Wraith, Kodiak, Vektor and ARC-9 modelled from zero (`Tools/Content/Models/Weapons/build_*.py`), the AI-generated ones are gone. Moving parts (`FAegisWeaponPart`): bolts, pump, coil rings, vents, jaws, claws, triggers; they are driven by shots, heat, spin or the trigger. Casings fly out. Own hard-surface material (`M_HardSurface`) with wear on the edges.
+- **Sights:** no scope any more, every weapon has a red dot or holo sight; the dot is part of the glass and stays on the target. Right click aims on every weapon, the cross fades out.
+- **Special key** (C / middle mouse / D-pad up) for what right click did before; **inspect key** (T / D-pad left).
+- **Reload and inspect moves:** ten new ones, one of its own per weapon (`Tools/Content/fp_weapon_moves.py`). The inspect move plays when a weapon is picked up for the first time, with the background out of focus; fire, aim, dash or damage cut it.
+- Weapon stands in the four chapters show the new models.
+
+**Tested (PIE suites):** inspect 31 (new), weapons 24, breacher 41, arsenal 17, controls 9, fparms 27, recoil 8, access 10, mods 24, hud 20, takedown 10, loot 22, glory 106, chrono 19, gore 25, feel 11; all moves looked at in screenshots.
+**Not tested:** the stands in the chapters by eye, a gamepad, a packaged build.
+**Next:** Kaelen's model and the glory kills (§21.5, §21.6). In two glory kills (arm rip, neck tear) the open end of the upper arm comes into view.
+**Problems:** none open.
 
 ## 23.12.2026 (3) · Karahan · Checkpoints, death, shotgun recoil, spawns, sidearms removed (GDD §21.1, §21.2)
 

@@ -211,7 +211,9 @@ Tüm girdiler `IMC_Default` (yürüyüş/savaş), `IMC_Cinematic` (yalnızca atl
 | Kay / Çömel / Havadayken Hidrolik Çakılma | Ctrl | B / Daire | `IA_Slide` |
 | Dash | Shift | LB / L1 | `IA_Dash` |
 | Birincil ateş | Sol tık | RT / R2 | `IA_Fire` |
-| İkincil ateş / Nişan | Sağ tık | LT / L2 | `IA_AltFire` |
+| Nişan (her silahta, §21.4) | Sağ tık | LT / L2 | `IA_AltFire` |
+| Silahın özel gücü (§21.4) | C / orta tık | D-pad yukarı | `IA_Special` |
+| Silahı incele (§21.4) | T | D-pad sol | `IA_Inspect` |
 | Şarjör değiştir | R | X / Kare | `IA_Reload` |
 | İnfaz / Gizli öldürme / Etkileşim | F | Sağ çubuk tıklama | `IA_Execute` |
 | Etkileşim (basılı tut) | E | Y / Üçgen | `IA_Interact` |
@@ -1596,7 +1598,7 @@ Bu bölüm önceki bölümlerle çelişirse **bu bölüm geçerlidir**. Sıra, y
 | Vektor | Yerçekimi silahı | Dönen halka, açılan çeneler | Holo çerçeve |
 | ARC-9 | Ark tüfeği (artık kendi modeli var) | Kondansatör halkaları, elektrotlar | Kırmızı nokta |
 - Beşi de Blender'da sıfırdan, sert yüzey olarak yapılır; yapay zekâ üretimi modeller kaldırılır.
-- **Sağ tık her silahta nişandır.** Eskiden sağ tıkta olan ikincil ateş ayrı tuşa taşınır.
+- **Sağ tık her silahta nişandır.** Eskiden sağ tıkta olan ikincil ateş ayrı tuşa taşındı (C / orta tık): Breacher tam otomatik, Kodiak şok bombası, Vektor dalga, ARC-9 küre. Kodiak'ın çift dokunuşu kalktı; hızlı nişan alırken yanlışlıkla bomba atıyordu.
 - **İnceleme:** her yeni silah ilk alındığında o silaha özel bir hareket oynar (silah çevrilir, mekanizması çalıştırılır), arka plan **odak dışı** kalır. Aynı hareket bir tuşla istenince de oynar; ateş, nişan ya da hasar hareketi keser.
 
 ### 21.5 Ana karakter [ZORUNLU]

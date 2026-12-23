@@ -92,7 +92,7 @@ void AAegisBossDeath::SetHold(bool bHold)
 	if (bHold)
 	{
 		P->GetCharacterMovement()->StopMovementImmediately();
-		if (UAegisWeaponInventoryComponent* Inv = P->GetWeaponInventory()) { Inv->StopFire(); Inv->AltFireReleased(); }
+		if (UAegisWeaponInventoryComponent* Inv = P->GetWeaponInventory()) { Inv->StopFire(); Inv->AltFireReleased(); Inv->AimReleased(); }
 	}
 	if (UAegisPlayerAssistComponent* A = P->GetAssist())
 	{

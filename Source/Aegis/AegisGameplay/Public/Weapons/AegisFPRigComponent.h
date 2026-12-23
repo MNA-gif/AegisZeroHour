@@ -68,6 +68,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetBladeOut() const { return BladeOut; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") float GetBobWeight() const { return BobWeight; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsRigReady() const { return bReady; }
+	/** GDD §21.4: looks the weapon in the hands over, everything behind it out of focus. Shooting, aiming, a hit, a dash cut it short. */
+	UFUNCTION(BlueprintCallable, Category = "Aegis|FP") bool PlayInspect();
+	UFUNCTION(BlueprintPure, Category = "Aegis|FP") bool IsInspecting() const { return bInspect && EquipClock >= 0.f; }
+	void CutInspect() { bInspectCut = true; }
 	/** 0..1 weapon lowered out of view by the owner (downed, Emre's supply throw; GDD §18.1). */
 	void SetExternalHide(float Alpha) { ExternalHide = FMath::Clamp(Alpha, 0.f, 1.f); }
 	/** Arms + weapon view model off (downed: the low, tilted camera would sit inside them). */
@@ -80,6 +84,7 @@ protected:
 private:
 	struct FFinger
 	{
+		int32 Thumb = -1;   // 0..2: bone of the thumb
 		int32 Bone = INDEX_NONE;
 		FQuat Ref = FQuat::Identity;
 		FVector Axis = FVector::UpVector;
@@ -159,6 +164,13 @@ private:
 	TArray<int32> CollapseBones;
 	TArray<int32> KeepBones;
 	FArm Right, Left;
+	/** GDD §21.3: own armour pieces, one component a bone and side. */
+	struct FArmPiece { TWeakObjectPtr<UStaticMeshComponent> Mesh; int32 Bone = INDEX_NONE; bool bLeft = false; };
+	TArray<FArmPiece> Pieces;
+	void MakeArmPieces();
+	void SolveFreeArm(const FArm& Arm, const FTransform& HandCam, const FTransform& MeshToCam, float Side, TArray<FTransform>& Local, TArray<FTransform>& Actual) const;
+	void UpdateViewFov(float DeltaTime);
+	float FovBlend = 1.f;           // 1 = the weapon's own field of view, 0 = the world's (hands on an enemy)
 
 	// motion state
 	FRotator LastControl = FRotator::ZeroRotator;
@@ -181,6 +193,10 @@ private:
 	float SwitchAlpha = 0.f;        // 0..1 the old weapon goes down
 	// Weapon with an own draw move (pistol: racks the slide, knife: a spin).
 	float EquipClock = -1.f;
+	bool bInspect = false;          // the draw clock runs the inspect move instead
+	bool bInspectCut = false;
+	float FocusAlpha = 0.f;
+	void UpdateFocus(float DeltaTime);
 	float EquipWeight = 1.f;
 	int32 EquipShots = 0;
 	int32 NextEquipEvent = 0;
@@ -219,5 +235,10 @@ private:
 	FTransform HandCamR, HandCamL;
 	float CurlR = 1.f, CurlL = 1.f;
 	bool bHandFromMoveR = false, bHandFromMoveL = false;
+	/** Where the hands of the running move are, read after the weapon has its place of this frame. */
+	const FAegisFPMove* HandMove = nullptr;
+	float HandTime = 0.f, HandWeight = 1.f, HandPush = 0.f;
+	float PartHeat = 0.f;
+	void EvalHands();
 	float HandErrorR = 0.f, HandErrorL = 0.f;
 };

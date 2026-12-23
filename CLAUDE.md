@@ -782,3 +782,8 @@ crash handler — MCP will hang; relaunch); fresh and small → the editor is fi
 - Do not close the editor window while a test suite runs: the log just ends in the middle, with no crash and no "ALL DONE".
 - Long test runs: start the editor with `-RenderOffScreen` (no window). Nobody can close or minimize it by accident, and suites, bots and MCP work the same.
 - `AI->MoveToLocation` ends up to acceptance radius + capsule radius before its goal: a "close enough" check must be wider than that, or the pawn waits for ever.
+- **`save_loaded_asset(asset)` skips assets that are not marked dirty.** `InputMappingContext.map_key` does not mark them: pass `False` as the second argument, then read the file back. PIE tests inject actions and do not notice a missing key (23.12.2026).
+- **Two editors on this project lock each other's files:** saves fail with "Failed to move ... to temp directory" in the log and return False. Check `tasklist` before starting one.
+- **The project has almost no ambient light:** shaded sides are near black. `M_HardSurface` has its own fill light (`Fill`, `HeldFill` = custom primitive data 1), written as emissive divided by `View.OneOverPreExposure`. Set custom primitive data with `SetCustomPrimitiveDataFloat` at runtime; the default version before registration had no effect.
+- **VibeUE stops Python after 30 s:** import meshes two weapons at a time (`setup_weapons.py`, `ONLY`).
+- **Weapon moves** (`fp_weapon_moves.py`) run after `setup_weapons.py` "data"; the glory kill moves run on the player's own clock while the world is slow: pause the game for screenshots, read `rig.get_move_time()`.

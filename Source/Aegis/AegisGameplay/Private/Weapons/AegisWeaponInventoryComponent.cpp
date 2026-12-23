@@ -244,6 +244,26 @@ void UAegisWeaponInventoryComponent::AltFireReleased()
 	}
 }
 
+void UAegisWeaponInventoryComponent::AimPressed()
+{
+	if (AAegisWeaponBase* Weapon = GetCurrentWeapon(); Weapon && !bSwitching) { Weapon->AimPressed(); }
+}
+
+void UAegisWeaponInventoryComponent::AimReleased()
+{
+	if (AAegisWeaponBase* Weapon = GetCurrentWeapon()) { Weapon->AimReleased(); }
+}
+
+void UAegisWeaponInventoryComponent::SpecialPressed()
+{
+	if (AAegisWeaponBase* Weapon = GetCurrentWeapon(); Weapon && !bSwitching) { Weapon->SpecialPressed(); }
+}
+
+void UAegisWeaponInventoryComponent::SpecialReleased()
+{
+	if (AAegisWeaponBase* Weapon = GetCurrentWeapon()) { Weapon->SpecialReleased(); }
+}
+
 int32 UAegisWeaponInventoryComponent::GetReserve(EAegisAmmoPool Pool) const
 {
 	const int32* Found = Reserve.Find(Pool);

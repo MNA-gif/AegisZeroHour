@@ -50,10 +50,20 @@ def scenario(c):
         inv.equip_slot(i)
         yield from wait(c, 0.6)
         w = inv.get_current_weapon()
-        if w: ids[w.get_weapon_data().get_editor_property("weapon_id")] = (w.uses_aim_alt(), w.would_double_tap())
-    flags = [v[0] for v in ids.values()]
-    check("Toggle-aim applies to the zoom weapons only", any(flags) and not all(flags) or len(ids) < 2, str(ids))
-    check("No weapon claims a double tap before it is pressed", not any(v[1] for v in ids.values()), str(ids))
+        if w: ids[w.get_weapon_data().get_editor_property("weapon_id")] = w.get_weapon_data().get_editor_property("alt_fire")
+    inv.equip_slot(0)
+    yield from wait(c, 0.8)
+    # GDD section 21.4: right click aims on every weapon; with the option on, the second press leaves the aim.
+    toggle = S.get_editor_property("toggle_aim")
+    S.set_editor_property("toggle_aim", True)
+    w, seen = inv.get_current_weapon(), []
+    for _ in range(2):
+        unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_AltFire", 1.0); yield; yield
+        unreal.InputService.inject_action("/Game/Aegis/Core/Input/IA_AltFire", 0.0)
+        yield from wait(c, 0.3)
+        seen.append(w.is_aiming())
+    S.set_editor_property("toggle_aim", toggle)
+    check("Toggle-aim: one press aims, the next one leaves", seen == [True, False], str(seen))
     save = unreal.AegisSaveSubsystem.get(c.world)
     S.set_editor_property("boss_phase_checkpoints", False)
     off = save.activate_boss_phase_checkpoint("TestBoss", 1, c.pawn)

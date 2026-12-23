@@ -52,6 +52,47 @@ enum class EAegisWeaponKind : uint8
 	Arc
 };
 
+/** GDD §21.4: what moves a part of the first-person weapon. */
+UENUM(BlueprintType)
+enum class EAegisPartDrive : uint8
+{
+	/** Out and back once per shot (bolt, pump, recoiling muzzle). */
+	Shot,
+	/** Follows the heat of the weapon: rises with every shot, sinks in the pauses (vent flaps, jaws, claws). */
+	Heat,
+	/** Turns about its own Y axis, faster with heat (coil rings). */
+	Spin,
+	/** The trigger. */
+	Trigger
+};
+
+USTRUCT(BlueprintType)
+struct FAegisWeaponPart
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") TObjectPtr<class UStaticMesh> Mesh;
+	/** Pivot and rest rotation in the space of the weapon model. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") FTransform Rest;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") EAegisPartDrive Drive = EAegisPartDrive::Shot;
+	/** Full way out: shift in model space (cm) and turn about the pivot (degrees, own axes). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") FVector Travel = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") FRotator Turn = FRotator::ZeroRotator;
+	/** Shot: wait, way out, hold, way back (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part", meta = (ClampMin = "0", Units = "s")) float Delay = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part", meta = (ClampMin = "0.001", Units = "s")) float OutTime = 0.02f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part", meta = (ClampMin = "0", Units = "s")) float HoldTime = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part", meta = (ClampMin = "0.001", Units = "s")) float BackTime = 0.07f;
+	/** Shot: stays back on an empty magazine; follows the Slide keys of a move (racking, inspecting). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") bool bHoldOnEmpty = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") bool bMoveDriven = false;
+	/** The left hand holds it and goes along (pump). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") bool bHandFollows = false;
+	/** Spin: degrees per second when cold / hot. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") float SpinIdle = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Part") float SpinHot = 0.f;
+};
+
 /** One blow in front of the player: the stock bash (from DA_CombatTuning). */
 USTRUCT(BlueprintType)
 struct FAegisMeleeStrike
@@ -142,9 +183,6 @@ public:
 
 	// ---------- Alt fire: Kodiak shock grenade / Vektor wave / ARC-9 sphere (GDD §6.2; values from the GDD) ----------
 
-	/** Second tap within this time (while aiming) throws the grenade. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0", Units = "s"))
-	float AltDoubleTapWindow = 0.3f;
 	/** Charges (Kodiak 3) and the time one charge takes to come back (8 s). 0 charges = cooldown based alt fire. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AltFire", meta = (ClampMin = "0"))
 	int32 AltCharges = 0;
@@ -376,11 +414,33 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0.01", Units = "s")) float SlideReturnTime = 0.07f;
 	/** Magazine (same origin): falls out and comes back in the left hand during the reload move. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") TObjectPtr<class UStaticMesh> MagazineMesh;
+	/** It is only seen in the hand that loads it (shotgun shell). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") bool bMagazineInHandOnly = false;
+	/** GDD §21.4: all other moving parts, and how the weapon heats up (0..1 per shot, seconds from hot to cold). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") TArray<FAegisWeaponPart> Parts;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0", ClampMax = "1")) float HeatPerShot = 0.08f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0.05", Units = "s")) float HeatFadeTime = 1.6f;
+	/** Glowing lines (material M_HardSurface): brighter by this much when hot / for a moment after a shot. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0")) float GlowHot = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0")) float GlowShot = 3.f;
+	/** Empty case thrown out of the port (model space) this long after the shot. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") TObjectPtr<class UStaticMesh> CasingMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") FVector CasingPort = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") FVector CasingVelocity = FVector(-170.f, -40.f, 120.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts") FVector CasingScale = FVector(1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Parts", meta = (ClampMin = "0", Units = "s")) float CasingDelay = 0.f;
+	/** The whole weapon in one piece, for the world (pickups, menus). Empty = ViewMesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View") TObjectPtr<class UStaticMesh> WorldMesh;
+	class UStaticMesh* GetWorldMesh() const { return WorldMesh ? WorldMesh.Get() : ViewMesh.Get(); }
+	/** Places on the model the left hand goes to in moves (hand bone, model space): Bolt, Port, Top ... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") TMap<FName, FTransform> HandSpots;
 
 	/** Played when the weapon comes into the hands (only its Sound events fire). No keys = the plain raise. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") FAegisFPMove EquipMove;
 	/** Own reload move instead of the rig's (normalised 0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") FAegisFPMove ReloadMove;
+	/** GDD §21.4: the player looks the weapon over (first pickup, inspect key). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Moves") FAegisFPMove InspectMove;
 
 	/** One-handed weapon: the left hand does not hold it but stays here (camera space, cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View|Hands") bool bOneHanded = false;

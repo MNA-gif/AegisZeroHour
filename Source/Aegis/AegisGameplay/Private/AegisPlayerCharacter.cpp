@@ -482,6 +482,8 @@ TArray<FKey> AAegisPlayerCharacter::GetControlKeys(EAegisControl Control, bool b
 	case EAegisControl::Execute:    Action = ExecuteAction; break;
 	case EAegisControl::Chrono:     Action = ChronoAction; break;
 	case EAegisControl::Suppressor: Action = ToggleSuppressorAction; break;
+	case EAegisControl::Special:    Action = SpecialAction; break;
+	case EAegisControl::Inspect:    Action = InspectAction; break;
 	}
 	TArray<FKey> Out;
 	const APlayerController* PC = Cast<APlayerController>(GetController());
@@ -1013,6 +1015,7 @@ void AAegisPlayerCharacter::HandleDamageResult(const FAegisDamageResult& Result)
 
 	if (Result.bBlocked && Assist && Assist->IsAssistInvulnerable()) { Assist->NoteBlockedHit(); }
 	OnDamaged.Broadcast(Result);
+	if (FPRig) { FPRig->CutInspect(); }
 	AddCameraShake(FMath::Min(Result.IncomingDamage * GetFeelTuning()->DamageShakePerPoint, GetFeelTuning()->MaxShake));
 	PlayHurtFeedback(Result);
 
@@ -1046,9 +1049,9 @@ void AAegisPlayerCharacter::ReleaseEverything()
 	{
 		WeaponInventory->StopFire();
 		WeaponInventory->AltFireReleased();
+		WeaponInventory->AimReleased();
 		if (AAegisWeaponBase* Weapon = WeaponInventory->GetCurrentWeapon())
 		{
-			if (Weapon->IsAiming()) { WeaponInventory->AltFireReleased(); }
 			Weapon->CancelReload();
 		}
 	}
@@ -1199,6 +1202,12 @@ void AAegisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 		Input->BindAction(AltFireAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_AltFirePressed);
 		Input->BindAction(AltFireAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_AltFireReleased);
 	}
+	if (SpecialAction)
+	{
+		Input->BindAction(SpecialAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_SpecialPressed);
+		Input->BindAction(SpecialAction, ETriggerEvent::Completed, this, &AAegisPlayerCharacter::Input_SpecialReleased);
+	}
+	if (InspectAction) { Input->BindAction(InspectAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_Inspect); }
 	if (ReloadAction) { Input->BindAction(ReloadAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_Reload); }
 	if (WeaponSlotAction) { Input->BindAction(WeaponSlotAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_WeaponSlot); }
 	if (ExecuteAction) { Input->BindAction(ExecuteAction, ETriggerEvent::Started, this, &AAegisPlayerCharacter::Input_Execute); }
@@ -1300,26 +1309,40 @@ void AAegisPlayerCharacter::Input_FireHeld()
 		WeaponInventory->StartFire();
 	}
 }
+// GDD §21.4: the right mouse button looks through the sights of every weapon.
 void AAegisPlayerCharacter::Input_AltFirePressed()
 {
 	if (!WeaponInventory || IsActionLocked()) { return; }
 	const AAegisWeaponBase* W = WeaponInventory->GetCurrentWeapon();
-	// GDD §13 toggle option for aiming: the second press leaves the aim (unless it is the shock grenade's double tap).
-	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt() && W->IsAiming() && !W->WouldDoubleTap())
+	// GDD §13 toggle option for aiming: the second press leaves the aim.
+	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->IsAiming())
 	{
-		WeaponInventory->AltFireReleased();
+		WeaponInventory->AimReleased();
 		return;
 	}
-	WeaponInventory->AltFirePressed();
+	WeaponInventory->AimPressed();
 }
 
 void AAegisPlayerCharacter::Input_AltFireReleased()
 {
-	if (!WeaponInventory) { return; }
-	const AAegisWeaponBase* W = WeaponInventory->GetCurrentWeapon();
-	if (UAegisAccessibilityLibrary::Get()->bToggleAim && W && W->UsesAimAlt()) { return; }
-	WeaponInventory->AltFireReleased();
+	if (WeaponInventory && !UAegisAccessibilityLibrary::Get()->bToggleAim) { WeaponInventory->AimReleased(); }
 }
+
+void AAegisPlayerCharacter::Input_SpecialPressed()
+{
+	if (WeaponInventory && !IsActionLocked()) { WeaponInventory->SpecialPressed(); }
+}
+
+void AAegisPlayerCharacter::Input_SpecialReleased()
+{
+	if (WeaponInventory) { WeaponInventory->SpecialReleased(); }
+}
+
+void AAegisPlayerCharacter::Input_Inspect()
+{
+	if (FPRig && !IsActionLocked()) { FPRig->PlayInspect(); }
+}
+
 void AAegisPlayerCharacter::Input_Reload()           { if (WeaponInventory && !IsActionLocked()) { WeaponInventory->Reload(); } }
 
 void AAegisPlayerCharacter::Input_WeaponSlot(const FInputActionValue& Value)

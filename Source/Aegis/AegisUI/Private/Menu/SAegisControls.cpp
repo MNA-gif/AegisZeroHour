@@ -42,12 +42,14 @@ namespace
 			{ EAegisControl::Dash, LOCTEXT("Dash", "DASH"), 1, false },
 			{ EAegisControl::Slide, LOCTEXT("Slide", "SLIDE  (IN THE AIR: SLAM)"), 1, false },
 			{ EAegisControl::Fire, LOCTEXT("Fire", "FIRE"), 1, false },
-			{ EAegisControl::AltFire, LOCTEXT("Alt", "AIM / ALT FIRE"), 1, false },
+			{ EAegisControl::AltFire, LOCTEXT("Alt", "AIM"), 1, false },
+			{ EAegisControl::Special, LOCTEXT("Special", "WEAPON SPECIAL"), 1, false },
 			{ EAegisControl::Reload, LOCTEXT("Reload", "RELOAD"), 1, false },
 			{ EAegisControl::Weapons, LOCTEXT("Weapons", "WEAPONS"), 1, false },
 			{ EAegisControl::Execute, LOCTEXT("Execute", "MELEE / GLORY KILL / SILENT KILL"), 1, false },
 			{ EAegisControl::Interact, LOCTEXT("Interact", "USE  (HOLD)"), 1, false },
 			{ EAegisControl::Suppressor, LOCTEXT("Sup", "SUPPRESSOR"), 1, false },
+			{ EAegisControl::Inspect, LOCTEXT("Inspect", "INSPECT WEAPON"), 1, false },
 		};
 		return List;
 	}
