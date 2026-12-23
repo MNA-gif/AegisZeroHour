@@ -77,7 +77,8 @@ def scenario(c):
     start = c.pawn.get_actor_location()
     has_cp = s.has_checkpoint()
     unreal.AegisDamageLibrary.apply_damage(c.pawn, c.pawn, 1.0e6, unreal.GameplayTag(), None)
-    yield from wait(c, 0.3)
+    t1 = time.time()          # real time: the world all but stops with the last hit (GDD 21.1), the game clock would outlast the death screen
+    while time.time() - t1 < 0.3: yield
     dead = c.pawn.is_dead()
     p0 = c.pawn.get_actor_location()
     t1 = time.time()          # real time: the game is paused behind the death screen
