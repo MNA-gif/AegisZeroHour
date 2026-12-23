@@ -57,7 +57,7 @@ void SAegisSettingsPanel::Construct(const FArguments& InArgs)
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)
 			[
-				SNew(STextBlock).Text(LOCTEXT("PrevTab", "[Q]")).Font(Mono(14.f)).ColorAndOpacity(TextDim)
+				SNew(SAegisKeyLine).Text(LOCTEXT("PrevTab", "[Q]"))
 			]
 			+ SHorizontalBox::Slot().AutoWidth()[TabHeader(ETab::TabVideo, LOCTEXT("TabVideo", "VIDEO"))]
 			+ SHorizontalBox::Slot().AutoWidth()[TabHeader(ETab::TabAudio, LOCTEXT("TabAudio", "AUDIO"))]
@@ -65,7 +65,7 @@ void SAegisSettingsPanel::Construct(const FArguments& InArgs)
 			+ SHorizontalBox::Slot().AutoWidth()[TabHeader(ETab::TabAccessibility, LOCTEXT("TabAccess", "ACCESSIBILITY"))]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(18, 0, 0, 0)
 			[
-				SNew(STextBlock).Text(LOCTEXT("NextTab", "[E]")).Font(Mono(14.f)).ColorAndOpacity(TextDim)
+				SNew(SAegisKeyLine).Text(LOCTEXT("NextTab", "[E]"))
 			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
@@ -100,24 +100,26 @@ TSharedRef<SWidget> SAegisSettingsPanel::TabHeader(int32 Tab, const FText& Name)
 	return SNew(SButton)
 		.ButtonStyle(&Invisible)
 		.IsFocusable(false)
-		.ContentPadding(FMargin(16.f, 4.f))
+		.ContentPadding(FMargin(0.f, 0.f, 6.f, 0.f))
 		.OnClicked_Lambda([this, Tab]() { SetTab(Tab); return FReply::Handled(); })
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
+			SNew(SAegisCutPanel).Cut(11.f).Bar(false).Padding(FMargin(16.f, 7.f, 18.f, 7.f))
+			.Fill_Lambda([this, Tab]() { return CurrentTab == Tab ? WithAlpha(IceBlueDim, 0.75f) : WithAlpha(Ink, 0.5f); })
+			.Edge_Lambda([this, Tab]() { return CurrentTab == Tab ? IceBlue : WithAlpha(Gunmetal, 0.6f); })
 			[
-				SNew(STextBlock)
-				.Text(Name)
-				.Font(Heading(22.f, 200.f))
-				.ColorAndOpacity_Lambda([this, Tab]() { return FSlateColor(CurrentTab == Tab ? FLinearColor::White : TextDim); })
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
-			[
-				SNew(SBox).HeightOverride(3.f)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)
 				[
-					SNew(SBorder)
-					.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-					.BorderBackgroundColor_Lambda([this, Tab]() { return FSlateColor(CurrentTab == Tab ? IceBlue : WithAlpha(IceBlue, 0.f)); })
+					SNew(SAegisIcon).Size(20.f)
+					.Icon(Tab == ETab::TabVideo ? EAegisMenuIcon::Screen : Tab == ETab::TabAudio ? EAegisMenuIcon::Speaker : Tab == ETab::TabGameplay ? EAegisMenuIcon::Pad : EAegisMenuIcon::Eye)
+					.Color_Lambda([this, Tab]() { return CurrentTab == Tab ? FLinearColor::White : TextDim; })
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(Name)
+					.Font(Heading(19.f, 160.f))
+					.ColorAndOpacity_Lambda([this, Tab]() { return FSlateColor(CurrentTab == Tab ? FLinearColor::White : TextDim); })
 				]
 			]
 		];
@@ -130,7 +132,7 @@ void SAegisSettingsPanel::AddHeader(TSharedRef<SVerticalBox> Box, const FText& N
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)
 		[
-			SNew(STextBlock).Text(Name).Font(Mono(13.f)).ColorAndOpacity(IceBlue)
+			SNew(STextBlock).Text(Name).Font(Heading(15.f, 260.f)).ColorAndOpacity(IceBlue)
 		]
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 		[

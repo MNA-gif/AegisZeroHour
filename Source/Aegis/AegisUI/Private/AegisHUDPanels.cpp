@@ -7,6 +7,7 @@
 #include "AegisCharacterMovementComponent.h"
 #include "AegisHoloCanvas.h"
 #include "AegisHUDData.h"
+#include "AegisHudLook.h"
 #include "AegisPlayerCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Companion/AegisPlayerAssistComponent.h"
@@ -33,10 +34,6 @@
 
 namespace AegisHudLook
 {
-	const FLinearColor Glass(0.004f, 0.010f, 0.016f, 1.f);
-	FLinearColor Fade(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, C.A * A); }
-	float Out3(float T) { T = FMath::Clamp(T, 0.f, 1.f); return 1.f - (1.f - T) * (1.f - T) * (1.f - T); }
-
 	/** Glass of a panel: dark on the outer side, clear toward the middle of the screen; a lit rail and a cut corner on the outside. Dir +1 = opens to the right. */
 	void Plate(FAegisHolo& H, float Dir, float Top, float Bottom, float Width, const FLinearColor& Accent, float Alpha, float Scan)
 	{
@@ -557,13 +554,13 @@ void AAegisHUD::DrawArc(const FVector2D& Centre, float Radius, float FromDeg, fl
 	H.Arc(FVector2D::ZeroVector, Radius, FromDeg, ToDeg, Thickness, Color);
 }
 
-void AAegisHUD::DrawKeyPrompt(const FString& Full, float CentreX, float Y, float Hold, const FLinearColor& Accent)
+void AAegisHUD::DrawKeyPrompt(const FString& Full, float CentreX, float Y, float Hold, const FLinearColor& Accent, float Big)
 {
 	// "[E] Lights off" -> a key cap and the words on glass; the cap fills while the key is held.
 	FString Key, Words = Full;
 	if (Full.StartsWith(TEXT("["))) { Full.RightChop(1).Split(TEXT("]"), &Key, &Words); Words.TrimStartInline(); }
 	const UAegisHUDData& D = *HUDData;
-	const float S = UIScale(), T = Now();
+	const float S = UIScale() * Big, T = Now();
 	if (Full != PromptShown || T - PromptSeenAt > 0.15f) { PromptShown = Full; PromptAt = T; }
 	PromptSeenAt = T;
 	const float In = Out3((T - PromptAt) / 0.16f), Size = 15.f * D.PromptTextScale;
@@ -686,6 +683,11 @@ void AAegisHUD::DrawObjectiveLine()
 	const UAegisObjectiveSubsystem* Sub = UAegisObjectiveSubsystem::Get(this);
 	FAegisObjective O;
 	if (!Sub || !Sub->GetTop(O)) { ObjectiveShown.Reset(); return; }
+	DrawObjective(O, 1);
+}
+
+void AAegisHUD::DrawObjective(const FAegisObjective& O, int32 Parts)
+{
 	const float S = UIScale(), T = Now();
 	LastObjectiveText = O.Line.ToString();
 	if (ObjectiveShown != LastObjectiveText) { ObjectiveShown = LastObjectiveText; ObjectiveAt = T; }
@@ -712,11 +714,11 @@ void AAegisHUD::DrawObjectiveLine()
 			const float K = FMath::Clamp(O.Progress, 0.f, 1.f), Bw = 432.f, Step = Bw / Cells;
 			for (int32 i = 0; i < Cells; ++i)
 			{
-				const float X = -Bw * 0.5f + i * Step, F = FMath::Clamp(K * Cells - i, 0.f, 1.f);
+				const float X = -Bw * 0.5f + i * Step + (Parts > 1 ? (i * Parts / Cells - (Parts - 1) * 0.5f) * 12.f : 0.f), F = FMath::Clamp(K * Cells - i, 0.f, 1.f);
 				H.Slab(X, Y, Step - 2.6f, 9.f, 3.f, Fade(C, 0.17f));
 				if (F > 0.f) { H.Slab(X, Y, (Step - 2.6f) * F, 9.f, 3.f, Fade(C, 0.95f * Beat)); }
 			}
-			if (O.bPercent) { H.Text(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(K * 100.f)), 19.f, Bw * 0.5f + 16.f, Y - 10.f, C); }
+			if (O.bPercent) { H.Text(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(K * 100.f)), 19.f, Bw * 0.5f + 16.f + (Parts - 1) * 6.f, Y - 10.f, C); }
 			Y += 17.f;
 		}
 		if (bState) { H.Text(O.State.ToString(), 13.f, 0.f, Y, Fade(C, In), 1, 70.f, 0.2f); }
@@ -760,9 +762,29 @@ void AAegisHUD::DrawSubtitles()
 			LastSubtitleTexts.Add(A->bSubtitleSpeakerNames ? FString::Printf(TEXT("%s: %s"), *L.Speaker.ToString(), *Words) : Words);
 			if (A->bSubtitleSpeakerNames) { Who = L.Speaker.ToString().ToUpper(); }
 		}
-		const float Spacing = 15.f;
-		const FVector2D Wd = FAegisHolo::Measure(Words, Size * S, Spacing) / S, Nd = Who.IsEmpty() ? FVector2D::ZeroVector : FAegisHolo::Measure(Who, Size * 0.86f * S, 80.f) / S;
-		const float Gap = Who.IsEmpty() ? 0.f : 20.f, W = Wd.X + Nd.X + Gap, X = -W * 0.5f, Ht = Wd.Y + 10.f;
+		// Long lines break: the words must stay between the two panels in the lower corners.
+		const float Spacing = 15.f, Widest = 900.f;
+		const FVector2D Nd = Who.IsEmpty() ? FVector2D::ZeroVector : FAegisHolo::Measure(Who, Size * 0.86f * S, 80.f) / S;
+		const float Gap = Who.IsEmpty() ? 0.f : 20.f;
+		TArray<FString> Rows;
+		{
+			const float Full = FAegisHolo::Measure(Words, Size * S, Spacing).X / S, Room = Widest - Nd.X - Gap;
+			const int32 Want = FMath::Max(1, FMath::CeilToInt(Full / Room));
+			TArray<FString> Parts;
+			Words.ParseIntoArray(Parts, TEXT(" "));
+			FString Row;
+			for (const FString& P : Parts)
+			{
+				const FString Next = Row.IsEmpty() ? P : Row + TEXT(" ") + P;
+				// Rows of about the same length, never wider than the room.
+				if (!Row.IsEmpty() && Want > 1 && (FAegisHolo::Measure(Next, Size * S, Spacing).X / S > Room || (Rows.Num() < Want - 1 && FAegisHolo::Measure(Row, Size * S, Spacing).X / S >= Full / Want * 0.97f))) { Rows.Add(Row); Row = P; }
+				else { Row = Next; }
+			}
+			Rows.Add(Row);
+		}
+		float Longest = 0.f, RowHt = 0.f;
+		for (const FString& Row : Rows) { const FVector2D M = FAegisHolo::Measure(Row, Size * S, Spacing) / S; Longest = FMath::Max(Longest, M.X); RowHt = FMath::Max(RowHt, M.Y); }
+		const float W = Longest + Nd.X + Gap, X = -W * 0.5f, Ht = RowHt * Rows.Num() + 10.f;
 		Y -= Ht;
 		if (A->SubtitleBackgroundOpacity > 0.01f)
 		{
@@ -772,10 +794,10 @@ void AAegisHUD::DrawSubtitles()
 		const FLinearColor C = L.bSfx ? FLinearColor(0.75f, 0.78f, 0.8f, 1.f) : L.Speaker == TEXT("Valkyrie") ? HUDData->ArmorColor : L.Speaker == TEXT("Emre") ? FLinearColor(0.35f, 0.95f, 0.85f, 1.f) : FLinearColor(1.f, 0.66f, 0.28f, 1.f);
 		if (!Who.IsEmpty())
 		{
-			H.Text(Who, Size * 0.86f, X, Y + 5.f + (Wd.Y - Nd.Y) * 0.6f, C, 0, 80.f, 0.f);
+			H.Text(Who, Size * 0.86f, X, Y + 5.f + (RowHt - Nd.Y) * 0.6f, C, 0, 80.f, 0.f);
 			H.Rect(X + Nd.X + 9.f, Y + 9.f, 2.f, Ht - 18.f, Fade(C, 0.8f));
 		}
-		H.Text(Words, Size, X + W, Y + 5.f, L.bSfx ? C : HUDData->TextColor, 2, Spacing, 0.f);
+		for (int32 R = 0; R < Rows.Num(); ++R) { H.Text(Rows[R], Size, X + Nd.X + Gap, Y + 5.f + R * RowHt, L.bSfx ? C : HUDData->TextColor, 0, Spacing, 0.f); }
 		Y -= 7.f;
 	}
 }

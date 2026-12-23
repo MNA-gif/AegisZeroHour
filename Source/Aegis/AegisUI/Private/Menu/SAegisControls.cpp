@@ -26,12 +26,6 @@ namespace
 		return bGlow ? &Glow : &Plain;
 	}
 
-	const FSlateBrush* PanelBrush()
-	{
-		static const FSlateRoundedBoxBrush B(WithAlpha(Ink, 0.72f), 4.f, WithAlpha(IceBlueDim, 0.55f), 1.f);
-		return &B;
-	}
-
 	struct FInfo { EAegisControl Control; FText Name; int32 Need; bool bPlus; };
 
 	const TArray<FInfo>& Infos()
@@ -175,7 +169,7 @@ void SAegisControlsCard::Construct(const FArguments& InArgs)
 	TSharedRef<SVerticalBox> Content = SNew(SVerticalBox);
 	if (bLive)
 	{
-		Content->AddSlot().AutoHeight()[SNew(STextBlock).Text(LOCTEXT("Kicker", "VALKYRIE  //  MOTOR CONTROL CALIBRATION")).Font(Mono(11.f)).ColorAndOpacity(IceBlue)];
+		Content->AddSlot().AutoHeight()[SNew(STextBlock).Text(LOCTEXT("Kicker", "VALKYRIE  //  MOTOR CONTROL CALIBRATION")).Font(Heading(12.5f, 160.f)).ColorAndOpacity(IceBlue)];
 		Content->AddSlot().AutoHeight().Padding(0.f, 6.f, 0.f, 12.f)[SNew(SAegisRule).Width(Width - 44.f).Color(IceBlueDim)];
 	}
 	Content->AddSlot().AutoHeight()[List];
@@ -184,7 +178,7 @@ void SAegisControlsCard::Construct(const FArguments& InArgs)
 	{
 		Content->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f).HAlign(HAlign_Right)
 		[
-			SNew(STextBlock).Text(LOCTEXT("HideIt", "[H] HIDE / SHOW")).Font(Mono(11.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("HideIt", "[H] HIDE / SHOW")).Size(10.f)
 		];
 	}
 
@@ -192,7 +186,7 @@ void SAegisControlsCard::Construct(const FArguments& InArgs)
 	[
 		SNew(SBox).WidthOverride(Width)
 		[
-			SNew(SBorder).BorderImage(PanelBrush()).Padding(FMargin(22.f, 18.f))[Content]
+			SNew(SAegisCutPanel).Padding(FMargin(22.f, 18.f))[Content]
 		]
 	];
 	SetRenderOpacity(Alpha);
@@ -263,7 +257,7 @@ void SAegisKeyHint::Construct(const FArguments& InArgs)
 	SetVisibility(EVisibility::HitTestInvisible);
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(PanelBrush()).Padding(FMargin(18.f, 12.f))
+		SNew(SAegisCutPanel).Padding(FMargin(18.f, 12.f))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SAegisKeyCap).Label(InArgs._Key).Size(24.f).Glow(true)]

@@ -19,12 +19,20 @@ Format per entry: date · name · Done / Next / Problems.
 11. [done] Chapter 2 and 3 filled, stairs, floors, new light puzzle, Heatwave_Front (§21.11)
 12. [done] Chapter 4 atmosphere, boat scene ship + sea, Chapter 3 -> 4 scene (§21.11)
 13. [done] HUD made new: Crysis style, panels in perspective, they lag behind the camera (§21.12, added by Karahan during the work)
-14. [open] §21.12: loot message, main menu executions, loading screen, intro sounds [done]; last plain-text UI, effects [open]
+14. [open] §21.12: loot message, main menu executions, loading screen, intro sounds, last plain-text UI [done]; effects [open]
 15. [open] All suites, play every chapter, final pass
 
 Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §19). Left for Karahan: accept the NVIDIA licence (`Tools/Setup/install_dlss.ps1`), then test DLSS.
 
 ---
+
+## 23.12.2026 (16) · Karahan · No plain-text screens left (GDD §21.12)
+
+- **In the world** (`AegisHUDScenes.cpp`, drawn like the Crysis panels): death screen with a heart line that stops and starts again, hack objective with parts and a ring over the terminal, boat scene visor, story cards, warning plate with hazard stripes, encrypted message window, boss finisher prompt, tags for the companion's mark. Long subtitles break into rows and stay between the corner panels. Key hints stay away while a cutscene owns the screen.
+- **Menus** (`AegisMenuParts.h/.cpp`, new shared parts): cut-corner plates that draw their edge when they appear, 28 drawn line icons, info rows with bars, key caps instead of "[ENTER] SELECT", screen heads. Main menu, difficulty (values as bars), load, settings, pause, controls, quit dialogs and the chapter report all use them. The report shows the picture of its chapter, a ring that fills up to the grade, and medals with icons.
+- **Fixed:** the entrance of a part started again in every frame below about 3 fps (menu entry invisible); engine focus rectangle around the menu entries.
+- **Tested:** hud, controls, access, voice, economy, takedown, death, upgrade, emre, bossdeath, ch1story suites pass (153 checks); every screen photographed.
+- **Not checked by eye:** Chapter 4 warning plate, finisher prompt in a real boss fight, HUD at 1440p and 21:9.
 
 ## 23.12.2026 (15) · Karahan · Main menu executions, loading screen (GDD §21.12)
 

@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SLeafWidget.h"
+#include "Menu/AegisMenuParts.h"
 
 class SButton;
 class STextBlock;
@@ -83,7 +84,7 @@ private:
 	float Size = 36.f;
 };
 
-/** Menu entry: large condensed label, highlight bar that slides in on hover / focus, optional right-side value, disabled look. */
+/** Menu entry: cut-corner plate with an icon cell and a large label; the selected one lights up, a light runs along its edge. Entries slide in one after another. */
 class AEGISUI_API SAegisMenuButton : public SCompoundWidget
 {
 public:
@@ -110,6 +111,9 @@ public:
 	const FText& GetDescription() const { return Description; }
 	/** A second focus callback (screens use it for their detail panels). */
 	void SetOnFocusedEx(FSimpleDelegate In) { OnFocusedEx = In; }
+	/** Icon cell, place in the list (entrance order) and colour of the highlight. */
+	void SetLook(EAegisMenuIcon InIcon, const FLinearColor* InAccent = nullptr) { Icon = InIcon; if (InAccent) { AccentColor = *InAccent; } }
+	void SetOrder(int32 In) { Order = In; }
 
 private:
 	FReply HandleClicked();
@@ -122,6 +126,12 @@ private:
 	FSimpleDelegate OnFocusedEx;
 	float Highlight = 0.f;
 	bool bWasActive = false;
+	EAegisMenuIcon Icon = EAegisMenuIcon::None;
+	FLinearColor AccentColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	int32 Order = 0;
+	double Born = 0.0;
+	double LastTick = 0.0;
+	double FocusTime = 0.0;
 };
 
 /** Settings row: label on the left, "<  value  >" on the right, optional bar for ranges. Left / right (keys, d-pad, stick, clicks) change it. */

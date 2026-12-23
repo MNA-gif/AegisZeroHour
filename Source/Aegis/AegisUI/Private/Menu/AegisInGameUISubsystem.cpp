@@ -24,6 +24,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Menu/SAegisChapterReport.h"
+#include "AegisHUD.h"
 #include "Menu/SAegisControls.h"
 #include "Widgets/Layout/SBox.h"
 #include "Menu/SAegisPauseMenu.h"
@@ -186,7 +187,8 @@ void UAegisInGameUISubsystem::UpdateControls(float DeltaTime)
 {
 	APlayerController* PC = LocalPC();
 	AAegisPlayerCharacter* Player = PC ? Cast<AAegisPlayerCharacter>(PC->GetPawn()) : nullptr;
-	const bool bCovered = !Player || Player->IsDead() || Pause.IsValid() || Report.IsValid() || bBenchWasOpen;
+	const AAegisHUD* Hud = PC ? Cast<AAegisHUD>(PC->GetHUD()) : nullptr;
+	const bool bCovered = !Player || Player->IsDead() || (Hud && Hud->IsSceneOnScreen()) || Pause.IsValid() || Report.IsValid() || bBenchWasOpen;
 	for (const TSharedPtr<SWidget>& W : { CardHolder, HintHolder })
 	{
 		if (W.IsValid()) { W->SetVisibility(bCovered ? EVisibility::Collapsed : EVisibility::HitTestInvisible); }

@@ -66,7 +66,6 @@ private:
 	TSharedRef<SWidget> BuildSettings();
 	TSharedRef<SWidget> BuildCredits();
 	TSharedRef<SWidget> BuildQuit();
-	TSharedRef<SWidget> ScreenHeader(const FText& Kicker, const FText& Title);
 	TSharedRef<SWidget> Footer();
 
 	TSharedRef<SAegisMenuButton> AddEntry(int32 InScreen, TSharedRef<SVerticalBox> Box, const FText& Label, const FText& Desc,
@@ -79,6 +78,7 @@ private:
 	FText SlotTitle(int32 Slot) const;
 	FText SlotDetail(int32 Slot) const;
 	FText DifficultyDetail(int32 Index) const;
+	TSharedRef<SWidget> DifficultyRow(int32 Row) const;
 
 	TWeakObjectPtr<APlayerController> Owner;
 	FOnAegisMenuScreen OnScreenChanged;

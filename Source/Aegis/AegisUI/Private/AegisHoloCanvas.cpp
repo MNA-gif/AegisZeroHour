@@ -56,6 +56,7 @@ void FAegisHolo::Poly(TConstArrayView<FVector2D> Points, TConstArrayView<FLinear
 		O.Add(P[i] + Nor * W / FMath::Max(0.5, FVector2D::DotProduct(Nor, FVector2D(Next.Y, -Next.X) * Sign)));
 	}
 	for (int32 i = 1; i + 1 < N; ++i) { Tri(P[0], P[i], P[i + 1], C[0], C[i], C[i + 1]); }
+	if (Feather < 0.f) { return; }                     // tiles of one surface: a soft edge would show every seam
 	for (int32 i = 0; i < N; ++i)
 	{
 		const int32 j = (i + 1) % N;

@@ -8,6 +8,9 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Combat/AegisStyleSubsystem.h"
 #include "Menu/AegisFrontEndSubsystem.h"
+#include "Menu/AegisMenuParts.h"
+#include "Styling/SlateBrush.h"
+#include "UObject/StrongObjectPtr.h"
 
 class SAegisMenuButton;
 class APlayerController;
@@ -35,8 +38,8 @@ public:
 	bool IsRevealDone() const { return Clock >= RevealEnd; }
 
 private:
-	TSharedRef<SWidget> StatRow(int32 Index, const FText& Label, TFunction<FText(float)> Value);
-	TSharedRef<SWidget> Medal(int32 Index, const FText& Name, const FText& Rule, bool bEarned);
+	TSharedRef<SWidget> StatRow(int32 Index, EAegisMenuIcon Icon, const FText& Label, TFunction<FText(float)> Value);
+	TSharedRef<SWidget> Medal(EAegisMenuIcon Icon, const FText& Name, const FText& Rule, bool bEarned);
 	float RowAlpha(int32 Index) const;
 	float RowCount(int32 Index) const;
 	void Sound(int32 Which) const;
@@ -47,6 +50,9 @@ private:
 	FSimpleDelegate OnContinue;
 	TSharedPtr<SAegisMenuButton> ContinueButton;
 	TSharedPtr<SWidget> GradeWidget;
+	/** Loading picture of the chapter, dark behind the numbers. */
+	TStrongObjectPtr<class UTexture2D> Picture;
+	FSlateBrush PictureBrush;
 
 	float Clock = 0.f;
 	float RevealEnd = 0.f;

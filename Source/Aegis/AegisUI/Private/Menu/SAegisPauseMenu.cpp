@@ -28,14 +28,6 @@ namespace
 {
 	const float PausePad = 110.f;
 
-	TSharedRef<SWidget> Header(const FText& Kicker, const FText& TitleText)
-	{
-		return SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(Kicker).Font(Mono(14.f)).ColorAndOpacity(IceBlue)]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 8)[SNew(STextBlock).Text(TitleText).Font(Heading(56.f, 160.f)).ColorAndOpacity(FLinearColor::White)]
-			+ SVerticalBox::Slot().AutoHeight()[SNew(SAegisRule).Width(560.f).Color(IceBlue)];
-	}
-
 	const FText& DifficultyName(int32 Index)
 	{
 		static const FText Names[] = { LOCTEXT("Novice", "NOVICE"), LOCTEXT("Operator", "OPERATOR"), LOCTEXT("Valkyrie", "VALKYRIE"), LOCTEXT("ZeroHour", "ZERO HOUR") };
@@ -104,26 +96,24 @@ void SAegisPauseMenu::Construct(const FArguments& InArgs)
 		// Saved toast.
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 0.f, 120.f))
 		[
-			SNew(STextBlock)
-			.Text_Lambda([this]() { return Toast; })
-			.Font(Heading(20.f, 500.f))
-			.ColorAndOpacity_Lambda([this]()
-			{
-				const float A = FMath::Clamp(2.5f - float(Now() - ToastTime), 0.f, 1.f);
-				return FSlateColor(WithAlpha(IceBlue, A));
-			})
+			SNew(SAegisCutPanel).Padding(FMargin(22.f, 12.f, 28.f, 12.f)).Edge(IceBlue).Fill(WithAlpha(Ink, 0.9f))
+			.Visibility_Lambda([this]() { return Now() - ToastTime < 2.5 && !Toast.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[SNew(SAegisIcon).Icon(EAegisMenuIcon::Save).Size(26.f).Color(IceBlue)]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text_Lambda([this]() { return Toast; }).Font(Heading(20.f, 300.f)).ColorAndOpacity(FLinearColor::White)]
+			]
 		]
 		// Hints.
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 40.f))
 		[
-			SAssignNew(FadeLayers[3], STextBlock)
+			SAssignNew(FadeLayers[3], SAegisKeyLine)
 			.Text_Lambda([this]()
 			{
 				return Screen == EScreen::Settings ? LOCTEXT("HintsSet", "[<  >] CHANGE     [Q / E] TAB     [ESC] BACK")
 					: Screen == EScreen::Main ? LOCTEXT("HintsMain", "[ENTER] SELECT     [ESC / P] RESUME")
 					: LOCTEXT("HintsSub", "[ENTER] SELECT     [ESC] BACK");
 			})
-			.Font(Mono(13.f)).ColorAndOpacity(TextDim)
 		]
 		// Black cover before leaving the level.
 		+ SOverlay::Slot()
@@ -167,7 +157,8 @@ TSharedRef<SAegisMenuButton> SAegisPauseMenu::AddEntry(int32 InScreen, TSharedRe
 			LastFocus[InScreen] = Index;
 			Description = Desc;
 		});
-	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 2)[Button];
+	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 7)[Button];
+	Button->SetOrder(Index);
 	Entries[InScreen].Add({ Button, Label.ToString(), Enabled, Action });
 	return Button;
 }
@@ -177,7 +168,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	TWeakObjectPtr<APlayerController> WeakOwner = Owner;
 
-	AddEntry(EScreen::Main, List, LOCTEXT("Resume", "RESUME"), LOCTEXT("ResumeD", "Back to the operation."), [this]() { RequestClose(); });
+	AddEntry(EScreen::Main, List, LOCTEXT("Resume", "RESUME"), LOCTEXT("ResumeD", "Back to the operation."), [this]() { RequestClose(); })->SetLook(EAegisMenuIcon::Play);
 	AddEntry(EScreen::Main, List, LOCTEXT("Restart", "RESTART FROM CHECKPOINT"), LOCTEXT("RestartD", "Return to the last checkpoint. Progress since then is lost."),
 		[this]()
 		{
@@ -186,10 +177,10 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 			RequestClose();
 			if (Save && P && !Save->ReloadLastCheckpoint()) { Save->RespawnAtCheckpoint(P); }
 		},
-		[this]() { const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx()); return Save && Save->HasCheckpoint() && Player() != nullptr; });
+		[this]() { const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx()); return Save && Save->HasCheckpoint() && Player() != nullptr; })->SetLook(EAegisMenuIcon::Restart);
 	AddEntry(EScreen::Main, List, LOCTEXT("SaveE", "SAVE GAME"), LOCTEXT("SaveD", "Save the current checkpoint to one of three slots."),
 		[this]() { GoTo(EScreen::Save); },
-		[this]() { const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx()); return Save && Save->HasCheckpoint() && Player() != nullptr; });
+		[this]() { const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(Ctx()); return Save && Save->HasCheckpoint() && Player() != nullptr; })->SetLook(EAegisMenuIcon::Save);
 	AddEntry(EScreen::Main, List, LOCTEXT("DiffE", "DIFFICULTY"), LOCTEXT("DiffD", "Novice and Operator can be swapped at any time. Valkyrie and Zero Hour are fixed for the run."),
 		[this]()
 		{
@@ -204,11 +195,11 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 		{
 			const UAegisDifficultySubsystem* D = UAegisDifficultySubsystem::Get(Ctx());
 			return D ? DifficultyName(D->GetDifficultyIndex()) : FText::GetEmpty();
-		}));
-	AddEntry(EScreen::Main, List, LOCTEXT("ControlsE", "CONTROLS"), LOCTEXT("ControlsD", "Every key at a glance, Chrono-Reflex included."), [this]() { GoTo(EScreen::Controls); });
-	AddEntry(EScreen::Main, List, LOCTEXT("SettingsE", "SETTINGS"), LOCTEXT("SettingsD", "Video, audio, controls and accessibility."), [this]() { GoTo(EScreen::Settings); });
-	AddEntry(EScreen::Main, List, LOCTEXT("ToMenu", "QUIT TO MAIN MENU"), LOCTEXT("ToMenuD", "Leave the operation."), [this]() { GoTo(EScreen::ConfirmMenu); });
-	AddEntry(EScreen::Main, List, LOCTEXT("ToDesk", "QUIT TO DESKTOP"), LOCTEXT("ToDeskD", "Close the game."), [this]() { GoTo(EScreen::ConfirmDesktop); });
+		}))->SetLook(EAegisMenuIcon::Skull);
+	AddEntry(EScreen::Main, List, LOCTEXT("ControlsE", "CONTROLS"), LOCTEXT("ControlsD", "Every key at a glance, Chrono-Reflex included."), [this]() { GoTo(EScreen::Controls); })->SetLook(EAegisMenuIcon::Keys);
+	AddEntry(EScreen::Main, List, LOCTEXT("SettingsE", "SETTINGS"), LOCTEXT("SettingsD", "Video, audio, controls and accessibility."), [this]() { GoTo(EScreen::Settings); })->SetLook(EAegisMenuIcon::Gear);
+	AddEntry(EScreen::Main, List, LOCTEXT("ToMenu", "QUIT TO MAIN MENU"), LOCTEXT("ToMenuD", "Leave the operation."), [this]() { GoTo(EScreen::ConfirmMenu); })->SetLook(EAegisMenuIcon::Exit, &Warning);
+	AddEntry(EScreen::Main, List, LOCTEXT("ToDesk", "QUIT TO DESKTOP"), LOCTEXT("ToDeskD", "Close the game."), [this]() { GoTo(EScreen::ConfirmDesktop); })->SetLook(EAegisMenuIcon::Power, &Warning);
 
 	const FAegisChapterInfo Info = UAegisFrontEndSubsystem::Get(Ctx()) ? UAegisFrontEndSubsystem::Get(Ctx())->GetChapterInfo(FString()) : FAegisChapterInfo();
 	const FText Kicker = Info.Number > 0
@@ -219,8 +210,8 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildMain()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Header(Kicker, LOCTEXT("PausedTitle", "PAUSED"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 52, 0, 0)[List]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(Kicker, LOCTEXT("PausedTitle", "PAUSED"), EAegisMenuIcon::Clock)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 36, 0, 0)[List]
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
@@ -262,14 +253,14 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSave()
 				PlaySound(Ctx(), bOk ? ESound::Start : ESound::Back);
 			},
 			nullptr,
-			TAttribute<FText>::CreateLambda([this, Slot]() { return SlotRight(Slot); }));
+			TAttribute<FText>::CreateLambda([this, Slot]() { return SlotRight(Slot); }))->SetLook(EAegisMenuIcon::Save);
 	}
 	return SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("SaveKicker", "MISSION ARCHIVE"), LOCTEXT("SaveTitle", "SAVE GAME"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 52, 0, 0)[List]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("SaveKicker", "MISSION ARCHIVE"), LOCTEXT("SaveTitle", "SAVE GAME"), EAegisMenuIcon::Save)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 36, 0, 0)[List]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 30, 0, 0)
 			[
 				SNew(SBox).WidthOverride(700.f)
@@ -286,7 +277,7 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSettings()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("SetKicker", "SUIT CONFIGURATION"), LOCTEXT("SetTitle", "SETTINGS"))]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("SetKicker", "SUIT CONFIGURATION"), LOCTEXT("SetTitle", "SETTINGS"), EAegisMenuIcon::Gear)]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0, 34, 0, 0)
 			[
 				SAssignNew(SettingsPanel, SAegisSettingsPanel).WorldContext(TWeakObjectPtr<UObject>(Owner.Get()))
@@ -297,35 +288,32 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildSettings()
 TSharedRef<SWidget> SAegisPauseMenu::BuildControls()
 {
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
-	AddEntry(EScreen::Controls, List, LOCTEXT("ControlsBack", "BACK"), LOCTEXT("ControlsBackD", "Back to the pause menu."), [this]() { Back(); });
+	AddEntry(EScreen::Controls, List, LOCTEXT("ControlsBack", "BACK"), LOCTEXT("ControlsBackD", "Back to the pause menu."), [this]() { Back(); })->SetLook(EAegisMenuIcon::Back);
 	return SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(PausePad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Header(LOCTEXT("CtlKicker", "MOTOR CONTROL"), LOCTEXT("CtlTitle", "CONTROLS"))]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("CtlKicker", "MOTOR CONTROL"), LOCTEXT("CtlTitle", "CONTROLS"), EAegisMenuIcon::Keys)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 30, 0, 0)[SNew(SAegisControlsCard).Owner(Owner).Live(false)]
-			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 22, 0, 0)[List]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 22, 0, 0)[List]
 		];
 }
 
 TSharedRef<SWidget> SAegisPauseMenu::BuildConfirm(int32 InScreen, const FText& Kicker, const FText& TitleText, const FText& YesLabel, const FText& YesDesc, TFunction<void()> Yes)
 {
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
-	AddEntry(InScreen, List, LOCTEXT("Cancel", "CANCEL"), LOCTEXT("CancelD", "Back to the pause menu."), [this]() { Back(); });
-	AddEntry(InScreen, List, YesLabel, YesDesc, Yes);
+	AddEntry(InScreen, List, LOCTEXT("Cancel", "CANCEL"), LOCTEXT("CancelD", "Back to the pause menu."), [this]() { Back(); })->SetLook(EAegisMenuIcon::Back);
+	AddEntry(InScreen, List, YesLabel, YesDesc, Yes)->SetLook(EAegisMenuIcon::Exit, &Warning);
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Center)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-			.BorderBackgroundColor(WithAlpha(Ink, 0.88f))
-			.Padding(FMargin(0.f, 46.f))
+			SNew(SAegisCutPanel).Cut(30.f).Fill(WithAlpha(Ink, 0.93f)).Edge(Warning).Padding(FMargin(70.f, 46.f, 90.f, 46.f))
 			[
-				SNew(SBox).HAlign(HAlign_Center)
+				SNew(SBox)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Header(Kicker, TitleText)]
-					+ SVerticalBox::Slot().AutoHeight().Padding(-28, 40, 0, 0)[List]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ScreenHead(Kicker, TitleText, EAegisMenuIcon::Warning)]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 40, 0, 0)[List]
 				]
 			]
 		];
@@ -360,33 +348,27 @@ TSharedRef<SWidget> SAegisPauseMenu::BuildStatus()
 		LOCTEXT("StTime", "MISSION TIME"), LOCTEXT("StKills", "HOSTILES DOWN"), LOCTEXT("StGlory", "EXECUTIONS"), LOCTEXT("StStealth", "SILENT TAKEDOWNS"),
 		LOCTEXT("StAlarms", "ALARMS RAISED"), LOCTEXT("StDeaths", "SUIT FAILURES"), LOCTEXT("StStyle", "STYLE"), LOCTEXT("StBest", "BEST STYLE"), LOCTEXT("StDiff", "DIFFICULTY") };
 
+	static const EAegisMenuIcon Icons[] = { EAegisMenuIcon::Clock, EAegisMenuIcon::Kill, EAegisMenuIcon::Skull, EAegisMenuIcon::Ghost,
+		EAegisMenuIcon::Alarm, EAegisMenuIcon::Heart, EAegisMenuIcon::Star, EAegisMenuIcon::Star, EAegisMenuIcon::Shield };
+
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(LOCTEXT("StatusKicker", "MISSION STATUS")).Font(Mono(14.f)).ColorAndOpacity(IceBlue)]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 14)[SNew(SAegisRule).Width(360.f).Color(IceBlueDim)];
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[SNew(SAegisIcon).Icon(EAegisMenuIcon::Intel).Size(20.f).Color(IceBlue)]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Text(LOCTEXT("StatusKicker", "MISSION STATUS")).Font(Heading(17.f, 260.f)).ColorAndOpacity(IceBlue)]
+		];
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Labels); ++i)
 	{
-		Box->AddSlot().AutoHeight().Padding(0, 0, 0, 7)
+		Box->AddSlot().AutoHeight().Padding(0, 0, 0, 5)
 		[
-			SNew(SBox).WidthOverride(360.f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f)[SNew(STextBlock).Text(Labels[i]).Font(Mono(14.f)).ColorAndOpacity(TextDim)]
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(STextBlock).Text_Lambda([this, i]() { return StatusLine(i); })
-					.Font(i >= 6 ? Heading(18.f, 200.f) : Mono(15.f))
-					.ColorAndOpacity(i == 6 || i == 7 ? IceBlue : AegisUI::Text)
-				]
-			]
+			SNew(SAegisInfoRow).Icon(Icons[i]).Label(Labels[i]).Width(400.f).FontSize(13.f)
+			.Value_Lambda([this, i]() { return StatusLine(i); })
+			.ValueColor(i == 6 || i == 7 ? IceBlue : AegisUI::Text)
+			.Show_Lambda([this, i]() { return FMath::Clamp(float(Now() - OpenTime - 0.08 - 0.035 * i) / 0.25f, 0.f, 1.f); })
 		];
 	}
-	return SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-		.BorderBackgroundColor(WithAlpha(Ink, 0.55f))
-		.Padding(FMargin(26.f, 22.f))
-		[
-			Box
-		];
+	return SNew(SAegisCutPanel)[Box];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

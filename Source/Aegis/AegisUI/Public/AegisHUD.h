@@ -107,9 +107,12 @@ protected:
 	void DrawHackObjective();
 	/** The goal line of UAegisObjectiveSubsystem (storm, mirrors, server defence, drill pit). */
 	void DrawObjectiveLine();
-	void DrawFadeBand(float CX, float Y, float W, float H);
-	/** Sharp runtime font, centred on X; returns the size. */
-	FVector2D DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color);
+	/** One goal as a hologram panel; Parts > 1 splits the bar (laser strips). */
+	void DrawObjective(const struct FAegisObjective& Goal, int32 Parts);
+	/** Small glass tag for a mark in the world: words, then a value. At = its middle; bAbove = it stands on At. */
+	void DrawTag(const FVector2D& At, const FString& Words, const FString& Value, const FLinearColor& Accent, bool bAbove = false);
+	/** Where a place in the world is on the screen; false = held at the edge, Dir then points to it. */
+	bool PlaceOnScreen(const FVector& Place, float Margin, FVector2D& Out, FVector2D& Dir) const;
 	void DrawRoleIcons();
 	void DrawUpgradeBanner(const AAegisPlayerCharacter* Player);
 	void DrawGloryIcons(const AAegisPlayerCharacter* Player);
@@ -135,6 +138,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastObjectiveText() const { return LastObjectiveText; }
 	/** Loot card on the screen, e.g. "CACHE OPENED | NANO-ALLOY +3". */
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FString GetLastCardText() const { return LastCardText; }
+	/** A cutscene owns the screen: key hints and cards stay away (set while drawing). */
+	bool IsSceneOnScreen() const { return bSceneOnScreen; }
 	/** How far the panels hang behind the camera now (1080p pixels). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|HUD") FVector2D GetPanelLag() const { return HoloPos * HoloScale; }
 protected:
@@ -145,6 +150,8 @@ protected:
 	FString LastBannerText;
 	FString LastObjectiveText;
 	float BossBarsBottom = 0.f;
+	bool bSceneOnScreen = false;
+	double CutSentAt = -1.0;
 	void DrawBossBar(class UAegisBossComponent* B, float& Y);
 	/** Returns the top edge of the block (pickup messages stack above it). */
 	float DrawVitals(const AAegisPlayerCharacter* Player);
@@ -157,7 +164,7 @@ protected:
 	void HoloPanel(const FVector2D& Pivot, float Yaw, float Pitch, float Follow, TFunctionRef<void(struct FAegisHolo&)> Draw);
 	void DrawPickupRows(struct FAegisHolo& H, float Y);
 	/** Key cap + words; "[E] Lights off". Hold 0..1 fills the cap. */
-	void DrawKeyPrompt(const FString& Full, float CentreX, float Y, float Hold, const FLinearColor& Accent);
+	void DrawKeyPrompt(const FString& Full, float CentreX, float Y, float Hold, const FLinearColor& Accent, float Big = 1.f);
 	/** Card at the right: what a cache gave, a new weapon. */
 	void DrawHudCards(const AAegisPlayerCharacter* Player);
 	// The canvas text of AHUD, in the condensed font of the menus (sharp at any size).

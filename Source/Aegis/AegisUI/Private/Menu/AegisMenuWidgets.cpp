@@ -181,7 +181,7 @@ int32 SAegisLogo::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FS
 int32 SAegisRule::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
 	const FVector2f S = FVector2f(Geo.GetLocalSize());
-	Gradient(Out, Layer, Geo, FVector2f(0, S.Y * 0.5f), FVector2f(S.X, 1.f), WithAlpha(Color, 0.9f), WithAlpha(Color, 0.f), Orient_Vertical);
+	Gradient(Out, Layer, Geo, FVector2f(0, S.Y * 0.5f - 0.5f), FVector2f(S.X, 1.6f), WithAlpha(Color, 0.9f), WithAlpha(Color, 0.f), Orient_Vertical);
 	Box(Out, Layer, Geo, FVector2f(0, S.Y * 0.5f - 2.f), FVector2f(18.f, 4.f), Color);
 	return Layer;
 }
@@ -212,6 +212,13 @@ int32 SAegisSpinner::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const
 // SAegisMenuButton
 // =====================================================================================================================
 
+/** The entry shows its focus itself: no engine focus rectangle. */
+class SPlainButton : public SButton
+{
+public:
+	virtual const FSlateBrush* GetFocusBrush() const override { return nullptr; }
+};
+
 void SAegisMenuButton::Construct(const FArguments& InArgs)
 {
 	Text = InArgs._Text;
@@ -236,13 +243,13 @@ void SAegisMenuButton::Construct(const FArguments& InArgs)
 	[
 		SNew(SBox)
 		.WidthOverride(InArgs._Width)
-		.HeightOverride(Size * 1.75f)
+		.HeightOverride(Size * 1.68f)
 		[
-			SAssignNew(Button, SButton)
+			SAssignNew(Button, SPlainButton)
 			.ButtonStyle(&Invisible)
 			.IsFocusable(true)
 			.OnClicked(this, &SAegisMenuButton::HandleClicked)
-			.ContentPadding(FMargin(28.f, 0.f, 18.f, 0.f))
+			.ContentPadding(FMargin(Size * 1.68f + 16.f, 0.f, 20.f, 0.f))
 			.VAlign(VAlign_Center)
 			[
 				SNew(SHorizontalBox)
@@ -250,19 +257,20 @@ void SAegisMenuButton::Construct(const FArguments& InArgs)
 				[
 					SNew(STextBlock)
 					.Text(Text)
-					.Font(Heading(Size, 120.f))
+					.Font(Heading(Size * 0.86f, 110.f))
+					.RenderTransform_Lambda([this]() -> TOptional<FSlateRenderTransform> { return FSlateRenderTransform(FVector2f(8.f * Highlight, 0.f)); })
 					.ColorAndOpacity_Lambda([this]()
 					{
 						if (!Enabled.Get(true)) { return FSlateColor(TextOff); }
-						return FSlateColor(FMath::Lerp(TextDim, FLinearColor::White, Highlight));
+						return FSlateColor(FMath::Lerp(FMath::Lerp(TextDim, AegisUI::Text, 0.45f), FLinearColor::White, Highlight));
 					})
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
 					SNew(STextBlock)
 					.Text(Right)
-					.Font(Heading(Size * 0.55f, 200.f))
-					.ColorAndOpacity_Lambda([this]() { return FSlateColor(Enabled.Get(true) ? WithAlpha(IceBlue, 0.6f + 0.4f * Highlight) : TextOff); })
+					.Font(Heading(Size * 0.52f, 160.f))
+					.ColorAndOpacity_Lambda([this]() { return FSlateColor(Enabled.Get(true) ? WithAlpha(IceBlue, 0.75f + 0.25f * Highlight) : TextDim); })
 				]
 			]
 		]
@@ -299,25 +307,48 @@ void SAegisMenuButton::Tick(const FGeometry& Geo, const double Time, const float
 		OnFocused.ExecuteIfBound();
 		OnFocusedEx.ExecuteIfBound();
 	}
+	if (bActive && !bWasActive) { FocusTime = Now(); }
 	bWasActive = bActive;
 	Highlight = FMath::FInterpTo(Highlight, bActive ? 1.f : 0.f, Delta, 14.f);
+
+	// Comes in from the left whenever its screen opens, one entry after the other.
+	const double T = Now();
+	AegisMenuDraw::NoteShown(T, LastTick, Born);
+	const float In = FMath::Clamp(float(T - Born - 0.045 * Order) / 0.28f, 0.f, 1.f), Ease = 1.f - FMath::Pow(1.f - In, 3.f);
+	SetRenderOpacity(Ease);
+	SetRenderTransform(FSlateRenderTransform(FVector2f(-46.f * (1.f - Ease), 0.f)));
 }
 
 int32 SAegisMenuButton::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
 {
 	const FVector2f S = FVector2f(Geo.GetLocalSize());
-	if (Highlight > 0.01f)
+	const float A = Style.GetColorAndOpacityTint().A, H = Highlight, Cut = S.Y * 0.26f;
+	const bool bOn = Enabled.Get(true);
+	const FLinearColor Accent = bOn ? (AccentColor.A > 0.f ? AccentColor : IceBlue) : TextOff;
+	auto Mix = [A](const FLinearColor& X, float XA, const FLinearColor& Y, float YA, float T) { FLinearColor C = FMath::Lerp(X, Y, T); C.A = FMath::Lerp(XA, YA, T) * A; return C; };
+
+	// Plate, icon cell, edge.
+	AegisMenuDraw::Plate(Out, Layer, Geo, FVector2f(0.f, 0.f), S, Cut, Mix(Ink, bOn ? 0.62f : 0.38f, Accent, 0.42f, H), Mix(Ink, bOn ? 0.42f : 0.25f, Ink, 0.55f, H));
+	AegisMenuDraw::Plate(Out, Layer + 1, Geo, FVector2f(0.f, 0.f), FVector2f(S.Y, S.Y), Cut, Mix(Gunmetal, bOn ? 0.42f : 0.18f, Accent, 0.95f, H), Mix(Gunmetal, bOn ? 0.16f : 0.08f, Accent, 0.6f, H));
+	AegisMenuDraw::Outline(Out, Layer + 1, Geo, FVector2f(0.5f, 0.5f), S - FVector2f(1.f, 1.f), Cut, Mix(Gunmetal, bOn ? 0.6f : 0.3f, Accent, 1.f, H), 1.f + 0.6f * H);
+	AegisMenuDraw::Icon(Out, Layer + 2, Geo, FVector2f(S.Y, S.Y) * 0.5f, S.Y * 0.25f, Icon, Mix(bOn ? FMath::Lerp(TextDim, IceBlue, 0.5f) : TextOff, 1.f, Ink, 1.f, bOn ? H : 0.f));
+	if (H > 0.01f)
 	{
-		const float W = S.X * (0.35f + 0.65f * Highlight);
-		const FLinearColor Accent = Enabled.Get(true) ? IceBlue : TextOff;
-		Gradient(Out, Layer, Geo, FVector2f(0, 0), FVector2f(W, S.Y), WithAlpha(Accent, 0.22f * Highlight), WithAlpha(Accent, 0.f), Orient_Vertical);
-		Box(Out, Layer, Geo, FVector2f(0, 0), FVector2f(4.f, S.Y), WithAlpha(Accent, Highlight));
-		Box(Out, Layer, Geo, FVector2f(0, S.Y - 1.f), FVector2f(W * 0.8f, 1.f), WithAlpha(Accent, 0.35f * Highlight));
-		// Small chevron marker in front of the label.
-		const float CY = S.Y * 0.5f;
-		Lines(Out, Layer, Geo, { FVector2f(12.f, CY - 6.f), FVector2f(18.f, CY), FVector2f(12.f, CY + 6.f) }, WithAlpha(Accent, Highlight), 2.f);
+		// A light runs once along the lower edge when the entry is selected, then again every few seconds.
+		const float T = float(FMath::Fmod(Now() - FocusTime, 3.2)) / 0.7f;
+		if (T < 1.f)
+		{
+			const float X = FMath::Lerp(S.Y, S.X - Cut, T), W = FMath::Min(110.f, X - S.Y);
+			Gradient(Out, Layer + 2, Geo, FVector2f(X - W, S.Y - 2.f), FVector2f(W, 2.f), WithAlpha(FLinearColor::White, 0.f), WithAlpha(FLinearColor::White, 0.9f * H * A), Orient_Vertical);
+		}
+		// Chevrons at the right end.
+		for (int32 i = 0; i < 2 && bOn; ++i)
+		{
+			const float X = S.X + 8.f + 9.f * i + 3.f * FMath::Sin(float(Now()) * 5.f), CY = S.Y * 0.5f;
+			Lines(Out, Layer + 2, Geo, { FVector2f(X, CY - 6.f), FVector2f(X + 6.f, CY), FVector2f(X, CY + 6.f) }, WithAlpha(Accent, H * A * (i ? 0.45f : 0.9f)), 2.f);
+		}
 	}
-	return SCompoundWidget::OnPaint(Args, Geo, Cull, Out, Layer + 1, Style, bParentEnabled);
+	return SCompoundWidget::OnPaint(Args, Geo, Cull, Out, Layer + 3, Style, bParentEnabled);
 }
 
 // =====================================================================================================================
@@ -430,15 +461,13 @@ int32 SAegisOptionRow::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, con
 	const FLinearColor Accent = bOn ? IceBlue : TextOff;
 
 	// Row background + focus highlight.
-	Box(Out, Layer, Geo, FVector2f(0, 0), S, WithAlpha(Graphite, 0.35f));
-	if (Highlight > 0.01f)
-	{
-		Gradient(Out, Layer, Geo, FVector2f(0, 0), S, WithAlpha(Accent, 0.20f * Highlight), WithAlpha(Accent, 0.04f * Highlight), Orient_Vertical);
-		Box(Out, Layer, Geo, FVector2f(0, 0), FVector2f(3.f, S.Y), WithAlpha(Accent, Highlight));
-	}
-	Box(Out, Layer, Geo, FVector2f(0, S.Y - 1.f), FVector2f(S.X, 1.f), WithAlpha(Gunmetal, 0.6f));
+	const float Cut = 13.f;
+	AegisMenuDraw::Plate(Out, Layer, Geo, FVector2f(0, 0), S, Cut, WithAlpha(FMath::Lerp(Graphite, Accent, 0.55f * Highlight), 0.5f), WithAlpha(Ink, 0.55f));
+	AegisMenuDraw::Plate(Out, Layer + 1, Geo, FVector2f(S.X * 0.55f, 4.f), FVector2f(S.X * 0.45f - 4.f, S.Y - 8.f), Cut * 0.8f, WithAlpha(Ink, 0.55f), WithAlpha(Ink, 0.35f));
+	AegisMenuDraw::Outline(Out, Layer + 1, Geo, FVector2f(0.5f, 0.5f), S - FVector2f(1.f, 1.f), Cut, FMath::Lerp(WithAlpha(Gunmetal, 0.45f), Accent, Highlight), 1.f + 0.5f * Highlight);
+	Box(Out, Layer + 1, Geo, FVector2f(9.f, S.Y * 0.5f - 9.f * (0.35f + 0.65f * Highlight)), FVector2f(3.f, 18.f * (0.35f + 0.65f * Highlight)), WithAlpha(Accent, 0.35f + 0.65f * Highlight));
 
-	++Layer;
+	Layer += 2;
 	const FSlateFontInfo LabelFont = Heading(19.f, 80.f);
 	const FVector2f LabelSize = MeasureText(Label.ToString(), LabelFont);
 	DrawStr(Out, Layer, Geo, FVector2f(22.f, (S.Y - LabelSize.Y) * 0.5f), Label.ToString(), LabelFont, bOn ? FMath::Lerp(TextDim, FLinearColor::White, Highlight) : TextOff);
@@ -466,7 +495,15 @@ int32 SAegisOptionRow::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, con
 	else
 	{
 		const float Mid = ValueX + (S.X - ValueX) * 0.5f;
-		DrawStr(Out, Layer, Geo, FVector2f(Mid - VS.X * 0.5f, CY - VS.Y * 0.5f), Value, ValueFont, bOn ? FLinearColor::White : TextOff);
+		// A short list shows its place under the value.
+		const int32 Num = (Max - Min) / Step + 1;
+		const bool bMarks = Num > 1 && Num <= 8 && bOn;
+		DrawStr(Out, Layer, Geo, FVector2f(Mid - VS.X * 0.5f, CY - VS.Y * 0.5f - (bMarks ? 4.f : 0.f)), Value, ValueFont, bOn ? FLinearColor::White : TextOff);
+		const int32 At = Getter ? (Getter() - Min) / Step : 0;
+		for (int32 i = 0; bMarks && i < Num; ++i)
+		{
+			Box(Out, Layer, Geo, FVector2f(Mid + (i - Num * 0.5f) * 18.f + 2.f, S.Y - 11.f), FVector2f(14.f, 2.f), i == At ? Accent : WithAlpha(Gunmetal, 0.8f));
+		}
 	}
 	return Layer;
 }

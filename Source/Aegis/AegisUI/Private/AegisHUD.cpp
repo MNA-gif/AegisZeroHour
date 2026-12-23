@@ -428,6 +428,7 @@ void AAegisHUD::DrawHUD()
 		return;
 	}
 
+	bSceneOnScreen = true;
 	if (DrawBoatScene() || DrawStoryScene()) { return; }
 	if (DrawCutCard())
 	{
@@ -445,6 +446,7 @@ void AAegisHUD::DrawHUD()
 		DrawSubtitles();
 		return;
 	}
+	bSceneOnScreen = false;
 	DrawVisorCold();
 	DrawHurtScreen(Player);
 	if (AAegisWorkbench::GetOpenBench(this))
@@ -586,201 +588,6 @@ void AAegisHUD::DrawVisorCold()
 	{
 		DrawTexture(VisorBreathTex, 0.f, Canvas->ClipY * 0.45f, Canvas->ClipX, Canvas->ClipY * 0.55f, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.9f, 0.95f, 1.f, 0.42f * Breath), BLEND_Translucent);
 	}
-}
-
-void AAegisHUD::DrawDeathScreen(const AAegisPlayerCharacter* Player)
-{
-	const double Now = GetWorld()->GetRealTimeSeconds();
-	if (DeathShownAt < 0.0) { DeathShownAt = Now; }
-	const float A = FMath::SmoothStep(0.f, 0.6f, float(Now - DeathShownAt));
-	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
-	const FLinearColor Red(1.f, 0.20f, 0.14f, A);
-	// The visor goes dark red and the picture closes from above and below; the world stands still behind it.
-	DrawRect(FLinearColor(0.10f, 0.f, 0.f, 0.62f * A), 0.f, 0.f, W, H);
-	const float Lid = H * 0.16f * A;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.92f), 0.f, 0.f, W, Lid);
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.92f), 0.f, H - Lid, W, Lid);
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), 0.f, H * 0.40f, W, H * 0.20f);
-	if (!HUDData || !HUDData->CardFont) { return; }
-	const float Flicker = A < 1.f && FMath::Fmod(Now * 23.0, 1.0) < 0.35 ? 0.45f : 1.f;
-	DrawCardText(FText::FromString(TEXT("NEURAL LINK LOST")), 58.f, W * 0.5f, H * 0.425f, FLinearColor(Red.R, Red.G, Red.B, A * Flicker));
-	const UAegisSaveSubsystem* Save = UAegisSaveSubsystem::Get(this);
-	const bool bBack = Save && Save->AutoRespawnDelay > 0.f;
-	if (!bBack) { return; }
-	DrawCardText(FText::FromString(Save->HasCheckpoint() ? TEXT("VALKYRIE: RESTORING VITALS - BACK TO THE LAST CHECKPOINT") : TEXT("VALKYRIE: RESTORING VITALS - BACK TO THE START")),
-		20.f, W * 0.5f, H * 0.515f, FLinearColor(0.88f, 0.88f, 0.88f, A));
-	const float BarW = 420.f * S, X = (W - BarW) * 0.5f, Y = H * 0.562f;
-	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.14f * A), X, Y, BarW, 4.f * S);
-	DrawRect(Red, X, Y, BarW * Save->GetRespawnProgress(), 4.f * S);
-}
-
-// GDD §7.3 hucumbot: black bars, the fade, and Kaelen's visor: two radio traces with the same time stamp, joined by a red line.
-bool AAegisHUD::DrawBoatScene()
-{
-	const AAegisBoatScene* Scene = AAegisBoatScene::FindActive(this);
-	if (!Scene || !Scene->Data) { return false; }
-	const UAegisBoatSceneData* D = Scene->Data;
-	const float T = Scene->GetSceneTime(), W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f, Black = Scene->GetBlack();
-	if (T >= 0.f)
-	{
-		DrawRect(FLinearColor::Black, 0.f, 0.f, W, 92.f * S);
-		DrawRect(FLinearColor::Black, 0.f, H - 92.f * S, W, 92.f * S);
-	}
-	const float On = FMath::Clamp((T - D->VisorOn) / 0.35f, 0.f, 1.f) * FMath::Clamp((D->VisorOff - T) / 0.25f, 0.f, 1.f);
-	if (On > 0.f)
-	{
-		UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-		const FLinearColor Cyan(0.30f, 0.85f, 1.f, 0.95f * On), Dim(0.30f, 0.75f, 0.95f, 0.45f * On), Red(1.f, 0.10f, 0.07f, On);
-		// Glass: a cold tint, brackets in the corners.
-		DrawRect(FLinearColor(0.004f, 0.016f, 0.026f, 0.52f * On), 0.f, 92.f * S, W, H - 184.f * S);
-		for (int32 i = 0; i < 4; ++i)
-		{
-			const float X = (i & 1) ? W - 70.f * S : 70.f * S, Y = (i & 2) ? H - 150.f * S : 150.f * S, Dx = (i & 1) ? -1.f : 1.f, Dy = (i & 2) ? -1.f : 1.f;
-			DrawLine(X, Y, X + Dx * 60.f * S, Y, Cyan, 2.f * S);
-			DrawLine(X, Y, X, Y + Dy * 36.f * S, Cyan, 2.f * S);
-		}
-		const float L = W * 0.19f, R = W * 0.81f, PW = R - L;
-		DrawText(TEXT("VALKYRIE // S\u0130NYAL ANAL\u0130Z\u0130"), Cyan, L, H * 0.165f, Font, 1.05f * S);
-		DrawText(FString::Printf(TEXT("TARAMA %.3f MHz"), 2241.0 + FMath::Fmod(T * 37.13, 58.0)), Dim, R - 250.f * S, H * 0.165f, Font, 0.95f * S);
-		// The band he scans: bars that never rest, a cursor that walks over them.
-		const int32 Bars = 96;
-		for (int32 i = 0; i < Bars; ++i)
-		{
-			const float N = FMath::PerlinNoise1D(i * 0.37f + T * 1.9f) * 0.5f + 0.5f, Peak = FMath::Exp(-FMath::Square((i - 31.f) / 2.2f)) * FMath::Clamp((T - D->TraceA) * 2.f, 0.f, 1.f) + FMath::Exp(-FMath::Square((i - 66.f) / 2.2f)) * FMath::Clamp((T - D->TraceB) * 2.f, 0.f, 1.f);
-			const float Bh = (8.f + 34.f * N * N + 52.f * Peak) * S;
-			DrawRect(Peak > 0.4f ? Cyan : Dim, L + PW * i / Bars, H * 0.30f - Bh, PW / Bars * 0.62f, Bh);
-		}
-		const float Cur = L + PW * FMath::Frac(T * 0.21f);
-		DrawLine(Cur, H * 0.205f, Cur, H * 0.305f, Cyan, 1.5f * S);
-		// Two traces.
-		auto Trace = [&](float From, float Y, const TCHAR* Name, float Shift)
-		{
-			const float K = FMath::Clamp((T - From) / 1.1f, 0.f, 1.f);
-			if (K <= 0.f) { return; }
-			DrawText(Name, Cyan, L, Y - 62.f * S, Font, 1.0f * S);
-			DrawText(TEXT("14:22:07.314"), Cyan, R - 150.f * S, Y - 62.f * S, Font, 1.0f * S);
-			const int32 Steps = 220;
-			float Px = 0.f, Py = 0.f;
-			for (int32 i = 0; i <= Steps * K; ++i)
-			{
-				// The same burst in both: what makes them match.
-				const float X = L + PW * i / Steps, U = float(i) / Steps, Env = FMath::Exp(-FMath::Square((U - 0.36f) / 0.055f)) + 0.7f * FMath::Exp(-FMath::Square((U - 0.62f) / 0.03f));
-				const float V = Env * FMath::Sin(i * 0.9f) * 34.f + FMath::PerlinNoise1D(i * 0.31f + Shift + T * 2.f) * 7.f;
-				const float Yy = Y + V * S;
-				if (i > 0) { DrawLine(Px, Py, X, Yy, Cyan, 1.6f * S); }
-				Px = X; Py = Yy;
-			}
-		};
-		Trace(D->TraceA, H * 0.45f, TEXT("VURAL // UYDU YUKARI BA\u011ELANTISI"), 3.f);
-		Trace(D->TraceB, H * 0.645f, TEXT("HELIOS // OKYANUS MERKEZ R\u00D6LES\u0130"), 41.f);
-		const float M = FMath::Clamp((T - D->Match) / 0.45f, 0.f, 1.f);
-		if (M > 0.f)
-		{
-			for (const float U : { 0.36f, 0.62f })
-			{
-				const float X = L + PW * U, Y0 = H * 0.45f, Y1 = H * 0.645f;
-				DrawLine(X, Y0, X, FMath::Lerp(Y0, Y1, M), Red, 3.f * S);
-				DrawRect(Red, X - 6.f * S, Y0 - 6.f * S, 12.f * S, 12.f * S);
-				if (M >= 1.f) { DrawRect(Red, X - 6.f * S, Y1 - 6.f * S, 12.f * S, 12.f * S); }
-			}
-			if (M >= 1.f && FMath::Fmod(T, 0.7f) < 0.5f) { DrawText(TEXT("E\u015ELE\u015EME  %99.8"), Red, L + PW * 0.40f, H * 0.53f, Font, 1.7f * S); }
-		}
-		// GDD L8. Nobody says a word about it.
-		if (T >= D->Corner && T < D->Corner + D->CornerFor)
-		{
-			const FLinearColor C(0.30f, 0.75f, 0.95f, 0.6f * On);
-			DrawText(TEXT("R\u00D6LE 02 // TANIMSIZ"), C, W - 262.f * S, H - 214.f * S, Font, 0.72f * S);
-			DrawText(TEXT("14:22:07.314"), C, W - 262.f * S, H - 194.f * S, Font, 0.72f * S);
-			DrawRect(C, W - 276.f * S, H - 206.f * S, 6.f * S, 6.f * S);
-		}
-	}
-	if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
-	if (T > 0.f) { DrawSkipHint(); }
-	DrawSubtitles();
-	return true;
-}
-
-void AAegisHUD::DrawSkipHint()
-{
-	float Held = 0.f, Hint = 0.f;
-	if (!FAegisHoldSkip::GetShown(Held, Hint)) { return; }
-	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
-	const FString Text = TEXT("[SPACE] HOLD TO SKIP");
-	DrawKeyPrompt(Text, W - FAegisHolo::Measure(Text, 15.f * S, 30.f).X * 0.5f - 84.f * S, H - 66.f * S, Held, FLinearColor(0.35f, 0.8f, 1.f, Hint));
-}
-
-bool AAegisHUD::DrawStoryScene()
-{
-	const AAegisStoryScene* Scene = AAegisStoryScene::FindActive(this);
-	if (!Scene || !Scene->Data) { return false; }
-	const float T = Scene->GetSceneTime(), W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f, Black = Scene->GetBlack();
-	if (T >= 0.f)
-	{
-		DrawRect(FLinearColor::Black, 0.f, 0.f, W, 96.f * S);
-		DrawRect(FLinearColor::Black, 0.f, H - 96.f * S, W, 96.f * S);
-	}
-	if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	for (const FAegisSceneCard& C : Scene->Data->Cards)
-	{
-		const float A = FMath::Clamp((T - C.At) / 0.25f, 0.f, 1.f) * FMath::Clamp((C.At + C.Duration - T) / 0.35f, 0.f, 1.f);
-		if (A <= 0.f || (C.bBlink && FMath::Fmod(T - C.At, 0.6f) > 0.42f)) { continue; }
-		const FString Text = C.Text.ToString();
-		float Tw = 0.f, Th = 0.f;
-		GetTextSize(Text, Tw, Th, Font, C.Size * S);
-		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, 0.7f * A), W * 0.5f - Tw * 0.5f + 2.f * S, H * C.Y + 2.f * S, Font, C.Size * S);
-		DrawText(Text, C.Color.CopyWithNewOpacity(A), W * 0.5f - Tw * 0.5f, H * C.Y, Font, C.Size * S);
-	}
-	if (T > 0.f) { DrawSkipHint(); }
-	DrawSubtitles();
-	return true;
-}
-
-bool AAegisHUD::DrawCutCard()
-{
-	const AAegisHelipadScene* Scene = AAegisHelipadScene::FindActive(this);
-	if (!Scene) { return false; }
-	const float A = Scene->GetCutAlpha();
-	const double T = GetWorld()->GetRealTimeSeconds();
-	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
-	if (A < 1.f)
-	{
-		// The ride: cinema bars, the boarding fade, subtitles.
-		const float BarH = H * 0.115f * Scene->GetLetterbox();
-		const float Black = Scene->GetBoardBlack();
-		if (Black > 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, Black), 0.f, 0.f, W, H); }
-		DrawRect(FLinearColor::Black, 0.f, 0.f, W, BarH);
-		DrawRect(FLinearColor::Black, 0.f, H - BarH, W, BarH + 1.f);
-		LastPromptText.Reset();
-		DrawSubtitles();
-	}
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, A), 0.f, 0.f, W, H);
-	DrawSkipHint();
-	if (A < 1.f) { return true; }
-	// A dark office: only the cold light of a screen and the ember of a cigarette.
-	for (int32 i = 0; i < 6; ++i)
-	{
-		const float G = 1.f - i / 6.f;
-		DrawRect(FLinearColor(0.10f, 0.20f, 0.30f, 0.035f * G), W * (0.18f - i * 0.02f), H * (0.30f - i * 0.025f), W * (0.64f + i * 0.04f), H * (0.34f + i * 0.05f));
-	}
-	const float Flicker = 0.75f + 0.25f * FMath::Sin(T * 3.1) * FMath::Sin(T * 7.7);
-	const FVector2D Ember(W * 0.16f, H * 0.80f);
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const float R = (4.f + i * 7.f) * S;
-		DrawRect(FLinearColor(1.f, 0.35f, 0.08f, (i == 0 ? 0.95f : 0.07f) * Flicker), Ember.X - R, Ember.Y - R, R * 2.f, R * 2.f);
-	}
-	bool bSent = false;
-	const FString Typed = Scene->GetCutTyped(bSent);
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	const bool bCursor = !bSent && FMath::Fmod(T, 0.8) < 0.45;
-	const FString Line = TEXT("> ") + Typed + (bCursor ? TEXT("_") : TEXT(""));
-	DrawText(Line, FLinearColor(0.62f, 0.86f, 1.f, 1.f), W * 0.24f, H * 0.44f, Font, 1.25f * S);
-	if (bSent)
-	{
-		DrawText(Scene->GetCutSentText().ToString(), FLinearColor(0.35f, 0.85f, 0.45f, 0.9f), W * 0.24f, H * 0.44f + 42.f * S, Font, 0.95f * S);
-	}
-	return true;
 }
 
 TArray<float> AAegisHUD::GetDetectionArcFills() const
@@ -1096,13 +903,7 @@ void AAegisHUD::DrawCompanionMark()
 			Chevron(Tip + FVector2D(0.f, 1.5f * S), Down, Sz, 6.f * S, Dark);
 			Chevron(Tip, Down, Sz, 3.2f * S, C);
 		}
-		const FString Dist = FString::Printf(TEXT("%d m"), FMath::RoundToInt(FVector::Dist(Cam, E->GetActorLocation()) / 100.f));
-		UFont* Font = GEngine->GetSmallFont();
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(Dist, TW, TH, Font, 1.05f * S);
-		const float TX = P.X - TW * 0.5f, TY = P.Y - Hop - 36.f * S * Pop - TH;
-		DrawText(Dist, Dark, TX + 1.5f * S, TY + 1.5f * S, Font, 1.05f * S);
-		DrawText(Dist, Main, TX, TY, Font, 1.05f * S);
+		DrawTag(P - FVector2D(0.f, Hop + 34.f * S * Pop), FString(), FString::Printf(TEXT("%d m"), FMath::RoundToInt(FVector::Dist(Cam, E->GetActorLocation()) / 100.f)), Main, true);
 		return;
 	}
 	// Off the screen: an arrow on an ellipse round the centre, toward the enemy as seen from the player's view.
@@ -1133,77 +934,6 @@ void AAegisHUD::DrawOverdrive(const AAegisPlayerCharacter* Player)
 	{
 		DrawRect(HUDData->OverdriveTint, 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
 	}
-}
-
-void AAegisHUD::DrawRoleIcons()
-{
-	// GDD §13: role colours are also told apart by shape: Rusher triangle, Support cross, Glass Cannon diamond, Elite square, boss none (bar).
-	const UAegisAccessibilitySettings* A = UAegisAccessibilityLibrary::Get();
-	if (!(A->bRoleIcons || A->Colorblind != EAegisColorblindMode::Off) || !Canvas) { return; }
-	APlayerController* PC = GetOwningPlayerController();
-	const APawn* Me = PC ? PC->GetPawn() : nullptr;
-	if (!Me) { return; }
-	const float S = UIScale();
-	LastRoleIconCount = 0;
-	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
-	{
-		const AAegisEnemyBase* E = *It;
-		if (E->IsDead() || E->IsBuried() || E->GetBoss() || !E->GetEnemyData()) { continue; }
-		if (FVector::Dist(E->GetActorLocation(), Me->GetActorLocation()) > 4000.f) { continue; }
-		if (!PC->LineOfSightTo(E)) { continue; }
-		FVector2D P;
-		const float HH = E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		if (!PC->ProjectWorldLocationToScreen(E->GetActorLocation() + FVector(0, 0, HH + 40.f), P)) { continue; }
-		const float R = 7.f * S;
-		const FLinearColor C(1.f, 1.f, 1.f, 0.9f);
-		const UAegisEnemyData* D = E->GetEnemyData();
-		const FGameplayTag EnemyRole = D->GetDirectorRole();
-		if (EnemyRole == AegisTags::Enemy_Role_Elite)
-		{
-			DrawRect(C, P.X - R, P.Y - R, 2.f * R, 2.f * R);                                                   // square
-		}
-		else if (EnemyRole == AegisTags::Enemy_Role_Support)
-		{
-			DrawRect(C, P.X - R, P.Y - R * 0.3f, 2.f * R, R * 0.6f); DrawRect(C, P.X - R * 0.3f, P.Y - R, R * 0.6f, 2.f * R);   // cross
-		}
-		else if (EnemyRole == AegisTags::Enemy_Role_GlassCannon)
-		{
-			DrawLine(P.X, P.Y - R, P.X + R, P.Y, C, 2.f * S); DrawLine(P.X + R, P.Y, P.X, P.Y + R, C, 2.f * S);          // diamond
-			DrawLine(P.X, P.Y + R, P.X - R, P.Y, C, 2.f * S); DrawLine(P.X - R, P.Y, P.X, P.Y - R, C, 2.f * S);
-		}
-		else
-		{
-			DrawLine(P.X - R, P.Y + R, P.X + R, P.Y + R, C, 2.f * S); DrawLine(P.X + R, P.Y + R, P.X, P.Y - R, C, 2.f * S);   // triangle
-			DrawLine(P.X, P.Y - R, P.X - R, P.Y + R, C, 2.f * S);
-		}
-		++LastRoleIconCount;
-	}
-}
-
-bool AAegisHUD::DrawBossDeath()
-{
-	const AAegisBossDeath* Scene = AAegisBossDeath::GetActive(this);
-	if (!Scene || !Scene->GetData()) { return false; }
-	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 1080.f;
-	const float BarH = H * 0.115f * Scene->GetLetterbox();
-	DrawRect(FLinearColor::Black, 0.f, 0.f, W, BarH);
-	DrawRect(FLinearColor::Black, 0.f, H - BarH, W, BarH + 1.f);
-	LastPromptText.Reset();
-	const AAegisPlayerCharacter* Player = Cast<AAegisPlayerCharacter>(GetOwningPawn());
-	if (Scene->IsWaitingForShot() && Player)
-	{
-		const TArray<FKey> Keys = Player->GetControlKeys(EAegisControl::Fire);
-		const FText Key = FText::FromString(Keys.Num() > 0 ? AAegisPlayerCharacter::GetKeyLabel(Keys[0]) : TEXT("LMB"));
-		const FText Prompt = FText::Format(HUDData->BossDeathPromptFormat, Key);
-		LastPromptText = Prompt.ToString();
-		const FSlateFontInfo Font = FAegisHolo::Font(FMath::Max(10, FMath::RoundToInt(26.f * S)));
-		FCanvasTextItem Item(FVector2D(W * 0.5f, H * 0.79f), Prompt, Font, FLinearColor(1.f, 0.97f, 0.93f));
-		Item.BlendMode = SE_BLEND_Translucent;
-		Item.bCentreX = true;
-		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f), FVector2D(2.f * S, 2.f * S));
-		Canvas->DrawItem(Item);
-	}
-	return true;
 }
 
 bool AAegisHUD::DrawBossIntro()
@@ -1237,7 +967,7 @@ bool AAegisHUD::DrawBossIntro()
 			P.Text(Name, 74.f, Split, -8.f, FLinearColor(0.1f, 0.75f, 1.f, 0.35f * A * In), 0, 60.f, 0.f);
 		}
 		P.Text(Name, 74.f, 0.f, -8.f, Bone.CopyWithNewOpacity(A * In), 0, 60.f, 0.25f);
-		P.SlabFade(0.f, 86.f, Wide * Cut, 3.f, 0.f, Hot, Hot.CopyWithNewOpacity(0.f));
+		P.SlabFade(0.f, 91.f, Wide * Cut, 3.f, 0.f, Hot, Hot.CopyWithNewOpacity(0.f));
 		for (int32 i = 0; i < 5; ++i) { P.Slab(Wide * Cut * 0.55f + i * 13.f, 92.f, 7.f, 7.f, 4.f, Hot.CopyWithNewOpacity(A * Late * (1.f - i * 0.17f))); }
 		P.Text(Title, 24.f, 2.f + (1.f - Late) * 18.f, 98.f, FLinearColor(1.f, 0.45f, 0.32f, A * Late), 0, 260.f, 0.2f);
 	}
@@ -1266,156 +996,3 @@ void AAegisHUD::DrawThermal(const AAegisWeaponBase* Weapon)
 	}
 }
 
-FVector2D AAegisHUD::DrawCardText(const FText& Text, float Size, float CentreX, float Y, const FLinearColor& Color)
-{
-	const FSlateFontInfo Font = FAegisHolo::Font(FMath::Max(7, FMath::RoundToInt(Size * Canvas->ClipY / 1080.f)));
-	FCanvasTextItem Item(FVector2D(CentreX, Y), Text, Font, Color);
-	Item.BlendMode = SE_BLEND_Translucent;
-	Item.bCentreX = true;
-	Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f * Color.A), FVector2D(1.5f, 1.5f));
-	Canvas->DrawItem(Item);
-	return Item.DrawnSize;
-}
-
-void AAegisHUD::DrawHackObjective()
-{
-	LastObjectiveText.Reset();
-	const AAegisHackBarrier* B = AAegisHackBarrier::GetObjectiveBarrier(this);
-	APlayerController* PC = GetOwningPlayerController();
-	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-	if (!B && Pawn && HUDData->CardFont) { DrawObjectiveLine(); }
-	if (!B || !Pawn || !HUDData->CardFont) { return; }
-	const float S = Canvas->ClipY / 1080.f;
-	const float CX = Canvas->ClipX * 0.5f;
-	float Y = BossBarsBottom + 14.f * S;
-	const int32 Total = B->Segments.Num(), Open = B->GetOpenCount();
-	const FLinearColor Cyan(0.25f, 0.92f, 1.f, 1.f), Amber(1.f, 0.62f, 0.12f, 1.f), Red(1.f, 0.16f, 0.1f, 1.f);
-	const float Since = B->GetTimeSinceStrip();
-	const bool bFlash = Since < 3.f || B->IsFullyOpen();
-
-	// Line 1: what to do, or what just happened.
-	FString Line;
-	if (B->IsFullyOpen()) { Line = B->AllDownText.ToString(); }
-	else if (bFlash) { Line = FString::Printf(TEXT("%s \u2014 %d KALDI"), *B->StripDownText.ToString(), Total - Open); }
-	else { Line = FString::Printf(TEXT("%s %d/%d"), *B->ObjectiveText.ToString(), Open + 1, Total); }
-	LastObjectiveText = Line;
-	const float Back = 640.f * S;
-	DrawFadeBand(CX, Y - 5.f * S, Back, 82.f * S);
-	const float Pop = bFlash ? 1.f + 0.25f * FMath::Square(FMath::Clamp(1.f - Since / 0.35f, 0.f, 1.f)) : 1.f;
-	DrawCardText(FText::FromString(Line), 21.f * Pop, CX, Y, bFlash ? Cyan : FLinearColor::White);
-	Y += 39.f * S;
-
-	// The strips as pips; the one Emre works on fills up.
-	const AAegisHackTerminal* T = B->GetCurrentTerminal();
-	const float PipW = 78.f * S, Gap = 8.f * S;
-	float X = CX - (PipW * Total + Gap * (Total - 1)) * 0.5f;
-	for (int32 i = 0; i < Total; ++i)
-	{
-		const bool bDone = i < Open;
-		DrawRect(bDone ? Cyan : FLinearColor(Red.R, Red.G, Red.B, 0.38f), X, Y, PipW, 6.f * S);
-		if (!bDone && i == Open && T && !T->IsDone()) { DrawRect(Amber, X, Y, PipW * T->GetProgress(), 6.f * S); }
-		X += PipW + Gap;
-	}
-	Y += 12.f * S;
-	if (!T || T->IsDone() || B->IsFullyOpen()) { return; }
-
-	// Line 2: what Emre is doing right now.
-	FString State;
-	FLinearColor StateCol = Amber;
-	if (T->IsHacking() && T->IsBlocked()) { State = TEXT("D\u00DC\u015EMANLAR HACK'\u0130 YAVA\u015ELATIYOR"); StateCol = Red; }
-	else if (T->IsHacking()) { State = TEXT("EMRE HACK'L\u0130YOR"); StateCol = Cyan; }
-	else { State = TEXT("EMRE TERM\u0130NALE G\u0130D\u0130YOR"); }
-	DrawCardText(FText::FromString(State), 13.f, CX, Y, StateCol);
-
-	// World ring over the terminal (an edge marker when it is off screen).
-	const FVector At = T->GetActorLocation() + FVector(0, 0, 235.f);
-	FVector2D P;
-	const float M = 90.f * S;
-	const FVector Cam = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Pawn->GetActorLocation();
-	const FRotator CamR = PC->GetControlRotation();
-	const bool bFront = FVector::DotProduct(At - Cam, CamR.Vector()) > 0.f;
-	if (!bFront || !PC->ProjectWorldLocationToScreen(At, P) || P.X < M || P.X > Canvas->ClipX - M || P.Y < M || P.Y > Canvas->ClipY - M)
-	{
-		const FVector Dir = (At - Cam).GetSafeNormal2D();
-		const FVector Fwd = CamR.Vector().GetSafeNormal2D();
-		const float Side = FVector::DotProduct(Dir, FVector::CrossProduct(FVector::UpVector, Fwd));
-		const FVector2D V = FVector2D(Side, -FVector::DotProduct(Dir, Fwd)).GetSafeNormal();
-		const FVector2D C(CX, Canvas->ClipY * 0.5f);
-		P = C + V * FMath::Min((C.X - M) / FMath::Max(0.01f, FMath::Abs(V.X)), (C.Y - M * 1.6f) / FMath::Max(0.01f, FMath::Abs(V.Y)));
-	}
-	const float R = 26.f * S;
-	const float Pr = T->GetProgress();
-	const FLinearColor Ring = T->IsBlocked() ? Red : (T->IsHacking() ? Cyan : Amber);
-	DrawArc(P, R, 0.f, 360.f, 7.f * S, FLinearColor(0.f, 0.f, 0.f, 0.55f), 12);
-	DrawArc(P, R, 180.f - 360.f * Pr, 180.f, 5.f * S, Ring, 12);
-	if (!T->IsHacking())
-	{
-		const float Pulse = FMath::Fmod(GetWorld()->GetTimeSeconds() * 0.9f, 1.f);
-		DrawArc(P, R * (1.f + 0.7f * Pulse), 0.f, 360.f, 2.f * S, FLinearColor(Ring.R, Ring.G, Ring.B, 1.f - Pulse), 12);
-	}
-	DrawCardText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::FloorToInt(Pr * 100.f))), 12.f, P.X, P.Y - 10.f * S, FLinearColor::White);
-	DrawCardText(FText::FromString(FString::Printf(TEXT("%.0f m"), FVector::Dist(Pawn->GetActorLocation(), T->GetActorLocation()) / 100.f)), 11.f, P.X, P.Y + R + 6.f * S, Ring);
-}
-
-void AAegisHUD::DrawFadeBand(float CX, float Y, float W, float H)
-{
-	// A dark band that fades out to both sides: four triangles with the alpha on their corners, so no steps show on a bright sky.
-	const FLinearColor Dark(0.f, 0.f, 0.f, 0.6f), Clear(0.f, 0.f, 0.f, 0.f);
-	const float X[4] = { CX - W * 0.5f, CX - W * 0.25f, CX + W * 0.25f, CX + W * 0.5f };
-	const FLinearColor C[4] = { Clear, Dark, Dark, Clear };
-	TArray<FCanvasUVTri> Tris;
-	for (int32 i = 0; i < 3; ++i)
-	{
-		FCanvasUVTri A, B;
-		A.V0_Pos = FVector2D(X[i], Y);         A.V0_Color = C[i];
-		A.V1_Pos = FVector2D(X[i + 1], Y);     A.V1_Color = C[i + 1];
-		A.V2_Pos = FVector2D(X[i], Y + H);     A.V2_Color = C[i];
-		B.V0_Pos = FVector2D(X[i + 1], Y);     B.V0_Color = C[i + 1];
-		B.V1_Pos = FVector2D(X[i + 1], Y + H); B.V1_Color = C[i + 1];
-		B.V2_Pos = FVector2D(X[i], Y + H);     B.V2_Color = C[i];
-		Tris.Add(A);
-		Tris.Add(B);
-	}
-	FCanvasTriangleItem Item(Tris, GWhiteTexture);
-	Item.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Item);
-}
-
-void AAegisHUD::DrawObjectiveMarkers()
-{
-	// GDD §13: target marker + wayfinding (off by default): a diamond with the distance, or an edge arrow when it is off screen.
-	if (!UAegisAccessibilityLibrary::Get()->bObjectiveMarker || !Canvas) { return; }
-	APlayerController* PC = GetOwningPlayerController();
-	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-	if (!Pawn) { return; }
-	const float S = UIScale();
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	for (TActorIterator<AAegisObjectiveMarker> It(GetWorld()); It; ++It)
-	{
-		if (!It->IsMarkerActive()) { continue; }
-		const FVector Loc = It->GetActorLocation();
-		const float Dist = FVector::Dist(Pawn->GetActorLocation(), Loc) / 100.f;
-		FVector2D Screen;
-		bool bOn = PC->ProjectWorldLocationToScreen(Loc, Screen) && Screen.X > 0.f && Screen.X < Canvas->ClipX && Screen.Y > 0.f && Screen.Y < Canvas->ClipY;
-		if (!bOn)
-		{
-			// clamp to the edge in the direction of the target
-			FVector Dir = (Loc - Pawn->GetActorLocation()).GetSafeNormal2D();
-			const FVector Fwd = PC->GetControlRotation().Vector().GetSafeNormal2D();
-			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
-			const float X = FVector::DotProduct(Dir, Right), Y = -FVector::DotProduct(Dir, Fwd);
-			const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
-			FVector2D V(X, Y);
-			V = V.GetSafeNormal();
-			const float Scale = FMath::Min((C.X - 40.f * S) / FMath::Max(0.01f, FMath::Abs(V.X)), (C.Y - 40.f * S) / FMath::Max(0.01f, FMath::Abs(V.Y)));
-			Screen = C + V * Scale;
-		}
-		const FLinearColor Col(1.f, 0.85f, 0.2f, 1.f);
-		const float R = 9.f * S;
-		DrawRect(Col, Screen.X - R * 0.5f, Screen.Y - R * 0.5f, R, R);
-		const FString Txt = FString::Printf(TEXT("%s  %.0f m"), *It->Label.ToString(), Dist);
-		float W = 0.f, H = 0.f;
-		GetTextSize(Txt, W, H, Font, 0.9f * S);
-		DrawText(Txt, Col, FMath::Clamp(Screen.X - W * 0.5f, 4.f, Canvas->ClipX - W - 4.f), Screen.Y + R, Font, 0.9f * S);
-	}
-}

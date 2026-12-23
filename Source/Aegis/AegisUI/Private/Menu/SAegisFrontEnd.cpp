@@ -42,6 +42,8 @@ namespace
 		const UAegisGameplaySettings* S = GetDefault<UAegisGameplaySettings>();
 		return S && S->Difficulties.IsValidIndex(Index) ? S->Difficulties[Index].LoadSynchronous() : nullptr;
 	}
+
+	const FLinearColor& DifficultyColor(int32 Index) { return Index <= 1 ? IceBlue : Index == 2 ? Warning : Danger; }
 }
 
 void SAegisFrontEnd::Construct(const FArguments& InArgs)
@@ -121,26 +123,10 @@ TSharedRef<SAegisMenuButton> SAegisFrontEnd::AddEntry(int32 InScreen, TSharedRef
 			LastFocus[InScreen] = Index;
 			Description = Desc;
 		});
-	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 2)[Button];
+	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 7)[Button];
+	Button->SetOrder(Index);
 	Entries[InScreen].Add({ Button, Label.ToString(), Enabled, Action });
 	return Button;
-}
-
-TSharedRef<SWidget> SAegisFrontEnd::ScreenHeader(const FText& Kicker, const FText& TitleText)
-{
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(Kicker).Font(Mono(14.f)).ColorAndOpacity(IceBlue)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 8)
-		[
-			SNew(STextBlock).Text(TitleText).Font(Heading(56.f, 160.f)).ColorAndOpacity(FLinearColor::White)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SAegisRule).Width(560.f).Color(IceBlue)
-		];
 }
 
 TSharedRef<SWidget> SAegisFrontEnd::Footer()
@@ -154,11 +140,16 @@ TSharedRef<SWidget> SAegisFrontEnd::Footer()
 		[
 			SNew(SBox).WidthOverride(760.f).HeightOverride(46.f)
 			[
-				SNew(STextBlock)
-				.Text_Lambda([this]() { return Description; })
-				.Font(Body(16.f))
-				.AutoWrapText(true)
-				.ColorAndOpacity(TextDim)
+				SNew(SHorizontalBox).Visibility_Lambda([this]() { return Description.IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(0, 1, 12, 0)[SNew(SAegisIcon).Icon(EAegisMenuIcon::Info).Size(20.f).Color(IceBlueDim)]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this]() { return Description; })
+					.Font(Body(16.f))
+					.AutoWrapText(true)
+					.ColorAndOpacity(TextDim)
+				]
 			]
 		];
 }
@@ -270,18 +261,18 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildMain()
 	AddEntry(EScreen::Main, List, LOCTEXT("Continue", "CONTINUE"), LOCTEXT("ContinueD", "Resume from your latest save."),
 		[this, WeakFE]() { if (UAegisFrontEndSubsystem* F = WeakFE.Get()) { const int32 Slot = F->GetLatestSlot(); FadeOutThen([WeakFE, Slot]() { if (WeakFE.IsValid()) { WeakFE->LoadSlot(Slot); } }); } },
 		[WeakFE]() { return WeakFE.IsValid() && WeakFE->GetLatestSlot() >= 0; },
-		TAttribute<FText>::CreateLambda([this, WeakFE]() { const int32 Slot = WeakFE.IsValid() ? WeakFE->GetLatestSlot() : -1; return Slot >= 0 ? SlotTitle(Slot) : FText::GetEmpty(); }));
+		TAttribute<FText>::CreateLambda([this, WeakFE]() { const int32 Slot = WeakFE.IsValid() ? WeakFE->GetLatestSlot() : -1; return Slot >= 0 ? SlotTitle(Slot) : FText::GetEmpty(); }))->SetLook(EAegisMenuIcon::Play);
 	AddEntry(EScreen::Main, List, LOCTEXT("NewGame", "NEW GAME"), LOCTEXT("NewGameD", "Start the operation from Chapter 1: Rusty Rain."),
-		[this]() { GoTo(EScreen::Difficulty); });
+		[this]() { GoTo(EScreen::Difficulty); })->SetLook(EAegisMenuIcon::Star);
 	AddEntry(EScreen::Main, List, LOCTEXT("LoadGame", "LOAD GAME"), LOCTEXT("LoadGameD", "Continue from a manual save or the autosave."),
 		[this]() { GoTo(EScreen::Load); },
-		[WeakFE]() { return WeakFE.IsValid() && WeakFE->GetLatestSlot() >= 0; });
+		[WeakFE]() { return WeakFE.IsValid() && WeakFE->GetLatestSlot() >= 0; })->SetLook(EAegisMenuIcon::Load);
 	AddEntry(EScreen::Main, List, LOCTEXT("SettingsE", "SETTINGS"), LOCTEXT("SettingsD", "Video, audio, controls and accessibility."),
-		[this]() { GoTo(EScreen::Settings); });
+		[this]() { GoTo(EScreen::Settings); })->SetLook(EAegisMenuIcon::Gear);
 	AddEntry(EScreen::Main, List, LOCTEXT("CreditsE", "CREDITS"), LOCTEXT("CreditsD", "The team behind AEGIS: ZERO HOUR."),
-		[this]() { GoTo(EScreen::Credits); });
+		[this]() { GoTo(EScreen::Credits); })->SetLook(EAegisMenuIcon::People);
 	AddEntry(EScreen::Main, List, LOCTEXT("QuitE", "QUIT"), LOCTEXT("QuitD", "Close the game."),
-		[this]() { GoTo(EScreen::Quit); });
+		[this]() { GoTo(EScreen::Quit); })->SetLook(EAegisMenuIcon::Power, &Warning);
 
 	return SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
@@ -308,7 +299,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildMain()
 					]
 				]
 			]
-			+ SVerticalBox::Slot().FillHeight(1.f).VAlign(VAlign_Center).Padding(-28, 0, 0, 0)
+			+ SVerticalBox::Slot().FillHeight(1.f).VAlign(VAlign_Center).Padding(0, 0, 0, 0)
 			[
 				List
 			]
@@ -320,39 +311,53 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildMain()
 		// Suit telemetry (top right).
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0.f, 70.f, 70.f, 0.f))
 		[
-			SNew(STextBlock)
-			.Justification(ETextJustify::Right)
-			.Font(Mono(12.f))
-			.ColorAndOpacity(WithAlpha(IceBlue, 0.7f))
-			.Text_Lambda([]()
-			{
-				const FDateTime N = FDateTime::Now();
-				return FText::FromString(FString::Printf(TEXT("LOCAL %02d:%02d:%02d\nSUIT INTEGRITY 100%%\nPLATES 4/4  //  CHRONO READY\nUPLINK: AEGIS COMMAND"), N.GetHour(), N.GetMinute(), N.GetSecond()));
-			})
+			SNew(SVerticalBox).Visibility(EVisibility::HitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)[SNew(SAegisInfoRow).Icon(EAegisMenuIcon::Clock).Label(LOCTEXT("TelTime", "LOCAL TIME")).Width(300.f).FontSize(12.f)
+				.Value_Lambda([]() { const FDateTime N = FDateTime::Now(); return FText::FromString(FString::Printf(TEXT("%02d:%02d:%02d"), N.GetHour(), N.GetMinute(), N.GetSecond())); })]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)[SNew(SAegisInfoRow).Icon(EAegisMenuIcon::Heart).Label(LOCTEXT("TelSuit", "SUIT INTEGRITY")).Value(LOCTEXT("TelSuitV", "100%")).Bar(1.f).ValueColor(IceBlue).Width(300.f).FontSize(12.f)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)[SNew(SAegisInfoRow).Icon(EAegisMenuIcon::Shield).Label(LOCTEXT("TelPlates", "ARMOR PLATES")).Value(LOCTEXT("TelPlatesV", "4 / 4")).Bar(1.f).ValueColor(IceBlue).Width(300.f).FontSize(12.f)]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SAegisInfoRow).Icon(EAegisMenuIcon::Link).Label(LOCTEXT("TelLink", "UPLINK")).Value(LOCTEXT("TelLinkV", "AEGIS COMMAND")).Width(300.f).FontSize(12.f)]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 52.f))
 		[
-			SNew(STextBlock).Text(LOCTEXT("Hints", "[ENTER] SELECT     [ESC] BACK")).Font(Mono(13.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("Hints", "[ENTER] SELECT     [ESC] BACK"))
 		];
 }
 
 FText SAegisFrontEnd::DifficultyDetail(int32 Index) const
 {
-	const UAegisDifficultyData* D = DifficultyData(Index);
 	static const FText Desc[] = {
 		LOCTEXT("DNov", "For players new to fast shooters. Enemies hit softer, come in smaller numbers and wait longer before they strike."),
 		LOCTEXT("DOp", "The intended experience. Fast, demanding and fair. Keep moving and the suit keeps you alive."),
 		LOCTEXT("DVal", "For veterans. More enemies, harder hits, shorter warnings and scarcer supplies."),
 		LOCTEXT("DZero", "The suit at its limit. Double damage, the shortest warnings, and checkpoints only at the start of a chapter."),
 	};
-	FString Stats;
-	if (D)
-	{
-		Stats = FString::Printf(TEXT("\n\nDAMAGE TAKEN        x%.1f\nENEMY COUNT         x%.1f\nATTACK WARNING      %.1f s\nCHECKPOINTS         %s"),
-			D->DamageTakenMultiplier, D->EnemyCountMultiplier, D->TelegraphSeconds,
-			D->bCheckpointsOnlyAtChapterStart ? TEXT("CHAPTER START ONLY") : TEXT("EVERY ARENA"));
-	}
-	return FText::FromString(Desc[FMath::Clamp(Index, 0, 3)].ToString() + Stats);
+	return Desc[FMath::Clamp(Index, 0, 3)];
+}
+
+TSharedRef<SWidget> SAegisFrontEnd::DifficultyRow(int32 Row) const
+{
+	static const FText Names[] = { LOCTEXT("DifDamage", "DAMAGE TAKEN"), LOCTEXT("DifCount", "ENEMY COUNT"), LOCTEXT("DifWarn", "ATTACK WARNING"), LOCTEXT("DifCheck", "CHECKPOINTS") };
+	static const EAegisMenuIcon Icons[] = { EAegisMenuIcon::Heart, EAegisMenuIcon::Skull, EAegisMenuIcon::Clock, EAegisMenuIcon::Save };
+	return SNew(SAegisInfoRow).Icon(Icons[Row]).Label(Names[Row]).Width(576.f).FontSize(14.f)
+		.ValueColor_Lambda([this]() { return DifficultyColor(FocusedDifficulty); })
+		.Value_Lambda([this, Row]()
+		{
+			const UAegisDifficultyData* D = DifficultyData(FocusedDifficulty);
+			if (!D) { return FText::GetEmpty(); }
+			if (Row == 3) { return D->bCheckpointsOnlyAtChapterStart ? LOCTEXT("DifChapter", "CHAPTER START ONLY") : LOCTEXT("DifArena", "EVERY ARENA"); }
+			return FText::FromString(Row == 0 ? FString::Printf(TEXT("x%.1f"), D->DamageTakenMultiplier) : Row == 1 ? FString::Printf(TEXT("x%.1f"), D->EnemyCountMultiplier) : FString::Printf(TEXT("%.1f s"), D->TelegraphSeconds));
+		})
+		// The bars compare with the hardest setting (the warning with the longest one).
+		.Bar_Lambda([this, Row]()
+		{
+			const UAegisDifficultyData* D = DifficultyData(FocusedDifficulty);
+			if (!D || Row == 3) { return -1.f; }
+			auto Of = [Row](const UAegisDifficultyData* X) { return Row == 0 ? X->DamageTakenMultiplier : Row == 1 ? X->EnemyCountMultiplier : X->TelegraphSeconds; };
+			float Most = 0.01f;
+			for (int32 i = 0; i < 4; ++i) { if (const UAegisDifficultyData* X = DifficultyData(i)) { Most = FMath::Max(Most, Of(X)); } }
+			return Of(D) / Most;
+		});
 }
 
 TSharedRef<SWidget> SAegisFrontEnd::BuildDifficulty()
@@ -382,6 +387,8 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildDifficulty()
 				return FText::GetEmpty();
 			}));
 		B->SetOnFocusedEx(FSimpleDelegate::CreateLambda([this, i]() { FocusedDifficulty = i; }));
+		static const EAegisMenuIcon Icons[] = { EAegisMenuIcon::Shield, EAegisMenuIcon::Kill, EAegisMenuIcon::Blade, EAegisMenuIcon::Skull };
+		B->SetLook(Icons[i], &DifficultyColor(i));
 	}
 	LastFocus[EScreen::Difficulty] = 1;   // Operator is the default
 
@@ -389,27 +396,38 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildDifficulty()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ScreenHeader(LOCTEXT("DiffKicker", "NEW OPERATION  //  CHAPTER 1: RUSTY RAIN"), LOCTEXT("DiffTitle", "SELECT DIFFICULTY"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 60, 0, 0)[List]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("DiffKicker", "NEW OPERATION  //  CHAPTER 1: RUSTY RAIN"), LOCTEXT("DiffTitle", "SELECT DIFFICULTY"), EAegisMenuIcon::Shield)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 40, 0, 0)[List]
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			[
-				SNew(SBox).WidthOverride(620.f).Padding(FMargin(0, 40, 0, 0))
+				SNew(SBox).WidthOverride(620.f).Padding(FMargin(0, 26, 0, 0)).VAlign(VAlign_Top)
 				[
-					SNew(STextBlock)
-					.Font(Mono(15.f))
-					.AutoWrapText(true)
-					.ColorAndOpacity(TextDim)
-					.Text_Lambda([this]() { return DifficultyDetail(FocusedDifficulty); })
+					SNew(SAegisCutPanel).Edge_Lambda([this]() { return WithAlpha(DifficultyColor(FocusedDifficulty), 0.8f); })
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+						[
+							SNew(SBox).HeightOverride(48.f)
+							[
+								SNew(STextBlock).Font(Body(16.f)).AutoWrapText(true).ColorAndOpacity(AegisUI::Text)
+								.Text_Lambda([this]() { return DifficultyDetail(FocusedDifficulty); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[DifficultyRow(0)]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[DifficultyRow(1)]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[DifficultyRow(2)]
+						+ SVerticalBox::Slot().AutoHeight()[DifficultyRow(3)]
+					]
 				]
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(STextBlock).Text(LOCTEXT("DiffNote", "Novice and Operator can be changed in the pause menu. Zero Hour unlocks when the game is finished.")).Font(Body(14.f)).ColorAndOpacity(TextOff)
+				SNew(STextBlock).Text(LOCTEXT("DiffNote", "Novice and Operator can be changed in the pause menu. Zero Hour unlocks when the game is finished.")).Font(Body(14.f)).ColorAndOpacity(TextDim)
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 52.f))
 		[
-			SNew(STextBlock).Text(LOCTEXT("HintsDiff", "[ENTER] DEPLOY     [ESC] BACK")).Font(Mono(13.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("HintsDiff", "[ENTER] DEPLOY     [ESC] BACK"))
 		];
 }
 
@@ -429,8 +447,13 @@ FText SAegisFrontEnd::SlotDetail(int32 Slot) const
 	const FAegisSaveSlotInfo Info = Save->GetSlotInfo(Slot);
 	if (!Info.bExists) { return LOCTEXT("EmptyD", "No save in this slot."); }
 	const int32 Minutes = FMath::FloorToInt(Info.PlaySeconds / 60.f);
-	return FText::FromString(FString::Printf(TEXT("%s  //  checkpoint %s  //  play time %dh %02dm"),
-		*Info.Label, *Info.CheckpointId.ToString(), Minutes / 60, Minutes % 60));
+	// "Ch4_CP03" reads as chapter and checkpoint.
+	FString Place = Info.CheckpointId.ToString(), Left, Right;
+	if (Place.StartsWith(TEXT("Ch")) && Place.Split(TEXT("_CP"), &Left, &Right) && Right.IsNumeric())
+	{
+		Place = FString::Printf(TEXT("Chapter %s, checkpoint %d"), *Left.Mid(2), FCString::Atoi(*Right));
+	}
+	return FText::FromString(FString::Printf(TEXT("%s%s  //  play time %dh %02dm"), *(Info.Label.IsEmpty() ? FString() : Info.Label + TEXT("  //  ")), *Place, Minutes / 60, Minutes % 60));
 }
 
 TSharedRef<SWidget> SAegisFrontEnd::BuildLoad()
@@ -445,20 +468,21 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildLoad()
 			[this, Slot]() { const UAegisSaveSubsystem* S = UAegisSaveSubsystem::Get(Ctx()); return S && S->GetSlotInfo(Slot).bExists; },
 			TAttribute<FText>::CreateLambda([this, Slot]() { return SlotTitle(Slot); }));
 		B->SetOnFocusedEx(FSimpleDelegate::CreateLambda([this, Slot]() { Description = SlotDetail(Slot); }));
+		B->SetLook(Slot == UAegisSaveSubsystem::AutoSlot ? EAegisMenuIcon::Restart : EAegisMenuIcon::Save);
 	}
 
 	return SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ScreenHeader(LOCTEXT("LoadKicker", "MISSION ARCHIVE"), LOCTEXT("LoadTitle", "LOAD GAME"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(-28, 60, 0, 0)[List]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("LoadKicker", "MISSION ARCHIVE"), LOCTEXT("LoadTitle", "LOAD GAME"), EAegisMenuIcon::Load)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 40, 0, 0)[List]
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			+ SVerticalBox::Slot().AutoHeight()[Footer()]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 52.f))
 		[
-			SNew(STextBlock).Text(LOCTEXT("HintsLoad", "[ENTER] LOAD     [ESC] BACK")).Font(Mono(13.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("HintsLoad", "[ENTER] LOAD     [ESC] BACK"))
 		];
 }
 
@@ -468,7 +492,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildSettings()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ScreenHeader(LOCTEXT("SetKicker", "SUIT CONFIGURATION"), LOCTEXT("SetTitle", "SETTINGS"))]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("SetKicker", "SUIT CONFIGURATION"), LOCTEXT("SetTitle", "SETTINGS"), EAegisMenuIcon::Gear)]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0, 36, 0, 0)
 			[
 				SAssignNew(SettingsPanel, SAegisSettingsPanel).WorldContext(TWeakObjectPtr<UObject>(Owner.Get()))
@@ -476,7 +500,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildSettings()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 52.f))
 		[
-			SNew(STextBlock).Text(LOCTEXT("HintsSet", "[<  >] CHANGE     [Q / E] TAB     [ESC] BACK")).Font(Mono(13.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("HintsSet", "[<  >] CHANGE     [Q / E] TAB     [ESC] BACK"))
 		];
 }
 
@@ -508,7 +532,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildCredits()
 		Col->AddSlot().AutoHeight().Padding(0, 0, 0, 34)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(L.Role)).Font(Mono(13.f)).ColorAndOpacity(IceBlue)]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(L.Role)).Font(Heading(14.f, 220.f)).ColorAndOpacity(IceBlue)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)[SNew(STextBlock).Text(FText::FromString(L.Names)).Font(Heading(30.f, 80.f)).ColorAndOpacity(FLinearColor::White)]
 		];
 	}
@@ -517,7 +541,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildCredits()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(FMargin(LeftPad, 86.f, 0.f, 70.f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ScreenHeader(LOCTEXT("CredKicker", "PERSONNEL FILE"), LOCTEXT("CredTitle", "CREDITS"))]
+			+ SVerticalBox::Slot().AutoHeight()[ScreenHead(LOCTEXT("CredKicker", "PERSONNEL FILE"), LOCTEXT("CredTitle", "CREDITS"), EAegisMenuIcon::People)]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0, 40, 0, 0)
 			[
 				SNew(SBox).WidthOverride(900.f).Clipping(EWidgetClipping::ClipToBounds)
@@ -532,7 +556,7 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildCredits()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 70.f, 52.f))
 		[
-			SNew(STextBlock).Text(LOCTEXT("HintsCred", "[ESC] BACK")).Font(Mono(13.f)).ColorAndOpacity(TextDim)
+			SNew(SAegisKeyLine).Text(LOCTEXT("HintsCred", "[ESC] BACK"))
 		];
 }
 
@@ -540,27 +564,24 @@ TSharedRef<SWidget> SAegisFrontEnd::BuildQuit()
 {
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	TWeakObjectPtr<APlayerController> WeakOwner = Owner;
-	AddEntry(EScreen::Quit, List, LOCTEXT("QuitNo", "CANCEL"), LOCTEXT("QuitNoD", "Back to the main menu."), [this]() { Back(); });
+	AddEntry(EScreen::Quit, List, LOCTEXT("QuitNo", "CANCEL"), LOCTEXT("QuitNoD", "Back to the main menu."), [this]() { Back(); })->SetLook(EAegisMenuIcon::Back);
 	AddEntry(EScreen::Quit, List, LOCTEXT("QuitYes", "QUIT TO DESKTOP"), LOCTEXT("QuitYesD", "Unsaved progress since the last checkpoint is lost."),
-		[this, WeakOwner]() { FadeOutThen([WeakOwner]() { if (UAegisFrontEndSubsystem* F = UAegisFrontEndSubsystem::Get(WeakOwner.Get())) { F->QuitGame(); } }); });
+		[this, WeakOwner]() { FadeOutThen([WeakOwner]() { if (UAegisFrontEndSubsystem* F = UAegisFrontEndSubsystem::Get(WeakOwner.Get())) { F->QuitGame(); } }); })->SetLook(EAegisMenuIcon::Power, &Warning);
 
-	// A full-width band across the middle of the screen, so the dialog reads over the bright suit.
+	// A dark plate in the middle of the screen, so the dialog reads over the bright suit.
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Center)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-			.BorderBackgroundColor(WithAlpha(Ink, 0.88f))
-			.Padding(FMargin(0.f, 46.f))
+			SNew(SAegisCutPanel).Cut(30.f).Fill(WithAlpha(Ink, 0.93f)).Edge(Warning).Padding(FMargin(70.f, 46.f, 90.f, 46.f))
 			[
-				SNew(SBox).HAlign(HAlign_Center)
+				SNew(SBox)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
 					[
-						ScreenHeader(LOCTEXT("QuitKicker", "DISCONNECT NEURAL LINK"), LOCTEXT("QuitTitle", "QUIT THE GAME?"))
+						ScreenHead(LOCTEXT("QuitKicker", "DISCONNECT NEURAL LINK"), LOCTEXT("QuitTitle", "QUIT THE GAME?"), EAegisMenuIcon::Power)
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(-28, 40, 0, 0)[List]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 40, 0, 0)[List]
 				]
 			]
 		];
