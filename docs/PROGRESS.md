@@ -26,6 +26,11 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 
 ---
 
+## 24.12.2026 (2) · Karahan · Documents for the hand-in
+**Done:** `docs/design.md` and `docs/production_pipeline.md` put together from the GDD, the art documents, this log and the Git history. Seven bugs of 13., 22. and 23.12.2026 that stood only in this log are in `docs/debug.md` now. Readme lists the new files.
+**Tested:** links and dates checked against the files and commits; no change to the game.
+**Next:** slides, video, build.
+
 ## 24.12.2026 · Nebil · Nebil's list: Emre's body and chatter, cutscene fixes
 **Done**
 - Emre has a new body: Fab pack Survival Character (not in the repository, see README), built onto his own skeleton by `Tools/Content/make_emre_survival.py`; `init_unreal.py` makes it on every computer that has the pack, without the pack he keeps `SK_Emre`.

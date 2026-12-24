@@ -25,6 +25,8 @@ Every entry in the progress log and every commit message starts with the author'
 | Document | What is in it |
 |---|---|
 | [docs/GDD.md](docs/GDD.md) | Game design document (Turkish): world, mechanics, weapons, enemies, bosses, chapters, HUD, technical design. §18, §19 and §21 are the revisions and the roadmap after the playtests. If another document disagrees, the GDD wins. **Contains spoilers** |
+| [docs/design.md](docs/design.md) | The design on a few pages: pillars, core loop, combat, look, HUD, sound |
+| [docs/production_pipeline.md](docs/production_pipeline.md) | Every phase with date and name, how features and assets get into the game, use of AI agents |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What was done, tested and left open, newest on top |
 | [CLAUDE.md](CLAUDE.md) | Working rules, build commands and the list of known traps |
 | [docs/debug.md](docs/debug.md) | Bugs that took long to find, with their cause |
