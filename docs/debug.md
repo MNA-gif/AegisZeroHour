@@ -38,6 +38,35 @@
 - **Did it work?** Yes: `checkpoint` 14/14, `death` 8/8.
 - **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `a164ba0`.
 
+## 23.12.2026 · Karahan · Enemies appear in front of the player or stay in dead ends
+- **When I:** fought in the arenas.
+- **I expected:** enemies to come from out of sight and to reach the player.
+- **But:** some appeared before the player's eyes, others stood in narrow places nobody could see.
+- **My prompt:** "bazı düşmanlar gözümüzün önünde spawn oluyor veya çok dar bir alana giriyorlar asla göremiyoruz spawn noktalarınıda çöz."
+- **Cause:** a spawn point was used without asking whether the player sees it and whether a way leads out of it. Six points have no way into their arena.
+- **The fix:** a point must be out of sight, far enough away, with room and a way to the player; else a free place behind cover is used, else the enemy waits. Enemies that are stuck out of reach and sight are moved.
+- **Did it work?** Yes: new suites `spawns1` 10/10, `spawns2` 10/10, `spawns3` 8/8, `spawns4` 8/8.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `b7bc464`.
+
+## 23.12.2026 · Karahan · Chapter 3: stairs nobody can climb, floors that shake the view
+- **When I:** walked through the dig and the temple.
+- **I expected:** to walk up the towers and the temple stairs.
+- **But:** the tower stairs could not be climbed, the player got stuck on the last temple step, and the view bounced on uneven floors.
+- **My prompt:** "etraftaki kulelerdeki merdivenler ters üstüne çıkamıyoruz, tapınaktaki merdivenlerin son basamağına takılıyoruz, bazı zeminler şekilli ve yürürken karakter yukarı aşağı ediyor"
+- **Cause:** the tower stairs stood the wrong way round, the last temple step had an edge, and the collision of the floors followed every stone.
+- **The fix:** stairs turned, last step flat, flat collision under floors that keep their look, the camera eases over an edge.
+- **Did it work?** Yes: `ch3play` 9/9 in two runs, no stuck spot.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `e9cf0b0`.
+
+## 23.12.2026 · Karahan · Red and blue lights of the main menu are swapped
+- **When I:** looked at Kaelen's new armour in the menu.
+- **I expected:** the light colours written in the script.
+- **But:** red lamps were blue and blue ones red.
+- **Cause:** `unreal.Color(a, b, c)` takes its values in the order blue, green, red.
+- **The fix:** always name them: `unreal.Color(r=, g=, b=, a=)`.
+- **Did it work?** Yes: checked in screenshots.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `3a998bb`.
+
 ## 23.12.2026 · Emrecan · main does not compile after a pull, and no package could be made
 - **When I:** pulled `d894f97` and built the editor, then the Shipping game target.
 - **I expected:** `Result: Succeeded` for both.
@@ -74,6 +103,43 @@
 - **The fix:** `UAegisActiveRagdollComponent`: a body may only lose speed or fall, and it goes to sleep on the ground instead of being frozen.
 - **Did it work?** Yes: new suite `ragdoll` 12/12 (8 bodies at normal speed, 8 in slowed time).
 - **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `371df0d`.
+
+## 22.12.2026 · Karahan · Arms shake while running, and aiming looks into the weapon
+- **When I:** ran with a weapon and aimed with the right mouse button.
+- **I expected:** steady arms and a view through the sight.
+- **But:** the arms went up and down 7 times a second, and the camera sat inside the receiver of the rifle.
+- **Cause:** (1) the walk movement of the arms followed the stride, which is very short at running speed. (2) The eye point of the rifle was its front post, ahead of the red dot sight.
+- **The fix:** the movement is limited to 1.25 cycles per second (`BobMaxRate`), the camera shake is smooth noise, the eye stands 26-27 cm behind the sight.
+- **Did it work?** Yes: fast shake of the hand 0.33 cm before, 0.03 cm after; `feel` 11/11, `fparms` 27/27.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `2922b6a`.
+
+## 22.12.2026 · Karahan · Executed enemies fly 5 to 7 m into the air
+- **When I:** killed an enemy with one of the new moves on the floor.
+- **I expected:** the body to stay there.
+- **But:** it shot up 5-7 m.
+- **Cause:** the body started a few centimetres inside the floor, and the physics solver pushed it out with great force.
+- **The fix:** the body is lifted out first and goes limp; in the first physics steps it may not get faster than the death pushed it.
+- **Did it work?** Yes: `glory` 105/105 with a new check that the body stays on the floor, `ragdoll` 12/12.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `b440ee0`.
+
+## 22.12.2026 · Karahan · Test runner crashes the editor and fills the memory
+- **When I:** ran several test suites one after the other.
+- **I expected:** one suite to end before the next one starts.
+- **But:** two editor crashes, and once 49 GB of memory in use.
+- **Cause:** loading a level lets the editor's interface run. That called `run_suites.py` again from inside `load_level`, and it saved the level and started play in the middle of the load.
+- **The fix:** the runner refuses to be called again while it is working (`busy`).
+- **Did it work?** Yes: the following runs of all listed suites ended normally.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `2b516ff`.
+
+## 22.12.2026 · Karahan · Dead bodies keep moving on the ground
+- **When I:** killed enemies and looked at the bodies.
+- **I expected:** bodies that come to rest.
+- **But:** they kept twitching and creeping over the floor.
+- **My prompt:** "ragdollar öldükten sonra yerde breakdance yapıyor"
+- **Cause:** the limbs of one body collided with each other and pushed each other on without end.
+- **The fix:** the limbs of a body ignore physics bodies.
+- **Did it work?** Yes: at rest after about 1.2 s, `gore` 19/19.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `6f0a111`.
 
 ## 22.12.2026 · Emrecan · Crash on the way from Chapter 1 to Chapter 2 (`-game`)
 - **When I:** played with `UnrealEditor.exe <project> -game` and finished Chapter 1.
@@ -149,4 +215,13 @@
 - **Cause:** the engine's collision profile `OverlapOnlyPawn` still blocks the Visibility channel, and weapons and sight use that channel.
 - **The fix:** `AAegisCheckpoint` ignores every channel, only pawns overlap.
 - **Did it work?** Yes: `ch1play` 5/5 from the bridge to the helipad.
+- **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `8a43f6e`.
+
+## 13.12.2026 · Karahan · The weapon stays silent after a glory kill
+- **When I:** kept the fire button pressed through a glory kill.
+- **I expected:** the weapon to fire again when the move is over.
+- **But:** it fired only after the button was released and pressed again.
+- **Cause:** a press during the move is ignored on purpose, and nothing asked afterwards whether the button is still down.
+- **The fix:** `Input_FireHeld` starts the fire again when the button is still down after the move.
+- **Did it work?** Yes: `glory` 53/53 with one new case.
 - **Written down:** 24.12.2026, from the PROGRESS entry of that day and commit `8a43f6e`.

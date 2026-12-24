@@ -32,14 +32,70 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 | **Chapter 3** (GDD §19.11) | 22.12. | Karahan | Dig, temple, server hall and boat: C++, 65 models, level, tests | Chapter 3 |
 | **Release check, revision 3** (GDD §20) | 22.12. | Emrecan | Crash into Chapter 2 fixed, Shipping build, glide, footsteps, opening, death screen (pistol and greatsword were removed on 23.12.) | Glide, footsteps, opening |
 | **Chapter 4** | 22.-23.12. | Nebil | Neon Abattoir playable to the credits, voices of Chapters 3 and 4 | Chapter 4 |
-| **Playtest revision 4** (GDD §21) | 23.12. | Karahan | True checkpoints, new arms and five weapon models, Kaelen's armour, glory kills, Kolos, boss signatures, Seraphim, all chapters filled, light puzzle, HUD, loading screen, effects, first package of this version | The whole game |
+| **Revision 4a: checkpoints and spawns** (GDD §21.1, §21.2) | 23.12. | Karahan | A checkpoint restores the chapter, death stops the world, shotgun and spawn bugs fixed | Die after a checkpoint |
+| **Revision 4b: hands, weapons, armour** (§21.3-§21.6) | 23.12. | Karahan | New first-person arms, five weapon models with moving parts, reload and inspect moves, Kaelen's armour, slower and new glory kills | Inspect a weapon (T), glory kill (F) |
+| **Revision 4c: Emre's movement** (§21.7) | 23.12. | Karahan | Walk and run animations, rescue with the hand, enemy marker | Go down near Emre |
+| **Revision 4d: bosses** (§21.8-§21.10) | 23.12. | Karahan | Kolos, signature attacks of every boss, Seraphim | Every boss fight |
+| **Revision 4e: chapters filled** (§21.11) | 23.12. | Karahan | Freight harbour, cryo station, dig and temple with the light puzzle, boat scene, garden and ascension scene | All chapters |
+| **Revision 4f: HUD, menus, loading screen** (§21.12) | 23.12. | Karahan | HUD in perspective, menu parts and icons, new report, new loading screen, menu executions, opening sounds | From the menu to the report |
+| **Revision 4g: effects, final pass** (§21.12) | 23.12. | Karahan | Muzzle flashes, impacts, blasts, lightning, steam; all suites; package with two errors found and fixed | Every fight |
 | **Full check** | 23.12. | Emrecan | Newest main built and tested from start to end, build errors after a pull fixed | |
 | **Last list** | 23.-24.12. | Nebil | Emre's new body, cutscene fixes, energy weapon sounds, workbenches in every chapter, Shipping package | Cutscenes, Vektor and ARC-9 |
 
 **Change of plan:** the GDD plans five chapters. There was no time for a fifth, so its ending was moved into Chapter 4
 ([levels/Ch4_NeonAbattoir.md](levels/Ch4_NeonAbattoir.md)).
 
-## 3. How a feature gets into the game
+## 3. Contribution of every member
+
+Where the work of each person can be checked. All commits are in `GitLog.txt` of the hand-in and on GitHub.
+
+### Karahan Yüce
+| What | Commits | PROGRESS |
+|---|---|---|
+| Ragdolls, first-person arms, ground slam, gore | `75c73da` `2abeb3b` `bbe17df` `8a43f6e` | 13.12. |
+| Playtest revision 1 | `6f0a111` `2b516ff` `9d6e089` `b41135d` `aaa1c92` | 22.12. (three entries) |
+| Playtest revision 2 | `2922b6a` `371df0d` `ad2509b` `4c5c04d` `b380cdb` `b440ee0` `3f7f032` | 22.12. (seven entries) |
+| Chapter 3 | `61d8864` to `ca429b1` | 22.12. (two entries) |
+| Checkpoints, spawns, shotgun | `a164ba0` `b7bc464` | 23.12. (3) |
+| Arms, weapons, armour, glory kills, Emre's movement | `9c98d88` `3a998bb` `d22ff0e` `caf89ce` | 23.12. (4) to (6) |
+| Bosses | `137a351` `b78114e` `d894f97` | 23.12. (7) to (9) |
+| Chapters filled, scenes | `505610c` `e9cf0b0` `e209b0f` `e72c572` `f38c82a` | 23.12. (10), (11), (13), (14) |
+| HUD, menus, loading screen, opening sounds | `420990b` `235edb4` `4fc561c` `b5ea651` | 23.12. (12), (15), (16) |
+| Effects, final pass, package | `cd5d613` `61a16b0` | 23.12. (17), (18) |
+
+Bugs in `debug.md`: 15. Game design document: `docs/GDD.md`; its playtest revisions are §18, §19 and §21.
+
+### Muhammed Nebil Arslan
+| What | Commits | PROGRESS |
+|---|---|---|
+| Prototype, core systems, Chapter 1 grey box | `a6421c8` `efdb162` | 08. to 11.12. |
+| Mechanics A and B (12 commits marked `[Nebil]`, made with Karahan's Git identity) | `98da163` to `e415106` | 12.12. |
+| Characters connected, Chapter 1 art, recordings | `cb25fdd` `c638704` `1e9863e` | 14. and 16.12. |
+| World pass, voices, scenes | `60c0411` | 20. to 22.12. |
+| Chapter 4, merge | `cf6a684` `4765653` | 23.12. |
+| Last list, package | `b74a71b` | 24.12. |
+
+Bugs in `debug.md`: 2.
+
+### Emrecan Garip
+| What | Commits | PROGRESS |
+|---|---|---|
+| Art direction, characters, props, weapon models | `c467066` `f83d3c8` `a5dc6e5` `dbcd0d2` | 14. and 15.12. |
+| Chapter 2, heavy enemy animations, Chapter 3 plan | `68a60a8` `2376d73` `d91d5ec` `613b2b5` | 16. and 17.12. |
+| Release check, glide, footsteps, opening, death screen | `e2649b9` `03b660c` `7c74e18` `584ff94` | 22.12. |
+| Revive fix, build fixes, full check | `4748c66` `d36e588` `9591b01` `4a20281` | 23.12. |
+
+Bugs in `debug.md`: 3.
+
+### Kartal Yavuz
+| What | Commits | PROGRESS |
+|---|---|---|
+| Main menu, settings, pause menu, chapter report, music | `9d0f296` | 16.12. |
+| Enemy voices, weapon sounds, footsteps, surfaces | `ae24113` | 16.12. |
+
+Bugs in `debug.md`: 3.
+
+## 4. How a feature gets into the game
 
 1. **Write it down.** The wish goes into the GDD with a number (§18, §19, §20 and §21 came from play-tests). The open list stands on top of `PROGRESS.md`.
 2. **Read first.** The AI agent reads `CLAUDE.md`, the GDD section and the newest progress entries.
@@ -49,7 +105,7 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 6. **Write and share.** Entry in `PROGRESS.md`, long bugs in `debug.md`, traps in `CLAUDE.md`, commit `[Name] area: what changed`, push.
 7. **Play it.** A person plays, and the findings start the next round.
 
-## 4. How an asset gets into the game
+## 5. How an asset gets into the game
 
 | Asset | Way | Document |
 |---|---|---|
@@ -59,7 +115,7 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 | Sound | Recordings (CC0) or ElevenLabs, mix script, import script, loudness check | `ThirdPartyLicenses/` |
 | Voices | Lines from the GDD, ElevenLabs, mastering | `ThirdPartyLicenses/ElevenLabs_VO.md` |
 
-## 5. AI agents
+## 6. AI agents
 
 | Part | What we use it for |
 |---|---|
@@ -69,12 +125,12 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 | **Skills** | The Unreal skills that come with VibeUE; on Nebil's computer also skills for level design, game feel and shooters |
 | **Tripo, ElevenLabs, Blender** | Characters, voices and sounds, own models |
 
-## 6. Package
+## 7. Package
 
 Close the editor and run `RunUAT.bat BuildCookRun` for Win64 Shipping (command in the README). Before that: build the editor and the game
 target on a clean tree, run the suites that the change touches. After it: start the package, open the menu and all four chapters.
 
-## 7. Still open
+## 8. Still open
 
 - 32 decorative rocks in Chapter 2 have no mesh when the level was saved on a computer without the Frostscape pack.
 - Not tested: gamepad, DLSS, a full play-through by a person inside the package.
