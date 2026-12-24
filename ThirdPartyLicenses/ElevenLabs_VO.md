@@ -38,3 +38,7 @@ The line texts, speaker and voice per file are in `Tools/Content/vo_lines.json`.
 Generated the same way with Kaelen's voice (Yavuz Türkmen), 6 takes (~170 credits); raw takes in
 `Tools/Content/Audio/Player/takes/*.mp3`. Each take held two grunts, `Tools/Content/trim_vo.py` split and trimmed them:
 `Content/Aegis/Audio/Player/VO_Kaelen_Hurt_01..06`, `VO_Kaelen_HurtHeavy_01..04`, `VO_Kaelen_LowBreath_01`.
+
+## Emre is choked, Chapter 4 (24.12.2026)
+
+`Content/Aegis/Audio/SFX/Ch4/VO_Emre_Choke_01..02`: Emre's voice (Efe), eleven_v4, 2 takes (144 credits, flow `CYwEIWCTP44CTJVR7cWp`), cut by `make_emre_choke.py`.

@@ -22,8 +22,7 @@ SOUNDS = {
     "Wraith":   (many("Rifle2/Weapons_Rifle2_Punch_%02d", 13), many("Rifle2/Weapons_Rifle2_Noise-Interior-Close_%02d", 8), 0.8, 1.12, "Rifle/Weapons_Rifle_ClipOut_01", "Rifle/Weapons_Rifle_ClipIn_01", "Rifle/Weapons_Rifle_DryFire_01"),
     "Breacher": (many("Shotgun/Weapons_Shotgun_Punch_%02d", 3), many("Shotgun/Weapons_Shotgun_Noise-Exterior-Close_%02d", 3), 1.0, 1.0, "Shotgun/Weapons_Shotgun_ClipOut_01", "Shotgun/Weapons_Shotgun_ClipIn_01", "Shotgun/Weapons_Shotgun_DryFire_01"),
     "Kodiak":   (many("Rifle/Weapons_Rifle_Punch-Close_%02d", 22), many("Rifle/Weapons_Rifle_Noise-Exterior-Close_%02d", 6), 0.95, 0.92, "Rifle/Weapons_Rifle_ClipOut_01", "Rifle/Weapons_Rifle_ClipIn_01", "Rifle/Weapons_Rifle_DryFire_01"),
-    "Vektor":   (many("Rifle2/Weapons_Rifle2_Punch_%02d", 13), many("Rifle2/Weapons_Rifle2_Sweetener_%02d", 4), 0.85, 1.3, "Pistol/Weapons_Pistol_ClipOut_01", "Pistol/Weapons_Pistol_ClipIn_01", "Pistol/Weapons_Pistol_DryFire_01"),
-    "ARC9":     (many("Pistol/Weapons_Pistol_Punch-Close_%02d", 4), many("Rifle2/Weapons_Rifle2_Sweetener_%02d", 4), 1.0, 0.7, "Pistol/Weapons_Pistol_ClipOut_01", "Pistol/Weapons_Pistol_ClipIn_01", "Pistol/Weapons_Pistol_DryFire_01"),
+    # Vektor and ARC-9: Tools/Content/setup_energy_weapon_sound.py
 }
 for wid, (punch, tail, vol, pitch, rout, rin, dry) in SOUNDS.items():
     d = unreal.load_asset("/Game/Aegis/Data/Weapons/DA_Weapon_" + wid)

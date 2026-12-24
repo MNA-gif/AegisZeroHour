@@ -160,7 +160,27 @@ def scenario(c):
     check("Emre kills an enemy", em.get_kills() > kills0 and r1.is_dead(), "kills %d, hp %.0f/%.0f, %.1f s" % (em.get_kills() - kills0, r1.get_health(), mx, c.now() - STATE["combat_t0"]))
     check("Never longer than 1 s inside the aim cone", em.get_longest_aim_line_time() <= 1.0, "%.2f s" % em.get_longest_aim_line_time())
     ls = [t for s, t in emre_lines(c) if s == "Emre"]
-    check("Combat barks spoken", len(ls) >= 1, str(ls[:3]))
+    # 24.12.2026 (Nebil): he only speaks to mark an enemy, to help the player and in the story.
+    check("No chatter in a plain fight (kills, reloads, crouching)", len(ls) == 0, str(ls[:3]))
+
+    # ---- a dangerous enemy: he calls it out and marks it ----
+    c.console("aegis.AI.Freeze 1")
+    cls = unreal.load_asset("/Game/Aegis/Characters/Enemies/GlassCannon/BP_Enemy_GlassCannon").generated_class()
+    calls0, gc = em.get_callout_count(), None
+    for side in (0.0, 45.0, -45.0):                                         # his lines name a direction: one of these fits
+        a = c.pc.get_control_rotation().yaw + side
+        d = unreal.MathLibrary.get_forward_vector(unreal.Rotator(roll=0, pitch=0, yaw=a))
+        em.set_actor_location(c.pawn.get_actor_location() + d * 200, False, True)
+        gc = unreal.AegisTestLibrary.spawn_actor_for_test(c.world, cls, c.pawn.get_actor_location() + d * 900, unreal.Rotator(roll=0, pitch=0, yaw=a + 180))
+        em.reset_cooldowns()
+        yield from wait_until(c, lambda: em.get_callout_count() > calls0, 3.0)
+        if em.get_callout_count() > calls0:
+            break
+        gc.destroy_actor()
+    ls = [t for s, t in emre_lines(c) if s == "Emre"]
+    check("A Glass Cannon is called out and marked", em.get_callout_count() > calls0 and len(ls) == 1 and em.get_marked_enemy() == gc, str(ls[:3]))
+    if em.get_callout_count() > calls0:
+        gc.destroy_actor()
 
     # ---- supply: health, zero damage during the lock ----
     c.console("aegis.AI.Freeze 1")

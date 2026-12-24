@@ -3,7 +3,7 @@
 #    A_Kaelen_Seat / A_Kaelen_SeatRadio (hand to the helmet), A_Kaelen_SeatPilot. The mesh origin is the cushion under the hips.
 # 2. DA_HelipadScene_Ch1 (MH-6) and DA_RotorWash (Kestrel): seats and shots. DA_HelipadScene_Ch1: meshes, flight, sound.
 # Run in the editor (PIE stopped), after place_ch1_story.py. builtins.HELI_STEPS = ("anim", "data") picks steps.
-# Re-runnable: old animations move to /Game/Aegis/_to_delete.
+# Re-runnable: an animation of the same length is changed in place, another one moves to /Game/Aegis/_to_delete.
 import builtins, math
 import unreal
 
@@ -124,7 +124,7 @@ def seated(b, breath=0.0, lean=-5.0, chest_yaw=0.0, head=(0.0, 0.0, 0.0), hands=
                 n = f + k + s
                 if n in b.names:
                     c = b.fk(l); across = norm(sub(c["pinky_01_" + s][0], c["index_01_" + s][0]))
-                    l[n][1] = qmul(qconj(c[b.parent[n]][1]), qmul(qaxis(across, side * -14.0 * (1.0 if g is None else 1 - 0.7 * g[1])), c[n][1]))
+                    l[n][1] = qmul(qconj(c[b.parent[n]][1]), qmul(qaxis(across, side * 16.0 * (1.0 if g is None else 1 - 0.7 * g[1])), c[n][1]))
     yaw, pitch, roll = head
     for bone, k in (("neck_01", 0.35), ("head", 0.65)):
         spin(bone, UP, yaw * k)
@@ -136,9 +136,30 @@ def seated(b, breath=0.0, lean=-5.0, chest_yaw=0.0, head=(0.0, 0.0, 0.0), hands=
 
 def write(b, name, seconds, pose):
     path = FOLDER + "/" + name
-    retire(path)
     frames = list(range(0, int(seconds * FPS) + 1, STEP))
     poses = [pose(f / FPS) for f in frames]
+    old = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
+    if old and unreal.AnimationLibrary.get_num_frames(old) == frames[-1]:
+        # Same length: new keys in the same asset, so the scenes keep their reference.
+        c, n = old.controller, frames[-1] + 1
+        have = {str(x) for x in ASS.get_animated_bones(path)}
+        c.open_bracket("Pose", False)
+        for bone in b.names:
+            P, Q = [], []
+            for f in range(n):
+                i = min(f // STEP, len(poses) - 1); j = min(i + 1, len(poses) - 1); t = (f % STEP) / STEP
+                (p0, q0), (p1, q1) = poses[i][bone], poses[j][bone]
+                if sum(x * y for x, y in zip(q0, q1)) < 0: q1 = tuple(-x for x in q1)
+                q = [x * (1 - t) + y * t for x, y in zip(q0, q1)]; m = math.sqrt(sum(x * x for x in q)); q = [x / m for x in q]
+                if Q and Q[-1].x * q[0] + Q[-1].y * q[1] + Q[-1].z * q[2] + Q[-1].w * q[3] < 0: q = [-x for x in q]
+                P.append(unreal.Vector(*lerp(p0, p1, t))); Q.append(unreal.Quat(*q))
+            if bone not in have: c.add_bone_track(bone, False)
+            c.set_bone_track_keys(bone, P, Q, [unreal.Vector(1, 1, 1)] * n, False)
+        c.close_bracket(False)
+        EAL.save_loaded_asset(old, False)
+        print("MODIFIED:", path)
+        return
+    retire(path)
     tracks = []
     for n in b.names:
         tr = unreal.BoneTrackData(); tr.set_editor_property("bone_name", n)
@@ -243,31 +264,7 @@ KESTREL = cabin((-16, 80, 117), (44, 80, 117), (190, 40, 112), -90.0, (20, -60, 
     (SP.CABIN, 1, 3.4, (0, -60, 192), (8, -45, 190), 6.0, (42, 66, 184), 40)])
 
 
-def window_glass():
-    """The MH-6 windows are opaque black: clear glass, so the city passes behind the two in the cabin."""
-    path, mesh = FOLDER + "/M_HeliGlass", unreal.load_asset("/Game/Aegis/Vehicles/MH6/SM_MH6_Body")
-    if not mesh:
-        return
-    if not EAL.does_asset_exist(path):
-        MEL = unreal.MaterialEditingLibrary
-        m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_HeliGlass", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-        m.set_editor_property("two_sided", True)
-        for prop, val, y in ((unreal.MaterialProperty.MP_OPACITY, 0.12, 0), (unreal.MaterialProperty.MP_ROUGHNESS, 0.1, 100)):
-            e = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, y)
-            e.set_editor_property("r", val)
-            MEL.connect_material_property(e, "", prop)
-        MEL.recompile_material(m)
-        EAL.save_loaded_asset(m)
-        print("CREATED:", path)
-    i = [str(x.material_slot_name) for x in mesh.static_materials].index("14_-_Default")
-    mesh.set_material(i, unreal.load_asset(path))
-    EAL.save_loaded_asset(mesh)
-    print("MODIFIED:", mesh.get_path_name(), "slot", i)
-
-
 def set_data():
-    window_glass()
     da = unreal.load_asset("/Game/Aegis/Data/Story/DA_HelipadScene_Ch1")
     A = FOLDER + "/A_"
     for n, v in (("emre_mesh", EMRE), ("kaelen_mesh", KAELEN), ("pilot_mesh", KAELEN), ("emre_idle", A + "Emre_Seat"), ("emre_talk", A + "Emre_SeatTalk"),

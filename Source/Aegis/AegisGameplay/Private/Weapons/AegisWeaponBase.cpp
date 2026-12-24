@@ -504,8 +504,8 @@ void AAegisWeaponBase::UpdatePowerStrips()
 	PowerStrips.Reset();
 	const AAegisPlayerCharacter* Shooter = Cast<AAegisPlayerCharacter>(GetOwner());
 	const UAegisFeelTuning* Feel = Shooter ? Shooter->GetFeelTuning() : nullptr;
-	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
 	if (!Feel || !Cube || !Graybox) { return; }
 	// Glowing strips on the side of the weapon the camera sees, one per level, along the barrel axis.
 	const FBox B = ViewMesh->GetStaticMesh()->GetBoundingBox();

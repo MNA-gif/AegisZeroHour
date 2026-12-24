@@ -106,3 +106,28 @@ def _aegis_glory_clips():
 
 
 _aegis_glory_clips()
+
+
+def _aegis_emre_body():
+    """Emre's body comes from the Fab pack Survival Character, which may not go into a public repository: made here once. Without the pack he keeps SK_Emre."""
+    import os
+    import unreal
+    content = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+    if os.path.exists(content + "Aegis/Characters/Companions/Emre/Survival/SK_Emre_Survival.uasset"):
+        return
+    if not os.path.isdir(content + "Survival_Character"):
+        unreal.log_warning("AEGIS: Survival Character is missing (see README): Emre keeps his old body")
+        return
+    state = {"frames": 0}
+
+    def tick(_dt):
+        state["frames"] += 1
+        if state["frames"] < 150 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+            return
+        unreal.unregister_slate_post_tick_callback(state["handle"])
+        exec(compile(open(content + "../Tools/Content/make_emre_survival.py", encoding="utf-8").read(), "make_emre_survival.py", "exec"), {"__name__": "emre_body"})
+
+    state["handle"] = unreal.register_slate_post_tick_callback(tick)
+
+
+_aegis_emre_body()

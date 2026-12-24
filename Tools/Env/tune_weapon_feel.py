@@ -50,9 +50,9 @@ WEAPONS = {
         kill_throw_speed=210.0, kill_throw_up=120.0, burst_head=True,
         impact_shake=1.5, impact_hit_stop=0.03, kill_hit_stop=0.085, impact_blood=1.8,
         impact_sound="/Game/Aegis/Audio/SFX/SFX_Gore_FleshHit",
-        recoil_pitch=2.6, recoil_yaw=0.7, recoil_yaw_bias=0.15, recoil_ramp=0.0, recoil_ramp_max=1.0,
-        recoil_kick_time=0.06, recoil_recovery_share=0.75, recoil_recovery_speed=16.0,
-        view_kick_back=5.5, view_kick_pitch=7.0, view_kick_recovery=10.0, view_kick_roll=3.0, view_kick_yaw=1.2,
+        recoil_pitch=4.4, recoil_yaw=1.0, recoil_yaw_bias=0.15, recoil_ramp=0.0, recoil_ramp_max=1.0,
+        recoil_kick_time=0.045, recoil_recovery_share=0.8, recoil_recovery_speed=20.0,
+        view_kick_back=11.0, view_kick_pitch=11.0, view_kick_recovery=8.0, view_kick_roll=5.0, view_kick_yaw=1.8,
         view=((52.0, 14.0, -15.0), (0.0, -92.0, 0.0)),
         aim=((0.0, 20.0, 8.9), 30.0, 0.18), aim_rotation=(0.0, -90.0, 0.0)),
     "ARC9": dict(

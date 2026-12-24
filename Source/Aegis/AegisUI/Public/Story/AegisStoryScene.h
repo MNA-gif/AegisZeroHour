@@ -183,6 +183,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void Play();
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") bool IsRunning() const { return bRunning; }
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") bool IsDone() const { return bDone; }
+	/** The scene brings its own music: the chapter music is silent meanwhile. */
+	bool HasOwnMusic() const;
 	UFUNCTION(BlueprintPure, Category = "Aegis|Story") float GetSceneTime() const { return Clock; }
 	/** Tests and pictures: jump ahead (every beat on the way happens). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Story") void SetSceneTime(float Seconds) { Clock = FMath::Max(Clock, Seconds); }
@@ -208,6 +210,7 @@ private:
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<USceneComponent>> People;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<USceneComponent>> Pivots;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
+	TArray<TWeakObjectPtr<UAudioComponent>> Sounds;   // of this scene; they end with it
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	TArray<FMove> Moves;
 	void Seat();

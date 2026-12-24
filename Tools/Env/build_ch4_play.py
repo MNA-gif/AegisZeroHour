@@ -78,7 +78,7 @@ for x, y, l in ((17300, 1650, LOOT.AMMO_UNIVERSAL), (17300, -1650, LOOT.AMMO_UNI
 # =============================================================================== Z4 · garden (2 min, no fight)
 zone("Z4_Garden", "Z4"); Z = SKY; T = SKY + 900
 checkpoint(19300, 0, Z, 7)
-spawn(unreal.AegisWorkbench, 21700, -430, Z, 90, "Workbench_T5")
+# workbench before the first bosses: Tools/Env/add_boss_benches.py
 story(19400, 0, Z + 200, (300, 900, 400), [("Emre", "Güneş… Fırtınanın üstüne bahçe yapmışlar. Aşağıda insan kesip burada gül yetiştirmişler.", 1.0, 5.0)], "Garden")
 story(20600, 0, Z + 200, (260, 1400, 400), [
     ("Emre", "Abi, annem bu işe girdiğimde çok ağladı. 'Kahraman olma, sağ dön yeter' dedi.", 0.8, 5.0), ("Emre", "Kerem Bey'i kurtarınca onu yemeğe götüreceğim. Sen de gel.", 0.8, 4.0),

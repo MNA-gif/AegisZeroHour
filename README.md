@@ -43,6 +43,7 @@ Every entry in the progress log and every commit message starts with the author'
    - **Paragon: Lt. Belica** -> `Content/ParagonLtBelica/` (Support enemy)
    - **Paragon: Murdock** -> `Content/ParagonMurdock/` (Glass Cannon enemy)
    - **Lyra Starter Game**: create it as a separate project, then copy its `Content/Weapons/`, `Content/Effects/` and `Content/Audio/` folders into this project's `Content/` with the same paths (Emre's weapon, effects and sounds: without `Audio/` many of them are silent). Then run `Tools/Content/tone_weapons_armor.py` once in the editor.
+   - **Survival Character** (Fab, free) -> `Content/Survival_Character/` (Emre's body; without it he keeps the old model)
    - Optional: **Perfect Fire VFX - Free** (Vefects) -> `Content/Vefects/` and **Cinematic Indoor Explosion** (SergeyIwanski) -> `Content/CinematicIndoorExplosion/` (extra fire and blast of area attacks). **Frostscape** (CropCraft) -> `Content/Frostscape/` (32 decorative rocks in Chapter 2; set them with `Tools/Env/relink_ch2_rocks.py`). **Paragon: Steel**, **Grux**, **Howitzer**: only to make the clips of the heavy enemies again (`Tools/Content/setup_heavy_anims.py`).
 
    On its first start the editor makes some animations from the Paragon packs by itself (`Content/Python/init_unreal.py`), because they may not be in the repository.

@@ -26,6 +26,39 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 
 ---
 
+## 24.12.2026 · Nebil · Nebil's list: Emre's body and chatter, cutscene fixes
+**Done**
+- Emre has a new body: Fab pack Survival Character (not in the repository, see README), built onto his own skeleton by `Tools/Content/make_emre_survival.py`; `init_unreal.py` makes it on every computer that has the pack, without the pack he keeps `SK_Emre`.
+- Emre only speaks to mark a dangerous enemy, to help the player and in the story. Jokes, cheering, reload, kill and "you are hurt" lines are out of the code. His barks never talk over somebody, a story line cuts them off (`PushBark`).
+- Malik's death scene: he lay 10 cm deep in the deck. The locomotion anim kept his feet planted while he was lying; a clip with the curve `FullBody` now owns the legs too. New clip `A_Malik_Dying`, and `RestOnFloor` keeps every part above the floor.
+- Message at the end of Chapter 1 ("Yemi yuttular..."): a key sound per typed letter (10 variations) and a confirmation when it is sent, both ElevenLabs. New `SentSound` / `SentVolume` in `DA_HelipadScene_Ch1`; `Tools/Content/make_message_sfx.py`, `setup_message_sound.py`; check in suite `ch1story`.
+- Vektor and ARC-9 have energy-weapon sounds (ElevenLabs): three shots each, cell out / in, charge-up at the end of the reload, empty click. The gunpowder shots and tails are out. `make_energy_weapon_sfx.py`, `setup_energy_weapon_sound.py`.
+- Every chapter has a workbench at the start and one before the boss: new in Chapter 3 (records room, just before the door to Kolos) and Chapter 4 (corridor before the theatre, so before the first bosses, the twins; it replaces the garden bench, a gray cube sunk into the flower bed). The start benches of both chapters have the real bench model now. `add_boss_benches.py`.
+- Ch4 rotunda, Vural throws Emre: 5 new ElevenLabs sounds (shield on, shield burst, grab, throw, landing) replace the old mixes (`make_vural_shield_sfx.py`, `setup_vural_shield_sound.py`). Emre chokes in his own voice while he is held (`make_emre_choke.py`).
+- Shipping package (2.8 GB, `BuildCookRun -clientconfig=Shipping`, 6.5 min): menu opens; a Development package from the same cook opened all four chapters for about 1 min each without a crash or a missing asset. Four `static UObject*` assets (armour chips, gibs, power strips) are loaded normally now: garbage collection could free them on a chapter change.
+- The crackling explosion on a killing shot is gone: Lyra's "robot destroyed" played on every kill and four times at once when a shotgun hit broke all armor plates. Now a short body thump with a bone crack (`SFX_Kill`) and one metal break at a time (`SFX_PlateBreak`). `make_kill_sfx.py`, `setup_kill_sound.py`.
+- The Breacher kicks harder: view climb 2.6 -> 4.4 degrees (80 % settles back), model kick 5.5 -> 11 cm and 6.5 -> 11 degrees, slower return.
+- First-person weapons are held 6 cm lower (`ViewOffset` of the five weapons, `setup_weapons.py`); aiming is unchanged.
+- Ending of Chapter 4: the helicopter on the terrace has its main rotor and tail fan now (standing still; `L_Ch4_NeonAbattoir`, `build_ch4_scenes.py`).
+- Chapter 1 helicopter: closed cabin with black see-through windows, as in the original model. The side walls and windows face inwards in the file, so the near wall was never drawn and the cabin looked open: hull and glass are two-sided now, new `M_MH6_Glass` (`Tools/Content/setup_mh6_materials.py`; run it once on every computer that has the MH-6 meshes).
+- Chapter 4: Nano Repair Drone and Angel Relay (the women) stand on the floor instead of hovering 90 cm above it.
+- Chapter 4: Vural's scene always runs before the fight, also when the player walks around its trigger.
+- Cutscenes: rain and wind fade out while a scene runs, the wind beats and the sea loop are gone.
+- Chapter 4 drone: the ascension scene started an elevator hum and two wind loops, Vural's scene three heartbeats, and nothing ever stopped them, so they lay under the whole chapter. A looping sound of a scene now plays once and ends with the scene; hum and wind are out of the ascension scene.
+- Fingers: 73 clips (scenes, bosses, enemies, locomotion) had fingers bent backwards, now a natural half-closed hand (`fix_fingers.py`). Main menu executions: the five `A_Menu_*_K` clips of the suit made again with the right finger direction (`setup_menu_show.py`).
+- Ending: Emre and Kaelen no longer go through each other, the arm lies behind the neck.
+**Tested**
+- Suites, 0 failed in the last run: emre 37 (new: quiet in a plain fight, a Glass Cannon is called out and marked), voice 13, variants 20, bossdeath 10, bossintro 10, bosses 34, glory 143, takedown 10, checkpoint 14, hud 20, ch1story 11, ch1 41, ch2 42, ch3 61, kolos 25, spawns4 8, edges4 4, ch4end 18, ch4play 18 (the bot plays Chapter 4 to the end), death 8, gore 25, ragdoll 12, glasscannon 20, support 17. After the last sound change only ch4play and ch4end were run again.
+- Malik lying: pelvis 21 cm above the deck (it was -10). Volumes with `au.DumpActiveSounds`: rain 0.19 -> 0.0006 in the helicopter ride, no loop left after the scenes of Chapter 4.
+- Pictures: Malik, helicopter and cabin, Vural, ending, Emre with his rifle, both women.
+**Not tested**
+- The mix judged by ear; play-tests of Chapters 1-3 by the bot; a package; a computer without the Survival Character pack.
+**Problems**
+- Techno Priest (Chapter 3) still hovers 90 cm above the floor: the request named only the last chapter.
+- `ch1story` measures the rotor by its sound: it needs a sound output on the computer and an editor that is not muted in the background.
+**Next**
+- Nebil plays the changed scenes. Optimisation (same picture, no frame cap) is measured but not started.
+
 ## 23.12.2026 (19) · Karahan · Readme: team areas, list of documents, setup
 **Done:** areas of the team brought up to date, every document listed with a link, setup without packs that are no longer needed, controls, Chapter 4, package command.
 **Problems:** the 32 rocks in the tunnels and the turbine pit of Chapter 2 have no mesh again (level saved on a PC without Frostscape on 23.12.2026). They are decoration without collision.

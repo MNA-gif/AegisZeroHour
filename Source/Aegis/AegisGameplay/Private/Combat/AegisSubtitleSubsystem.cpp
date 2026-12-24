@@ -17,8 +17,25 @@ UAegisSubtitleSubsystem* UAegisSubtitleSubsystem::Get(const UObject* WorldContex
 	return World ? World->GetSubsystem<UAegisSubtitleSubsystem>() : nullptr;
 }
 
+bool UAegisSubtitleSubsystem::PushBark(FName Speaker, const FText& Text, float Duration)
+{
+	for (const TPair<FName, TWeakObjectPtr<UAudioComponent>>& V : ActiveVoices)
+	{
+		if (V.Key != Speaker && V.Value.IsValid() && V.Value->IsPlaying()) { return false; }
+	}
+	BarkSpeaker = NAME_None;
+	Push(Speaker, Text, Duration);
+	BarkSpeaker = Speaker;
+	return true;
+}
+
 void UAegisSubtitleSubsystem::Push(FName Speaker, const FText& Text, float Duration)
 {
+	if (!BarkSpeaker.IsNone())
+	{
+		if (BarkSpeaker != Speaker) { StopVoice(BarkSpeaker); }
+		BarkSpeaker = NAME_None;
+	}
 	FAegisSubtitleLine Line;
 	Line.Speaker = Speaker;
 	Line.Text = Text;

@@ -71,11 +71,11 @@ def trig(w, z): return P(part(w, "Trigger"), (0, -8.8, z), "TRIGGER", turn=(0, 0
 
 # view: offset, (pitch, yaw, roll); sight (y, z); muzzle (y, z); magazine hand offset from the old grip
 HOLD = {
-    "Wraith": dict(view=(55, 12.5, -8.6), sight=(-7.5, 10.395), eye=27, muzzle=(40.6, 4.6), left=(0, 0, 0), mag=("Mag", 4.0), zoom=1.3, strip=(2.75, 2, 3.5), kick=(2.2, 2.0)),
-    "Breacher": dict(view=(53, 13.5, -9.3), rot=(6, -97, -1), sight=(-8.0, 11.48), eye=28, muzzle=(50.4, 5.0), left=(0, 4, 0), mag=("Shell", 0), zoom=1.2, strip=(2.6, -1, 3.5), kick=(5.5, 6.5)),
-    "Kodiak": dict(view=(52, 13.8, -9.2), rot=(6, -97, -1), sight=(-8.5, 11.71), eye=29, muzzle=(56.4, 4.4), left=(0, 7, -1.5), mag=("Mag", 7.6), zoom=1.8, strip=(2.9, 4, 4.5), kick=(3.0, 3.0)),
-    "Vektor": dict(view=(52, 13.2, -9.2), rot=(6, -97, -1), sight=(-6.5, 11.75), eye=27, muzzle=(48.5, 4.4), left=(0, 6, .4), mag=("Mag", 5.5), zoom=1.25, strip=(2.9, 9, 2.0), kick=(1.6, 1.8)),
-    "ARC9": dict(view=(53, 13.8, -9.8), rot=(6, -97, -1), sight=(-8.0, 13.36), eye=28, muzzle=(50.5, 3.6), left=(0, 7, -3.4), mag=("Battery", 4.5), zoom=1.25, strip=(3.6, -4, 2.5), kick=(2.6, 2.8)),
+    "Wraith": dict(view=(55, 12.5, -14.6), sight=(-7.5, 10.395), eye=27, muzzle=(40.6, 4.6), left=(0, 0, 0), mag=("Mag", 4.0), zoom=1.3, strip=(2.75, 2, 3.5), kick=(2.2, 2.0)),
+    "Breacher": dict(view=(53, 13.5, -15.3), rot=(6, -97, -1), sight=(-8.0, 11.48), eye=28, muzzle=(50.4, 5.0), left=(0, 4, 0), mag=("Shell", 0), zoom=1.2, strip=(2.6, -1, 3.5), kick=(11.0, 11.0)),
+    "Kodiak": dict(view=(52, 13.8, -15.2), rot=(6, -97, -1), sight=(-8.5, 11.71), eye=29, muzzle=(56.4, 4.4), left=(0, 7, -1.5), mag=("Mag", 7.6), zoom=1.8, strip=(2.9, 4, 4.5), kick=(3.0, 3.0)),
+    "Vektor": dict(view=(52, 13.2, -15.2), rot=(6, -97, -1), sight=(-6.5, 11.75), eye=27, muzzle=(48.5, 4.4), left=(0, 6, .4), mag=("Mag", 5.5), zoom=1.25, strip=(2.9, 9, 2.0), kick=(1.6, 1.8)),
+    "ARC9": dict(view=(53, 13.8, -15.8), rot=(6, -97, -1), sight=(-8.0, 13.36), eye=28, muzzle=(50.5, 3.6), left=(0, 7, -3.4), mag=("Battery", 4.5), zoom=1.25, strip=(3.6, -4, 2.5), kick=(2.6, 2.8)),
 }
 
 

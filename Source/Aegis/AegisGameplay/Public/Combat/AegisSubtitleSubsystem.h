@@ -32,6 +32,8 @@ public:
 
 	/** Shows a line (also when subtitles are off: the event still fires, audio hooks listen to it). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") void Push(FName Speaker, const FText& Text, float Duration = 3.f);
+	/** A line that is not part of the story: it is dropped while somebody else speaks, and the next story line cuts it off. */
+	bool PushBark(FName Speaker, const FText& Text, float Duration = 3.f);
 	/** Says a line unless the same Key was said less than RepeatSeconds ago (GDD §4.3: VALKYRIE never repeats a line within 30 s). */
 	UFUNCTION(BlueprintCallable, Category = "Aegis|Subtitles") bool SayOnce(FName Speaker, FName Key, const FText& Text, float Duration, float RepeatSeconds);
 	/** A sound caption at a world location (shown only with the SFX captions option). */
@@ -65,6 +67,7 @@ private:
 	UPROPERTY(Transient) mutable TObjectPtr<UAegisVoiceTable> VoiceTable;
 	mutable bool bVoiceTableLoaded = false;
 	TMap<FName, TWeakObjectPtr<class UAudioComponent>> ActiveVoices;
+	FName BarkSpeaker;
 	int32 VoicePlays = 0;
 	TArray<FAegisSubtitleLine> History;
 	TMap<FName, double> LastSaid;

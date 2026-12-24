@@ -188,6 +188,8 @@ public:
 	/** Boss death scene (GDD §7.1): falls on the back and stays down, bleeding, until FinishDying. */
 	void FallDying(float TimeToFloor, float BodyBloodAmount, float WoundBlood);
 	void PlayDyingLoop(class UAnimMontage* Montage);
+	/** Dying on the floor: lifts the mesh when hips, back or knees of the clip go below the floor. Call it after the pose of the frame. */
+	void RestOnFloor(float DeltaSeconds);
 	/** Moves the face of the detailed head (mouth of a voice line). Null = back to the resting face. */
 	void PlayFaceAnim(class UAnimSequenceBase* Anim);
 	/** The detailed head (EnemyData->HeadActorClass), null for enemies without one. */

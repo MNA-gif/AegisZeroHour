@@ -163,6 +163,13 @@ def scenario(c):
           "riding %s, view %s, lines at boarding %d, phase %s, %.0f m from the pad, rotor volume %.2f -> %.2f" % (riding, view.get_name() if view else None, before, scene.get_phase(), flight / 100, pad_vol, ride_vol))
     yield from until(c, lambda: scene.get_phase() == P.CUT, 40.0)   # the lines wait for their voice recordings
     cut = scene.get_phase() == P.CUT and scene.get_lines_said() == 2 and not ui.is_report_open()
+    yield from until(c, lambda: scene.get_cut_typed()[0], 3.0)
+    key_vol = yield from heard(c, r"SFX_Msg_Key_\d+")
+    yield from until(c, lambda: scene.get_cut_typed()[1], 4.0)
+    yield from wait(c, 0.1)
+    sent_vol = yield from heard(c, "SFX_Msg_Sent")
+    check("The message is typed with key sounds and confirmed with a sound when it is sent", key_vol > 0 and sent_vol > 0,
+          "key volume %.2f, sent volume %.2f" % (key_vol, sent_vol))
     yield from until(c, lambda: scene.get_phase() == P.DONE, 9.0)
     yield from (None for _ in range(10))      # frames: the report pauses game time
     check("After Emre and Vural in flight: cut to Vural's message, then the scene opens the chapter report",

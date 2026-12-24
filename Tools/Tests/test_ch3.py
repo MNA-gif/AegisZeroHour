@@ -131,7 +131,7 @@ def s_content(c):
     yield
     n = lambda cls: len(c.of(cls))
     want = {"arenas": (n(unreal.AegisArenaDirector), 4), "checkpoints": (n(unreal.AegisCheckpoint), 8), "exit": (n(unreal.AegisChapterExit), 1), "mirrors": (n(unreal.AegisSunMirror), 3), "torches": (n(unreal.AegisTorch), 18),
-            "drones": (n(unreal.AegisWatchDrone), 3), "scaffolds": (n(unreal.AegisPitScaffold), 4), "sand": (n(unreal.AegisQuicksand), 2), "weapon pickups": (n(unreal.AegisWeaponPickup), 2), "bench": (n(unreal.AegisWorkbench), 1),
+            "drones": (n(unreal.AegisWatchDrone), 3), "scaffolds": (n(unreal.AegisPitScaffold), 4), "sand": (n(unreal.AegisQuicksand), 2), "weapon pickups": (n(unreal.AegisWeaponPickup), 2), "bench": (n(unreal.AegisWorkbench), 2),
             "storm": (n(unreal.AegisSandstorm), 1), "record": (n(unreal.AegisHoloRecord), 1), "defence": (n(unreal.AegisServerDefense), 1), "pit": (n(unreal.AegisDrillPit), 1), "vault": (n(unreal.AegisVault), 1), "boat": (n(unreal.AegisBoatScene), 1)}
     bad = {k: v for k, v in want.items() if v[0] != v[1]}
     check("Chapter 3 content: 4 arenas, 8 checkpoints, 3 mirrors, 18 torches, 3 drones, 4 scaffolds, vault, boat, exit", not bad, "wrong: %s" % bad if bad else "ok")

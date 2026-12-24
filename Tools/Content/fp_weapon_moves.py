@@ -2,7 +2,8 @@
 Weapon keys: (time, (forward, right, up) cm, (pitch up, yaw right, roll clockwise) deg). Hand keys: (time, spot, offset in model axes (left, barrel, up), turn, curl);
 spot = "" the grip, "Magazine", a hand spot of SPOTS, "Away" = under the screen."""
 SND = "/Game/Audio/Sounds/Weapons/"
-S_ = lambda n: unreal.load_asset(SND + n)
+S_ = lambda n: unreal.load_asset(n if n.startswith("/") else SND + n)
+EN = "/Game/Aegis/Audio/SFX/EnergyWeapons/SFX_"          # setup_energy_weapon_sound.py
 OUT, IN, BOLT, MECH, SGIN, SGMECH, CLOTH = "Rifle/Weapons_Rifle_ClipOut_01", "Rifle/Weapons_Rifle_ClipIn_01", "Rifle/Weapons_Rifle_Bolt_01", "Rifle/Weapons_Rifle_Mech_0%d", "Shotgun/Weapons_Shotgun_ClipIn_01", "Shotgun/Weapons_Shotgun_Mech_0%d", None
 
 
@@ -71,11 +72,11 @@ def reloads():
                        cam=[(0, O3, O3), (.36, O3, (-.5, 0, .6)), (1.13, O3, (1.1, 0, -.6)), (1.32, O3, O3), (1.52, O3, (.3, .7, -.5)), (1.7, O3, O3), (2.0, O3, O3)])
     R["Vektor"] = move(2.0, [(0, O3, O3), (.26, (-3, -4, 4), (26, 10, 20)), (.42, (-3, -4, 4.6), (29, 10, 16)), (.95, (-3, -4, 4.2), (27, 12, 22)), (1.10, (-3, -4, 5.4), (32, 10, 17)), (1.26, (-3, -4, 4.2), (25, 8, 12)), (1.55, (-2, -3, 3), (15, 0, -10)), (1.78, (.6, -1, .6), (2, 0, -3)), (2.0, O3, O3)],
                        [(0, ""), (.24, "Magazine", (0, 0, -1)), (.42, "Magazine", (0, 0, -9)), (.60, "Away"), (.80, "Away"), (.98, "Magazine", (0, 0, -8)), (1.10, "Magazine"), (1.24, "Magazine", (1, 0, -1.5)), (1.62, "", (0, 0, 0)), (2.0, "")],
-                       heat=[(0, .3), (.3, 1), (1.05, 1), (1.12, .1), (1.3, 1), (1.7, .5), (2.0, 0)], sounds=[(.32, OUT), (1.04, IN), (1.30, "Rifle2/Weapons_Rifle2_Mech_03")], mag=(.30, .80, 1.10),
+                       heat=[(0, .3), (.3, 1), (1.05, 1), (1.12, .1), (1.3, 1), (1.7, .5), (2.0, 0)], sounds=[(.32, EN + "Energy_CellOut"), (1.04, EN + "Energy_CellIn"), (1.30, EN + "Vektor_Charge")], mag=(.30, .80, 1.10),
                        cam=[(0, O3, O3), (1.1, O3, (.8, 0, -.5)), (1.3, O3, O3), (2.0, O3, O3)])
     R["ARC9"] = move(2.0, [(0, O3, O3), (.26, (-4, -4, 3), (6, 10, 32)), (.44, (-4, -4, 4.4), (12, 9, 24)), (.70, (-4, -4, 2.6), (6, 10, 34)), (1.0, (-4, -4, 3), (7, 10, 32)), (1.14, (-4, -4, 5.6), (15, 8, 23)), (1.28, (-4, -4, 3), (6, 7, 22)), (1.56, (-3, -3, 3), (14, -4, -8)), (1.80, (.8, -1, .3), (0, 0, -2)), (2.0, O3, O3)],
                      [(0, ""), (.24, "Magazine", (0, 0, -1)), (.44, "Magazine", (0, 0, -8)), (.64, "Away"), (.82, "Away"), (1.0, "Magazine", (0, 0, -9)), (1.13, "Magazine"), (1.26, "Magazine", (1, 0, -2)), (1.62, ""), (2.0, "")],
-                     heat=[(0, .2), (.4, 0), (1.12, 0), (1.35, 1), (1.65, .8), (2.0, 0)], sounds=[(.34, SGMECH % 2), (1.06, SGIN), (1.32, "Rifle2/Weapons_Rifle2_Mech_07")], mag=(.32, .82, 1.13),
+                     heat=[(0, .2), (.4, 0), (1.12, 0), (1.35, 1), (1.65, .8), (2.0, 0)], sounds=[(.34, EN + "Energy_CellOut"), (1.06, EN + "Energy_CellIn"), (1.32, EN + "ARC9_Charge")], mag=(.32, .82, 1.13),
                      cam=[(0, O3, O3), (1.13, O3, (1.2, 0, -.6)), (1.34, O3, O3), (2.0, O3, O3)])
     return R
 
@@ -95,10 +96,10 @@ def inspects():
                        sounds=[(1.08, IN), (2.40, MECH % 5)])
     # Vektor: upright in front of the face, the jaws open and the ring spins up
     I["Vektor"] = move(3.6, [(0, O3, O3), (.5, (-5, -14, 3), (30, 46, -8)), (1.2, (-5, -14.5, 3.6), (33, 50, -5)), (1.75, (-5, -14, 3.4), (30, 48, -6)), (2.35, (-3, -9, 7), (20, -32, -36)), (2.95, (-3, -9.4, 7.3), (22, -36, -42)), (3.3, (-1, -2, 1.4), (3, 6, 3)), (3.6, O3, O3)],
-                       [(0, ""), (3.6, "")], heat=[(0, 0), (.5, .1), (1.0, 1), (1.7, 1), (2.1, .2), (2.5, .9), (2.9, .9), (3.2, 0)], sounds=[(.8, "Rifle2/Weapons_Rifle2_Mech_03"), (1.8, "Rifle2/Weapons_Rifle2_Mech_08")])
+                       [(0, ""), (3.6, "")], heat=[(0, 0), (.5, .1), (1.0, 1), (1.7, 1), (2.1, .2), (2.5, .9), (2.9, .9), (3.2, 0)], sounds=[(.8, "Rifle2/Weapons_Rifle2_Mech_03"), (1.8, EN + "Vektor_Charge")])
     # ARC-9: broadside, claws spread, rings race, a glance into the coil
     I["ARC9"] = move(3.8, [(0, O3, O3), (.5, (-5, -11, 5), (10, 42, 14)), (1.3, (-5, -11.5, 5.6), (12, 46, 18)), (1.9, (-8, -11, 3), (44, 22, -6)), (2.7, (-8, -11.4, 3.6), (47, 26, -2)), (3.35, (-1, -2, 1.5), (5, 4, 0)), (3.8, O3, O3)],
-                     [(0, ""), (3.8, "")], heat=[(0, 0), (.6, .2), (1.6, .5), (2.0, 1), (2.7, 1), (3.2, 0)], sounds=[(.55, SGMECH % 3), (1.95, "Rifle2/Weapons_Rifle2_Mech_11")])
+                     [(0, ""), (3.8, "")], heat=[(0, 0), (.6, .2), (1.6, .5), (2.0, 1), (2.7, 1), (3.2, 0)], sounds=[(.55, SGMECH % 3), (1.95, EN + "ARC9_Charge")])
     return I
 
 

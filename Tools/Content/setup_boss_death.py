@@ -14,6 +14,9 @@ SKEL = "/Game/Aegis/Characters/Enemies/Ch1_Cartel/Fedai/SK_Ch1_Fedai_Skeleton"
 MESH = "/Game/Aegis/Characters/Enemies/Ch1_Cartel/Fedai/SK_Ch1_Fedai"
 FOLDER, SEQ, MONT = "/Game/Aegis/Characters/Bosses/Malik/Tripo", "A_Malik_Dying", "AM_Malik_Dying"
 LENGTH, FPS, STEP = 6.0, 30.0, 3            # a key every 3rd frame
+SPINE = (-2.0, -5.0)                         # degrees, + lifts the chest
+NECK = 13.0                                 # not less: his detailed head shows its open neck when it falls back
+HIPS = 9.0                                  # height above the floor (figure of 100 cm): the fall was made for a slim body, his back lay in the floor
 
 
 def add(a, b): return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
@@ -76,8 +79,11 @@ def make_anim():
     side = norm(cross(body, up))                                  # +deg about it lifts what lies toward the head
     if qrot(qaxis(side, 10), body)[2] < 0: side = mul(side, -1)
 
+    lift = [0.0]                                                  # found below
+
     def pose(t):
         l = {n: [L[n][0], L[n][1]] for n in names}
+        l["pelvis"][0] = add(l["pelvis"][0], qrot(qconj(C0[parent["pelvis"]][1]) if parent["pelvis"] else (0, 0, 0, 1), (0.0, 0.0, lift[0])))
         ph = 2 * math.pi * t / LENGTH
         breath = 0.5 - 0.5 * math.cos(3 * ph)                     # 3 heavy breaths per loop
         cough = sum(math.exp(-((t - c) / 0.13) ** 2) for c in (1.9, 2.25, 4.7))
@@ -87,9 +93,9 @@ def make_anim():
             c = fk(l)
             l[bone][1] = qmul(qconj(c[parent[bone]][1]), qmul(qaxis(axis, deg), c[bone][1]))
 
-        turn("spine_02", side, 3 + 2.0 * breath + 5.0 * cough)
-        turn("spine_04", side, 3 + 2.5 * breath + 5.0 * cough)
-        turn("neck_01", side, 9 + 3 * math.sin(ph) + 8 * cough)
+        turn("spine_02", side, SPINE[0] + 2.0 * breath + 5.0 * cough)
+        turn("spine_04", side, SPINE[1] + 2.5 * breath + 5.0 * cough)
+        turn("neck_01", side, NECK + 3 * math.sin(ph) + 8 * cough)
         turn("head", side, 9 + 4 * math.sin(ph + 0.7) + 6 * cough + shiver)
         turn("head", body, 9 * math.sin(ph) + 5 * math.sin(2 * ph + 1.0))
         # right hand on the wound (belly), two-bone IK
@@ -114,12 +120,29 @@ def make_anim():
         turn("calf_l", side, 26 * push)
         return l
 
+    lift[0] = HIPS - C0["pelvis"][0][2]
     c = fk(pose(1.0))
     print("up is up: head %.1f -> %.1f, hand_r %s, knee_l %.1f foot_l %.1f" % (C0["head"][0][2], c["head"][0][2], [round(v) for v in c["hand_r"][0]], fk(pose(3.0))["calf_l"][0][2], fk(pose(3.0))["foot_l"][0][2]))
     path = FOLDER + "/" + SEQ
-    retire(FOLDER + "/" + MONT); retire(path)
     frames = list(range(0, int(LENGTH * FPS) + 1, STEP))
     poses = [pose(f / FPS) for f in frames]
+    if EAL.does_asset_exist(path):                                # new keys in the same asset: the montage and the scene of Chapter 4 keep it
+        old = unreal.load_asset(path); con = old.controller; have = {str(x) for x in ASS.get_animated_bones(path)}
+        con.open_bracket("Pose", False)
+        for n in names:
+            P, Q = [], []
+            for f in range(frames[-1] + 1):
+                i = min(f // STEP, len(poses) - 1); j = min(i + 1, len(poses) - 1); t = (f % STEP) / STEP
+                (p0, q0), (p1, q1) = poses[i][n], poses[j][n]
+                if sum(x * y for x, y in zip(q0, q1)) < 0: q1 = tuple(-x for x in q1)
+                q = [x * (1 - t) + y * t for x, y in zip(q0, q1)]; m = math.sqrt(sum(x * x for x in q)); q = [x / m for x in q]
+                if Q and Q[-1].x * q[0] + Q[-1].y * q[1] + Q[-1].z * q[2] + Q[-1].w * q[3] < 0: q = [-x for x in q]
+                P.append(unreal.Vector(*[x * (1 - t) + y * t for x, y in zip(p0, p1)])); Q.append(unreal.Quat(*q))
+            if n not in have: con.add_bone_track(n, False)
+            con.set_bone_track_keys(n, P, Q, [unreal.Vector(1, 1, 1)] * len(P), False)
+        con.close_bracket(False); EAL.save_loaded_asset(old, False); print("MODIFIED:", path)
+        return
+    retire(FOLDER + "/" + MONT)
     tracks = []
     for n in names:
         tr = unreal.BoneTrackData(); tr.set_editor_property("bone_name", n)

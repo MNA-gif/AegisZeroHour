@@ -70,6 +70,10 @@ public:
 
 	// ---- Weapon and fighting (§18.1.1) ----
 	// ---- Body (GDD §21.7) ----
+	/** The model that levels, scenes and BP_Emre use (in the repository). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TObjectPtr<USkeletalMesh> OldBody;
+	/** The better model on the same skeleton (Fab "Survival Character", not in the repository: Tools/Content/make_emre_survival.py). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TSoftObjectPtr<USkeletalMesh> BodyMesh;
 	/** Clips, weapon holds and body moves (UAegisLocomotionAnim). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body") TObjectPtr<UAegisLocomotionSet> Locomotion;
 	/** His weapon: world model, grips and muzzle of the player's weapon data. */

@@ -54,6 +54,10 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Music", meta = (ClampMin = 0, ClampMax = 1)) float PausedLevel = 0.45f;
 
 	/** GDD §18.10: levels while somebody speaks, and how fast they go down / come back. */
+	/** Rain, wind and room tone during a cutscene (0 = silent) and how fast they go and come back. */
+	UPROPERTY(EditAnywhere, Config, Category = "Scene", meta = (ClampMin = 0, ClampMax = 1)) float AmbienceInScene = 0.f;
+	UPROPERTY(EditAnywhere, Config, Category = "Scene", meta = (ClampMin = 0.05)) float SceneFadeOut = 0.6f;
+	UPROPERTY(EditAnywhere, Config, Category = "Scene", meta = (ClampMin = 0.05)) float SceneFadeIn = 2.f;
 	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0, ClampMax = 1)) float MusicUnderVoice = 0.35f;
 	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0, ClampMax = 1)) float AmbienceUnderVoice = 0.63f;
 	UPROPERTY(EditAnywhere, Config, Category = "Voice", meta = (ClampMin = 0.01)) float VoiceDuckAttack = 0.15f;
@@ -107,6 +111,9 @@ private:
 	float PauseDuck = 1.f;
 	float MasterFade = 1.f;
 	float VoiceDuck = 0.f;
+	float SceneLevel = 1.f;
+	bool bSceneQuiet = false;
+	void UpdateScene(float Dt);
 	float VoiceHold = 0.f;
 	float MusicGain = 1.f;
 	float AmbienceBase = 1.f;

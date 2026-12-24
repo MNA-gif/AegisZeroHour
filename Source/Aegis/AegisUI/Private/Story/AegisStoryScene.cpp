@@ -21,12 +21,14 @@
 #include "Engine/World.h"
 #include "Environment/AegisElevator.h"
 #include "Environment/AegisWeatherController.h"
+#include "Animation/SkeletalMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Menu/AegisFrontEndSubsystem.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
 #include "Weapons/AegisWeaponInventoryComponent.h"
 
 namespace { float Soft(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); } }
@@ -67,6 +69,7 @@ void AAegisStoryScene::BeginPlay()
 {
 	Super::BeginPlay();
 	if (Sleeper) { Sleep(true); }
+	for (TActorIterator<ASkeletalMeshActor> It(GetWorld()); It; ++It) { AAegisCompanion::UpgradeBody(It->GetSkeletalMeshComponent()); }
 }
 
 void AAegisStoryScene::Sleep(bool bAsleep)
@@ -134,6 +137,7 @@ void AAegisStoryScene::BuildCast()
 		{
 			USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(this);
 			M->SetSkeletalMesh(C.Mesh);
+			AAegisCompanion::UpgradeBody(M);
 			M->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			M->bCastDynamicShadow = true;
 			New = M;
@@ -209,7 +213,17 @@ void AAegisStoryScene::DoBeat(const FAegisSceneBeat& B)
 		break;
 	case EAegisSceneEvent::Show: if (Who) { Who->SetVisibility(true, true); } break;
 	case EAegisSceneEvent::Hide: if (Who) { Who->SetVisibility(false, true); } break;
-	case EAegisSceneEvent::Sound: if (B.Sound) { UGameplayStatics::PlaySound2D(this, B.Sound, B.Value, B.Seconds > 0.f ? B.Seconds : 1.f); } break;
+	case EAegisSceneEvent::Sound:
+		if (B.Sound)
+		{
+			const float Pitch = B.Seconds > 0.f ? B.Seconds : 1.f;
+			UAudioComponent* C = UGameplayStatics::SpawnSound2D(this, B.Sound, B.Value, Pitch);
+			if (!C) { break; }
+			Sounds.Add(C);
+			// A looping sound plays once: a hum or a gust that nobody stops lay under the whole chapter (24.12.2026).
+			if (const USoundWave* W = Cast<USoundWave>(B.Sound); W && W->bLooping) { C->StopDelayed(W->Duration / FMath::Max(Pitch, 0.1f)); }
+		}
+		break;
 	case EAegisSceneEvent::Music:
 		if (Music) { Music->FadeOut(1.5f, 0.f); Music = nullptr; }
 		if (B.Sound) { Music = UGameplayStatics::SpawnSound2D(this, B.Sound, 1.f, 1.f, 0.f, nullptr, true); if (Music) { Music->FadeIn(FMath::Max(B.Seconds, 0.1f), B.Value); } }
@@ -272,6 +286,11 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 			// He drops until his legs know that he sits.
 			else { Seat(); }
 		}
+		else if (IsValid(Sleeper) && !Sleeper->IsDead() && !(Sleeper->IsCinematicHold() && Sleeper->IsHidden() && !Sleeper->IsActorTickEnabled()))
+		{
+			// His own BeginPlay comes after ours and starts him again: nobody meets him before the scene (24.12.2026).
+			Sleep(true);
+		}
 		const FVector Local = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 		if (SeenBeyond > 0.f && SeenCheck > 0.f)
 		{
@@ -288,6 +307,13 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 		}
 		const FVector D = (Trigger->GetComponentTransform().InverseTransformPosition(P->GetActorLocation())).GetAbs(), E = Trigger->GetUnscaledBoxExtent();
 		bInside = D.X <= E.X && D.Y <= E.Y && D.Z <= E.Z;
+		// With somebody waiting for his entry the scene cannot be missed: also behind the box, also in a jump.
+		const bool bMustPlay = Sleeper && !Lift && SeenBeyond > 0.f;
+		if (bMustPlay && !bInside)
+		{
+			const FVector At = Trigger->GetComponentTransform().InverseTransformPosition(P->GetActorLocation());
+			bInside = At.X > -E.X && Local.X < SeenBeyond && D.Y <= E.Y * 1.6f && D.Z <= E.Z * 2.f;
+		}
 		if (WaitForDead || Waited > 0.f)
 		{
 			// The body may be gone from the level by now.
@@ -296,7 +322,7 @@ void AAegisStoryScene::Tick(float DeltaSeconds)
 			if (Waited < WaitAfter) { return; }
 		}
 		if (Lift && (Lift->bLocked || Lift->HasArrived())) { return; }
-		if (bInside && !P->IsDead() && P->GetCharacterMovement()->IsMovingOnGround()) { Play(); }
+		if (bInside && !P->IsDead() && !P->IsInGloryKill() && (bMustPlay || P->GetCharacterMovement()->IsMovingOnGround())) { Play(); }
 		return;
 	}
 	Clock += DeltaSeconds;
@@ -341,6 +367,8 @@ void AAegisStoryScene::Finish()
 {
 	bDone = true;
 	bRunning = false;
+	for (const TWeakObjectPtr<UAudioComponent>& C : Sounds) { if (C.IsValid() && C->IsPlaying()) { C->FadeOut(0.6f, 0.f); } }
+	Sounds.Empty();
 	AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	UE_LOG(LogAegisUI, Log, TEXT("%s: story scene done"), *GetName());
 	if (bCredits)
@@ -390,6 +418,11 @@ float AAegisStoryScene::GetBlack() const
 	if (Clock < 0.f) { return 1.f - FMath::Clamp(-Clock / FMath::Max(Data->FadeOut, 0.01f), 0.f, 1.f); }
 	const float In = Data->FadeIn > 0.f ? 1.f - FMath::Clamp(Clock / Data->FadeIn, 0.f, 1.f) : 0.f;
 	return FMath::Max(In, Data->EndFade > 0.f ? 1.f - FMath::Clamp((Data->End - Clock) / Data->EndFade, 0.f, 1.f) : 0.f);
+}
+
+bool AAegisStoryScene::HasOwnMusic() const
+{
+	return Data && Data->Beats.ContainsByPredicate([](const FAegisSceneBeat& B) { return B.Type == EAegisSceneEvent::Music && B.Sound; });
 }
 
 const AAegisStoryScene* AAegisStoryScene::FindActive(const UObject* WorldContext)

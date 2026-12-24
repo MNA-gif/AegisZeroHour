@@ -212,7 +212,7 @@ void AAegisBoatScene::Night()
 	if (Data->SkyMaterial) { SkyMID = Dome->CreateDynamicMaterialInstance(0, Data->SkyMaterial); SkyMID->SetVectorParameterValue(TEXT("Moon"), ToMoon); }
 	if (Data->SprayMaterial) { SprayMID = Spray->CreateDynamicMaterialInstance(0, Data->SprayMaterial); }
 	if (Data->SeaMaterial) { SeaMID = Sea->CreateDynamicMaterialInstance(0, Data->SeaMaterial); SeaMID->SetVectorParameterValue(TEXT("Moon"), ToMoon); }
-	if (Data->SeaSound) { SeaAudio->SetSound(Data->SeaSound); SeaAudio->FadeIn(1.5f, 0.8f); }
+	if (Data->SeaSound) { SeaAudio->SetSound(Data->SeaSound); SeaAudio->FadeIn(1.5f, FMath::Max(Data->SeaVolume, 0.001f)); }
 	if (Data->EngineSound) { EngineAudio->SetSound(Data->EngineSound); EngineAudio->FadeIn(1.5f, 0.35f); }
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->SetViewTarget(this); }
 	if (Data->EmreClass)

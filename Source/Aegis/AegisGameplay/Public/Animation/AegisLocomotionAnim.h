@@ -69,6 +69,7 @@ private:
 	float GaitW[3] = { 0.f, 0.f, 0.f };
 	float DirW[4] = { 1.f, 0.f, 0.f, 0.f };
 	float SlotW[3] = { 0.f, 0.f, 0.f }, SlotSrc[3] = { 1.f, 1.f, 1.f }, SlotTotal[3] = { 0.f, 0.f, 0.f };
+	float ClipOwnsBody = 0.f;   // curve "FullBody" of the montages that play
 
 	FTransform CS(int32 Bone) const;
 	void SetCSRot(int32 Bone, const FQuat& Rot);

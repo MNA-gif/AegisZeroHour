@@ -343,6 +343,7 @@ void AAegisBossDeath::Tick(float DeltaSeconds)
 	AAegisEnemyBase* E = BossPawn.Get();
 	const bool bBossGone = !E || (E->IsDead() && Phase != EAegisBossDeathPhase::Shot);
 	if (bBossGone || !Player.IsValid() || Player->IsDead()) { Finish(); return; }
+	if (Phase != EAegisBossDeathPhase::Shot) { E->RestOnFloor(DeltaSeconds); }
 
 	if (Phase == EAegisBossDeathPhase::Fall)
 	{

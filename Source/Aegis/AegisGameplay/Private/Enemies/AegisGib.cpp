@@ -36,7 +36,7 @@ void AAegisGib::Launch(UStaticMesh* Mesh, const FVector& Scale, const FVector& V
 
 void AAegisGib::SetTint(const FLinearColor& Color, float Glow)
 {
-	static UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
+	UMaterialInterface* Graybox = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Aegis/Materials/M_Graybox.M_Graybox"));
 	if (!Graybox || !Piece) { return; }
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Graybox, this);
 	M->SetVectorParameterValue(TEXT("Color"), Color);

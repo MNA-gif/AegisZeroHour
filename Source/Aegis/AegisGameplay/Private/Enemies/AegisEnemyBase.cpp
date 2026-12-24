@@ -848,7 +848,7 @@ void AAegisEnemyBase::SpawnArmorChips(const FVector& Where, const FVector& Dir, 
 {
 	if (Count <= 0 || LocalTime < NextChipTime || !GetWorld()) { return; }
 	NextChipTime = LocalTime + 0.05;                               // a shotgun blast is one burst, not 8
-	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (!Cube) { return; }
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1347,6 +1347,29 @@ void AAegisEnemyBase::FallDying(float TimeToFloor, float BodyBloodAmount, float 
 		SpawnWoundFX(GetMesh()->GetBoneLocation(TEXT("spine_03")), GetActorForwardVector(), WoundBlood);
 		if (GS->PoolDelay > 0.f && IsGoreAllowed()) { BleedOut(EnemyData->BloodScale * 0.65f, 0); }
 	}
+}
+
+void AAegisEnemyBase::RestOnFloor(float DeltaSeconds)
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (bDead || !SkelMesh || !EnemyData || !bUsesCharacterMesh) { return; }
+	// The falls were made for slimmer bodies: half the thickness of a body part above its bone, on a character of 1.80 m.
+	static const TPair<FName, float> Parts[] = {
+		{ TEXT("pelvis"), 13.f }, { TEXT("spine_02"), 13.f }, { TEXT("spine_04"), 13.f }, { TEXT("head"), 9.f }, { TEXT("thigh_l"), 9.f }, { TEXT("thigh_r"), 9.f },
+		{ TEXT("calf_l"), 7.f }, { TEXT("calf_r"), 7.f }, { TEXT("upperarm_l"), 5.f }, { TEXT("upperarm_r"), 5.f }, { TEXT("lowerarm_l"), 4.f }, { TEXT("lowerarm_r"), 4.f } };
+	const FVector Rel = SkelMesh->GetRelativeLocation();
+	const float Now = Rel.Z - EnemyData->MeshOffset.Z;
+	const float FloorZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Size = SkelMesh->GetRelativeScale3D().Z / 1.8f;
+	float Want = 0.f;
+	for (const TPair<FName, float>& P : Parts)
+	{
+		if (SkelMesh->GetBoneIndex(P.Key) == INDEX_NONE) { continue; }
+		Want = FMath::Max(Want, FloorZ + P.Value * Size - (SkelMesh->GetBoneLocation(P.Key).Z - Now));
+	}
+	// Up at once, back down slowly: no jitter while he breathes.
+	const float Next = Want > Now ? Want : FMath::FInterpConstantTo(Now, Want, DeltaSeconds, 45.f);
+	if (!FMath::IsNearlyEqual(Next, Now, 0.05f)) { SkelMesh->SetRelativeLocation(FVector(Rel.X, Rel.Y, EnemyData->MeshOffset.Z + Next)); }
 }
 
 void AAegisEnemyBase::PlayDyingLoop(UAnimMontage* Montage)

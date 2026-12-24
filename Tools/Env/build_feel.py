@@ -10,11 +10,11 @@ da = unreal.load_asset(PATH)
 S = "/Game/Audio/Sounds/"
 snd = {
     "hit_sound": S + "Impacts/Lyra_Plyr_BulletImpact_01", "headshot_sound": S + "Impacts/Lyra_ImpactHeadshot_01",
-    "kill_sound": S + "Impacts/Lyra_EnemyKilled_01", "armor_hit_sound": S + "SFX/Lyra_MeleeImpact_01",
+    "kill_sound": "/Game/Aegis/Audio/SFX/Kill/SFX_Kill", "armor_hit_sound": S + "SFX/Lyra_MeleeImpact_01",
     "weak_point_sound": S + "SFX/Lyra_MeleeImpact_03", "dash_sound": S + "SFX/Lyra_Dash_01",
     "slide_sound": S + "SFX/Lyra_MeleeWhoosh_02", "double_jump_sound": S + "SFX/Lyra_JumpPad_Whoosh_01",
     "land_sound": S + "SFX/Lyra_MeleeImpact_02", "slam_sound": S + "Impacts/Lyra_EnemyDestroyed_01",
-    "plate_break_sound": S + "Impacts/Lyra_EnemyDestroyed_03",
+    "plate_break_sound": "/Game/Aegis/Audio/SFX/Kill/SFX_PlateBreak",   # both: Tools/Content/setup_kill_sound.py
 }
 for k, p in snd.items():
     a = unreal.load_asset(p)

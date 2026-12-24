@@ -28,7 +28,7 @@ V = [
  ("AdrenalineMutant", "Ch4_BioOps", "Rusher", 160, 0, {"run_speed": 820.0, "melee_damage": 42.0, "body_color": LC(0.8, 0.1, 0.3, 1), "corpse_life_span": 3.0},
   {"death_blast_delay": 2.0, "death_blast_radius": 320.0, "death_blast_damage": 35.0}),
  ("NanoRepairDrone", "Ch4_BioOps", "Support", 90, 0, {"bond_max_targets": 0, "body_color": LC(0.3, 1.0, 0.6, 1)},
-  {"heal_allies": True, "heal_radius": 800.0, "heal_per_second": 25.0, "hover_height": 160.0}),
+  {"heal_allies": True, "heal_radius": 800.0, "heal_per_second": 25.0}),
  ("ArcBomber", "Ch4_BioOps", "GlassCannon", 65, 0, {"ranged_damage": 32.0, "ranged_max_range": 4200.0, "aim_laser": False, "aim_lock_time": 0.0, "body_color": LC(0.6, 0.3, 1.0, 1)},
   {"ranged_mode": unreal.AegisRangedMode.MORTAR, "mortar_flight_time": 1.1, "mortar_radius": 240.0, "mortar_color": LC(0.7, 0.4, 1.0, 1)}),
  ("FaultyPrototype", "Ch4_BioOps", "Tank", 700, 0, {"elite": True, "body_color": LC(0.9, 0.9, 1.0, 1), "melee_damage": 50.0},
@@ -36,7 +36,7 @@ V = [
  # ---- Chapter 5: Helios Elite Guards ----
  ("GoldenLegionnaire", "Ch5_Elite", "Rusher", 200, 100, {"run_speed": 700.0, "melee_damage": 55.0, "attack_range": 260.0, "attack_hit_range": 320.0, "body_color": LC(1.0, 0.8, 0.2, 1)}, {}),
  ("AngelRelay", "Ch5_Elite", "Support", 140, 0, {"bond_max_targets": 0, "body_color": LC(1.0, 0.95, 0.6, 1)},
-  {"shield_dome": True, "dome_radius": 800.0, "dome_damage_multiplier": 0.35, "hover_height": 220.0}),
+  {"shield_dome": True, "dome_radius": 800.0, "dome_damage_multiplier": 0.35}),
  ("SolarGunner", "Ch5_Elite", "GlassCannon", 80, 0, {"ranged_damage": 20.0, "ranged_max_range": 4500.0, "aim_laser": True, "aim_lock_time": 0.0, "body_color": LC(1.0, 0.9, 0.3, 1)},
   {"ranged_mode": unreal.AegisRangedMode.BEAM, "beam_duration": 1.6, "beam_damage_per_second": 45.0, "beam_turn_speed": 40.0}),
  ("SeraphimKnight", "Ch5_Elite", "Tank", 1300, 0, {"elite": True, "body_color": LC(1.0, 0.9, 0.5, 1), "melee_damage": 65.0, "run_speed": 520.0},

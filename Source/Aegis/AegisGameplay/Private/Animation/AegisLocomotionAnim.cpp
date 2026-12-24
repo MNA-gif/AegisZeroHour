@@ -246,7 +246,8 @@ void FAegisLocomotionProxy::Body(const FBoneContainer& Req)
 	auto Conj = [&](const FQuat& B) { return ToCS * B * ToCS.Inverse(); };                 // a turn in body axes -> component
 	const FVector Ahead = Dir(FVector::ForwardVector), RightV = Dir(FVector::RightVector);
 	const float Free = 1.f - FMath::Clamp(SlotW[0] + SlotW[1] + SlotW[2], 0.f, 1.f);   // a montage takes over
-	const float FullFree = 1.f - FMath::Clamp(SlotW[1] + SlotW[2], 0.f, 1.f);
+	// A clip with the curve "FullBody" (falls, dying) owns the legs too: standing feet would press a lying body into the floor.
+	const float FullFree = (1.f - FMath::Clamp(SlotW[1] + SlotW[2], 0.f, 1.f)) * (1.f - ClipOwnsBody);
 
 	// ---- the move
 	FAegisBodyKey K;
@@ -512,6 +513,8 @@ bool FAegisLocomotionProxy::Evaluate(FPoseContext& Output)
 		FAnimationPoseData To(Output);
 		SlotEvaluatePose(GSlots[i], From, SlotSrc[i], To, SlotW[i], SlotTotal[i]);
 	}
+	static const FName FullBodyCurve(TEXT("FullBody"));
+	ClipOwnsBody = FMath::Clamp(Output.Curve.Get(FullBodyCurve), 0.f, 1.f);
 	const FBoneContainer& Req = Output.Pose.GetBoneContainer();
 	Local.SetNumUninitialized(Output.Pose.GetNumBones());
 	for (const FCompactPoseBoneIndex i : Output.Pose.ForEachBoneIndex()) { Local[i.GetInt()] = Output.Pose[i]; }

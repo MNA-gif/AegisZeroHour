@@ -42,7 +42,7 @@ def pose(b, hips=(0.0, 0.0, 0.0), turn=(0.0, 0.0, 0.0), spine=(0.0, 0.0, 0.0), f
         for fg in ("index", "middle", "ring", "pinky"):
             for k in ("_01_", "_02_"):
                 n = fg + k + s
-                if n in b.names: c = b.fk(l); ax = norm(sub(c["pinky_01_" + s][0], c["index_01_" + s][0])); l[n][1] = qmul(qconj(c[b.parent[n]][1]), qmul(qaxis(ax, side * -60.0 * grip), c[n][1]))
+                if n in b.names: c = b.fk(l); ax = norm(sub(c["pinky_01_" + s][0], c["index_01_" + s][0])); l[n][1] = qmul(qconj(c[b.parent[n]][1]), qmul(qaxis(ax, side * 60.0 * grip), c[n][1]))
     for bone, k in (("neck_01", 0.4), ("head", 0.6)): spin(bone, UP, head[0] * k); spin(bone, RIGHT, -head[1] * k); spin(bone, FWD, head[2] * k)
     return l
 
@@ -98,11 +98,12 @@ def make():
 
     def carry_k(t, go):
         p = t / 1.4; bob = 0.9 * sin(2 * TAU * p + 0.6) * go; f = {q: step(k, q, p + (0.0 if q == "l" else 0.5), 11.0, 4.5) for q in "lr"} if go else {"l": foot(k, "l", 4, 1.2), "r": foot(k, "r", -4, 1.2)}
-        return pose(k, (0, 0.8 * sin(TAU * p) * go, -3.0 + bob), (4 * sin(TAU * p) * go, 2, 0), (5 + 0.6 * W(t, 5.6), -3, 0), f, {"r": ((-7.0, 21.0, 57.0 + bob), (-1.0, 0.2, -0.3), (0.6, 0.8, 0.0)), "l": ((8.5, -7.0, 76.0 + bob), (0.3, -1.0, -0.9), (0.2, 0.5, 0.8))}, (4 * (1 - go), 2 + W(t, 5.6), 0), 0.6)
+        # He goes low and leans forward: the friend's arm lies behind his neck, not in his shoulder armour. Right arm round the friend's back, left hand on his wrist.
+        return pose(k, (0, 0.8 * sin(TAU * p) * go, -6.0 + bob), (4 * sin(TAU * p) * go, 4, 0), (13 + 0.6 * W(t, 5.6), -4, 0), f, {"r": ((-7.5, 28.0, 56.0 + bob), (-1.0, 0.5, -0.6), (0.5, 1.0, 0.0)), "l": ((13.0, -10.5, 69.0 + bob), (0.1, -1.0, -0.9), (0.1, 0.4, 0.9))}, (4 * (1 - go), 10 + W(t, 5.6), 0), 0.6)
 
     def carry_l(t, go, up=0.0):
         p = t / 1.4 + 0.5; bob = 0.9 * sin(2 * TAU * p + 0.6) * go; f = {q: step(l_, q, p + (0.0 if q == "l" else 0.5), 9.0, 2.5) for q in "lr"} if go else {"l": foot(l_, "l", 1, 0.9), "r": foot(l_, "r", -6, 1.1, 18.0)}
-        return pose(l_, (0, -1.0, -4.5 + bob), (3 * sin(TAU * p) * go, 4, -4), (13 - 4 * up + 0.8 * W(t, 5.6), -9, 0), f, {"l": ((3.5, -28.0, 75.0 + bob), (-0.6, 0.2, 1.0), (0.7, -0.4, -0.7)), "r": ((5.0 + 2 * sin(TAU * p) * go, 11.0, 44.0), (-1.0, 0.4, 0.0))},
+        return pose(l_, (0, -1.5, -2.0 + bob), (3 * sin(TAU * p) * go, 4, -5), (11 - 4 * up + 0.8 * W(t, 5.6), -7, 0), f, {"l": ((9.0, -34.5, 77.5 + bob), (-1.0, -0.3, 0.7), (0.9, -0.3, -0.6)), "r": ((5.0 + 2 * sin(TAU * p) * go, 11.0, 44.0), (-1.0, 0.4, 0.0))},
                     (-14 * (1 - up), -26 + 27 * up + 2 * sin(2 * TAU * p) * go, -16 + 12 * up), 0.3)
     A["A_Carry_Walk_K"] = (k, 5.6, lambda t: carry_k(t, 1.0)); A["A_Carry_Walk_L"] = (l_, 5.6, lambda t: carry_l(t, 1.0))
     A["A_Carry_Stand_K"] = (k, 5.6, lambda t: carry_k(t, 0.0)); A["A_Carry_Stand_L"] = (l_, 5.6, lambda t: carry_l(t, 0.0))

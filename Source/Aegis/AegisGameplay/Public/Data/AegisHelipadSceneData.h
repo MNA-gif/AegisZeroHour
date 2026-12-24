@@ -126,6 +126,9 @@ public:
 	/** Key clicks while he types (2D, optional). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cut") TObjectPtr<USoundBase> TypeSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cut", meta = (ClampMin = "0")) float TypeVolume = 0.25f;
+	/** Confirmation when "sent" appears (2D, optional). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cut") TObjectPtr<USoundBase> SentSound;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cut", meta = (ClampMin = "0")) float SentVolume = 0.6f;
 	/** Chapter report this long after the card. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cut", meta = (ClampMin = "0", Units = "s")) float ReportDelay = 0.3f;
 

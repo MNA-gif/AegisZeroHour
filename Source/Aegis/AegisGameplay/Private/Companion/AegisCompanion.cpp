@@ -98,9 +98,23 @@ const UAegisCompanionTuning* AAegisCompanion::GetTuning() const
 	return Tuning ? Tuning.Get() : GetDefault<UAegisCompanionTuning>();
 }
 
+void AAegisCompanion::UpgradeBody(USkeletalMeshComponent* Mesh)
+{
+	static const TCHAR* TuningPath = TEXT("/Game/Aegis/Data/DA_CompanionTuning.DA_CompanionTuning");
+	const UAegisCompanionTuning* T = Mesh ? LoadObject<UAegisCompanionTuning>(nullptr, TuningPath) : nullptr;
+	if (!T || !T->OldBody || Mesh->GetSkeletalMeshAsset() != T->OldBody || T->BodyMesh.IsNull()) { return; }
+	if (!FPackageName::DoesPackageExist(T->BodyMesh.GetLongPackageName())) { return; }   // a computer without the Fab pack keeps the old one
+	if (USkeletalMesh* New = T->BodyMesh.LoadSynchronous())
+	{
+		Mesh->EmptyOverrideMaterials();
+		Mesh->SetSkeletalMeshAsset(New);
+	}
+}
+
 void AAegisCompanion::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	UpgradeBody(GetMesh());
 	AttachWeapon();
 }
 
@@ -150,7 +164,6 @@ void AAegisCompanion::BeginPlay()
 	const UAegisCompanionTuning* T = GetTuning();
 	GetCharacterMovement()->MaxWalkSpeed = T->RunSpeed;
 	GetCharacterMovement()->MaxWalkSpeedCrouched = T->RunSpeed * 0.5f;
-	NextChatter = GetWorld()->GetTimeSeconds() + T->ChatterInterval * 0.5;
 	AmmoInMag = T->MagazineSize;
 	AttachWeapon();
 	SetFacing(nullptr);
@@ -172,7 +185,8 @@ void AAegisCompanion::Say(const FText& Text)
 	if (Text.IsEmpty()) { return; }
 	if (UAegisSubtitleSubsystem* Sub = UAegisSubtitleSubsystem::Get(this))
 	{
-		Sub->Push(Speaker, Text, GetTuning()->LineDuration);
+		// A bark never talks over somebody, and a story line cuts it off (24.12.2026).
+		Sub->PushBark(Speaker, Text, GetTuning()->LineDuration);
 	}
 }
 
@@ -181,22 +195,10 @@ void AAegisCompanion::SayRandom(const TArray<FText>& Lines)
 	if (Lines.Num() > 0) { Say(Lines[FMath::RandRange(0, Lines.Num() - 1)]); }
 }
 
-bool AAegisCompanion::Bark(const TArray<FText>& Lines, FName Key)
-{
-	if (Lines.Num() == 0) { return false; }
-	const double Now = GetWorld()->GetTimeSeconds();
-	const double* Last = LastBark.Find(Key);
-	if (Last && Now - *Last < GetTuning()->BarkRepeatGap) { return false; }
-	LastBark.Add(Key, Now);
-	NextLine = FMath::Max(NextLine, Now + 2.5);
-	SayRandom(Lines);
-	return true;
-}
-
 void AAegisCompanion::ResetCooldowns()
 {
-	NextHealthSupply = 0.0; NextAmmoSupply = 0.0; NextSupplyCheck = 0.0; NextChatter = 0.0; NextLine = 0.0;
-	LastCallout.Reset(); LastBark.Reset();
+	NextHealthSupply = 0.0; NextAmmoSupply = 0.0; NextSupplyCheck = 0.0; NextLine = 0.0;
+	LastCallout.Reset();
 }
 
 bool AAegisCompanion::IsInAimLine(const FVector& Where) const
@@ -446,37 +448,11 @@ void AAegisCompanion::UpdateFollow(float Dt)
 	}
 }
 
-bool AAegisCompanion::IsQuietTime() const
-{
-	// No jokes over a cut scene, at a boss (also over his last words) or while somebody speaks.
-	const AAegisPlayerCharacter* P = GetPlayer();
-	if (!P || (P->GetAssist() && P->GetAssist()->IsCinematicLocked())) { return true; }
-	if (const UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this); Subs && Subs->GetActiveLines().Num() > 0) { return true; }
-	TArray<UAegisBossComponent*> Bosses;
-	UAegisBossComponent::GetActiveBosses(GetWorld(), Bosses);
-	for (const UAegisBossComponent* B : Bosses)
-	{
-		if (B->GetOwner() && FVector::Dist(B->GetOwner()->GetActorLocation(), P->GetActorLocation()) < 6500.f) { return true; }
-	}
-	return false;
-}
-
 void AAegisCompanion::UpdateStealth()
 {
 	AAegisPlayerCharacter* P = GetPlayer();
 	if (!P) { return; }
-	const bool bNow = P->bIsCrouched && !bCombat;
-	const bool bQuiet = IsQuietTime();
-	if (bNow && !bStealthCrouch && !bQuiet) { SayRandom(GetTuning()->CrouchQuips); }
-	bStealthCrouch = bNow;
-	// Alarm bark once per alarm.
-	bool bAlarm = false;
-	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
-	{
-		if (!It->IsDead() && It->GetDetection() && It->GetDetection()->GetAlarmState() == EAegisAlarmState::Combat) { bAlarm = true; break; }
-	}
-	if (bAlarm && !bAlarmQuipped && !bQuiet) { SayRandom(GetTuning()->AlarmQuips); }
-	bAlarmQuipped = bAlarm;
+	bStealthCrouch = P->bIsCrouched && !bCombat;
 }
 
 void AAegisCompanion::UpdateCallouts()
@@ -486,10 +462,8 @@ void AAegisCompanion::UpdateCallouts()
 	if (Now < NextLine) { return; }
 	AAegisPlayerCharacter* P = GetPlayer();
 	if (!P || (P->GetAssist() && P->GetAssist()->IsCinematicLocked())) { return; }
-	// Worried about the player (§18.1.4).
-	const float HealthFrac = P->GetMaxHealth() > 0.f ? P->GetHealth() / P->GetMaxHealth() : 1.f;
-	if (HealthFrac < 0.5f && LastPlayerHealthFrac >= 0.5f && Bark(T->PlayerHurtLines, TEXT("Hurt"))) { LastPlayerHealthFrac = HealthFrac; return; }
-	LastPlayerHealthFrac = HealthFrac;
+	// He only speaks to mark an enemy, to help the player and in the story (24.12.2026: no small talk, no cheering).
+	if (const UAegisSubtitleSubsystem* Subs = UAegisSubtitleSubsystem::Get(this); Subs && Subs->IsVoicePlaying()) { return; }
 	for (TActorIterator<AAegisEnemyBase> It(GetWorld()); It; ++It)
 	{
 		AAegisEnemyBase* E = *It;
@@ -511,12 +485,6 @@ void AAegisCompanion::UpdateCallouts()
 		NextLine = Now + T->CalloutCooldown;
 		++Callouts;
 		return;
-	}
-	if (!bCombat && Now >= NextChatter && !IsQuietTime() && (OwnChatter.Num() > 0 || T->ChatterLines.Num() > 0))
-	{
-		SayRandom(OwnChatter.Num() > 0 ? OwnChatter : T->ChatterLines);
-		NextChatter = Now + T->ChatterInterval;
-		NextLine = Now + T->CalloutCooldown;
 	}
 }
 
@@ -578,7 +546,6 @@ void AAegisCompanion::UpdateTarget()
 	{
 		LeftToPlayer = Cur;
 		LeftToPlayerSince = Now;
-		Bark(GetTuning()->GloryLeaveLines, TEXT("GloryLeave"));
 	}
 	if (Cur && !MayShoot(Cur))
 	{
@@ -624,7 +591,6 @@ void AAegisCompanion::UpdateShooting()
 		AmmoInMag = T->MagazineSize;
 		BurstLeft = 0;
 		if (T->ReloadSound) { UGameplayStatics::PlaySoundAtLocation(this, T->ReloadSound, GetActorLocation()); }
-		if (FMath::FRand() < 0.5f) { Bark(T->ReloadLines, TEXT("Reload")); }
 		return;
 	}
 	if (Now < TargetAcquired + T->ReactionDelay) { return; }
@@ -706,7 +672,6 @@ void AAegisCompanion::FireShot(AAegisEnemyBase* At)
 			{
 				++Kills;
 				UE_LOG(LogAegisGameplay, Log, TEXT("Emre killed %s"), *E->GetName());
-				Bark(T->KillLines, TEXT("Kill"));
 			}
 		}
 	}

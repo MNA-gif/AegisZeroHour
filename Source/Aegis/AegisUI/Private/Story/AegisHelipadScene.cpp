@@ -13,6 +13,7 @@
 #include "Enemies/AegisEnemyBase.h"
 #include "Interaction/AegisStoryTrigger.h"
 #include "AegisPlayerCharacter.h"
+#include "Companion/AegisCompanion.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -155,6 +156,7 @@ void AAegisHelipadScene::ApplyLook()
 		if (Mesh && Anim) { C->PlayAnimation(Anim, true); }
 	};
 	Seat(Emre, Data->EmreMesh, Data->EmreIdle, Seats.EmreSeat, Seats.PassengerYaw);
+	AAegisCompanion::UpgradeBody(Emre);
 	Seat(Kaelen, Data->KaelenMesh, Data->KaelenIdle, Seats.KaelenSeat, Seats.PassengerYaw);
 	Seat(Pilot, Data->PilotMesh, Data->PilotIdle, Seats.PilotSeat, 0.f);
 	if (Data->PilotMaterial) { for (int32 i = 0; i < Pilot->GetNumMaterials(); ++i) { Pilot->SetMaterial(i, Data->PilotMaterial); } }
@@ -621,6 +623,7 @@ void AAegisHelipadScene::BeginCut()
 	SetPhase(EAegisHelipadPhase::Cut);
 	CutStart = GetWorld()->GetTimeSeconds();
 	TypedChars = 0;
+	bSentPlayed = false;
 	if (RotorAudio->IsPlaying()) { RotorAudio->AdjustVolume(Data->CutFadeTime, Data->RotorVolumeInCut); }
 	UE_LOG(LogTemp, Log, TEXT("%s: cut to Vural"), *GetName());
 }
@@ -633,6 +636,11 @@ void AAegisHelipadScene::TickCut(double T)
 	{
 		if (Data->TypeSound) { UGameplayStatics::PlaySound2D(this, Data->TypeSound, Data->TypeVolume, FMath::FRandRange(0.92f, 1.08f)); }
 		TypedChars = Typed;
+	}
+	if (bSent && !bSentPlayed && Phase == EAegisHelipadPhase::Cut)
+	{
+		bSentPlayed = true;
+		if (Data->SentSound) { UGameplayStatics::PlaySound2D(this, Data->SentSound, Data->SentVolume); }
 	}
 	if (Phase == EAegisHelipadPhase::Cut && T >= Data->CutDuration + Data->ReportDelay)
 	{

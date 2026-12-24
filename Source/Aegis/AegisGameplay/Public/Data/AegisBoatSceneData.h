@@ -63,6 +63,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TSubclassOf<AAegisCompanion> EmreClass;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<UAegisAirTuning> Air;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> SeaSound;
+	/** 0 = no storm noise under the dialogue. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets", meta = (ClampMin = 0, ClampMax = 1)) float SeaVolume = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> EngineSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> ThunderSound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Assets") TObjectPtr<USoundBase> PulseSound;

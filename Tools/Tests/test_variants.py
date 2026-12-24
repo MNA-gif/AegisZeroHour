@@ -258,11 +258,11 @@ def scenario(c):
     c.console("aegis.God 1")
     yield
 
-    # ---- Angel Relay hovers ----
+    # ---- Angel Relay stands on the floor (a woman, not a machine) ----
     ar = c.spawn("AngelRelay", -2000, 2900, 0)
     yield from wait(c, 0.8)
     z = ar.get_editor_property("mesh").get_editor_property("relative_location").z
-    check("Angel Relay hovers", z > -90.0 + 100.0, "mesh z %.0f" % z)
+    check("Angel Relay stands on the floor", abs(z + 90.0) < 5.0, "mesh z %.0f" % z)
     c.park(ar)
     c.console("aegis.AI.Freeze 1")
     for a in c.spawned:

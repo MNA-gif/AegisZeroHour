@@ -102,7 +102,7 @@ public:
 	/** For the HUD: alpha of the black card (0 = not shown). */
 	float GetCutAlpha() const;
 	/** For the HUD: the part of the message typed so far, and whether "sent" shows. */
-	FString GetCutTyped(bool& bOutSent) const;
+	UFUNCTION(BlueprintPure, Category = "Story") FString GetCutTyped(bool& bOutSent) const;
 	FText GetCutSentText() const;
 	/** The scene that has the screen in this world, if any (the HUD draws its bars and card). */
 	static const AAegisHelipadScene* FindActive(const UObject* WorldContext);
@@ -152,6 +152,7 @@ private:
 	int32 NextLine = 0;
 	double NextLineAt = 0.0;
 	int32 TypedChars = 0;
+	bool bSentPlayed = false;
 	double CutStart = -1.0;
 	bool bReportOpened = false;
 };

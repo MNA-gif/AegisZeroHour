@@ -47,7 +47,7 @@ def camp():
     for x, y, yaw in ((-2400, -2150, 40), (-1700, -2500, 100), (-3050, -2500, 5), (-3950, -1950, -30)): put("DW_Tent", x, y, yaw)
     put("DW_Marquee", -2650, 830, 180, foot=300); put("DW_FindsTable", -2900, 800, 90); put("DW_FindsTable", -2450, 900, 0); put("DW_CrateOpen", -2700, 980, 15); put("DW_Crates", -2300, 700, 90)
     for x, y, yaw in ((-2650, 340, 0), (-2300, -1750, 25)): put("DW_Lamps", x, y, yaw, solid=False)
-    put("DW_Crates", -1500, 950, 30); put("DW_Crates", -3300, -1050, 100); put("DW_Generator", -1550, 520, 200); put("DW_Tank", -3750, 350, 80); put("DW_Drums", -3500, 550, 0); put("DW_Reel", -1950, 1150, 60); put("DW_Sieve", -3350, 250, 20)
+    put("DW_Crates", -1500, 950, 30); put("DW_Crates", -3300, -1050, 100); put("DW_Generator", -1550, 520, 200); put("DW_Tank", -3750, 350, 80); put("DW_Drums", -3500, 550, 0); put("DW_Reel", -1820, 900, 60); put("DW_Sieve", -3350, 250, 20)
     for x, y, yaw in ((-330, -950, 95), (-380, 420, 85), (-1050, -1150, 20), (-1000, 560, -25)): put("DW_Sandbags", x, y, yaw)
     for x, y, yaw, s in ((-1300, -2850, 0, 1.0), (-4050, 2250, 80, 1.15), (-850, 2150, 200, .9), (-4450, -1200, 40, .8)): put("DW_DeadTree", x, y, yaw, s=s, sink=14)
     scatter((-4600, -300, -2900, 2400), 46)

@@ -4,9 +4,14 @@
 
 #include "Combat/AegisScriptedMusicSubsystem.h"
 #include "Arena/AegisArenaDirector.h"
+#include "AegisPlayerCharacter.h"
 #include "Combat/AegisSubtitleSubsystem.h"
+#include "Companion/AegisPlayerAssistComponent.h"
 #include "Components/AudioComponent.h"
 #include "Enemies/AegisDetectionComponent.h"
+#include "Environment/AegisSandstorm.h"
+#include "Sound/AmbientSound.h"
+#include "Story/AegisStoryScene.h"
 #include "Enemies/AegisEnemyBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -163,9 +168,11 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 	PauseDuck = FMath::FInterpConstantTo(PauseDuck, bPaused ? S->PausedLevel : 1.f, Dt, 2.f);
 	// A scene or a boss has its own music (GDD §21.9): ours steps back quickly and returns slowly.
 	UAegisScriptedMusicSubsystem* Scripted = UAegisScriptedMusicSubsystem::Get(this);
-	const bool bQuiet = bEnding || (Scripted && Scripted->IsHolding());
+	const AAegisStoryScene* Story = AAegisStoryScene::FindActive(this);
+	const bool bQuiet = bEnding || (Scripted && Scripted->IsHolding()) || (Story && Story->HasOwnMusic());
 	MasterFade = FMath::FInterpConstantTo(MasterFade, bQuiet ? 0.f : 1.f, Dt, bQuiet ? 0.8f : 0.4f);
 
+	UpdateScene(Dt);
 	// Speech comes first: music and ambience step back while a line plays.
 	const UAegisSubtitleSubsystem* Voice = UAegisSubtitleSubsystem::Get(this);
 	if (Voice && Voice->IsVoicePlaying()) { VoiceHold = S->VoiceDuckHold; }
@@ -174,6 +181,20 @@ void UAegisMusicSubsystem::Tick(float DeltaTime)
 	VoiceDuck = FMath::FInterpConstantTo(VoiceDuck, DuckTarget, Dt, 1.f / (DuckTarget > VoiceDuck ? S->VoiceDuckAttack : S->VoiceDuckRelease));
 	if (Scripted) { Scripted->SetDuck(PauseDuck * FMath::Lerp(1.f, 0.6f, VoiceDuck)); }
 	ApplyVolumes();
+}
+
+void UAegisMusicSubsystem::UpdateScene(float Dt)
+{
+	const AAegisPlayerCharacter* P = Cast<AAegisPlayerCharacter>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+	const bool bScene = P && P->GetAssist() && P->GetAssist()->IsCinematicLocked();
+	const UAegisAudioSettings* S = UAegisAudioSettings::Get();
+	SceneLevel = FMath::FInterpConstantTo(SceneLevel, bScene ? S->AmbienceInScene : 1.f, Dt, bScene ? 1.f / S->SceneFadeOut : 1.f / S->SceneFadeIn);
+	if (bScene == bSceneQuiet) { return; }
+	bSceneQuiet = bScene;
+	// The placed rain, wind and sea of the level.
+	const float To = FMath::Max(bScene ? S->AmbienceInScene : 1.f, 0.0001f), Fade = bScene ? S->SceneFadeOut : S->SceneFadeIn;
+	for (TActorIterator<AAmbientSound> It(GetWorld()); It; ++It) { if (UAudioComponent* C = It->GetAudioComponent()) { C->AdjustVolume(Fade, To); } }
+	for (TActorIterator<AAegisSandstorm> It(GetWorld()); It; ++It) { if (UAudioComponent* C = It->FindComponentByClass<UAudioComponent>()) { if (C->IsPlaying()) { C->AdjustVolume(Fade, To); } } }
 }
 
 void UAegisMusicSubsystem::ApplyVolumes()
@@ -185,7 +206,7 @@ void UAegisMusicSubsystem::ApplyVolumes()
 	const float ExploreGain = FMath::Lerp(1.f, S->ExploreUnderCombat, FMath::Sin(C * HALF_PI));
 	const float M = MasterFade * PauseDuck * FMath::Lerp(1.f, S->MusicUnderVoice, VoiceDuck);
 	MusicGain = M;
-	if (AmbienceComp && !bEnding) { AmbienceComp->SetVolumeMultiplier(FMath::Max(0.001f, AmbienceBase * FMath::Lerp(1.f, S->AmbienceUnderVoice, VoiceDuck))); }
+	if (AmbienceComp && !bEnding) { AmbienceComp->SetVolumeMultiplier(FMath::Max(0.001f, AmbienceBase * SceneLevel * FMath::Lerp(1.f, S->AmbienceUnderVoice, VoiceDuck))); }
 	if (ExploreComp) { ExploreComp->SetVolumeMultiplier(FMath::Max(0.001f, ExploreGain * M)); }
 	if (CombatComp) { CombatComp->SetVolumeMultiplier(FMath::Max(0.001f, CombatGain * M)); }
 }

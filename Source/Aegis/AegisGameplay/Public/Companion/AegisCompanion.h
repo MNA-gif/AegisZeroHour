@@ -58,6 +58,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aegis|Companion") bool bHelpInCombat = true;
 
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") const UAegisCompanionTuning* GetTuning() const;
+	/** Puts the body of the Fab pack (DA_CompanionTuning: BodyMesh) in the place of the old model, where the pack is installed. For him and his doubles in the scenes. */
+	static void UpgradeBody(USkeletalMeshComponent* Mesh);
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") bool IsCrouching() const { return bIsCrouched; }
 	/** The spot he wants right now (tests). */
 	UFUNCTION(BlueprintPure, Category = "Aegis|Companion") FVector GetDesiredLocation() const { return DesiredLocation; }
@@ -128,7 +130,6 @@ protected:
 	void UpdateCallouts();
 	void UpdateStealth();
 	bool IsCombatNear() const;
-	bool IsQuietTime() const;
 	void UpdateTarget();
 	float ScoreTarget(const AAegisEnemyBase* E) const;
 	void UpdateShooting();
@@ -149,21 +150,16 @@ protected:
 	void EndRevive();
 	bool CanSee(const AActor* Target) const;
 	bool CanSeePoint(const FVector& From, const FVector& To, const AActor* IgnoreA = nullptr) const;
-	/** Says one of Lines unless this bark was said within BarkRepeatGap. */
-	bool Bark(const TArray<FText>& Lines, FName Key);
 	FVector GetHandLocation() const;
 	AAegisPlayerCharacter* GetPlayer() const;
 	UAegisPlayerAssistComponent* GetAssist() const;
 
 	UPROPERTY() TMap<TWeakObjectPtr<AAegisEnemyBase>, double> LastCallout;
-	TMap<FName, double> LastBark;
 	EAegisEmreMode Mode = EAegisEmreMode::Follow;
 	FVector DesiredLocation = FVector::ZeroVector;
 	double NextRepath = 0.0;
-	double NextChatter = 0.0;
 	double NextLine = 0.0;
 	bool bStealthCrouch = false;
-	bool bAlarmQuipped = false;
 	bool bDead = false;
 	bool bCombat = false;
 
@@ -220,7 +216,6 @@ protected:
 	double TaskNearestAt = 0.0;
 	double NextTaskCatchUp = 0.0;
 	FVector TaskSpot = FVector::ZeroVector;
-	float LastPlayerHealthFrac = 1.f;
 
 	int32 Callouts = 0;
 	int32 ShotsFired = 0;

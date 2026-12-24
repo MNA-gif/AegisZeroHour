@@ -46,6 +46,11 @@ Content/Vefects/
 Content/Aegis/Vehicles/MH6/*
 !Content/Aegis/Vehicles/MH6/Materials/
 Content/InspectionSystemPro/
+Content/Survival_Character/
+# Emre's body made from the pack above: Content/Python/init_unreal.py makes it on every computer that has the pack
+Content/Aegis/Characters/Companions/Emre/Survival/
+Content/__ExternalActors__/
+Content/__ExternalObjects__/
 Content/Megascans/
 Content/MSPresets/
 Content/Localization/

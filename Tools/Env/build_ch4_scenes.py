@@ -69,7 +69,7 @@ scene("Ascension", (18550, 0, 0), (120, 220, 160), (0, 0, 100), [
     props(who("C", prop=O + "SM_Ocean_LiftCabin", at=(0, 0, 1150)), light_cd=26.0, light_at=V(0, 0, 320), light_radius=1300.0),
     who("K", KAELEN, IDLE, (-75, -80, 1150), 180, KS), who("E", EMRE, IDLE, (70, 95, 1150), 168, ES)],
     ride(0.0, 1150, 2150, 5.2) + bolt(1.1, 0.7) + bolt(3.6) + ride(5.2, 3900, 5900, 5.4) + bolt(5.7, 1.1, 0.8) + bolt(8.6, 0.8) + ride(10.6, 6300, 9100, 3.6) + bolt(11.5, 1.0, 1.1) + ride(14.2, 9150, 11050, 5.8) + ride(20.0, 10350, 11750, 8.0, None, True) + ride(28.0, 11820, 12000, 2.6, 0, True) +
-    [snd(0.0, "Ch2/SFX_Elevator_Hum", 0.8, 0.9), snd(0.0, "SFX_Slam_Hydraulic", 0.7, 0.7), snd(10.7, "Ch2/SFX_Turbine_Whoosh", 0.7, 0.7), snd(14.2, "Ch2/SFX_Wind_Blizzard", 0.45, 0.6), shake(14.6, 3), shake(16.0, 2), snd(19.4, "Ch2/SFX_Turbine_Whoosh", 0.8, 0.55),
+    [snd(0.0, "SFX_Slam_Hydraulic", 0.7, 0.7), shake(14.6, 3), shake(16.0, 2),
      music(9.0, "MUS_Ch4_Ascension", 0.85, 0.3), snd(30.4, "Ch2/SFX_Door_Open", 0.6, 0.8),
      anim(32.0, "K", "A_Walk_Slow"), move(32.0, "K", (GX - 130, -60, 12000), 0, 0.0), move(32.0, "K", (GX - 130 + 13.2 * 52, -60, 12000), 0, 13.2, False),
      anim(32.0, "E", WALK), move(32.0, "E", (GX - 60, 95, 12000), 0, 0.0), move(32.0, "E", (GX + 640, 95, 12000), 4, 4.6, False), anim(36.6, "E", IDLE), move(36.6, "E", (GX + 650, 95, 12000), 40, 0.9)],
@@ -89,12 +89,12 @@ scene("Vural", (29800, 0, SKY), (450, 1300, 400), (-1650, 0, 200), [
     who("Card", prop=O + "SM_Ocean_KeyCard", at=(-338, -52, 1.2), turn=(0, 35, 0), s=1.2, hidden=True), who("Tag", prop=O + "SM_Ocean_DogTag", at=(-326, -36, 1.4), turn=(0, 160, 0), s=1.2, hidden=True)],
     [music(0.0, "MUS_Ch4_Tension", 0.7, 2.0),
      hide(17.6, "Cig"), anim(17.6, "V", IDLE),
-     anim(19.0, "E", JOG), move(19.0, "E", (375, 10, 0), 0, 1.75, False), show(20.55, "Shield"), flash(20.6, (380, 0, 130), 160, BLUE, 0.5), snd(20.6, "SFX_Slam_Hydraulic", 1.2, 1.3), shake(20.6, 7),
-     anim(20.65, "E", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), hide(21.35, "Shield"), flash(21.35, (420, 0, 130), 420, BLUE, 0.5), snd(21.35, "Ch2/SFX_Ice_Shatter", 1.3, 0.8), shake(21.35, 12),
-     anim(22.3, "V", "A_Choke_Hold"), anim(22.3, "E", "A_Choke_Victim"), move(22.3, "E", (450, 0, 19), 0, 0.0), snd(22.3, "SFX_Gore_Grab", 1.3, 0.8),
+     anim(19.0, "E", JOG), move(19.0, "E", (375, 10, 0), 0, 1.75, False), show(20.55, "Shield"), flash(20.6, (380, 0, 130), 160, BLUE, 0.5), snd(20.55, "Ch4/SFX_Vural_Shield_Up", 1.0), shake(20.6, 7),
+     anim(20.65, "E", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), hide(21.35, "Shield"), flash(21.35, (420, 0, 130), 420, BLUE, 0.5), snd(21.35, "Ch4/SFX_Vural_Shield_Burst", 1.1), shake(21.35, 12),
+     anim(22.3, "V", "A_Choke_Hold"), anim(22.3, "E", "A_Choke_Victim"), move(22.3, "E", (450, 0, 19), 0, 0.0), snd(22.3, "Ch4/SFX_Vural_Grab", 1.0), snd(22.4, "Ch4/VO_Emre_Choke_01", 1.0), snd(25.95, "Ch4/VO_Emre_Choke_02", 1.0),
      music(22.3, "", 0.0, 0.1)] +
     [b for t in (24.4, 25.05, 25.7) for b in (snd(t, GUN, 1.1, 0.75), snd(t + 0.02, "SFX_Gore_FleshHit", 1.0, 0.8), flash(t, (470, -30, 105), 220, SHOT, 0.12), shake(t, 9))] +
-    [anim(26.8, "V", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), anim(26.8, "E", FALL, False), move(26.8, "E", (-120, -40, 0), 0, 0.75), snd(27.45, "SFX_Break_Metal", 0.8, 0.7), snd(27.45, "SFX_Gore_FleshHit", 1.2, 0.6), shake(27.45, 6),
+    [anim(26.8, "V", C + "Enemies/Rusher/Tripo/A_Rusher_Strike_Tripo", False), anim(26.8, "E", FALL, False), move(26.8, "E", (-120, -40, 12), 0, 0.75), snd(26.85, "Ch4/SFX_Vural_Throw", 1.0), snd(27.45, "Ch4/SFX_Vural_Land", 1.1), shake(27.45, 6),
      anim(28.6, "V", IDLE), anim(28.6, "E", DYING), move(28.6, "E", (-250, -60, 0), 90, 0.0), anim(28.6, "K", "A_Kneel_Hold"), move(28.6, "K", (-250, -170, 0), 90, 0.0),
      snd(28.6, "SFX_Chrono_Heartbeat", 0.8, 0.8), snd(31.5, "SFX_Chrono_Heartbeat", 0.7, 0.7), snd(34.4, "SFX_Chrono_Heartbeat", 0.6, 0.6),
      show(36.2, "Card"), show(36.2, "Tag"), snd(36.3, "SFX_Glory_StockHit", 0.35, 1.6),
@@ -135,26 +135,29 @@ scene("Sterling", (37000, 0, T), (260, 1900, 400), (-2100, 0, 200), [who("K", KA
     (), 33.0, dict(sleeper=sterling, sleeper_acts=True, sleeper_seat=unreal.Transform(V(314, 0, 179), R(0, 180), V(1, 1, 1)), seen_beyond=0.0), key_light=7.0)
 
 # =============================================================================== 3 · the ending
-KP, LP = (1270, 20, 0), (1270, -16, 0); X0, V0 = 3700.0, 52.0; walk = lambda t: X0 + (t - 31.0) * V0   # the walk on the terrace, cm / s
+KP, LP, KY, SIDE = (1270, 20, 0), (1270, -28, 0), -12, 36     # 48 apart: far enough that the bodies do not go into each other
+X0, V0 = 3490.0, 52.0; walk = lambda t: X0 + (t - 31.0) * V0   # the walk on the terrace, cm / s
 exit_ = spawn(unreal.AegisChapterExit, 41900, 0, T + 500, 0, "ChapterExit"); exit_.set_editor_property("locked", True); exit_.trigger.set_box_extent(V(5, 5, 5))
 KES = "/Game/Aegis/Vehicles/Kestrel/SM_Kestrel_"
 heli = [put(KES + "Body", 42150, 0, T + 8, 180, 1.0, "Terrace", True, half=True, label="Kestrel")]
+heli += [put(KES + n, 42150, 0, T + 8, 180, 1.0, "Terrace", False, half=True, label="Kestrel_" + n) for n in ("MainRotor", "TailFan")]      # the parts share the pivot of the body
 scene("Ending", (37000, 0, T), (4300, 2700, 1300), (0, 0, 300), [
-    who("K", KAELEN, "A_Walk_Slow", (740, 0, 0), 0, KS), who("L", LANTERN, "A_Throne_Slumped", SEAT, 180, KS), who("LB", LANTERN_B, "A_Carry_Face_L", (walk(47.5), 36, 0), 0, KS, hidden=True),
-    who("Wire", prop=O + "SM_Ocean_NeckCable", at=CABLE), who("Tag", prop=O + "SM_Ocean_DogTag", at=(1241, 31, 141), turn=(-90, 150, 0), s=1.5, hidden=True)],
-    [move(0, "K", (1030, 0, 0), 0, 4.2, False), music(0.0, "", 0.0, 0.1), snd(0.2, "Ch2/SFX_Wind_Blizzard", 0.35, 0.7),
+    who("K", KAELEN, "A_Walk_Slow", (740, 0, 0), 0, KS), who("L", LANTERN, "A_Throne_Slumped", SEAT, 180, KS), who("LB", LANTERN_B, "A_Carry_Face_L", (walk(47.5), SIDE, 0), 0, KS, hidden=True),
+    who("Wire", prop=O + "SM_Ocean_NeckCable", at=CABLE), who("Tag", prop=O + "SM_Ocean_DogTag", at=(1233, 37, 128), turn=(-90, 150, 0), s=1.5, hidden=True)],
+    [move(0, "K", (1030, 0, 0), 0, 4.2, False), music(0.0, "", 0.0, 0.1),
      anim(4.4, "K", "A_Cable_Pull", False), move(4.4, "K", (1452, 0, 92), 0, 0.0),
      flash(5.7, (1540, 0, 235), 130, GOLDC, 0.35), snd(5.7, "Ch2/SFX_Laser_Off", 1.0, 0.8), shake(5.7, 4), flash(7.7, (1540, 0, 235), 240, GOLDC, 0.6), snd(7.7, "SFX_Break_Metal", 0.8, 1.1), snd(7.7, "Ch2/SFX_Laser_Off", 1.0, 0.6), shake(7.7, 7), hide(7.75, "Wire"), anim(7.9, "L", "A_Throne_Wake", False),
      anim(10.6, "K", "A_Carry_Stand_K"), anim(10.6, "L", "A_Carry_Stand_L"), move(10.6, "K", KP, 180, 0.0), move(10.6, "L", LP, 180, 0.0), snd(10.7, "SFX_Glory_StockHit", 0.4, 0.6), music(11.0, "MUS_Ch4_Finale", 0.8, 0.6),
      anim(14.8, "L", "A_Carry_Ask_L", False), show(20.4, "Tag"),
-     anim(31.0, "K", "A_Carry_Walk_K"), anim(31.0, "L", "A_Carry_Walk_L"), move(31.0, "K", (walk(31), 0, 0), 0, 0.0), move(31.0, "L", (walk(31), 36, 0), 0, 0.0), hide(31.0, "Tag"),
-     move(31.05, "K", (walk(56), 0, 0), 0, 25.0, False), move(31.05, "L", (walk(56), 36, 0), 0, 25.0, False),
-     hide(47.5, "L"), show(47.5, "LB"), move(47.5, "LB", (walk(56), 36, 0), 0, 8.5, False),
+     anim(31.0, "K", "A_Carry_Walk_K"), anim(31.0, "L", "A_Carry_Walk_L"), move(31.0, "K", (walk(31), KY, 0), 0, 0.0), move(31.0, "L", (walk(31), SIDE, 0), 0, 0.0), hide(31.0, "Tag"),
+     move(31.05, "K", (walk(56), KY, 0), 0, 25.0, False), move(31.05, "L", (walk(56), SIDE, 0), 0, 25.0, False),
+     hide(47.5, "L"), show(47.5, "LB"), move(47.5, "K", (walk(47.5), KY - 10, 0), 0, 0.0), move(47.52, "K", (walk(56), KY - 10, 0), 0, 8.48, False),      # close-ups: his armour stays out of the sleeve
+      move(47.5, "LB", (walk(56), SIDE, 0), 0, 8.5, False),
      flash(49.6, (-6, 10, 74), 130, GOLDC, 0.09, "LB")],
     [shot(0, (420, -170, 210), (560, -140, 200), (1100, 0, 130), (1500, 0, 190), 48, 1.0, 0), shot(4.4, (1425, 135, 232), (1432, 122, 236), (1530, 0, 222), None, 56, 1.2, 2.8), shot(8.4, (1440, -120, 235), (1455, -95, 238), (1575, 0, 240), None, 44, 0.8),
-     shot(10.6, (980, -60, 120), (1010, -50, 130), (1270, 0, 125), None, 46, 0.8), shot(14.8, (1120, -40, 150), (1135, -38, 152), (1270, -14, 148), None, 38, 0.6), shot(20.4, (1186, 62, 156), (1202, 53, 150), (1243, 28, 142), None, 36, 0.4),
-     shot(25.4, (1070, 40, 158), (1085, 36, 158), (1270, 4, 146), None, 40, 0.6), shot(31.0, (3330, -90, 175), (3560, -70, 190), (4300, 20, 150), (4900, 20, 150), 52, 0.8, 0),
-     shot(41.0, (walk(41) + 250, 60, 150), (walk(47.5) + 190, 50, 150), (walk(41), 18, 142), (walk(47.5), 18, 142), 42, 0.7), shot(47.5, (walk(47.5) + 150, 60, 152), (walk(50.4) + 92, 50, 152), (walk(47.5), 38, 150), (walk(50.4), 38, 150), 34, 0.4, 2.4),
+     shot(10.6, (980, -60, 120), (1010, -50, 130), (1270, 0, 125), None, 46, 0.8), shot(14.8, (1120, -52, 150), (1135, -50, 152), (1270, -26, 148), None, 38, 0.6), shot(20.4, (1178, 68, 143), (1194, 59, 137), (1235, 34, 129), None, 36, 0.4),
+     shot(25.4, (1070, 40, 158), (1085, 36, 158), (1270, 4, 146), None, 40, 0.6), shot(31.0, (3190, -90, 175), (3400, -70, 190), (4300, 20, 150), (4900, 20, 150), 52, 0.8, 0),
+     shot(41.0, (walk(41) + 250, 54, 150), (walk(47.5) + 190, 44, 150), (walk(41), 12, 142), (walk(47.5), 12, 142), 42, 0.7), shot(47.5, (walk(47.5) + 150, 60, 152), (walk(50.4) + 92, 50, 152), (walk(47.5), 38, 150), (walk(50.4), 38, 150), 34, 0.4, 2.4),
      shot(50.4, (walk(50.4) + 92, 50, 148), (walk(54.2) + 80, 48, 147), (walk(50.4) + 8, 46, 145), (walk(54.2) + 8, 46, 144), 28, 0.2, 4.0)],
     [say(15.8, "Kerem", "Emre… o nerede?", 3.0), say(25.6, "Kaelen", "O görevini yaptı kardeşim. Hadi eve dönelim.", 4.2), say(50.8, "Kerem", "[alçak sesle güler]", 3.2)],
     (), 54.2, dict(wait_for_dead=sterling, wait_after=2.0, hide_during=[seat, cable], credits=True), end_fade=0.0, key_light=8.0)
