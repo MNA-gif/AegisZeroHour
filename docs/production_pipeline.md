@@ -39,7 +39,7 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 | **Revision 4e: chapters filled** (§21.11) | 23.12. | Karahan | Freight harbour, cryo station, dig and temple with the light puzzle, boat scene, garden and ascension scene | All chapters |
 | **Revision 4f: HUD, menus, loading screen** (§21.12) | 23.12. | Karahan | HUD in perspective, menu parts and icons, new report, new loading screen, menu executions, opening sounds | From the menu to the report |
 | **Revision 4g: effects, final pass** (§21.12) | 23.12. | Karahan | Muzzle flashes, impacts, blasts, lightning, steam; all suites; package with two errors found and fixed | Every fight |
-| **Full check** | 23.12. | Emrecan | Newest main built and tested from start to end, build errors after a pull fixed | |
+| **Full check** | 23.12. | Emrecan | Newest main built and tested from start to end, build errors after a pull fixed | All four chapters can be played to the end |
 | **Last list** | 23.-24.12. | Nebil | Emre's new body, cutscene fixes, energy weapon sounds, workbenches in every chapter, Shipping package | Cutscenes, Vektor and ARC-9 |
 
 **Change of plan:** the GDD plans five chapters. There was no time for a fifth, so its ending was moved into Chapter 4
@@ -48,6 +48,7 @@ details, test numbers and open problems of every phase are in the PROGRESS entry
 ## 3. Contribution of every member
 
 Where the work of each person can be checked. All commits are in `GitLog.txt` of the hand-in and on GitHub.
+Git names: `MNA-gif` is Muhammed Nebil Arslan, `Emrecan28` is Emrecan Garip.
 
 ### Karahan Yüce
 | What | Commits | PROGRESS |
@@ -82,10 +83,10 @@ Bugs in `debug.md`: 2.
 |---|---|---|
 | Art direction, characters, props, weapon models | `c467066` `f83d3c8` `a5dc6e5` `dbcd0d2` | 14. and 15.12. |
 | Chapter 2, heavy enemy animations, Chapter 3 plan | `68a60a8` `2376d73` `d91d5ec` `613b2b5` | 16. and 17.12. |
-| Release check, glide, footsteps, opening, death screen | `e2649b9` `03b660c` `7c74e18` `584ff94` | 22.12. |
+| Release check, glide, footsteps, opening, death screen | `e2649b9` `03b660c` `7c74e18` `4198fec` `a69484d` `584ff94` | 22.12. |
 | Revive fix, build fixes, full check | `4748c66` `d36e588` `9591b01` `4a20281` | 23.12. |
 
-Bugs in `debug.md`: 3.
+Bugs in `debug.md`: 9.
 
 ### Kartal Yavuz
 | What | Commits | PROGRESS |
@@ -122,7 +123,7 @@ Bugs in `debug.md`: 3.
 | **Claude Code** | Writes code and scripts, runs builds and tests, keeps the documents up to date |
 | **Context files** | `CLAUDE.md` (rules and known traps), `GDD.md`, `design.md`, `PROGRESS.md`, `debug.md`, this file |
 | **MCP and VibeUE** | Connects Claude to the Unreal editor (`.mcp.json`): Python in the editor, play in editor, screenshots |
-| **Skills** | The Unreal skills that come with VibeUE; on Nebil's computer also skills for level design, game feel and shooters |
+| **Skills** | The Unreal skills that come with VibeUE; on Nebil's computer also skills for level design, game feel and shooters; on Emrecan's computer his own skills `my-workflow`, `ue-git-collab`, `ue-packaging-release` and `ui-hud-kit` |
 | **Tripo, ElevenLabs, Blender** | Characters, voices and sounds, own models |
 
 ## 7. Package

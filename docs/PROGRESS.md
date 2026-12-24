@@ -26,6 +26,11 @@ Finished before: the 21.12.2026 list (GDD §18) and the 22.12.2026 list (GDD §1
 
 ---
 
+## 24.12.2026 (3) · Emrecan · Context files checked for the hand-in
+**Done:** six bugs of 15., 17. and 22.12. that stood only in this log are in `debug.md` now. The production pipeline has the Git names, the missing commits and Emrecan's skills. The VibeUE guide stood twice in `CLAUDE.md`, now once.
+**Tested:** every link and every commit number in the documents; no change to the game.
+**Next:** slides, build and video for the upload.
+
 ## 24.12.2026 (2) · Karahan · Documents for the hand-in
 **Done:** `docs/design.md` and `docs/production_pipeline.md` put together from the GDD, the art documents, this log and the Git history. Fifteen bugs of 13., 22. and 23.12.2026 that stood only in this log are in `docs/debug.md` now. The production pipeline names the commits and progress entries of every member. Readme lists the new files.
 **Tested:** links and dates checked against the files and commits; no change to the game.

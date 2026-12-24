@@ -151,6 +151,14 @@
 - **The fix:** `Tools/Setup/fix_skeleton_curves.py` loads every animation in the editor and saves the skeletons that got new curves. The first try saved only the Paragon skeletons and changed nothing: measure which skeleton grows, do not guess.
 - **Did it work?** Yes: the second run of the script saves 0 skeletons, Chapter 1 -> 2 and 2 -> 3 load and keep running. PIE never crashed on this, because GEditor exists there.
 
+## 22.12.2026 · Emrecan · The packaged game would have had no chapters
+- **When I:** checked the packaging settings before the first package.
+- **I expected:** the menu and every chapter to be cooked.
+- **But:** the chapter maps were not on any list, and the cook commandlet ended with exit code 1.
+- **Cause:** one always-cook folder in `DefaultGame.ini` switches off "cook everything", and no maps were listed. The GameFeatures plugin had no `GameFeatureData` rule, which counts as a cook error.
+- **The fix:** menu and chapters in `MapsToCook`, folders of assets loaded by path in `DirectoriesToAlwaysCook`, the missing rule added. A new chapter map must be added there.
+- **Did it work?:** The settings were in before the first package; the Shipping packages of 23. and 24.12. were made on other computers of the team and open the menu.
+
 ## 20.12.2026 · Nebil · Accessibility game speed lost after the first kill
 - **When I:** checked the project against the game-feel skill ("one owner of game speed, restore the speed that was there before").
 - **I expected:** the GDD §13 game speed option (50-100 %) to slow the whole game.
@@ -183,6 +191,38 @@
 - **The fix:** `ProcessPelletHit` uses the one-hit weak point (`bWeakPointKills`) only for non-bosses; bosses take x2. `AAegisFrostArena` holds Frost behind the laser line with a 0 damage multiplier until `LaserGrid->IsFullyOpen()`.
 - **Did it work?** Yes: 0 hits on Frost before the grid fell, then beaten by shooting in 26 s, report opened at the exit.
 
+## 17.12.2026 · Emrecan · Death sends the player into the void or leaves him dead
+- **When I:** read the code and the levels of Chapters 1 and 2 from start to end.
+- **I expected:** a respawn at the last safe place.
+- **But:** dying before the first checkpoint left the player dead for good, a death in Chapter 2 used the coordinates of Chapter 1, and a fall off the world never ended.
+- **Cause:** the death handler was bound only when a checkpoint was touched, and the save subsystem outlives the map, so the old checkpoint came along.
+- **The fix:** `UAegisSaveSubsystem::BeginLevel` binds the handler in every map, a checkpoint remembers its map, `FellOutOfWorld` counts as a death, KillZ set on both maps.
+- **Did it work?:** Yes: suite `ch1story` checks death without a checkpoint and KillZ, 7/7.
+
+## 17.12.2026 · Emrecan · Weapons are gone in the next chapter
+- **When I:** followed the way from Chapter 1 into Chapter 2 in the same check.
+- **I expected:** to keep my weapons.
+- **But:** every map started with the Wraith only, and nobody ever got the Breacher or the Kodiak.
+- **Cause:** the chapter exit carried nothing over, and no boss dropped his weapon.
+- **The fix:** the exit carries weapons, ammunition, health and armour; `AAegisWeaponPickup` puts the Breacher on the jetty after Malik and the Kodiak in Frost's armoury.
+- **Did it work?:** Yes: carry-over checked in `ch1story` 7/7, the Kodiak in `ch2` 28/28.
+
+## 17.12.2026 · Emrecan · Emre disappears and no terminal can be hacked
+- **When I:** checked what Emre does when the player falls off the level.
+- **I expected:** Emre to come back with the player.
+- **But:** he was destroyed. Without him no hack terminal works, so the chapter could not be finished.
+- **Cause:** his catch-up teleport put him behind the falling player, below KillZ.
+- **The fix:** he only catches up to a player on the ground and onto the navmesh, and comes back next to the player if he ever falls out.
+- **Did it work?:** The suite `emre` passed after it, 19/19; it has no check for this fall.
+
+## 17.12.2026 · Emrecan · Chapter 2 events are silent after an editor restart
+- **When I:** checked the Chapter 2 sounds after a restart of the editor.
+- **I expected:** the sounds of ice, nitrogen, laser and door.
+- **But:** five sounds were missing on the disk.
+- **Cause:** `setup_ch2_mechanics.py` imported them with `save = False`, so they existed only in memory.
+- **The fix:** imported again and saved; the script saves every sound now.
+- **Did it work?:** Yes: `ch2` checks that all Chapter 2 sounds exist, 36/36.
+
 ## 16.12.2026 · Kartal · Player cannot move after New Game from the main menu
 - **When I:** chose New Game -> Operator in the main menu (PIE) and Ch1 loaded.
 - **I expected:** the player to move and jump with the keyboard and mouse.
@@ -207,6 +247,14 @@
 - **But:** it stayed open: the menu had Slate focus, so `WasInputKeyJustPressed` on the player controller never saw the key (and Esc stops PIE in the editor).
 - **The fix:** an `IInputProcessor` registered by `UAegisInGameUISubsystem` sees every key before focus routing; menus also take focus back when they lose it.
 - **Did it work?** Yes: Esc and P open and close the menu in PIE, and the player can jump after Resume.
+
+## 15.12.2026 · Emrecan · Every Tripo model is grey in the game
+- **When I:** looked at the imported characters and props in the level.
+- **I expected:** their own textures.
+- **But:** all of them were grey or had the grid material.
+- **Cause:** (1) `M_TripoPBR` did not compile: its texture parameters had no default texture of the right sampler type. (2) `SkeletalMesh.materials` returns copies in Python, so setting a slot on them changed nothing.
+- **The fix:** `fix_tripo_materials.py` builds `M_TripoPBR_v2` with correct defaults, and gives every mesh its own `MI_<Name>` through a new material list.
+- **Did it work?:** Yes, after the script ran in the editor: the models have their textures in the game.
 
 ## 13.12.2026 · Karahan · Bullets stop in the air in front of the boss
 - **When I:** ran the Chapter 1 tests, boss fight on the pier.
